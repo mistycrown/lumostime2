@@ -1,5 +1,6 @@
 /**
  * @file assistant-background-reminder.test.ts
+ * @updated 2026-11-02: Guards service recovery after system teardown and preserves explicit user opt-out behavior.
  * @updated 2026-10-14: Ensures native requests refresh cached time anchors and localize reminder metadata before inference.
  * @input Android assistant service, alarm, notification, and pending-trigger source files
  * @output Regression coverage for native check-in/reminder scheduling and execution contracts
@@ -68,6 +69,42 @@ describe('Android assistant background reminder source contract', () => {
     'private void scheduleNextReminderDispatch',
     'private void scheduleNextAssistantLetterDispatch'
   );
+
+  it('preserves wakeups and user opt-in when the system destroys an enabled service', () => {
+    const teardown = extractMethod(serviceSource, 'public void onDestroy()', 'public IBinder onBind');
+    const enabledTeardown = extractMethod(
+      teardown,
+      'if (UnifiedServiceNotificationManager.isAssistantEnabled(this))',
+      '} else {'
+    );
+
+    expect(enabledTeardown).toContain('removeAgentCallbacks()');
+    expect(enabledTeardown).toContain('this, false, true, enableRandomCheckin, nextRandomCheckinAtMs');
+    expect(enabledTeardown).not.toMatch(/stopAgentLoop|clearAssistantState|\.cancel\(/);
+    expect(teardown).toContain('"service_destroyed"');
+  });
+
+  it('still cancels all assistant wakeups when the user explicitly disables it', () => {
+    const stopBranch = extractMethod(serviceSource, 'if (ACTION_STOP.equals(action))', 'boolean randomCheckinConfigChanged');
+    const stopLoop = extractMethod(serviceSource, 'private void stopAgentLoop()', 'private void dispatchDueNativeReminders');
+
+    expect(stopBranch).toContain('setPersistedEnabled(false)');
+    expect(stopBranch).toContain('stopAgentLoop()');
+    expect(stopLoop).toContain('AssistantCheckinAlarmScheduler.cancel(this)');
+    expect(stopLoop).toContain('AssistantReminderAlarmScheduler.cancel(this)');
+    expect(stopLoop).toContain('AssistantLetterAlarmScheduler.cancel(this)');
+  });
+
+  it('can recover an enabled but inactive service when a new reminder or AI config arrives', () => {
+    const reminderSync = extractMethod(pluginSource, 'public void syncNativeReminders', 'public void listNativeReminders');
+    const configWake = extractMethod(pluginSource, 'private void repokeRunningAgentService', 'private void putConfigExtras');
+
+    for (const wake of [reminderSync, configWake]) {
+      expect(wake).toContain('isAssistantEnabled(context)');
+      expect(wake).not.toContain('isAssistantActive(context)');
+      expect(wake).toContain('startAgentService(context, intent)');
+    }
+  });
 
   it('consumes a native reminder only from the successful request callback', () => {
     const completedBlock = extractMethod(dispatchMethod, 'public void onCompleted()', 'public void onFailed()');

@@ -1,5 +1,6 @@
 /**
  * @file AssistantAgentService.java
+ * @updated 2026-11-02: Preserves enabled state and wakeup alarms across service destruction; ignores late callbacks from the retired instance.
  * @updated 2026-10-14: Presents scheduled reminder times in the device's local timezone to match dispatch timestamps.
  * @input Foreground-service control intents and assistant schedule config
  * @output Alarm-backed Android assistant scheduling, shared runtime notification state, and bridge-triggered assistant events
@@ -77,6 +78,7 @@ public class AssistantAgentService extends Service {
     private final Random random = new Random();
 
     private boolean enabled = false;
+    private boolean destroyed = false;
     private boolean enableRandomCheckin = true;
     private int minCheckinMinutes = 45;
     private int maxCheckinMinutes = 120;
@@ -376,8 +378,23 @@ public class AssistantAgentService extends Service {
 
     @Override
     public void onDestroy() {
-        stopAgentLoop();
-        UnifiedServiceNotificationManager.clearAssistantState(this);
+        destroyed = true;
+        if (UnifiedServiceNotificationManager.isAssistantEnabled(this)) {
+            // Service teardown is not a user opt-out. Keep alarms and persisted
+            // schedules so AlarmManager or START_STICKY can restore execution.
+            removeAgentCallbacks();
+            UnifiedServiceNotificationManager.setAssistantState(
+                this, false, true, enableRandomCheckin, nextRandomCheckinAtMs
+            );
+            appendDiagnostic(
+                "service_destroyed", "warning",
+                "Assistant service destroyed; enabled state and wakeup alarms preserved",
+                null, null, "service_destroyed", buildPollDiagnosticContext(System.currentTimeMillis())
+            );
+        } else {
+            stopAgentLoop();
+            UnifiedServiceNotificationManager.clearAssistantState(this);
+        }
         stopForeground(false);
         UnifiedServiceNotificationManager.reconcileNotificationState(this);
         super.onDestroy();
@@ -388,10 +405,14 @@ public class AssistantAgentService extends Service {
         return null;
     }
 
-    private void stopAgentLoop() {
+    private void removeAgentCallbacks() {
         handler.removeCallbacks(reminderDispatchRunnable);
         handler.removeCallbacks(letterDispatchRunnable);
         handler.removeCallbacks(notificationRefreshRunnable);
+    }
+
+    private void stopAgentLoop() {
+        removeAgentCallbacks();
         nativeReminderRequestsInFlight.clear();
         nativeLetterRequestInFlight = false;
         AssistantCheckinAlarmScheduler.cancel(this);
@@ -444,6 +465,9 @@ public class AssistantAgentService extends Service {
                         public void onCompleted() {
                             AssistantNativeReminderStore.markDispatched(AssistantAgentService.this, reminderId, isoNow());
                             handler.post(() -> {
+                                if (destroyed) {
+                                    return;
+                                }
                                 nativeReminderRequestsInFlight.remove(reminderId);
                                 scheduleNextReminderDispatch(System.currentTimeMillis());
                                 syncUnifiedStatusNotification();
@@ -454,6 +478,9 @@ public class AssistantAgentService extends Service {
                         public void onFailed() {
                             AssistantNativeReminderStore.markDispatchFailed(AssistantAgentService.this, reminderId);
                             handler.post(() -> {
+                                if (destroyed) {
+                                    return;
+                                }
                                 nativeReminderRequestsInFlight.remove(reminderId);
                                 scheduleNextReminderDispatch(System.currentTimeMillis());
                                 syncUnifiedStatusNotification();
@@ -576,6 +603,9 @@ public class AssistantAgentService extends Service {
                             .remove(KEY_LAST_LETTER_DISPATCH_ATTEMPT_AT_MS)
                             .apply();
                         handler.post(() -> {
+                            if (destroyed) {
+                                return;
+                            }
                             nativeLetterRequestInFlight = false;
                             scheduleNextAssistantLetterDispatch(System.currentTimeMillis());
                             syncUnifiedStatusNotification();
@@ -585,6 +615,9 @@ public class AssistantAgentService extends Service {
                     @Override
                     public void onFailed() {
                         handler.post(() -> {
+                            if (destroyed) {
+                                return;
+                            }
                             if (letterDispatchAttemptCount >= MAX_LETTER_DISPATCH_ATTEMPTS) {
                                 lastLetterDispatchedFor = normalizedNextLetterAt;
                                 prefs().edit()

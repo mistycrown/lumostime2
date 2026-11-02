@@ -1,5 +1,6 @@
 /**
  * @file AssistantAgentPlugin.java
+ * @updated 2026-11-02: Restarts an enabled assistant after service teardown when reminders or AI config are synced.
  * @input JS-side assistant-agent control requests
  * @output Android foreground-service control and assistant system-trigger events
  * @pos Native Plugin
@@ -227,7 +228,7 @@ public class AssistantAgentPlugin extends Plugin {
         JSONArray reminders = call.getArray("reminders");
         AssistantNativeReminderStore.save(context, reminders);
 
-        if (UnifiedServiceNotificationManager.isAssistantActive(context)) {
+        if (UnifiedServiceNotificationManager.isAssistantEnabled(context)) {
             Intent intent = new Intent(context, AssistantAgentService.class);
             intent.setAction(AssistantAgentService.ACTION_UPDATE_CONFIG);
             intent.putExtra("refreshSchedules", true);
@@ -345,7 +346,7 @@ public class AssistantAgentPlugin extends Plugin {
     }
 
     private void repokeRunningAgentService(Context context) {
-        if (context == null || !UnifiedServiceNotificationManager.isAssistantActive(context)) {
+        if (context == null || !UnifiedServiceNotificationManager.isAssistantEnabled(context)) {
             return;
         }
 
