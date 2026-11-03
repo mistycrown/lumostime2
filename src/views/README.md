@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-03: `BatchManageView` offers explicit deletion without migration alongside existing migration targets through `CustomSelect`. Direct deletion preserves historical records and todos, including when no migration target remains. Each deleted tag requires an explicit decision before submission.
+
 Update 2026-11-03: `ScopeView` applies the same major-goal inheritance as `ScopeDetailView` to index cards and status alerts, and passes tag, scope and todo-category context into compact goal cards so expression-based progress agrees with the detail page.
 
 Update 2026-11-03: Settings persists selected invalid-image reference removal through the local-edit callback, refreshing content, custom stickers, appearance and avatar settings together after cloud recovery checks.

@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-03: Saves direct tag deletion without migration side effects or a misleading migration toast.
  * @updated 2026-10-29: Enables execution label quick editing for timeline-launched task shortcuts.
  * @updated 2026-10-27: Persists date-created plan blocks from both todo and timeline quick actions.
  * @updated 2026-10-18: Wires abandonment into shared quick actions outside the todo view.
@@ -283,6 +284,11 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         nextCategories: typeof categories,
         migrations: Array<{ sourceActivityId: string; targetActivityId: string }>
     ): Promise<ActivityMigrationImpact[]> => {
+        if (migrations.length === 0) {
+            handleUpdateCategories(nextCategories);
+            addToast('success', '已应用批量修改');
+            return [];
+        }
         const sourceActivities = new Map(categories.flatMap((category) => category.activities).map((activity) => [activity.id, activity]));
         const targetActivities = new Map(nextCategories.flatMap((category) => category.activities).map((activity) => [activity.id, activity]));
         let migrated = buildActivityMigrationInput();

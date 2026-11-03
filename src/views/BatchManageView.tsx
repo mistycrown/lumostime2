@@ -1,5 +1,6 @@
 /**
  * @file BatchManageView.tsx
+ * @updated 2026-11-03: Allows explicit deletion without migration and reuses CustomSelect for deletion decisions.
  * @updated 2026-08-06: Added archive and restore actions for activities.
  * @updated 2026-08-26: Defers tag deletion checks until batch submission and supports per-tag migration targets.
  * @updated 2026-08-26: Added category archive and restore controls with cascading child-tag state updates.
@@ -17,6 +18,7 @@ import { Category, Activity } from '../types';
 import { ChevronDown, ChevronRight, GripVertical, Plus, Trash2, ArrowUp, ArrowDown, X, Check, Archive, ArchiveRestore, AlertTriangle } from 'lucide-react';
 import { UIIconSelectorCompact } from '../components/UIIconSelector';
 import { IconRenderer } from '../components/IconRenderer';
+import { CustomSelect } from '../components/CustomSelect';
 import { uiIconService } from '../services/uiIconService';
 import { useSettings } from '../contexts/SettingsContext';
 import { COLOR_OPTIONS } from '../constants';
@@ -24,6 +26,8 @@ import { useCustomColors } from '../hooks/useCustomColors';
 import { getColorPreviewValue, isStoredColorSelected } from '../utils/colorUtils';
 import type { ActivityMigrationImpact } from '../utils/activityReferenceMigration';
 import { setCategoryArchiveState } from '../utils/archiveUtils';
+
+const DELETE_WITHOUT_MIGRATION = '__delete_without_migration__';
 
 interface BatchManageViewProps {
     onBack: () => void;
@@ -67,8 +71,6 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
     const [migrationReviewOpen, setMigrationReviewOpen] = useState(false);
     const [migrationSelections, setMigrationSelections] = useState<Record<string, string>>({});
     const [migrationImpacts, setMigrationImpacts] = useState<Record<string, ActivityMigrationImpact>>({});
-    const [openMigrationMenu, setOpenMigrationMenu] = useState<string | null>(null);
-    const [migrationMenuAnchor, setMigrationMenuAnchor] = useState<{ top: number; bottom: number; left: number; width: number } | null>(null);
     const [isApplyingBatch, setIsApplyingBatch] = useState(false);
     const [migrationError, setMigrationError] = useState('');
 
@@ -177,8 +179,6 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
         setMigrationSelections(nextSelections);
         setMigrationImpacts(nextImpacts);
         setMigrationError('');
-        setOpenMigrationMenu(null);
-        setMigrationMenuAnchor(null);
         setMigrationReviewOpen(true);
     };
 
@@ -189,7 +189,7 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
         }
         const missingTarget = deletedActivities.some(({ activity }) => !migrationSelections[activity.id]);
         if (missingTarget) {
-            setMigrationError('请为每个待删除标签选择迁移目标。');
+            setMigrationError('请为每个待删除标签选择直接删除或迁移目标。');
             return;
         }
         setIsApplyingBatch(true);
@@ -197,7 +197,7 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
         try {
             await onApplyTagBatchChanges(
                 categories,
-                deletedActivities.map(({ activity }) => ({
+                deletedActivities.filter(({ activity }) => migrationSelections[activity.id] !== DELETE_WITHOUT_MIGRATION).map(({ activity }) => ({
                     sourceActivityId: activity.id,
                     targetActivityId: migrationSelections[activity.id]
                 }))
@@ -205,7 +205,7 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
             setMigrationReviewOpen(false);
             onBack();
         } catch (error) {
-            setMigrationError(error instanceof Error ? error.message : '迁移失败，批量修改未应用。');
+            setMigrationError(error instanceof Error ? error.message : '应用失败，批量修改未完成。');
         } finally {
             setIsApplyingBatch(false);
         }
@@ -731,7 +731,7 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
                                                 <button onClick={() => moveActivity(catIndex, actIndex, 'down')} disabled={actIndex === category.activities.length - 1} className="p-1 text-stone-300 hover:text-stone-600 disabled:opacity-30">
                                                     <ArrowDown size={14} />
                                                 </button>
-                                                <button onClick={() => handleDeleteActivity(category.id, activity.id)} className="p-1 text-stone-200 hover:text-red-400" title="迁移并删除标签">
+                                                <button onClick={() => handleDeleteActivity(category.id, activity.id)} className="p-1 text-stone-200 hover:text-red-400" title="删除标签">
                                                     <Trash2 size={14} />
                                                 </button>
                                             </div>}
@@ -827,13 +827,12 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
                         <div className="flex items-start gap-3 border-b border-stone-100 p-5">
                             <AlertTriangle className="mt-0.5 shrink-0 text-amber-500" size={20} />
                             <div>
-                                <h2 className="font-bold text-stone-800">提交前确认标签迁移</h2>
-                                <p className="mt-1 text-sm leading-6 text-stone-500">检测到以下标签将被删除。请选择每个标签的历史记录和待办迁移目标，确认后才会应用全部批量修改。</p>
+                                <h2 className="font-bold text-stone-800">提交前确认标签删除</h2>
+                                <p className="mt-1 text-sm leading-6 text-stone-500">请选择直接删除或迁移到其他标签。直接删除会保留历史记录和待办，但不再显示原标签名称；确认后应用全部批量修改。</p>
                             </div>
                         </div>
                         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
                             {deletedActivities.map(({ activity, category }) => {
-                                const selectedTarget = migrationTargetOptions.find(({ activity: candidate }) => candidate.id === migrationSelections[activity.id]);
                                 const impact = migrationImpacts[activity.id];
                                 return (
                                     <div key={activity.id} className="rounded-xl border border-stone-200 bg-white p-3">
@@ -844,70 +843,25 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
                                             </div>
                                             <Trash2 size={15} className="shrink-0 text-red-300" />
                                         </div>
-                                        <div className="relative mt-3">
-                                            <button
-                                                type="button"
-                                                onClick={(event) => {
-                                                    if (openMigrationMenu === activity.id) {
-                                                        setOpenMigrationMenu(null);
-                                                        setMigrationMenuAnchor(null);
-                                                        return;
-                                                    }
-                                                    const rect = event.currentTarget.getBoundingClientRect();
-                                                    setOpenMigrationMenu(activity.id);
-                                                    setMigrationMenuAnchor({ top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width });
+                                        <div className="mt-3">
+                                            <CustomSelect
+                                                ariaLabel={`删除${activity.name}的处理方式`}
+                                                value={migrationSelections[activity.id] || ''}
+                                                onChange={(value) => {
+                                                    setMigrationSelections(previous => ({ ...previous, [activity.id]: value }));
+                                                    setMigrationError('');
                                                 }}
-                                                className="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-left text-sm text-stone-700 transition-colors hover:border-stone-400"
-                                                aria-expanded={openMigrationMenu === activity.id}
-                                            >
-                                                <span className={selectedTarget ? 'text-stone-800' : 'text-stone-400'}>
-                                                    {selectedTarget ? `${selectedTarget.category.name} / ${selectedTarget.activity.icon}${selectedTarget.activity.name}` : '选择未归档标签作为迁移目标'}
-                                                </span>
-                                                <ChevronDown size={16} className={`shrink-0 text-stone-400 transition-transform ${openMigrationMenu === activity.id ? 'rotate-180' : ''}`} />
-                                            </button>
-                                            {openMigrationMenu === activity.id && (
-                                                <>
-                                                    <button type="button" aria-label="关闭标签目标菜单" className="fixed inset-0 z-[109] cursor-default" onClick={() => { setOpenMigrationMenu(null); setMigrationMenuAnchor(null); }} />
-                                                    {migrationMenuAnchor && (() => {
-                                                        const spaceAbove = migrationMenuAnchor.top - 16;
-                                                        const spaceBelow = window.innerHeight - migrationMenuAnchor.bottom - 16;
-                                                        const openAbove = spaceAbove >= spaceBelow;
-                                                        const maxHeight = Math.max(96, Math.min(288, openAbove ? spaceAbove : spaceBelow));
-                                                        return (
-                                                            <div
-                                                                className="fixed z-[110] overflow-y-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg"
-                                                                style={{
-                                                                    left: migrationMenuAnchor.left,
-                                                                    width: migrationMenuAnchor.width,
-                                                                    maxHeight,
-                                                                    ...(openAbove
-                                                                        ? { bottom: window.innerHeight - migrationMenuAnchor.top + 8 }
-                                                                        : { top: migrationMenuAnchor.bottom + 8 })
-                                                                }}
-                                                            >
-                                                        {migrationTargetOptions.length === 0 ? (
-                                                            <div className="px-3 py-3 text-xs text-stone-400">没有可用的未归档标签</div>
-                                                        ) : migrationTargetOptions.map(({ activity: candidate, category: candidateCategory }) => (
-                                                            <button
-                                                                key={candidate.id}
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    setMigrationSelections(previous => ({ ...previous, [activity.id]: candidate.id }));
-                                                                    setOpenMigrationMenu(null);
-                                                                    setMigrationMenuAnchor(null);
-                                                                }}
-                                                                className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-stone-50 ${candidate.id === migrationSelections[activity.id] ? 'bg-stone-100 font-bold' : 'text-stone-700'}`}
-                                                            >
-                                                                <span className="shrink-0 text-base">{candidate.icon}</span>
-                                                                <span className="min-w-0 flex-1 truncate">{candidateCategory.name} / {candidate.name}</span>
-                                                                {candidate.id === migrationSelections[activity.id] && <Check size={15} className="shrink-0 text-stone-600" />}
-                                                            </button>
-                                                        ))}
-                                                            </div>
-                                                        );
-                                                    })()}
-                                                </>
-                                            )}
+                                                placeholder="选择处理方式"
+                                                disabled={isApplyingBatch}
+                                                renderDropdownInPortal
+                                                options={[
+                                                    { value: DELETE_WITHOUT_MIGRATION, label: '不迁移，直接删除' },
+                                                    ...migrationTargetOptions.map(({ activity: candidate, category: candidateCategory }) => ({
+                                                        value: candidate.id,
+                                                        label: `${candidateCategory.name} / ${candidate.icon}${candidate.name}`
+                                                    }))
+                                                ]}
+                                            />
                                         </div>
                                         {impact && (
                                             <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-stone-400">
@@ -922,12 +876,11 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
                                     </div>
                                 );
                             })}
-                            {migrationTargetOptions.length === 0 && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs leading-5 text-red-600">当前没有可用的迁移目标，请取消后保留至少一个未归档标签。</p>}
                             {migrationError && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs leading-5 text-red-600">{migrationError}</p>}
                         </div>
                         <div className="flex gap-3 border-t border-stone-100 bg-white p-4">
-                            <button type="button" onClick={() => { setMigrationReviewOpen(false); setOpenMigrationMenu(null); setMigrationMenuAnchor(null); setMigrationError(''); }} disabled={isApplyingBatch} className="flex-1 rounded-xl border border-stone-200 py-2.5 text-sm font-medium text-stone-600">取消</button>
-                            <button type="button" onClick={handleApplyBatch} disabled={isApplyingBatch || migrationTargetOptions.length === 0} className="flex-1 rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{isApplyingBatch ? '正在应用…' : '确定并应用修改'}</button>
+                            <button type="button" onClick={() => { setMigrationReviewOpen(false); setMigrationError(''); }} disabled={isApplyingBatch} className="flex-1 rounded-xl border border-stone-200 py-2.5 text-sm font-medium text-stone-600">取消</button>
+                            <button type="button" onClick={handleApplyBatch} disabled={isApplyingBatch} className="flex-1 rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{isApplyingBatch ? '正在应用…' : '确定并应用修改'}</button>
                         </div>
                     </div>
                 </div>

@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-03: `AppRoutes` applies tag batches with no migrations by saving categories directly, preserving reference data and avoiding unrelated native migration refreshes.
+
 Update 2026-11-03: Timeline Plan actions show their current date/time and open `TimelinePlanTimeEditor` in the same sheet. The editor previews non-cumulative 15/30/60-minute delays, accepts YYYYMMDD/HHMM entry, retains duration when changing start time, and supports keyboard avoidance, focus containment, Escape and Android back. Saving revalidates the live plan and recurring lock before updating only its time range.
 
 Update 2026-11-03: `TodoQuickActionsModal` offers subtask creation for active ordinary root tasks. `TodoSubtaskQuickPanel` replaces the sheet with existing children and continuous append-only title entry, collapses completed/abandoned children, retains drafts on return, and supports IME input, visual-viewport keyboard avoidance, focus containment and Android back.
