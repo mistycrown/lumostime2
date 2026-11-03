@@ -3,13 +3,14 @@
  * @input Logs, todos, reviews, sticker metadata and settings storage
  * @output Shared content/theme image references for indexing, cleanup and backup
  * @pos Service (Image Management)
+ * @updated 2026-11-03: Filters bundled assets and traces missing references to records, settings and saved themes.
  * @updated 2026-11-03: Centralizes reference collection and avoids double thumbnail prefixes.
  */
 import type { CustomStickerRecord, CustomStickerSetRecord, DailyReview, Log, TodoItem } from '../types';
 import { collectCustomStickerReferencedImages, getStoredCustomStickerState } from './customStickerAssetService';
 import { REVIEW_KEYS, USER_DATA_KEYS } from '../constants/storageKeys';
-import { getSettingsReferencedImages } from './settingsImageReferenceService';
-import { normalizeImageManifestGroups, type ImageManifestGroups } from './imageManifest';
+import { getSettingsReferencedImages, getSettingsImageReferenceSources } from './settingsImageReferenceService';
+import { isManagedImageFilename, normalizeImageManifestGroups, type ImageManifestGroups } from './imageManifest';
 
 export const collectImageReferences = (
   logs: Log[] = [],
@@ -21,7 +22,7 @@ export const collectImageReferences = (
 ): ImageManifestGroups => {
   const content = new Set<string>();
   const addContent = (filename: unknown) => {
-    if (typeof filename !== 'string' || !filename.trim()) return;
+    if (!isManagedImageFilename(filename)) return;
     content.add(filename);
     if (!filename.startsWith('thumb_')) content.add(`thumb_${filename}`);
   };
@@ -33,6 +34,40 @@ export const collectImageReferences = (
     content: [...content],
     theme: [...settingsReferences, ...collectCustomStickerReferencedImages(dailyReviews, customStickerSets, customStickers)]
   });
+};
+
+export const getImageReferenceSources = (
+  logs: Log[] = [], todos: TodoItem[] = [], dailyReviews: DailyReview[] = [],
+  customStickerSets: CustomStickerSetRecord[] = [], customStickers: CustomStickerRecord[] = []
+): Map<string, Set<string>> => {
+  const sources = getSettingsImageReferenceSources();
+  const add = (filename: string, label: string) => {
+    if (!isManagedImageFilename(filename)) return;
+    const labels = sources.get(filename) || new Set<string>();
+    labels.add(label);
+    sources.set(filename, labels);
+  };
+  logs.forEach((log, index) => {
+    if (!Array.isArray(log?.images)) return;
+    const label = `日志「${log.title || log.id || index + 1}」`;
+    log.images.forEach(filename => {
+      add(filename, label);
+      if (isManagedImageFilename(filename) && !filename.startsWith('thumb_')) add(`thumb_${filename}`, label + '的缩略图');
+    });
+  });
+  todos.forEach((todo, index) => {
+    if (!isManagedImageFilename(todo?.coverImage)) return;
+    const label = `待办封面「${todo.title || todo.id || index + 1}」`;
+    add(todo.coverImage, label);
+    if (!todo.coverImage.startsWith('thumb_')) add(`thumb_${todo.coverImage}`, label + '的缩略图');
+  });
+  dailyReviews.forEach((review, index) => {
+    if (typeof review?.moodEmoji === 'string' && review.moodEmoji.startsWith('image:')) {
+      add(review.moodEmoji.slice(6), `每日回顾「${review.date || review.id || index + 1}」的心情贴纸`);
+    }
+  });
+  collectCustomStickerReferencedImages([], customStickerSets, customStickers).forEach(filename => add(filename, '当前自定义贴纸库'));
+  return sources;
 };
 
 export const getPersistedImageReferences = (): ImageManifestGroups => {

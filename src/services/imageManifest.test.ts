@@ -1,5 +1,6 @@
 /**
  * @file imageManifest.test.ts
+ * @updated 2026-11-03: Replays mixed built-in/user references from a false missing-file report.
  * @updated 2026-11-03: Checks shared ownership, actual file counts and stale compatibility fields.
  * @input Legacy flat manifests and grouped content/theme manifests
  * @output Regression coverage for manifest normalization and cloud serialization
@@ -14,12 +15,30 @@ import {
   buildCloudImageManifest,
   buildImageInventory,
   getImageFileStats,
+  isManagedImageFilename,
   flattenImageManifestGroups,
   normalizeCloudImageManifest,
   normalizeImageManifestGroups
 } from './imageManifest';
 
 describe('image manifest groups', () => {
+  it('excludes bundled paths and runtime URLs from both grouped and legacy manifests', () => {
+    const external = ['/aipic/cat.webp', '/sticker/water1/04', 'sticker/water1/04', 'https://example.test/photo.jpg', 'data:image/png;base64,AA', 'blob:temporary', 'C:\\images\\photo.png'];
+    expect(external.every(filename => !isManagedImageFilename(filename))).toBe(true);
+    expect(normalizeImageManifestGroups({ content: external, theme: [...external, 'custom.png'] })).toEqual({ content: [], theme: ['custom.png'] });
+    expect(normalizeCloudImageManifest({ images: [...external, 'custom.png'] }).images).toEqual(['custom.png']);
+  });
+
+  it('reduces a 64-entry mixed missing report to the 7 actual managed-file references', () => {
+    const builtInStickers = Array.from({ length: 53 }, (_, index) => `/sticker/test/${index + 1}`);
+    const builtInAvatars = ['default', 'cat', 'professor', 'sister'].map(name => `/aipic/${name}.webp`);
+    const stages = Array.from({ length: 5 }, (_, index) => `timepal_custom_old_${index + 1}.jpg`);
+    const inventory = buildImageInventory([], {
+      content: ['missing-content.jpg', 'thumb_missing-content.jpg'],
+      theme: [...builtInStickers, ...builtInAvatars, ...stages]
+    });
+    expect(inventory.missingFiles).toEqual(['missing-content.jpg', 'thumb_missing-content.jpg', ...stages]);
+  });
   it('drops old theme thumbnails while retaining thumbnails used by content', () => {
     expect(normalizeImageManifestGroups({
       content: ['photo.webp', 'thumb_photo.webp', 'shared.webp', 'thumb_shared.webp'],

@@ -3,6 +3,7 @@
  * @input Legacy flat image lists and grouped image manifest payloads
  * @output Normalized content/theme image groups and cloud manifest payloads
  * @pos Service (Image Management)
+ * @updated 2026-11-03: Excludes bundled asset paths and runtime URLs from managed image manifests.
  * @updated 2026-11-03: Preserves shared group references and centralizes image/file inventory counts.
  * @description Defines the versioned image manifest format shared by local indexing, cloud sync, and cleanup.
  * @updated 2026-10-11: Normalizes grouped theme assets to originals only while preserving content thumbnails.
@@ -25,14 +26,18 @@ export interface CloudImageManifest {
 
 export type ImageManifestUpload = string[] | ImageManifestGroups;
 
+/** Managed images live directly in images/ or IndexedDB; bundled paths/URLs do not. */
+export const isManagedImageFilename = (value: unknown): value is string => (
+  typeof value === 'string' && !!value.trim() && !/[\\/:?#]/.test(value)
+  && value !== '.' && value !== '..'
+);
+
 const normalizeList = (value: unknown): string[] => {
   if (!Array.isArray(value)) {
     return [];
   }
 
-  return [...new Set(value.filter((item): item is string => (
-    typeof item === 'string' && item.trim().length > 0
-  )))];
+  return [...new Set(value.filter(isManagedImageFilename))];
 };
 
 export const createEmptyImageManifestGroups = (): ImageManifestGroups => ({

@@ -1,5 +1,6 @@
 /**
  * @file imageService.test.ts
+ * @updated 2026-11-03: Traces missing records and saved-theme assets while excluding bundled defaults.
  * @updated 2026-11-03: Verifies rebuild counts/missing references and single-file deletion outcomes.
  * @updated 2026-11-01: Verifies draft saves stay out of sync manifests and survive cleanup.
  * @input Image formats, stored manifests, and persisted theme image references
@@ -167,6 +168,25 @@ describe('image inventory and protected deletion', () => {
     });
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('reports the exact record and saved scheme that retain missing files', async () => {
+    localStorage.setItem('lumostime_custom_presets', JSON.stringify([{ name: '旧方案', snapshot: { storage: {
+      lumostime_timepal_custom_items: JSON.stringify([{ name: '旧小友', stageFilenames: ['old-stage.jpg'] }])
+    } } }]));
+    vi.spyOn(imageService, 'listImages').mockResolvedValue([]);
+    const result = await imageService.rebuildReferencedImageManifest(
+      [{ id: 'log-1', title: '旧日志', images: ['photo.jpg'] }] as any,
+      [], [{ date: '2026-01-01', moodEmoji: 'image:/sticker/water1/04' }] as any
+    );
+    expect(result.inventory.missingFiles).toEqual(['photo.jpg', 'thumb_photo.jpg', 'old-stage.jpg']);
+    expect(result.missingReferences).toEqual([
+      { filename: 'photo.jpg', sources: ['日志「旧日志」'] },
+      { filename: 'thumb_photo.jpg', sources: ['日志「旧日志」的缩略图'] },
+      { filename: 'old-stage.jpg', sources: ['保存方案「旧方案」 / 时光小友「旧小友」第 1 阶段'] }
+    ]);
+    expect(result.report).not.toContain('/sticker/');
+    expect(result.report).toContain('保存方案中的历史资源引用不等同于当前主题异常');
+  });
 
   it('rebuilds classified statistics while preserving missing references for recovery', async () => {
     localStorage.setItem('lumos_custom_backgrounds', JSON.stringify([{ imageFilename: 'theme.webp' }]));

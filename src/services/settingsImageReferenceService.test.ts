@@ -1,5 +1,6 @@
 /**
  * @file settingsImageReferenceService.test.ts
+ * @updated 2026-11-03: Separates built-in avatars and labels saved-theme historical resource sources.
  * @updated 2026-11-03: Covers snapshot-only resources, malformed catalogs and metadata display names.
  * @updated 2026-10-11: Verifies original-only settings references across theme image categories.
  * @input Persisted settings image filenames
@@ -9,7 +10,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TIMEPAL_KEYS, THEME_KEYS } from '../constants/storageKeys';
-import { collectSettingsImageReferences, getSettingsReferencedImages } from './settingsImageReferenceService';
+import { collectSettingsImageReferences, getSettingsReferencedImages, getSettingsImageReferenceSources, collectAIChatImageReferences } from './settingsImageReferenceService';
 
 type LocalStorageMock = {
   getItem: (key: string) => string | null;
@@ -43,6 +44,20 @@ const createLocalStorageMock = (): LocalStorageMock => {
 };
 
 describe('getSettingsReferencedImages', () => {
+  it('retains uploaded avatars while excluding every built-in and runtime avatar source', () => {
+    expect(collectAIChatImageReferences([
+      { avatarImage: '/aipic/default.webp' }, { avatarImage: 'https://example.test/avatar.png' },
+      { avatarImage: 'blob:avatar' }, { avatarImage: 'data:image/png;base64,AA' }, { avatarImage: 'uploaded-avatar.png' }
+    ], { avatarImage: '/aipic/cat.webp' })).toEqual(['uploaded-avatar.png']);
+  });
+
+  it('identifies a removed TimePal retained only by a named saved scheme', () => {
+    localStorage.setItem(THEME_KEYS.CUSTOM_PRESETS, JSON.stringify([{ name: '旧方案', snapshot: { storage: {
+      [TIMEPAL_KEYS.CUSTOM_ITEMS]: JSON.stringify([{ name: '旧小友', stageFilenames: ['old-stage.jpg'] }])
+    } } }]));
+    expect([...getSettingsReferencedImages()]).toEqual(['old-stage.jpg']);
+    expect([...getSettingsImageReferenceSources().get('old-stage.jpg')!]).toEqual(['保存方案「旧方案」 / 时光小友「旧小友」第 1 阶段']);
+  });
   it('scans all resource categories inside saved presets with no current catalog', () => {
     const snapshot = {
       'lumostime_card_background_groups_v1': JSON.stringify([{ imageFilenames: ['saved-card.png'] }]),

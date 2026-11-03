@@ -2,6 +2,7 @@
  * @file imageManagementHarness.tsx
  * @input Real settings view, IndexedDB storage, shared references and ZIP services
  * @output Renderer assertions and desktop/mobile screenshot checkpoints using synthetic data
+ * @updated 2026-11-03: Replays bundled avatar/mood defaults without creating false missing-file warnings.
  * @updated 2026-11-03: Exercises rebuild, shared theme/content files, saved presets, draft protection, export and cleanup.
  */
 import React from 'react';
@@ -47,6 +48,7 @@ async function run() {
   await imageService.writeImage('thumb_draft.png', pixel);
   await imageService.writeImage('saved-card.png', pixel);
   localStorage.setItem('lumos_custom_backgrounds', JSON.stringify([{ imageFilename: theme }, { imageFilename: photo }]));
+  localStorage.setItem('lumostime_ai_chat_personas_v1', JSON.stringify(['default', 'cat', 'professor', 'sister'].map(name => ({ avatarImage: `/aipic/${name}.webp` }))));
   localStorage.setItem(THEME_KEYS.CUSTOM_PRESETS, JSON.stringify([{ snapshot: { storage: {
     'lumostime_card_background_groups_v1': JSON.stringify([{ imageFilenames: ['saved-card.png'] }])
   } } }]));
@@ -54,7 +56,8 @@ async function run() {
   const logs = [{ id: 'log', images: [photo, 'missing.png'] }] as any;
   const root = createRoot(document.getElementById('root')!);
   root.render(<DataManagementView {...{
-    logs, todos: [], dailyReviews: [], weeklyReviews: [], monthlyReviews: [], categories: [],
+    logs, todos: [], dailyReviews: [{ date: '2026-01-01', moodEmoji: 'image:/sticker/water1/04' }] as any,
+    weeklyReviews: [], monthlyReviews: [], categories: [],
     todoCategories: [], scopes: [], nodes: [], nodeCategories: [], collections: [], collectionEntries: [],
     onBack() {}, onExport() {}, onImport() {}, onReset() {}, onClearData() {},
     onToast(kind: string, message: string) { console.log('TEST_TOAST', kind, message); },
@@ -69,6 +72,8 @@ async function run() {
   click('开始修复');
   await until(() => document.body.innerText.includes('# 图片列表重建报告'));
   check(document.body.innerText.includes('引用但本地缺失：2 个文件'), 'Rebuild hid missing files');
+  check(!document.body.innerText.includes('/aipic/') && !document.body.innerText.includes('/sticker/'), 'Bundled defaults were reported as missing user files');
+  check(document.body.innerText.includes('来源：日志「log」'), 'Missing file report did not identify its referring record');
   check(imageService.getReferencedImagesList().includes('missing.png'), 'Rebuild dropped a recovery reference');
   passed.push('Rebuild report and recovery references');
   await capture('image-management-desktop');

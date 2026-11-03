@@ -1,5 +1,6 @@
 /**
  * @file imageService.ts
+ * @updated 2026-11-03: Explains each missing file with its record/settings/saved-theme source.
  * @updated 2026-11-03: Shares reference/inventory rules, reports rebuild details, and counts successful single-file cleanup.
  * @updated 2026-11-01: Supports local-only timer saves and protects running attachments during cleanup.
  * @input Image Files (Blob/File), content references, and theme settings references
@@ -20,7 +21,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
 import { getActiveSessionImageFiles } from '../utils/sessionPersistence';
 import { CustomStickerRecord, CustomStickerSetRecord, DailyReview, Log, TodoItem } from '../types';
-import { collectImageReferences, getPersistedImageReferences } from './imageReferenceService';
+import { collectImageReferences, getPersistedImageReferences, getImageReferenceSources } from './imageReferenceService';
 import {
     buildImageInventory,
     formatImageInventory,
@@ -1038,15 +1039,21 @@ class ImageService {
             }
         }
         const inventory = buildImageInventory([...files], groups);
+        const sources = getImageReferenceSources(logs, todos, dailyReviews, customStickerSets, customStickers);
+        const missingReferences = inventory.missingFiles.map(filename => ({
+            filename, sources: [...(sources.get(filename) || [])]
+        }));
         // Missing files remain references: rebuilding must not turn them into remote deletion candidates.
         this.updateReferencedImageManifest(groups);
         const report = '# 图片列表重建报告\n\n' + formatImageInventory(inventory)
             + '\n本次补建内容缩略图：' + generatedThumbnails.length + ' 个，失败 ' + thumbnailErrors.length + ' 个'
-            + '\n\n缺失文件仍保留引用，可通过图片导入或云端下载补齐。'
-            + (inventory.missingFiles.length ? '\n\n缺失文件：\n' + inventory.missingFiles.join('\n') : '')
+            + '\n\n仅统计用户图片文件；内置贴纸、内置头像和网络图片不参与本地缺失检查。'
+            + (missingReferences.length ? '\n\n缺失文件及引用来源：\n' + missingReferences.map(item => (
+                item.filename + '\n  来源：' + (item.sources.join('；') || '未能定位')
+            )).join('\n') + '\n\n保存方案中的历史资源引用不等同于当前主题异常；请按引用来源核对后再决定是否恢复。' : '')
             + (thumbnailErrors.length ? '\n\n缩略图补建失败：\n' + thumbnailErrors.join('\n') : '');
         console.log('[ImageService] ' + report);
-        return { inventory, report, generatedThumbnails, thumbnailErrors };
+        return { inventory, report, generatedThumbnails, thumbnailErrors, missingReferences };
     }
 
     /**

@@ -3,6 +3,7 @@
  * @input local custom sticker metadata, daily reviews
  * @output helper functions for custom sticker sets and protected image filenames
  * @description Centralizes custom sticker metadata parsing, slot normalization, and image reference calculation for picker rendering, sync manifests, and image cleanup.
+ * @updated 2026-11-03: Distinguishes bundled mood sticker paths from managed custom image filenames.
  * @updated 2026-11-03: Protects review mood images even when sticker metadata is absent.
  * @updated 2026-10-11: Uses original sticker assets for picker thumbnails and protects only originals during sync and cleanup.
  * @updated 2026-04-19: Added slot index metadata, normalization for legacy custom sticker state, and optional empty-set inclusion for the sticker set editor.
@@ -12,6 +13,7 @@
 
 import { CustomStickerRecord, CustomStickerSetRecord, DailyReview } from '../types';
 import { THEME_KEYS } from '../constants/storageKeys';
+import { isManagedImageFilename } from './imageManifest';
 import type { ImportedThemePackageRecord } from './themePackageImportService';
 
 const CUSTOM_STICKER_SETS_KEY = 'lumostime_custom_sticker_sets_v2';
@@ -266,7 +268,7 @@ export const collectCustomStickerReferencedImages = (
 
   customStickers.forEach((sticker) => {
 
-    if (sticker.status === 'active' && activeSetIds.has(sticker.setId)) {
+    if (sticker.status === 'active' && activeSetIds.has(sticker.setId) && isManagedImageFilename(sticker.imageFilename)) {
       referencedImages.add(sticker.imageFilename);
     }
   });
@@ -278,7 +280,7 @@ export const collectCustomStickerReferencedImages = (
     }
 
     const filename = moodValue.substring(6);
-    if (filename.trim()) referencedImages.add(filename);
+    if (isManagedImageFilename(filename)) referencedImages.add(filename);
   });
 
   return referencedImages;
