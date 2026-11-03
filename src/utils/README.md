@@ -160,7 +160,7 @@ Contains pure utility functions for data processing and business logic calculati
 - `sceneCardStoredFlipUtils.ts`: [Active] - Separates manual timer/todo flip persistence from legacy auto-flip booleans so stale cached backs no longer override current-slot timeline matching.
 - `sceneTimelineMatchUtils.ts`: [Active] - Computes the active scene-slot time window, including overnight slots, and checks whether timer/todo cards have matching logs in the current timeline interval.
 - `assistantMessageParts.ts`: [Active] - Normalizes structured assistant reply parts and applies conservative fallback splitting so one assistant turn can render as grouped multi-bubble chat bursts without fragmenting persistence.
-- `goalUtils.ts`: [Active] - Calculates progress for Goals (duration, count, frequency).
+- `goalUtils.ts`: [Active] - Calculates progress for Goals (duration, count, frequency), preserves legacy ID-based filters, and converts legacy selections / tag-picker choices to OR groups. Todo expressions retain completion-date boundaries.
 - `logUtils.ts`: [Active] - Handles time log manipulation, specifically splitting cross-day logs.
 - `logInsertionUtils.ts`: [Active] - Detects hard-duplicate new logs by `startTime`, `endTime`, and normalized `note`, then prepends only the unique candidates while reporting which inserts were skipped.
 - `achievementUtils.ts`: [Active] - Computes achievement daily snapshots, date ranges, and current star balances.

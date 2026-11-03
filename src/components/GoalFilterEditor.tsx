@@ -3,6 +3,7 @@
  * @input Goal filter expression and association data
  * @output Editable expression with tag, scope, todo, and saved-filter shortcuts
  * @pos Component (Goal Editor)
+ * @updated 2026-11-03: Use OR for selected tags and synchronize deselection with the expression.
  */
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -10,6 +11,8 @@ import type { Category, Filter, Scope, TodoCategory, TodoItem } from '../types';
 import { TagMultipleAssociation } from './TagMultipleAssociation';
 import { ScopeAssociation } from './ScopeAssociation';
 import { TodoAssociation } from './TodoAssociation';
+import { parseFilterExpression } from '../utils/filterUtils';
+import { updateGoalFilterTags } from '../utils/goalUtils';
 
 interface GoalFilterEditorProps {
   expression: string;
@@ -36,7 +39,7 @@ export const GoalFilterEditor: React.FC<GoalFilterEditorProps> = ({
 }) => {
   const [picker, setPicker] = useState<Picker>(null);
   const selectedTagIds = useMemo(() => {
-    const names = new Set((expression.match(/(?:^|\s)#([^\s]+)/g) || []).map(item => item.trim().slice(1).toLowerCase()));
+    const names = new Set(parseFilterExpression(expression).tags.flat().map(name => name.toLowerCase()));
     return categories.flatMap(category => category.activities.filter(activity => names.has(activity.name.toLowerCase())).map(activity => activity.id));
   }, [categories, expression]);
   const togglePicker = (next: Exclude<Picker, null>) => setPicker(current => current === next ? null : next);
@@ -67,8 +70,7 @@ export const GoalFilterEditor: React.FC<GoalFilterEditorProps> = ({
           </div>
           {picker === 'tags' && (
             <TagMultipleAssociation categories={categories} selectedActivityIds={selectedTagIds} onChange={ids => {
-              const selected = ids.map(id => categories.flatMap(category => category.activities).find(activity => activity.id === id)).filter(Boolean);
-              onExpressionChange(selected.reduce((value, activity) => appendToken(value, `#${activity!.name}`), expression));
+              onExpressionChange(updateGoalFilterTags(expression, ids, categories));
             }} />
           )}
           {picker === 'scopes' && (

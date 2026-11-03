@@ -8,6 +8,7 @@
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  * @updated 2026-08-09: Planned timeline blocks are excluded from goal progress calculations.
+ * @updated 2026-11-03: Preserve legacy ID filters and OR semantics when converting or selecting multiple tags.
  */
 import { Category, Goal, Log, Scope, TodoCategory, TodoItem } from '../types';
 import { filterCountableLogs } from './statLogUtils';
@@ -19,18 +20,43 @@ export const getGoalFilterExpression = (
     todoCategories: TodoCategory[]
 ): string => {
     if (goal.filterExpression?.trim()) return goal.filterExpression.trim();
-    const tokens = (goal.filterActivityIds || []).flatMap((id) => {
+    const tagTokens = (goal.filterActivityIds || []).flatMap((id) => {
         for (const category of categories) {
             const activity = category.activities.find((item) => item.id === id);
             if (activity) return [`#${activity.name}`];
         }
         return [];
     });
-    tokens.push(...(goal.filterTodoCategories || []).flatMap((id) => {
+    const todoTokens = (goal.filterTodoCategories || []).flatMap((id) => {
         const category = todoCategories.find((item) => item.id === id);
         return category ? [`@${category.name}`] : [];
-    }));
-    return tokens.join(' ');
+    });
+    return [tagTokens.join(' OR '), todoTokens.join(' OR ')].filter(Boolean).join(' ');
+};
+
+export const updateGoalFilterTags = (expression: string, activityIds: string[], categories: Category[]): string => {
+    const condition = parseFilterExpression(expression);
+    const activities = categories.flatMap(category => category.activities);
+    const activityNames = new Set(activities.map(activity => activity.name.toLowerCase()));
+    // Keep manually entered category names and partial tag keywords that the picker cannot represent.
+    const otherTags = condition.tags.flat().filter(name => !activityNames.has(name.toLowerCase()));
+    const selectedTags = activityIds.flatMap(id => {
+        const activity = activities.find(item => item.id === id);
+        return activity ? [activity.name] : [];
+    });
+    const tags = [...new Set([...otherTags, ...selectedTags])];
+    condition.tags = tags.length ? [tags] : [];
+
+    return ([
+        ['tags', 'excludedTags', '#'],
+        ['scopes', 'excludedScopes', '%'],
+        ['todos', 'excludedTodos', '@'],
+        ['notes', 'excludedNotes', ''],
+        ['reactions', 'excludedReactions', '^']
+    ] as const).flatMap(([positiveKey, negativeKey, prefix]) => [
+        ...condition[positiveKey].map(group => group.map(name => `${prefix}${name}`).join(' OR ')),
+        ...condition[negativeKey].map(name => `-${prefix}${name}`)
+    ]).join(' ');
 };
 
 export const getGoalDateRange = (startDate: string, endDate: string): { start: number; end: number } => {
@@ -58,7 +84,7 @@ export const calculateGoalProgress = (
 
     // 转换日期为时间戳
     const { start, end } = getGoalDateRange(startDate, endDate);
-    const expression = getGoalFilterExpression(goal, categories, todoCategories);
+    const expression = goal.filterExpression?.trim();
     const condition = expression ? parseFilterExpression(expression) : null;
     const filterContext = { categories, scopes, todos, todoCategories };
 
@@ -117,6 +143,9 @@ export const calculateGoalProgress = (
             const relevantTodos = todos.filter(todo => {
                 if (!todo.isCompleted) return false;
                 if (!todo.defaultScopeIds?.includes(scopeId)) return false;
+                if (!todo.completedAt) return false;
+                const completedTime = new Date(todo.completedAt).getTime();
+                if (!(completedTime >= start && completedTime <= end)) return false;
 
                 if (condition) return matchesTodoFilter(todo, condition, { categories, scopes, todoCategories });
 
@@ -126,10 +155,7 @@ export const calculateGoalProgress = (
                 }
 
 
-                // 检查待办的完成时间是否在目标时间范围内
-                if (!todo.completedAt) return false;
-                const completedTime = new Date(todo.completedAt).getTime();
-                return completedTime >= start && completedTime <= end;
+                return true;
             });
             currentValue = relevantTodos.length;
             break;
