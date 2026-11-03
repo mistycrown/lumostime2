@@ -1,5 +1,6 @@
 /**
  * @file BatchManageView.tsx
+ * @updated 2026-11-03: Defaults tags with no known references to direct deletion and disables migration selection.
  * @updated 2026-11-03: Allows explicit deletion without migration and reuses CustomSelect for deletion decisions.
  * @updated 2026-08-06: Added archive and restore actions for activities.
  * @updated 2026-08-26: Defers tag deletion checks until batch submission and supports per-tag migration targets.
@@ -28,6 +29,10 @@ import type { ActivityMigrationImpact } from '../utils/activityReferenceMigratio
 import { setCategoryArchiveState } from '../utils/archiveUtils';
 
 const DELETE_WITHOUT_MIGRATION = '__delete_without_migration__';
+
+const hasNoActivityReferences = (impact?: ActivityMigrationImpact): boolean => (
+    impact !== undefined && Object.values(impact).every(count => count === 0)
+);
 
 interface BatchManageViewProps {
     onBack: () => void;
@@ -174,6 +179,9 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
         deletedActivities.forEach(({ activity }) => {
             if (onPreviewActivityMigration) {
                 nextImpacts[activity.id] = onPreviewActivityMigration(activity.id);
+                if (hasNoActivityReferences(nextImpacts[activity.id])) {
+                    nextSelections[activity.id] = DELETE_WITHOUT_MIGRATION;
+                }
             }
         });
         setMigrationSelections(nextSelections);
@@ -834,6 +842,7 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
                         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
                             {deletedActivities.map(({ activity, category }) => {
                                 const impact = migrationImpacts[activity.id];
+                                const hasNoReferences = hasNoActivityReferences(impact);
                                 return (
                                     <div key={activity.id} className="rounded-xl border border-stone-200 bg-white p-3">
                                         <div className="flex items-center justify-between gap-3">
@@ -852,11 +861,11 @@ export const BatchManageView: React.FC<BatchManageViewProps> = ({ onBack, catego
                                                     setMigrationError('');
                                                 }}
                                                 placeholder="选择处理方式"
-                                                disabled={isApplyingBatch}
+                                                disabled={isApplyingBatch || hasNoReferences}
                                                 renderDropdownInPortal
                                                 options={[
                                                     { value: DELETE_WITHOUT_MIGRATION, label: '不迁移，直接删除' },
-                                                    ...migrationTargetOptions.map(({ activity: candidate, category: candidateCategory }) => ({
+                                                    ...(hasNoReferences ? [] : migrationTargetOptions).map(({ activity: candidate, category: candidateCategory }) => ({
                                                         value: candidate.id,
                                                         label: `${candidateCategory.name} / ${candidate.icon}${candidate.name}`
                                                     }))
