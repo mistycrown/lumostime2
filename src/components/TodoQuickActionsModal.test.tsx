@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.test.tsx
+ * @updated 2026-11-03: Checks subtask entry counts and latest-parent eligibility across quick-action hosts.
  * @updated 2026-10-29: Places execution labels beside Pin for both pinned and unpinned tasks.
  * @updated 2026-10-18: Verifies abandon/restore entries, dated status and suppressed actions for closed tasks.
  * @updated 2026-10-18: Verifies dated reminder visibility, independent active state and color-only card actions.
@@ -67,6 +68,19 @@ const baseProps = {
 };
 
 describe('TodoQuickActionsModal category move', () => {
+  test('offers subtask entry with a count only for live active ordinary parents', () => {
+    const parent = { id: 'parent', categoryId: 'cat-a', title: '主任务', isCompleted: false };
+    const child = { ...parent, id: 'child', parentTodoId: parent.id, title: '步骤' };
+    const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={parent} todos={[parent, child]} onSaveTodo={vi.fn()} />);
+    expect(html).toContain('添加子任务');
+    expect(html).toMatch(/添加子任务<\/span><span[^>]*>1<\/span>/);
+    for (const patch of [{ parentTodoId: 'other' }, { kind: 'quick' as const }, { isCompleted: true },
+      { abandonedAt: '2026-11-03' }, { recurrenceRule: { frequency: 'daily' as const, startDate: '2026-11-03' } }]) {
+      expect(renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={parent} todos={[{ ...parent, ...patch }]} onSaveTodo={vi.fn()} />)).not.toContain('添加子任务');
+    }
+    expect(renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={parent} todos={[]} onSaveTodo={vi.fn()} />)).not.toContain('添加子任务');
+    expect(renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={parent} todos={[parent]} />)).not.toContain('添加子任务');
+  });
   test('renders execution tag editing and selection count in the Pin row', () => {
     for (const pin of [true, false]) {
       const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} onSaveTodo={vi.fn()}

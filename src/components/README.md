@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-03: `TodoQuickActionsModal` offers subtask creation for active ordinary root tasks. `TodoSubtaskQuickPanel` replaces the sheet with existing children and continuous append-only title entry, collapses completed/abandoned children, retains drafts on return, and supports IME input, visual-viewport keyboard avoidance, focus containment and Android back.
+
 Update 2026-11-01: `DetailTimelineCard` uses white date numbers on keyword-colored calendar cells, retaining gray dates for uncolored cells and sticker cells.
 
 Update 2026-11-01: `FocusImageAttachments` saves gallery/camera photos locally for running sessions, shares preview/deletion controls, retains failed-to-load references, and tracks saves across view remounts. Its renderer harness checks restoration, cleanup protection and completion before publication.

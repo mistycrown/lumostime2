@@ -1,5 +1,6 @@
 /**
  * @file useTodoQuickActions.test.ts
+ * @updated 2026-11-03: Checks append order, current-parent inheritance and unsupported subtask targets.
  * @updated 2026-10-18: Covers independent date-reminder updates and stale/deleted source guards.
  * @input Quick-actions interaction guard helper
  * @output Regression coverage for same-touch quick-actions click-through protection
@@ -18,9 +19,47 @@ import {
   buildQuickActionNoteUpdateTodo,
   buildQuickActionReminderUpdateTodo,
   buildQuickActionUpgradeToProjectTodo,
+  buildQuickActionSubtask,
   getQuickActionTodoNote,
   isTodoQuickActionInteractionGuardActive,
 } from './useTodoQuickActions';
+import type { TodoItem } from '../types';
+
+describe('quick subtask creation', () => {
+  const parent: TodoItem = { id: 'parent', categoryId: 'work', title: '准备答辩', isCompleted: false,
+    linkedCategoryId: 'research', linkedActivityId: 'writing', defaultScopeIds: ['study'],
+    note: '主任务备注', scheduledDate: '2026-11-03', pin: true,
+    executionTags: [{ id: 'energy:high', name: '高精力', group: 'energy', source: 'preset' }] };
+
+  test('appends after all existing children and inherits only parent association fields', () => {
+    const sibling: TodoItem = { id: 'child', parentTodoId: parent.id, childOrder: 7, categoryId: 'work', title: '已完成的步骤', isCompleted: true };
+    const todos = [parent, sibling];
+    const child = buildQuickActionSubtask(parent.id, todos, '  新步骤  ')!;
+    expect(child).toMatchObject({ title: '新步骤', parentTodoId: parent.id, childOrder: 8, categoryId: 'work',
+      linkedCategoryId: 'research', linkedActivityId: 'writing', defaultScopeIds: ['study'],
+      isCompleted: false, pin: false, progressTrackingMode: 'none' });
+    expect(child.id).not.toBe(parent.id);
+    expect(child.defaultScopeIds).not.toBe(parent.defaultScopeIds);
+    expect(child.note).toBeUndefined();
+    expect(child.scheduledDate).toBeUndefined();
+    expect(child.executionTags).toBeUndefined();
+    expect(todos).toEqual([parent, sibling]);
+    const next = buildQuickActionSubtask(parent.id, [...todos, child], '再补一项')!;
+    expect(next.childOrder).toBe(9);
+    expect(next.id).not.toBe(child.id);
+    expect(buildQuickActionSubtask(parent.id, [{ ...parent, categoryId: 'updated' }], '步骤')?.categoryId).toBe('updated');
+  });
+
+  test('rejects blank input, deleted parents and tasks that cannot own children', () => {
+    expect(buildQuickActionSubtask(parent.id, [parent], '  ')).toBeNull();
+    expect(buildQuickActionSubtask(parent.id, [], '步骤')).toBeNull();
+    const variants: Partial<TodoItem>[] = [
+      { parentTodoId: 'other' }, { kind: 'quick' }, { isCompleted: true }, { abandonedAt: '2026-11-03T00:00:00Z' },
+      { recurrenceRule: { frequency: 'daily', startDate: '2026-11-03' } }
+    ];
+    for (const patch of variants) expect(buildQuickActionSubtask(parent.id, [{ ...parent, ...patch }], '步骤')).toBeNull();
+  });
+});
 
 describe('useTodoQuickActions interaction guard', () => {
   test('sets and removes only the selected date reminder while preserving other todo fields', () => {

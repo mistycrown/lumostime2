@@ -1,5 +1,6 @@
 /**
  * @file useTodoQuickActions.ts
+ * @updated 2026-11-03: Builds append-only child tasks from the latest eligible parent and sibling order.
  * @updated 2026-10-29: Keeps the current quick-action snapshot in sync with execution-library task saves.
  * @updated 2026-10-27: Can retain the sheet after calendar selection for plan/reminder follow-up actions.
  * @updated 2026-10-18: Adds mutually exclusive abandon/restore actions using the latest saved task.
@@ -32,6 +33,29 @@ import { buildTodoParentLink } from '../utils/todoParentLinkUtils';
 import { canCompleteTodoOccurrence, setTodoCompletion } from '../utils/todoOccurrenceUtils';
 import { normalizeTodoReminders } from '../utils/todoReminderUtils';
 import { isTodoClosed, setTodoStatus } from '../utils/todoStatusUtils';
+import { applyParentTodoInheritance, getNextChildOrder } from '../utils/todoHierarchyUtils';
+
+export const canQuickActionAddSubtask = (todo: TodoItem | null): boolean => Boolean(
+  todo && !todo.parentTodoId && !todo.recurrenceRule && !isQuickTodo(todo) && !isTodoClosed(todo)
+);
+
+export const buildQuickActionSubtask = (parentTodoId: string, todos: TodoItem[], title: string): TodoItem | null => {
+  const parent = todos.find((todo) => todo.id === parentTodoId);
+  const nextTitle = title.trim();
+  if (!parent || !canQuickActionAddSubtask(parent) || !nextTitle) return null;
+
+  return applyParentTodoInheritance({
+    id: crypto.randomUUID(),
+    categoryId: parent.categoryId,
+    title: nextTitle,
+    childOrder: getNextChildOrder(todos, parent.id),
+    isCompleted: false,
+    isProgress: false,
+    progressTrackingMode: 'none',
+    completedUnits: 0,
+    pin: false
+  }, parent);
+};
 
 export const QUICK_ACTION_INTERACTION_GUARD_MS = 280;
 

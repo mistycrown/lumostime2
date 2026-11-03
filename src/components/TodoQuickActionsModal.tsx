@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.tsx
+ * @updated 2026-11-03: Opens a same-sheet subtask preview/composer and retains unsaved titles on return.
  * @updated 2026-10-29: Edits reusable execution labels beside Pin without leaving quick actions.
  * @updated 2026-10-27: Keeps selected arrange/deadline dates open for linked plan blocks and independent reminders.
  * @updated 2026-10-18: Uses icon/date abandonment metadata and places abandon/restore beside delete.
@@ -46,11 +47,13 @@
  */
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRightLeft, Ban, CalendarDays, Check, CheckCircle2, Copy, FilePenLine, Flag, Link, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Trash2, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, CalendarDays, Check, CheckCircle2, Copy, FilePenLine, Flag, Link, ListPlus, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Trash2, X } from 'lucide-react';
 import { Log, TodoCategory, TodoItem, TodoReminderField, TodoReminderSetting } from '../types';
 import { formatDateKey, formatTodoRecurrenceSummary, normalizeMaybeDates, parseDateKey } from '../utils/todoScheduleUtils';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
-import { getQuickActionTodoNote, isTodoQuickActionInteractionGuardActive } from '../hooks/useTodoQuickActions';
+import { canQuickActionAddSubtask, getQuickActionTodoNote, isTodoQuickActionInteractionGuardActive } from '../hooks/useTodoQuickActions';
+import { getDirectChildCount } from '../utils/todoHierarchyUtils';
+import { TodoSubtaskQuickPanel } from './TodoSubtaskQuickPanel';
 import { isQuickTodo } from '../utils/todoKindUtils';
 import { IconRenderer } from './IconRenderer';
 import { TodoDatePickerModal } from './TodoDatePickerModal';
@@ -131,6 +134,10 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   onSaveTodo
 }) => {
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
+  const [isSubtaskPanelOpen, setIsSubtaskPanelOpen] = useState(false);
+  const [subtaskTitle, setSubtaskTitle] = useState('');
+  const subtaskTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasSubtaskPanelOpen = useRef(false);
   const [isExecutionTagPickerOpen, setIsExecutionTagPickerOpen] = useState(false);
   const [isParentPickerOpen, setIsParentPickerOpen] = useState(false);
   const [parentPickerHeight, setParentPickerHeight] = useState(0);
@@ -150,6 +157,22 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const quickActionsSheetRef = useRef<HTMLDivElement | null>(null);
+  const liveTodo = todos.find((item) => item.id === todo?.id) || null;
+  const canAddSubtask = Boolean(onSaveTodo && canQuickActionAddSubtask(liveTodo));
+
+  useEffect(() => {
+    if (wasSubtaskPanelOpen.current && !isSubtaskPanelOpen) subtaskTriggerRef.current?.focus({ preventScroll: true });
+    wasSubtaskPanelOpen.current = isSubtaskPanelOpen;
+  }, [isSubtaskPanelOpen]);
+
+  useEffect(() => {
+    if (!canAddSubtask) setIsSubtaskPanelOpen(false);
+  }, [canAddSubtask]);
+
+  useEffect(() => {
+    setIsSubtaskPanelOpen(false);
+    setSubtaskTitle('');
+  }, [isOpen, todo?.id]);
 
   useEffect(() => {
     setIsDeleteConfirming(false);
@@ -177,7 +200,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
 
     return registerHardwareBackHandler(() => {
       // The reminder editor owns its own nested calendar/back stack, including after parent rerenders.
-      if (reminderField || quickDateActions || isExecutionTagPickerOpen) return false;
+      if (reminderField || quickDateActions || isExecutionTagPickerOpen || (isSubtaskPanelOpen && canAddSubtask)) return false;
       if (isParentPickerOpen) {
         setIsParentPickerOpen(false);
         return true;
@@ -241,9 +264,14 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
       }
       return true;
     });
-  }, [categoryPickerMode, datePickerType, reminderField, quickDateActions, isExecutionTagPickerOpen, isDeleteConfirming, isEditingNote, isEditingTitle, isMaybePickerOpen, isParentPickerOpen, isOpen, isSkipToPickerOpen, isCompletionPickerOpen, onClose, onForceClose, todo?.note, todo?.title]);
+  }, [categoryPickerMode, datePickerType, reminderField, quickDateActions, isExecutionTagPickerOpen, isSubtaskPanelOpen, canAddSubtask, isDeleteConfirming, isEditingNote, isEditingTitle, isMaybePickerOpen, isParentPickerOpen, isOpen, isSkipToPickerOpen, isCompletionPickerOpen, onClose, onForceClose, todo?.note, todo?.title]);
 
   if (!isOpen || !todo) return null;
+
+  if (isSubtaskPanelOpen && canAddSubtask && liveTodo && onSaveTodo) {
+    return <TodoSubtaskQuickPanel todo={liveTodo} todos={todos} title={subtaskTitle}
+      onTitleChange={setSubtaskTitle} onSaveTodo={onSaveTodo} onBack={() => setIsSubtaskPanelOpen(false)} />;
+  }
 
   const handleTitleSave = () => {
     setIsEditingTitle(false);
@@ -805,6 +833,16 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
                 </button>}
               />}
             </div>
+
+            {canAddSubtask && (
+              <button ref={subtaskTriggerRef} type="button" aria-haspopup="dialog"
+                onClick={withActionGuard(() => setIsSubtaskPanelOpen(true))}
+                className="flex w-full items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-left text-sm text-stone-700 transition-colors hover:border-stone-300 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400">
+                <ListPlus size={16} className="shrink-0 text-stone-400" />
+                <span>添加子任务</span>
+                {getDirectChildCount(todos, todo.id) > 0 && <span className="ml-auto text-xs tabular-nums text-stone-400">{getDirectChildCount(todos, todo.id)}</span>}
+              </button>
+            )}
 
             {(onDuplicate || canLinkParent) && (
               <div className={onDuplicate && canLinkParent ? 'grid grid-cols-2 gap-2' : ''}>
