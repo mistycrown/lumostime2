@@ -1,5 +1,6 @@
 /**
  * @file syncHarnessMocks.tsx
+ * @updated 2026-11-03: Counts backup reads to verify idle and burst processing bounds.
  * @updated 2026-10-07: Models daily backup preferences and native foreground state.
  * @updated 2026-10-07: Models node category datasets alongside node assignments.
  * @updated 2026-10-06: Includes node metadata in the observable core data adapter.
@@ -89,9 +90,10 @@ export const imageService = {
 };
 export const syncService = {};
 export const aiChatStorageService = { initialize: async () => {} };
-export const backupRead = { notifyOnRead: false };
+export const backupRead = { notifyOnRead: false, count: 0 };
 export const assistantBackupService = {
   buildBackupPayload: () => {
+    backupRead.count += 1;
     if (backupRead.notifyOnRead) window.dispatchEvent(new Event('lumostime:local-data-timestamp-updated'));
     return { exportedAt: new Date().toISOString(), chat: {} };
   },

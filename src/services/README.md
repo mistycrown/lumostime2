@@ -1,5 +1,7 @@
 # Services Architecture
 
+Update 2026-11-03: `feishuAutoSyncService` reuses unchanged record projections across retries, invalidating on export-context changes and dropping removed records. `todoReminderService` skips identical successfully applied native snapshots, invalidates its acknowledgement after failures, and forces reconciliation on foreground refresh.
+
 Update 2026-11-03: Deleting a custom TimePal removes the same id from saved-theme catalogs and resets current/saved selections, including legacy preset `timePal` fields. Stage images are classified before catalog removal so flat manifests cannot misclassify deleted theme assets as content. Theme references are released before reference-aware file deletion; images genuinely shared by logs, other TimePals, backgrounds, imported packages or timer drafts remain protected. Failed metadata persistence rolls back before any file is deleted, and successful edits notify saved-theme/TimePal views and the sync revision tracker.
 
 Update 2026-11-03: COS and compatible S3 image inventories now follow every `Marker`/`ContinuationToken` page instead of stopping at the first 1000 objects. Failed later pages and missing/repeated continuation markers reject the inventory, preserving the normal backup manifest fallback and blocking local-authoritative repair from writing against partial results. The 1000-object API page size is not an application image quota; originals and thumbnails each occupy one object. Regression checks also export 1001 logical images / 2002 files without truncation.

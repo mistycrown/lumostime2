@@ -1,5 +1,6 @@
 /**
  * @file syncRendererHarness.tsx
+ * @updated 2026-11-03: Verifies idle audits avoid backup reads and legacy/burst changes still synchronize.
  * @updated 2026-10-07: Exercises daily backup background deferral, latest data and restart recovery.
  * @updated 2026-10-07: Verifies node-category-only uploads and classification restore.
  * @updated 2026-10-06: Verifies node-only edits upload and restored aliases/descriptions survive.
@@ -52,6 +53,24 @@ async function run() {
   check(uploads() === 1, 'generated export dates must not cause uploads');
   passed.push('startup and no-op export metadata');
 
+  await delay(500);
+  const idleBackupReads = backupRead.count;
+  await delay(700);
+  check(backupRead.count === idleBackupReads, 'Unchanged idle audits rebuilt the full backup');
+  passed.push('unchanged idle storage audits perform no full backup reads');
+
+  localStorage.setItem('test-theme', 'legacy-write-without-event');
+  await until(() => main().appearanceData.storage.theme === 'legacy-write-without-event' && !state.settings.isSyncing, 'legacy storage write');
+  passed.push('legacy storage writers without events are still detected and uploaded');
+
+  await delay(500);
+  const readsBeforeBurst = backupRead.count;
+  for (let index = 0; index < 25; index += 1) window.dispatchEvent(new Event('color-scheme-changed'));
+  check(backupRead.count === readsBeforeBurst, 'A notification burst rebuilt backups synchronously');
+  await delay(350);
+  check(backupRead.count === readsBeforeBurst + 1, `A notification burst produced ${backupRead.count - readsBeforeBurst} checks instead of one`);
+  passed.push('25 same-turn notifications coalesce into one content check');
+
   const readsBeforeCheck = cloud.reads;
   const bodiesBeforeCheck = cloud.fullReads;
   await manager.handleQuickSync();
@@ -63,7 +82,9 @@ async function run() {
   backupRead.notifyOnRead = true;
   window.dispatchEvent(new Event('color-scheme-changed'));
   backupRead.notifyOnRead = false;
-  check(uploads() === 1, 'nested data notifications should not cause recursive edits');
+  const beforeReentrantUploads = uploads();
+  await delay(250);
+  check(uploads() === beforeReentrantUploads, 'nested data notifications should not cause recursive edits');
   passed.push('snapshot tracking ignores reentrant notifications');
 
   const bodiesBeforeEdit = cloud.fullReads;
@@ -220,6 +241,17 @@ async function run() {
   window.dispatchEvent(new Event('online'));
   await until(() => main().logs[0].note === 'offline edit' && !state.settings.isSyncing, 'reconnect');
   passed.push('network failure preserves edits and reconnect retries');
+
+  Capacitor.native = true;
+  const readsBeforeBackground = backupRead.count;
+  localStorage.setItem('test-theme', 'native-background-edit');
+  window.dispatchEvent(new Event('color-scheme-changed'));
+  lifecycle.callback({ isActive: false });
+  check(backupRead.count > readsBeforeBackground && hasPendingLocalDataEdit(), 'Native backgrounding did not flush a pending content check');
+  lifecycle.callback({ isActive: true });
+  await until(() => main().appearanceData.storage.theme === 'native-background-edit' && !state.settings.isSyncing, 'native pending check flush');
+  Capacitor.native = false;
+  passed.push('native backgrounding flushes pending preference edits before timers can suspend');
 
   root.unmount();
   await delay(20);

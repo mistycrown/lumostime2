@@ -1,5 +1,6 @@
 /**
  * @file useSyncManager.ts
+ * @updated 2026-11-03: Coalesces content notifications and checks raw storage values before idle backup audits.
  * @updated 2026-10-30: Publishes live stage and settled image progress for every cloud-sync entry point.
  * @updated 2026-10-18: Backs up and restores principle groups, clearing stale groups on legacy library restores.
  * @updated 2026-10-07: Runs daily manual-mode uploads only in foreground and recovers missed backups.
@@ -46,6 +47,7 @@ import { reportDiagnostic, reportException, withErrorReference } from '../servic
 import type { SyncProgressCallback, SyncProgressState } from '../utils/syncProgress';
 import { AppView } from '../types';
 import { SYNC_CONFIG } from '../config/syncConfig';
+import { createCoalescedSyncCheck, createStorageChangeDetector } from '../utils/syncContentTracking';
 import { normalizeCheckTemplates, normalizeDailyReviews } from '../utils/checkItemNormalizer';
 import { AI_BACKUP_CHANGED_EVENT } from '../utils/aiBackupChange';
 import { normalizeFiltersOrder } from '../utils/filterUtils';
@@ -166,6 +168,8 @@ export const useSyncManager = () => {
 
     const observedContentRef = useRef<string | null>(null);
     const trackingContentRef = useRef(false);
+    const storageAuditRef = useRef<(() => boolean) | null>(null);
+    const contentCheckRef = useRef<ReturnType<typeof createCoalescedSyncCheck> | null>(null);
     const initializedRef = useRef(false);
     const schedulerRef = useRef<ReturnType<typeof createSyncScheduler> | null>(null);
     const dailyBackupRef = useRef<ReturnType<typeof createDailyBackupScheduler> | null>(null);
@@ -639,14 +643,24 @@ export const useSyncManager = () => {
             if (!latestRef.current.manualSyncMode) schedulerRef.current?.request('auto');
         } finally {
             trackingContentRef.current = false;
+            storageAuditRef.current?.();
         }
     };
     const trackRef = useRef(trackChanges);
     trackRef.current = trackChanges;
 
+    useEffect(() => {
+        const checks = createCoalescedSyncCheck(() => trackRef.current());
+        contentCheckRef.current = checks;
+        return () => {
+            checks.dispose();
+            if (contentCheckRef.current === checks) contentCheckRef.current = null;
+        };
+    }, []);
+
     // Every payload field is covered, including major goals, Memoir filters and achievement-only edits.
     useEffect(() => {
-        trackRef.current();
+        contentCheckRef.current?.request();
     }, [
         logs, nodes, nodeCategories, todos, categories, todoCategories, collections, collectionEntries, scopes, goals, majorGoals,
         autoLinkRules, reviewTemplates, checkTemplates, dailyReviews, weeklyReviews, monthlyReviews,
@@ -705,7 +719,12 @@ export const useSyncManager = () => {
     }, [manualSyncMode, dailyBackupEnabled, dailyBackupTime, destination]);
 
     useEffect(() => {
-        const changed = () => trackRef.current();
+        const auditStorage = createStorageChangeDetector(localStorage);
+        auditStorage();
+        storageAuditRef.current = auditStorage;
+        const changed = () => {
+            if (!trackingContentRef.current) contentCheckRef.current?.request();
+        };
         const blockRestoreInput = (event: Event) => {
             if (!isRestoring.current) return;
             event.preventDefault();
@@ -727,12 +746,13 @@ export const useSyncManager = () => {
         ];
         events.forEach(name => window.addEventListener(name, changed));
         const resume = (urgent = false) => {
-            trackRef.current();
+            contentCheckRef.current?.flush();
             if (!latestRef.current.manualSyncMode) schedulerRef.current?.request('resume', urgent);
             dailyBackupRef.current?.check();
         };
         const visibility = () => {
             dailyBackupRef.current?.check();
+            if (document.visibilityState === 'hidden') contentCheckRef.current?.flush();
             if (document.visibilityState === 'visible' && !Capacitor.isNativePlatform()) resume();
             else if (document.visibilityState === 'hidden' && !latestRef.current.manualSyncMode && hasPendingLocalDataEdit()) {
                 schedulerRef.current?.request('auto', true);
@@ -741,9 +761,10 @@ export const useSyncManager = () => {
         const online = () => resume(true);
         document.addEventListener('visibilitychange', visibility);
         window.addEventListener('online', online);
-        // A content-only audit catches localStorage writers that don't yet dispatch a change event.
+        // Legacy localStorage writers still need an audit, but unchanged storage
+        // must not rebuild, sort and stringify the complete user dataset.
         const audit = setInterval(() => {
-            if (document.visibilityState === 'visible') trackRef.current();
+            if (document.visibilityState === 'visible' && auditStorage()) changed();
         }, SYNC_CONFIG.LOCAL_AUDIT_INTERVAL_MS);
         let cancelled = false;
         let receivedNativeState = false;
@@ -761,6 +782,7 @@ export const useSyncManager = () => {
                 nativeActiveRef.current = state.isActive;
                 dailyBackupRef.current?.check();
             }
+            if (!state.isActive) contentCheckRef.current?.flush();
             if (state.isActive && Capacitor.isNativePlatform()) resume();
             else if (!state.isActive && !latestRef.current.manualSyncMode && hasPendingLocalDataEdit()) {
                 schedulerRef.current?.request('auto', true);
@@ -776,6 +798,7 @@ export const useSyncManager = () => {
             document.removeEventListener('visibilitychange', visibility);
             window.removeEventListener('online', online);
             clearInterval(audit);
+            if (storageAuditRef.current === auditStorage) storageAuditRef.current = null;
             void appListener?.remove();
         };
     }, []);

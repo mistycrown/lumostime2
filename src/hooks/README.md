@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-03: `useSyncManager` coalesces content notifications with a bounded delay, flushes checks before backgrounding, and compares raw storage snapshots before rebuilding backups during legacy idle audits. Unchanged audits no longer traverse all records and AI history.
+
 Update 2026-11-03: `useImageManager` retains attachment filenames when a local image cannot be loaded, allowing later ZIP import/cloud download to restore it. Only explicit attachment removal changes the draft's image references; shared physical files are evaluated by centralized image cleanup.
 
 Update 2026-11-01: `useWidgetBridgeSync` mirrors simultaneous timing preferences and retired session IDs, imports native switches with day splits and local session metadata, and deduplicates replay against app-side completion.

@@ -1,5 +1,6 @@
 ﻿/**
  * @file AchievementContext.tsx
+ * @updated 2026-11-03: Keeps the backup callback stable across unrelated provider updates.
  * @description Manages achievement bottle data, live snapshots, archived bottles, and reward redemption records with repository hydration and selective recent-day recomputation.
  * @updated 2026-08-11: Persists multiple independent attribute effects and continues hidden-attribute growth settlement.
  * @updated 2026-08-12: Computes total level progress with the fixed five-attribute threshold curve.
@@ -16,7 +17,7 @@
  * @updated 2026-08-11: Reports failed achievement-data hydration through the bootstrap recovery screen.
  * @updated 2026-08-26: Exposes atomic rule replacement for activity-reference migration.
  */
-import React, { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { buildDefaultAchievementAttributes } from '../constants/achievementAttributes';
 import { AchievementSnapshot, dataRepository } from '../repositories/dataRepository';
 import { reportCriticalDataError } from '../services/errorReporting';
@@ -1060,7 +1061,7 @@ export const AchievementProvider: React.FC<{ children: ReactNode }> = ({ childre
     return { ok: true };
   };
 
-  const buildBackupPayload = (): AchievementBackupPayload => (
+  const buildBackupPayload = useCallback((): AchievementBackupPayload => (
     achievementBackupService.buildBackupPayload({
       meta: {
         achievementStartDate: meta.achievementStartDate,
@@ -1079,7 +1080,7 @@ export const AchievementProvider: React.FC<{ children: ReactNode }> = ({ childre
       archivedBottles,
       bottleActionRecords
     })
-  );
+  ), [meta, rules, rewards, collections, dailySnapshots, attributes, growthDailySnapshots, redemptionRecords, collectionRecords, archivedBottles, bottleActionRecords]);
 
   const applyBackupPayload = (value: unknown): boolean => {
     const snapshot = achievementBackupService.readBackupPayload(value);

@@ -1,5 +1,6 @@
 /**
  * @file todoReminderService.ts
+ * @updated 2026-11-03: Skips identical successfully applied snapshots while forcing resume recovery and retrying failures.
  * @input Successfully persisted todo snapshots and app/permission lifecycle events
  * @output Ordered native alarm reconciliation or foreground browser notifications
  * @pos Service
@@ -21,6 +22,7 @@ export class TodoReminderService {
   private webDelivered = new Set<string>();
   private lastError = '';
   private calendarError = '';
+  private appliedSnapshot: string | undefined;
 
   constructor(
     private readonly android = Capacitor.getPlatform() === 'android',
@@ -79,11 +81,13 @@ export class TodoReminderService {
   }
 
   refresh(): Promise<void> {
-    return this.latest ? this.enqueue(this.latest) : Promise.resolve();
+    return this.latest ? this.enqueue(this.latest, true) : Promise.resolve();
   }
 
-  private enqueue(snapshot: TodoReminderSnapshot[]): Promise<void> {
+  private enqueue(snapshot: TodoReminderSnapshot[], force = false): Promise<void> {
     const operation = this.queue.catch(() => undefined).then(async () => {
+      const serialized = JSON.stringify(snapshot);
+      if (!force && this.nativeAvailable() && serialized === this.appliedSnapshot) return;
       try {
         let calendarError = '';
         if (this.nativeAvailable()) {
@@ -95,8 +99,12 @@ export class TodoReminderService {
           throw new Error('请更新 Android 安装包以启用本地提醒');
         }
         this.calendarError = calendarError;
+        this.appliedSnapshot = serialized;
         this.report('');
       } catch (error) {
+        // Native writes may have partially succeeded. Always reconcile again
+        // after a failure, even when the next snapshot matches an older one.
+        this.appliedSnapshot = undefined;
         this.report(error instanceof Error ? error.message : '本地提醒设置失败');
         throw error;
       }

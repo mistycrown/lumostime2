@@ -1,5 +1,6 @@
 /**
  * @file feishuAutoSyncService.ts
+ * @updated 2026-11-03: Reuses unchanged calendar projections across retries and invalidates them when export context changes.
  * @input Durable local datasets, account outbox, ignored categories and the existing Feishu client.
  * @output Foreground synchronization batches with version acknowledgement and recoverable retries.
  * @pos Automatic sync orchestration; no timers, UI state or credentials are stored here.
@@ -29,19 +30,49 @@ export async function readFeishuAutoSnapshot(): Promise<FeishuAutoSnapshot> {
 }
 
 export function prepareFeishuAutoProjections(snapshot: FeishuAutoSnapshot): Projection[] {
-  return snapshot.logs.map((log) => {
-    const sourceHash = feishuContentHash(log);
-    try {
-      const prepared = prepareFeishuLogImport([log], snapshot.categories, FULL_DATES, snapshot);
-      const record = prepared.records[0];
-      const category = prepared.categories[0];
-      return record ? { id: log.id, sourceHash, hash: feishuContentHash({ record, category, timezone: snapshot.timezone }), record, category }
-        : { id: log.id, sourceHash, hash: 'excluded', error: '记录为计划、时间无效或分类缺失，已暂停该条同步。' };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '记录内容无法导出。';
-      return { id: log.id, sourceHash, hash: feishuContentHash(message), error: message };
+  return snapshot.logs.map((log) => prepareProjection(log, snapshot, feishuContentHash(log)));
+}
+
+function prepareProjection(log: Log, snapshot: FeishuAutoSnapshot, sourceHash: string): Projection {
+  try {
+    const prepared = prepareFeishuLogImport([log], snapshot.categories, FULL_DATES, snapshot);
+    const record = prepared.records[0];
+    const category = prepared.categories[0];
+    return record ? { id: log.id, sourceHash, hash: feishuContentHash({ record, category, timezone: snapshot.timezone }), record, category }
+      : { id: log.id, sourceHash, hash: 'excluded', error: '记录为计划、时间无效或分类缺失，已暂停该条同步。' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '记录内容无法导出。';
+    return { id: log.id, sourceHash, hash: feishuContentHash(message), error: message };
+  }
+}
+
+export function createFeishuProjectionCache() {
+  let contextHash: string | undefined;
+  let previous = new Map<string, { serialized: string; projection: Projection }>();
+  return {
+    project(snapshot: FeishuAutoSnapshot): Projection[] {
+      const nextContextHash = feishuContentHash({
+        categories: snapshot.categories,
+        todos: snapshot.todos.map(({ id, title }) => ({ id, title })),
+        scopes: snapshot.scopes.map(({ id, name }) => ({ id, name })),
+        timezone: snapshot.timezone
+      });
+      const next = new Map<string, { serialized: string; projection: Projection }>();
+      const projections = snapshot.logs.map((log) => {
+        const serialized = JSON.stringify(log);
+        const cached = previous.get(log.id);
+        const sameSource = cached?.serialized === serialized;
+        const projection = sameSource && contextHash === nextContextHash
+          ? cached.projection
+          : prepareProjection(log, snapshot, sameSource ? cached.projection.sourceHash : feishuContentHash(log));
+        next.set(log.id, { serialized, projection });
+        return projection;
+      });
+      previous = next;
+      contextHash = nextContextHash;
+      return projections;
     }
-  });
+  };
 }
 
 interface Dependencies {
@@ -54,6 +85,7 @@ interface Dependencies {
 }
 
 export class FeishuAutoSyncService {
+  private projectionCache = createFeishuProjectionCache();
   private dependencies: Dependencies;
   private running: Promise<void> | undefined;
   get syncing(): boolean { return Boolean(this.running); }
@@ -69,6 +101,7 @@ export class FeishuAutoSyncService {
   async setEnabled(enabled: boolean): Promise<void> {
     const { store, session, snapshot } = this.dependencies;
     if (!enabled) {
+      this.projectionCache = createFeishuProjectionCache();
       await store.update((state) => {
         const account = state.accounts.find((item) => item.accountId === state.activeAccountId);
         if (account) account.enabled = false;
@@ -82,7 +115,7 @@ export class FeishuAutoSyncService {
       await store.update(async (state) => {
         // Baseline creation shares the log/outbox lock with every save; no edit can fall between them.
         const data = await snapshot();
-        const projections = new Map(prepareFeishuAutoProjections(data).map((item) => [item.id, item.hash]));
+        const projections = new Map(this.projectionCache.project(data).map((item) => [item.id, item.hash]));
         state.activeAccountId = connection.accountId;
         let account = state.accounts.find((item) => item.accountId === connection.accountId);
         if (!account) {
@@ -169,7 +202,7 @@ export class FeishuAutoSyncService {
       if (!initial?.enabled) return;
       accountId = initial.accountId;
       const data = await snapshot();
-      const projections = prepareFeishuAutoProjections(data);
+      const projections = this.projectionCache.project(data);
       await store.update((current) => {
         const account = current.accounts.find((item) => item.accountId === accountId);
         if (!account?.enabled) return;

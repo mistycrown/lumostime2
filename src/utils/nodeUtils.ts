@@ -1,5 +1,6 @@
 /**
  * @file nodeUtils.ts
+ * @updated 2026-11-03: Shares weakly cached link parsing between node discovery and on-demand index construction.
  * @updated 2026-10-11: Allows unlinking only removed alias labels while preserving canonical and unrelated node links.
  * @updated 2026-10-11: Validates manually created nodes and their destination category without requiring a linked record.
  * @updated 2026-10-11: Removes node links without losing display text and supports category rename/removal.
@@ -51,6 +52,20 @@ export const parseNodeLinks = (text = ''): NodeLink[] => {
 };
 
 export const getNodeNames = (text = ''): string[] => [...new Set(parseNodeLinks(text).map((link) => link.name))];
+
+export type NodeNameReader = (source: object, text?: string) => string[];
+const readNodeNames: NodeNameReader = (_source, text) => getNodeNames(text);
+
+export const createCachedNodeNameReader = (parse = getNodeNames): NodeNameReader => {
+  const cache = new WeakMap<object, { text: string; names: string[] }>();
+  return (source, text = '') => {
+    const previous = cache.get(source);
+    if (previous?.text === text) return previous.names;
+    const names = parse(text);
+    cache.set(source, { text, names });
+    return names;
+  };
+};
 
 export const insertNodeBrackets = (text: string, selectionStart = text.length, selectionEnd = selectionStart): { text: string; caret: number } => {
   const start = Math.max(0, Math.min(selectionStart, text.length));
@@ -129,20 +144,21 @@ export const discoverNodes = (
   now = Date.now(),
   dailyReviews: DailyReview[] = [],
   weeklyReviews: WeeklyReview[] = [],
-  monthlyReviews: MonthlyReview[] = []
+  monthlyReviews: MonthlyReview[] = [],
+  readNames: NodeNameReader = readNodeNames
 ): NoteNode[] => {
   const normalized = normalizeLegacyAliasNodes(nodes);
   const names = new Set(normalized.map((node) => node.name));
   const added: NoteNode[] = [];
   for (const log of logs) {
-    for (const name of getNodeNames(log.note)) {
+    for (const name of readNames(log, log.note)) {
       if (names.has(name)) continue;
       names.add(name);
       added.push({ id: crypto.randomUUID(), name, aliases: [], description: '', createdAt: now, updatedAt: now });
     }
   }
   for (const reviewAnswer of buildNodeReviewAnswers(dailyReviews, weeklyReviews, monthlyReviews)) {
-    for (const name of getNodeNames(reviewAnswer.answer.answer)) {
+    for (const name of readNames(reviewAnswer.answer, reviewAnswer.answer.answer)) {
       if (names.has(name)) continue;
       names.add(name);
       added.push({ id: crypto.randomUUID(), name, aliases: [], description: '', createdAt: now, updatedAt: now });
@@ -156,7 +172,8 @@ export const buildNodeIndex = (
   logs: Log[],
   dailyReviews: DailyReview[] = [],
   weeklyReviews: WeeklyReview[] = [],
-  monthlyReviews: MonthlyReview[] = []
+  monthlyReviews: MonthlyReview[] = [],
+  readNames: NodeNameReader = readNodeNames
 ): Map<string, NodeIndexEntry> => {
   const byName = new Map(nodes.map((node) => [node.name, node.id]));
   const index = new Map<string, NodeIndexEntry>(nodes.map((node) => [node.id, { logs: [], reviewAnswers: [], latestAt: 0, related: new Map() }]));
@@ -170,13 +187,13 @@ export const buildNodeIndex = (
     }
   };
   for (const log of logs) {
-    const ids = [...new Set(getNodeNames(log.note).map((name) => byName.get(name)).filter((id): id is string => Boolean(id)))];
+    const ids = [...new Set(readNames(log, log.note).map((name) => byName.get(name)).filter((id): id is string => Boolean(id)))];
     ids.forEach((id) => index.get(id)!.logs.push(log));
     addRecord(ids, log.startTime);
   }
   for (const reviewAnswer of buildNodeReviewAnswers(dailyReviews, weeklyReviews, monthlyReviews)) {
     const timestamp = new Date(`${reviewAnswer.endDate}T12:00:00`).getTime();
-    const ids = [...new Set(getNodeNames(reviewAnswer.answer.answer).map((name) => byName.get(name)).filter((id): id is string => Boolean(id)))];
+    const ids = [...new Set(readNames(reviewAnswer.answer, reviewAnswer.answer.answer).map((name) => byName.get(name)).filter((id): id is string => Boolean(id)))];
     ids.forEach((id) => index.get(id)!.reviewAnswers.push(reviewAnswer));
     addRecord(ids, Number.isFinite(timestamp) ? timestamp : 0);
   }

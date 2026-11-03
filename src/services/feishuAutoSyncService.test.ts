@@ -1,5 +1,6 @@
 /**
  * @file feishuAutoSyncService.test.ts
+ * @updated 2026-11-03: Verifies cached projections refresh for record, context and import changes.
  * @input Durable queues and controlled calendar responses across restarts and concurrent edits.
  * @output Regression coverage for opt-in scope, offline recovery, delete/move safety and account isolation.
  * @pos Automatic synchronization integration tests.
@@ -10,11 +11,66 @@ import type { StorageWrite } from '../repositories/storageRepository';
 import type { FeishuImportBatch } from '../utils/feishuLogImport';
 import type { FeishuImportedReference } from '../utils/feishuSyncPlan';
 import { FeishuAutoSyncStore } from './feishuAutoSyncStore';
-import { FeishuAutoSyncService, type FeishuAutoSnapshot } from './feishuAutoSyncService';
+import { createFeishuProjectionCache, FeishuAutoSyncService, prepareFeishuAutoProjections, type FeishuAutoSnapshot } from './feishuAutoSyncService';
 import { FeishuClientError, type FeishuCalendarSession, type FeishuConnectionStatus, type FeishuImportResult } from './feishuCalendarClient';
 
 const log = (id = 'a', title = '工作'): Log => ({ id, title, categoryId: 'work', activityId: 'write', startTime: 1791000000000, endTime: 1791000060000, duration: 60 });
 const category = (id = 'work'): Category => ({ id, name: id, themeColor: '#336699', activities: [{ id: 'write', name: '写作', icon: '' }] } as Category);
+
+it('reuses unchanged persisted projections and rebuilds only the edited record', () => {
+  const cache = createFeishuProjectionCache();
+  const snapshot: FeishuAutoSnapshot = { logs: [log('a'), log('b')], categories: [category()], todos: [], scopes: [], timezone: 'Asia/Shanghai' };
+  const initial = cache.project(snapshot);
+  const repeated = cache.project(structuredClone(snapshot));
+  expect(repeated[0]).toBe(initial[0]);
+  expect(repeated[1]).toBe(initial[1]);
+  snapshot.todos = [{ id: 'unrelated', title: 'Todo', note: 'First note' } as TodoItem];
+  const withTodo = cache.project(snapshot);
+  snapshot.todos[0].note = 'Another note';
+  expect(cache.project(snapshot)[0]).toBe(withTodo[0]);
+  snapshot.logs[0] = { ...snapshot.logs[0], title: 'Edited' };
+  const edited = cache.project(snapshot);
+  expect(edited[0]).not.toBe(initial[0]);
+  expect(edited[1]).toBe(withTodo[1]);
+  expect(edited).toEqual(prepareFeishuAutoProjections(snapshot));
+});
+
+it('invalidates projections for activity, category, todo, scope and timezone changes', () => {
+  const cache = createFeishuProjectionCache();
+  const snapshot: FeishuAutoSnapshot = {
+    logs: [{ ...log(), title: '', linkedTodoId: 'todo', scopeIds: ['scope'] }], categories: [category()],
+    todos: [{ id: 'todo', title: 'Original todo' } as TodoItem],
+    scopes: [{ id: 'scope', name: 'Original scope' } as Scope], timezone: 'Asia/Shanghai'
+  };
+  let previous = cache.project(snapshot)[0];
+  const mutations = [
+    () => { snapshot.categories[0].activities[0].name = 'New activity'; },
+    () => { snapshot.categories[0].name = 'New category'; },
+    () => { snapshot.todos[0].title = 'New todo'; },
+    () => { snapshot.scopes[0].name = 'New scope'; },
+    () => { snapshot.timezone = 'UTC'; }
+  ];
+  for (const mutate of mutations) {
+    mutate();
+    const projections = cache.project(snapshot);
+    expect(projections[0]).not.toBe(previous);
+    expect(projections).toEqual(prepareFeishuAutoProjections(snapshot));
+    previous = projections[0];
+  }
+});
+
+it('drops removed records and replaces cached export errors after a correction', () => {
+  const cache = createFeishuProjectionCache();
+  const snapshot: FeishuAutoSnapshot = { logs: [log()], categories: [category()], todos: [], scopes: [], timezone: 'Asia/Shanghai' };
+  const original = cache.project(snapshot)[0];
+  cache.project({ ...snapshot, logs: [] });
+  expect(cache.project(snapshot)[0]).not.toBe(original);
+  snapshot.logs[0].note = 'x'.repeat(13000);
+  expect(cache.project(snapshot)[0].error).toBeTruthy();
+  snapshot.logs[0].note = 'Corrected';
+  expect(cache.project(snapshot)).toEqual(prepareFeishuAutoProjections(snapshot));
+  expect(cache.project(snapshot)[0].error).toBeUndefined();
+});
 function fixture(initial = [log()]) {
   const values = new Map<string, unknown>();
   const repository = {

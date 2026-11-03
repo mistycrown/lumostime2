@@ -1,5 +1,6 @@
 /**
  * @file NodeContext.tsx
+ * @updated 2026-11-03: Parses only changed source objects and builds relationship indexes only when a consumer reads them.
  * @updated 2026-10-11: Restores removed alias references to plain text across logs and every review kind, saving logs with metadata atomically.
  * @updated 2026-10-11: Associates all potential log/review matches in one update per collection, preserving unrelated and existing links.
  * @updated 2026-10-11: Exposes validated manual node creation with immediate category assignment and existing metadata persistence.
@@ -18,6 +19,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useData } from './DataContext';
 import { useOptionalReview } from './ReviewContext';
 import type { NoteNode, NodeCategory, ReviewAnswer } from '../types';
+import { createCachedNodeNameReader } from '../utils/nodeUtils';
 import { buildNodeIndex, createNode, createNodeCategory, deleteNode, deleteNodeCategory, discoverNodes, getNodeCandidates, linkNodeInText, mergeNodes, moveNodeToCategory, reorderNodeItems, renameNode, renameNodeCategory, renameNodeInAnswers, unlinkNodeInAnswers, unlinkNodeInText } from '../utils/nodeUtils';
 
 interface NodeContextValue {
@@ -69,9 +71,13 @@ export const NodeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const setWeeklyReviews = reviewContext?.setWeeklyReviews || (() => undefined);
   const setMonthlyReviews = reviewContext?.setMonthlyReviews || (() => undefined);
   const [history, setHistory] = useState<string[]>([]);
-  const nodes = useMemo(() => discoverNodes(storedNodes, logs, Date.now(), dailyReviews, weeklyReviews, monthlyReviews), [storedNodes, logs, dailyReviews, weeklyReviews, monthlyReviews]);
+  const [readNames] = useState(() => createCachedNodeNameReader());
+  const nodes = useMemo(() => discoverNodes(storedNodes, logs, Date.now(), dailyReviews, weeklyReviews, monthlyReviews, readNames), [storedNodes, logs, dailyReviews, weeklyReviews, monthlyReviews, readNames]);
   useEffect(() => { if (nodes !== storedNodes) setNodes(nodes); }, [nodes, setNodes, storedNodes]);
-  const index = useMemo(() => buildNodeIndex(nodes, logs, dailyReviews, weeklyReviews, monthlyReviews), [nodes, logs, dailyReviews, weeklyReviews, monthlyReviews]);
+  const getIndex = useMemo(() => {
+    let cached: ReturnType<typeof buildNodeIndex> | undefined;
+    return () => cached ??= buildNodeIndex(nodes, logs, dailyReviews, weeklyReviews, monthlyReviews, readNames);
+  }, [nodes, logs, dailyReviews, weeklyReviews, monthlyReviews, readNames]);
   const openNode = useCallback((name: string) => {
     const node = nodes.find((item) => item.name === name);
     if (node) setHistory((previous) => previous.at(-1) === node.id ? previous : [...previous, node.id]);
@@ -225,5 +231,5 @@ export const NodeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setWeeklyReviews((previous) => linkReviews(previous));
     setMonthlyReviews((previous) => linkReviews(previous));
   };
-  return <NodeContext.Provider value={{ nodes, nodeCategories, addNode, addCategory, renameCategory, removeCategory, removeNode, assignCategory, moveNode, reorderCategory, index, selectedNodeId: history.at(-1) || null, openNode, goBack, closeNode, updateNode, rename, merge, associate, associateAll, associateReviewAnswer }}>{children}</NodeContext.Provider>;
+  return <NodeContext.Provider value={{ nodes, nodeCategories, addNode, addCategory, renameCategory, removeCategory, removeNode, assignCategory, moveNode, reorderCategory, get index() { return getIndex(); }, selectedNodeId: history.at(-1) || null, openNode, goBack, closeNode, updateNode, rename, merge, associate, associateAll, associateReviewAnswer }}>{children}</NodeContext.Provider>;
 };

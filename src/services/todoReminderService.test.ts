@@ -1,5 +1,6 @@
 /**
  * @file todoReminderService.test.ts
+ * @updated 2026-11-03: Covers duplicate saves, forced refresh, retry invalidation and in-flight ordering.
  * @input Deferred/rejected native bridge calls and successive committed todo snapshots
  * @output Guarantees for latest-write ordering, cancellation and resume recovery
  * @pos Test
@@ -52,6 +53,43 @@ describe('native reminder synchronization', () => {
   it('does not clear the native store before persisted data is ready', async () => {
     await service.refresh();
     expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('skips native writes when only unrelated todo content changes', async () => {
+    await service.syncTodos([todo]);
+    await service.syncTodos([{ ...todo, note: 'Changed note' }]);
+    await service.syncTodos([{ ...todo, note: 'Another note' }]);
+    expect(sync).toHaveBeenCalledTimes(1);
+    await service.refresh();
+    expect(sync).toHaveBeenCalledTimes(2);
+  });
+
+  it('still applies changed titles and calendar preferences', async () => {
+    await service.syncTodos([todo]);
+    await service.syncTodos([{ ...todo, title: 'Updated' }]);
+    await service.syncTodos([{ ...todo, reminders: { scheduledDate: { daysBefore: 0, time: '09:00', calendarSync: true } } }]);
+    expect(sync).toHaveBeenCalledTimes(3);
+  });
+
+  it('deduplicates queued identical saves only after the preceding write succeeds', async () => {
+    let finish!: () => void;
+    sync.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const first = service.syncTodos([todo]);
+    const duplicate = service.syncTodos([{ ...todo }]);
+    const cancelled = service.syncTodos([]);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    finish();
+    await Promise.all([first, duplicate, cancelled]);
+    expect(sync.mock.calls.map(([input]) => input.reminders.length)).toEqual([1, 0]);
+  });
+
+  it('reconciles a previous snapshot again after a partially failed change', async () => {
+    await service.syncTodos([todo]);
+    sync.mockRejectedValueOnce(new Error('partial write'));
+    await expect(service.syncTodos([])).rejects.toThrow('partial write');
+    await service.syncTodos([todo]);
+    expect(sync).toHaveBeenCalledTimes(3);
+    expect(service.getError()).toBe('');
   });
 
   it('passes calendar opt-in and reports calendar errors without rejecting notification sync', async () => {
