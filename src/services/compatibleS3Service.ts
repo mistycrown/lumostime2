@@ -1,5 +1,6 @@
 /**
  * @file compatibleS3Service.ts
+ * @updated 2026-11-03: Follows every object-list continuation token and rejects partial cloud inventories.
  * @updated 2026-10-30: Persists optional User-Agent and uses native desktop transport when configured.
  * @updated 2026-10-30: Logs safe connection diagnostics and preserves original HTTP 401 details.
  * @updated 2026-10-30: Exposes HTTP status and bounded JSON service errors for failed downloads without logging credentials or backup bodies.
@@ -795,15 +796,29 @@ export class CompatibleS3Service {
 
   async getDirectoryContents(path: string): Promise<any[]> {
     try {
-      const response = await this.send(new ListObjectsV2Command({
-        Bucket: this.getBucket(),
-        Prefix: path.endsWith('/') ? path : `${path}/`
-      }));
-
-      return response.Contents || [];
+      const contents: any[] = [];
+      const tokens = new Set<string>();
+      let continuationToken: string | undefined;
+      do {
+        const response = await this.send(new ListObjectsV2Command({
+          Bucket: this.getBucket(),
+          Prefix: path.endsWith('/') ? path : `${path}/`,
+          MaxKeys: 1000,
+          ...(continuationToken ? { ContinuationToken: continuationToken } : {})
+        }));
+        contents.push(...(response.Contents || []));
+        if (!response.IsTruncated) break;
+        const next = response.NextContinuationToken;
+        if (!next || tokens.has(next)) {
+          throw new Error('S3 图片目录分页标记缺失或重复，无法确认完整云端列表');
+        }
+        tokens.add(next);
+        continuationToken = next;
+      } while (true);
+      return contents;
     } catch (error) {
       console.error(`[CompatibleS3] Failed to list directory: ${path}`, error);
-      return [];
+      throw error;
     }
   }
 

@@ -1,5 +1,6 @@
 /**
  * @file compatibleS3Service.test.ts
+ * @updated 2026-11-03: Covers continuation beyond 1000 objects and rejects partial or stalled listings.
  * @updated 2026-10-30: Covers optional client identity persistence, clearing and atomic validation.
  * @description Regression tests for the compatible S3 service.
  * @updated 2026-10-22: Covers conditional GET, changed versions and upload/config invalidation.
@@ -110,6 +111,27 @@ describe('CompatibleS3Service', () => {
     service.saveConfig({ bucketName: 'bucket', region: 'r', endpoint: 'https://example.com', accessKeyId: 'ak', secretAccessKey: 'sk', forcePathStyle: true });
     return service;
   };
+
+  it('follows continuation tokens beyond 1000 objects without losing later files', async () => {
+    const service = await configured();
+    const first = Array.from({ length: 1000 }, (_, i) => ({ Key: `images/${i}.jpg` }));
+    sendMock.mockResolvedValueOnce({ Contents: first, IsTruncated: true, NextContinuationToken: 'token-1' })
+      .mockResolvedValueOnce({ Contents: [{ Key: 'images/1000.jpg' }], IsTruncated: true, NextContinuationToken: 'token-2' })
+      .mockResolvedValueOnce({ Contents: [{ Key: 'images/1001.jpg' }], IsTruncated: false });
+    expect(await service.getDirectoryContents('images')).toEqual([...first, { Key: 'images/1000.jpg' }, { Key: 'images/1001.jpg' }]);
+    expect(sendMock.mock.calls.map(([command]) => command.input.ContinuationToken)).toEqual([undefined, 'token-1', 'token-2']);
+    expect(sendMock.mock.calls.every(([command]) => command.input.Prefix === 'images/' && command.input.MaxKeys === 1000)).toBe(true);
+  });
+
+  it.each(['first', 'later', 'missing-token', 'repeated-token'])('rejects incomplete compatible S3 inventories: %s', async reason => {
+    const service = await configured();
+    if (reason === 'first') sendMock.mockRejectedValueOnce(new Error('access denied'));
+    if (reason === 'later') sendMock.mockResolvedValueOnce({ Contents: [{ Key: 'images/a.jpg' }], IsTruncated: true, NextContinuationToken: 'next' })
+      .mockRejectedValueOnce(new Error('network failure'));
+    if (reason === 'missing-token') sendMock.mockResolvedValueOnce({ Contents: [], IsTruncated: true });
+    if (reason === 'repeated-token') sendMock.mockResolvedValue({ Contents: [], IsTruncated: true, NextContinuationToken: 'same' });
+    await expect(service.getDirectoryContents('images')).rejects.toThrow();
+  });
 
   it('persists a trimmed identity and removes it when cleared', async () => {
     const service = await configured();

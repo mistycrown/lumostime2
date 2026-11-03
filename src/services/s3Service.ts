@@ -1,5 +1,6 @@
 /**
  * @file s3Service.ts
+ * @updated 2026-11-03: Reads all COS listing pages and rejects incomplete cloud inventories.
  * @updated 2026-11-03: Retains NoSuchKey metadata so cloud absence is distinct from transport failures.
  * @input S3 Credentials, Local Data
  * @output Remote Storage Operations (Upload/Download)
@@ -590,25 +591,32 @@ export class S3Service {
      * Get directory contents (list objects with prefix)
      */
     async getDirectoryContents(path: string): Promise<any[]> {
-        if (!this.config || !this.client) return [];
-
-        return new Promise((resolve) => {
-            // console.log(`[COS] Listing objects with prefix: ${path}`);
-
-
-            this.client.getBucket({
-                Bucket: this.config!.bucketName,
-                Region: this.config!.region,
-                Prefix: path.endsWith('/') ? path : `${path}/`
-            }, (err: any, data: any) => {
-                if (err) {
-                    console.error('[COS] List objects error:', err);
-                    resolve([]);
-                } else {
-                    resolve(data.Contents || []);
-                }
+        if (!this.config || !this.client) throw new Error('COS not configured');
+        const client = this.client;
+        const { bucketName, region } = this.config;
+        const contents: any[] = [];
+        const markers = new Set<string>();
+        let marker: string | undefined;
+        do {
+            const page = await new Promise<any>((resolve, reject) => {
+                client.getBucket({
+                    Bucket: bucketName,
+                    Region: region,
+                    Prefix: path.endsWith('/') ? path : `${path}/`,
+                    MaxKeys: 1000,
+                    ...(marker ? { Marker: marker } : {})
+                }, (error: any, data: any) => error ? reject(error) : resolve(data));
             });
-        });
+            contents.push(...(page.Contents || []));
+            if (page.IsTruncated !== true && page.IsTruncated !== 'true') break;
+            const next = page.NextMarker || page.Contents?.[page.Contents.length - 1]?.Key;
+            if (typeof next !== 'string' || !next || markers.has(next)) {
+                throw new Error('COS 图片目录分页标记缺失或重复，无法确认完整云端列表');
+            }
+            markers.add(next);
+            marker = next;
+        } while (true);
+        return contents;
     }
 }
 

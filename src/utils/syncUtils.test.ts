@@ -1,5 +1,6 @@
 /**
  * @file syncUtils.test.ts
+ * @updated 2026-11-03: Preserves every cloud reference beyond 1000 files during backup publication.
  * @updated 2026-11-03: Verifies restore requests every real reference despite an incomplete cloud manifest.
  * @updated 2026-10-30: Checks live transfer, verification and restore stage callbacks.
  * @updated 2026-10-02: Covers exact-snapshot restores, missing-object classification, and destination identity.
@@ -85,6 +86,22 @@ describe('uploadDataToCloud', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storage.clear();
+  });
+
+  test('retains all 2002 existing cloud files for a 1001-image backup without redundant uploads', async () => {
+    const files = Array.from({ length: 1001 }, (_, i) => [`photo-${i}.jpg`, `thumb_photo-${i}.jpg`]).flat();
+    let uploadedData: any;
+    const cloud = createMockCloudService(vi.fn(async () => uploadedData));
+    cloud.uploadData.mockImplementation(async data => { uploadedData = data; return true; });
+    cloud.getDirectoryContents.mockResolvedValue(files.map(filename => ({ Key: `images/${filename}` })) as any);
+    vi.mocked(imageService.buildReferencedImagesList).mockReturnValueOnce(files);
+    vi.mocked(syncService.uploadImages).mockResolvedValueOnce({
+      uploaded: 0, downloaded: 0, deletedRemote: 0, uploadedFiles: [], downloadedFiles: [], failedFiles: [], errors: []
+    });
+    const result = await uploadDataToCloud(cloud as any, buildValidPayload(10));
+    expect(result.success).toBe(true);
+    expect(syncService.uploadImages).toHaveBeenCalledWith(cloud, undefined, files, files);
+    expect(cloud.uploadImageList).toHaveBeenCalledWith({ content: files, theme: [] });
   });
 
   test('fails when the main backup read after upload is stale', async () => {

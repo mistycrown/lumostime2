@@ -1,5 +1,6 @@
 /**
  * @file cloudImageConsistencyService.test.ts
+ * @updated 2026-11-03: Refuses all cloud repair writes when inventory pagination cannot finish.
  * @updated 2026-11-03: Protects recovery files and manifests when local referenced images are unavailable.
  * @input Local image manifests/files and mocked COS, compatible S3 and WebDAV inventories
  * @output Regression coverage for local-authoritative cloud image synchronization
@@ -68,6 +69,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('local-authoritative cloud image synchronization', () => {
+  it.each(['COS', 'compatible S3'])('blocks destructive repair after an incomplete %s inventory', async name => {
+    const provider = providers[['COS', 'compatible S3'].indexOf(name)];
+    vi.mocked(s3Service.getConfig).mockReturnValue(null);
+    vi.mocked(provider.getConfig).mockReturnValue({} as any);
+    vi.mocked(provider.getDirectoryContents).mockRejectedValue(new Error('second inventory page failed'));
+    const result = await cloudImageConsistencyService.repairUsingLocalState([]);
+    expect(result.success).toBe(false);
+    expect(provider.uploadImage).not.toHaveBeenCalled();
+    expect(provider.deleteImage).not.toHaveBeenCalled();
+    expect(provider.uploadImageList).not.toHaveBeenCalled();
+  });
   it.each(['COS', 'compatible S3', 'WebDAV'])('uploads missing files and deletes only cloud extras on %s', async (name) => {
     const provider = providers[['COS', 'compatible S3', 'WebDAV'].indexOf(name)];
     vi.mocked(s3Service.getConfig).mockReturnValue(null);

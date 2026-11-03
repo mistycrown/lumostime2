@@ -1,5 +1,6 @@
 /**
  * @file s3Service.test.ts
+ * @updated 2026-11-03: Covers inventories beyond 1000 objects and rejects failed or stalled pagination.
  * @description Regression tests for COS data download behavior.
  * @updated 2026-10-22: Covers conditional COS responses and full verification reads.
  */
@@ -8,12 +9,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getObjectMock = vi.fn();
 const headBucketMock = vi.fn();
 const putObjectMock = vi.fn();
+const getBucketMock = vi.fn();
 
 vi.mock('cos-js-sdk-v5', () => {
   const COSMock = vi.fn(function MockCOS(this: Record<string, unknown>) {
     this.getObject = getObjectMock;
     this.headBucket = headBucketMock;
     this.putObject = putObjectMock;
+    this.getBucket = getBucketMock;
   });
 
   return {
@@ -50,6 +53,42 @@ describe('S3Service', () => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.stubGlobal('localStorage', createLocalStorageMock());
+  });
+
+  const configured = async () => {
+    const { S3Service } = await import('./s3Service');
+    const service = new S3Service();
+    service.saveConfig({ bucketName: 'bucket-1234567890', region: 'ap-beijing', secretId: 'id', secretKey: 'key' });
+    return service;
+  };
+
+  it('reads every COS page beyond 1000 files, including string truncation flags', async () => {
+    const service = await configured();
+    const first = Array.from({ length: 1000 }, (_, i) => ({ Key: `images/${i}.jpg` }));
+    getBucketMock.mockImplementationOnce((_params, callback) => callback(null, { Contents: first, IsTruncated: 'true', NextMarker: 'next-page' }))
+      .mockImplementationOnce((_params, callback) => callback(null, { Contents: [{ Key: 'images/1000.jpg' }], IsTruncated: 'false' }));
+    expect(await service.getDirectoryContents('images')).toEqual([...first, { Key: 'images/1000.jpg' }]);
+    expect(getBucketMock.mock.calls.map(([input]) => input.Marker)).toEqual([undefined, 'next-page']);
+    expect(getBucketMock.mock.calls.every(([input]) => input.Prefix === 'images/' && input.MaxKeys === 1000)).toBe(true);
+  });
+
+  it('uses the last object key when COS omits NextMarker without a delimiter', async () => {
+    const service = await configured();
+    getBucketMock.mockImplementationOnce((_params, callback) => callback(null, { Contents: [{ Key: 'images/a.jpg' }], IsTruncated: true }))
+      .mockImplementationOnce((_params, callback) => callback(null, { Contents: [], IsTruncated: false }));
+    expect(await service.getDirectoryContents('images/')).toHaveLength(1);
+    expect(getBucketMock.mock.calls[1][0].Marker).toBe('images/a.jpg');
+  });
+
+  it.each(['first', 'later', 'missing-marker', 'repeated-marker'])('rejects incomplete COS inventories: %s', async reason => {
+    const service = await configured();
+    if (reason === 'first') getBucketMock.mockImplementationOnce((_params, callback) => callback(new Error('access denied')));
+    if (reason === 'later') getBucketMock
+      .mockImplementationOnce((_params, callback) => callback(null, { Contents: [{ Key: 'images/a.jpg' }], IsTruncated: true, NextMarker: 'next' }))
+      .mockImplementationOnce((_params, callback) => callback(new Error('network failure')));
+    if (reason === 'missing-marker') getBucketMock.mockImplementationOnce((_params, callback) => callback(null, { Contents: [], IsTruncated: true }));
+    if (reason === 'repeated-marker') getBucketMock.mockImplementation((_params, callback) => callback(null, { Contents: [], IsTruncated: true, NextMarker: 'same' }));
+    await expect(service.getDirectoryContents('images')).rejects.toThrow();
   });
 
   it('uses exact response ETags, accepts resolved/rejected 304s and bypasses cache for verification', async () => {

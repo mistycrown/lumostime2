@@ -1,5 +1,6 @@
 /**
  * @file imageExportService.test.ts
+ * @updated 2026-11-03: Exports over 1000 logical images and verifies every original/thumbnail in the archives.
  * @input Real ZIP payloads and mocked native filesystem/image storage
  * @output Archive-content, partial failure, classification and import regression checks
  * @updated 2026-11-03: Verifies counts against actual ZIP entries and keeps paired files in one part.
@@ -40,6 +41,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('image archives', () => {
+  it('backs up 1001 images and all 2002 paired files without a 1000-image cutoff', async () => {
+    const files = Array.from({ length: 1001 }, (_, i) => [`image-${i}.jpg`, `thumb_image-${i}.jpg`]).flat();
+    vi.mocked(imageService.listImages).mockResolvedValue(files);
+    const result = await imageExportService.exportImagesToZip({ chunkSize: 200 });
+    expect(result).toMatchObject({ totalImages: 1001, totalFiles: 2002, totalChunks: 6, failedFiles: [] });
+    const entries = (await Promise.all([...archives.values()].map(async value => Object.keys((await JSZip.loadAsync(value, { base64: true })).files)))).flat();
+    expect(entries.sort()).toEqual([...files].sort());
+  }, 20000);
   it('reports image/file categories consistently and deduplicates disk entries', async () => {
     expect(await imageExportService.getExportImageSummary()).toMatchObject({
       totalImages: 2, totalFiles: 3, originalFiles: 2, thumbnailFiles: 1,
