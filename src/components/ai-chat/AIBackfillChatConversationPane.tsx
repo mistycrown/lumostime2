@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
+ * @updated 2026-11-03: Reuses memoized Markdown and static bubbles during typing and conversation re-entry.
  * @input Chat session messages, reveal/expansion state, message action renderers, and navigation callbacks
  * @output Empty-state prompt list plus the rendered AI/user conversation pane
  * @pos Component Support (AI Integration)
@@ -15,9 +16,7 @@
  */
 import React from 'react';
 import { ChevronDown, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkBreaks from 'remark-breaks';
-import remarkGfm from 'remark-gfm';
+import { ChatMessageMarkdown } from './AIBackfillChatMarkdown';
 import type { AppliedChatAction } from '../../services/assistantActionExecutor';
 import type { AssistantLocalQueryResult } from '../../types/assistant';
 import type {
@@ -34,7 +33,7 @@ import type {
   AIChatWeeklyReviewWritebackResult,
   DebugViewerState
 } from './AIBackfillChatShared';
-import { PersonaAvatar, RevealingMessageBubble, UserAvatar } from './AIBackfillChatShared';
+import { MessageBubble, PersonaAvatar, UserAvatar } from './AIBackfillChatShared';
 
 interface AIChatConversationTheme {
   activeBg: string;
@@ -574,12 +573,11 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
                         className="text-[12px] leading-6"
                         style={{ color: theme.textMuted }}
                       >
-                        <ReactMarkdown
-                          remarkPlugins={[remarkGfm, remarkBreaks]}
+                        <ChatMessageMarkdown
                           components={markdownComponents}
                         >
                           {part.text}
-                        </ReactMarkdown>
+                        </ChatMessageMarkdown>
                       </div>
                     ))}
                   </div>
@@ -587,28 +585,24 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
               </div>
             )}
             {visibleDisplayParts.map((part, partIndex) => (
-              <RevealingMessageBubble
+              <MessageBubble
                 key={`${message.id}-part-${partIndex}`}
                 className={`rounded-[0.95rem] px-4 py-3 ${isUser ? 'ml-auto' : ''}`}
                 style={bubbleStyle}
-                revealMode={isAnimatedAssistantMessage ? 'assistantStaggered' : 'default'}
-                partIndex={partIndex}
-                partCount={displayParts.length}
               >
                 <div className="flex items-start gap-2 text-left">
                   {tone === 'pending' && partIndex === 0 && (
                     <Loader2 size={15} className="mt-1 shrink-0 animate-spin" style={{ color: theme.textFaint }} />
                   )}
                   <div className="min-w-0 flex-1 break-words text-left text-[14px] leading-6 sm:text-[15px]">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm, remarkBreaks]}
+                    <ChatMessageMarkdown
                       components={markdownComponents}
                     >
                       {part}
-                    </ReactMarkdown>
+                    </ChatMessageMarkdown>
                   </div>
                 </div>
-              </RevealingMessageBubble>
+              </MessageBubble>
             ))}
             {allDisplayPartsRevealed && (
               <div className={`px-1 text-[10px] ${isUser ? 'text-right' : 'text-left'}`} style={{ color: theme.textMuted }}>

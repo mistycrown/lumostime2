@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-03: Keeps persistence refresh callbacks stable so typing does not restart reminder polling.
  * @updated 2026-10-14: Reloads repaired native background message timestamps without raising another unread alert.
  * @updated 2026-10-11: Defers native reply hydration until chat storage loads and resolves toast names from the persisted message destination.
  * @updated 2026-10-09: Forwards the shortcut settings opener to the AI homepage.
@@ -899,7 +900,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     conversationHistoryCache
   } = useAIBackfillChatConversationHistory({ sessions, personas, personaMap });
 
-  const reloadPersistedChatSessions = () => {
+  const reloadPersistedChatSessions = useCallback(() => {
     const nextSessions = normalizePersistedSessions(
       aiChatStorageService.getSessions(),
       personas,
@@ -907,7 +908,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     );
     setSessions(nextSessions);
     return nextSessions;
-  };
+  }, [personas]);
 
   useEffect(() => {
     let cancelled = false;
@@ -929,9 +930,9 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     };
   }, [personas]);
 
-  const refreshAssistantMemorySnapshot = () => {
+  const refreshAssistantMemorySnapshot = useCallback(() => {
     setAssistantMemorySnapshot(assistantMemoryService.getMemory());
-  };
+  }, []);
 
   const {
     handleUpdateAssistantAgentConfig,

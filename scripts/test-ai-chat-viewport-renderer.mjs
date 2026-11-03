@@ -5,6 +5,7 @@
  * @pos Test Runner
  * @updated 2026-10-09: Verifies conversation and keyboard scrolling with real DOM layout.
  * @updated 2026-10-10: Adds --unread to verify real homepage unread navigation through the chat window provider.
+ * @updated 2026-11-03: Adds --performance for long-history typing and assistant subscription lifecycle regression checks.
  */
 import { build } from 'esbuild';
 import { mkdtemp, writeFile } from 'node:fs/promises';
@@ -16,7 +17,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-ai-chat-viewport-'));
 const testUnreadEntry = process.argv.includes('--unread');
-const harnessPath = path.resolve(`src/components/__tests__/${testUnreadEntry ? 'aiChatUnread' : 'aiChatViewport'}RendererHarness.tsx`);
+const testPerformance = process.argv.includes('--performance');
+const harnessPath = path.resolve(`src/components/__tests__/${testPerformance ? 'aiChatPerformance' : testUnreadEntry ? 'aiChatUnread' : 'aiChatViewport'}RendererHarness.tsx`);
 await build({
   entryPoints: [harnessPath],
   bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
@@ -44,7 +46,7 @@ app.whenReady().then(async () => {
   await window.loadFile(path.join(__dirname, 'index.html'));
   let result;
   for (let i = 0; i < 400; i++) {
-    result = await window.webContents.executeJavaScript('window.__aiChatViewportResult');
+    result = await window.webContents.executeJavaScript(${JSON.stringify(testPerformance ? 'window.__aiChatPerformanceResult' : 'window.__aiChatViewportResult')});
     if (result) break;
     await new Promise(resolve => setTimeout(resolve, 50));
   }

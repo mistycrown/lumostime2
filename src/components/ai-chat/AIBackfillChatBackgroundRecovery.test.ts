@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatBackgroundRecovery.test.ts
+ * @updated 2026-11-03: Covers native failure recovery and pending-trigger retention during an in-flight native request.
  * @updated 2026-10-11: Verifies toast names use the recovered reply destination rather than a missing or obsolete session.
  * @input Background dispatch callbacks with a deleted conversation target
  * @output Regression coverage for reminder and system-trigger delivery without an existing chat
@@ -28,7 +29,11 @@ const createOptions = () => ({
   },
   assistantReminderQueueService: { recordDispatchAttempt: vi.fn() },
   assistantScheduledTaskService: { consumeTriggeredReminder: vi.fn() },
-  AssistantAgent: { acknowledgeSystemTrigger: vi.fn().mockResolvedValue(undefined) },
+  AssistantAgent: {
+    acknowledgeSystemTrigger: vi.fn().mockResolvedValue(undefined),
+    listDiagnostics: vi.fn().mockResolvedValue({ entries: [] })
+  },
+  normalizeAssistantNativeDiagnostics: (entries: unknown) => entries,
   buildBackgroundTurnRequest: vi.fn((request) => request),
   buildAssistantReminderDueTrigger: vi.fn((reminder) => ({ type: 'reminder_due', metadata: { reminderId: reminder.id } })),
   shouldShowBackgroundSystemNotification: vi.fn(() => true),
@@ -43,6 +48,53 @@ const createOptions = () => ({
 });
 
 describe('background delivery after conversation deletion', () => {
+  const reminderTrigger = {
+    id: 'reminder_due:reminder-1', type: 'reminder_due' as const, source: 'system' as const,
+    text: 'Reminder', createdAt: '2026-11-03T10:00:00+08:00', metadata: { reminderId: 'reminder-1' }
+  };
+  const nativeEvent = (type: string, minute: number) => ({
+    id: `${type}-${minute}`, triggerId: reminderTrigger.id, type,
+    createdAt: `2026-11-03T10:0${minute}:00+08:00`, message: type
+  });
+
+  it('recovers a failed native reminder even when an older start record remains', async () => {
+    const options = createOptions();
+    options.AssistantAgent.listDiagnostics.mockResolvedValue({ entries: [
+      nativeEvent('native_request_started', 0), nativeEvent('native_request_failed', 1)
+    ] });
+    await useAIBackfillChatBackgroundTriggers(options).handleAssistantSystemTrigger(reminderTrigger);
+    expect(options.assistantOrchestratorService.runSystemTurn).toHaveBeenCalledTimes(1);
+    expect(options.AssistantAgent.acknowledgeSystemTrigger).toHaveBeenCalledWith({ id: reminderTrigger.id });
+  });
+
+  it('retains the pending Web fallback while the latest native attempt is running', async () => {
+    const options = createOptions();
+    options.AssistantAgent.listDiagnostics.mockResolvedValue({ entries: [
+      nativeEvent('native_request_failed', 1), nativeEvent('native_request_started', 2)
+    ] });
+    const { handleAssistantSystemTrigger } = useAIBackfillChatBackgroundTriggers(options);
+    await handleAssistantSystemTrigger(reminderTrigger);
+    expect(options.assistantOrchestratorService.runSystemTurn).not.toHaveBeenCalled();
+    expect(options.AssistantAgent.acknowledgeSystemTrigger).not.toHaveBeenCalled();
+    expect(options.handledAssistantTriggerIdsRef.current.size).toBe(0);
+
+    options.AssistantAgent.listDiagnostics.mockResolvedValue({ entries: [
+      nativeEvent('native_request_started', 2), nativeEvent('native_request_failed', 3)
+    ] });
+    await handleAssistantSystemTrigger(reminderTrigger);
+    expect(options.assistantOrchestratorService.runSystemTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it('acknowledges completed native reminders without sending a duplicate request', async () => {
+    const options = createOptions();
+    options.AssistantAgent.listDiagnostics.mockResolvedValue({ entries: [
+      nativeEvent('native_request_completed', 1), nativeEvent('native_request_started', 0)
+    ] });
+    await useAIBackfillChatBackgroundTriggers(options).handleAssistantSystemTrigger(reminderTrigger);
+    expect(options.assistantOrchestratorService.runSystemTurn).not.toHaveBeenCalled();
+    expect(options.AssistantAgent.acknowledgeSystemTrigger).toHaveBeenCalledWith({ id: reminderTrigger.id });
+  });
+
   it('dispatches a due reminder without a target and surfaces its recovered location', async () => {
     const options = createOptions();
     const { dispatchDueReminder } = useAIBackfillChatBackgroundDispatch(options);

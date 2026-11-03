@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatShared.tsx
+ * @updated 2026-11-03: Renders message bubbles without replaying blur animations or retaining per-message GPU layers.
  * @input Shared AI chat domain types, draft helpers, assistant scheduling drafts, and lightweight presentation props
  * @output Reusable AI chat model definitions, validation helpers, and small presentational components
  * @pos Component Support (AI Integration)
@@ -433,15 +434,6 @@ const ASSISTANT_LETTER_FREQUENCY_META = {
   minimum: 1,
   maximum: 30
 } as const;
-
-const ASSISTANT_MULTI_BUBBLE_REVEAL_DURATION_MS = 320;
-const ASSISTANT_MULTI_BUBBLE_REVEAL_INITIAL_SCALE = 0.975;
-const ASSISTANT_MULTI_BUBBLE_REVEAL_BASE_OFFSET_PX = 10;
-const ASSISTANT_MULTI_BUBBLE_REVEAL_MAX_OFFSET_PX = 18;
-
-const clampNumber = (value: number, min: number, max: number): number => (
-  Math.min(max, Math.max(min, value))
-);
 
 export const buildAssistantAgentIntervalDrafts = (config: AssistantAgentConfig): AssistantAgentIntervalDrafts => ({
   minCheckinMinutes: String(config.minCheckinMinutes),
@@ -884,75 +876,16 @@ export const UserAvatar: React.FC<{
   );
 };
 
-export const RevealingMessageBubble: React.FC<{
+export const MessageBubble: React.FC<{
   children: React.ReactNode;
   className: string;
   style: React.CSSProperties;
-  revealMode?: 'default' | 'assistantStaggered';
-  partIndex?: number;
-  partCount?: number;
 }> = ({
   children,
   className,
-  style,
-  revealMode = 'default',
-  partIndex = 0,
-  partCount = 1
-}) => {
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const frameId = window.requestAnimationFrame(() => {
-      setIsVisible(true);
-    });
-
-    return () => window.cancelAnimationFrame(frameId);
-  }, []);
-
-  const isAssistantStaggered = revealMode === 'assistantStaggered';
-  const totalParts = Math.max(partCount, 1);
-  const depthRatio = totalParts > 1 ? partIndex / (totalParts - 1) : 0;
-  const hiddenOffsetPx = isAssistantStaggered
-    ? clampNumber(
-      ASSISTANT_MULTI_BUBBLE_REVEAL_BASE_OFFSET_PX + (depthRatio * 8),
-      ASSISTANT_MULTI_BUBBLE_REVEAL_BASE_OFFSET_PX,
-      ASSISTANT_MULTI_BUBBLE_REVEAL_MAX_OFFSET_PX
-    )
-    : 4;
-  const baseBoxShadow = typeof style.boxShadow === 'string' ? style.boxShadow : '';
-  const landingShadow = isAssistantStaggered
-    ? '0 18px 34px -28px rgba(15,23,42,0.28)'
-    : '0 10px 22px -24px rgba(15,23,42,0.16)';
-  const hiddenShadow = isAssistantStaggered
-    ? '0 26px 42px -34px rgba(15,23,42,0.18)'
-    : '0 12px 24px -24px rgba(15,23,42,0.10)';
-  const composedStyle: React.CSSProperties = {
-    ...style,
-    transform: isVisible
-      ? 'translate3d(0, 0, 0) scale(1)'
-      : `translate3d(0, ${hiddenOffsetPx}px, 0) scale(${isAssistantStaggered ? ASSISTANT_MULTI_BUBBLE_REVEAL_INITIAL_SCALE : 0.99})`,
-    opacity: isVisible ? 1 : 0,
-    filter: isVisible
-      ? 'blur(0px) brightness(1)'
-      : `blur(${isAssistantStaggered ? 1 : 0.6}px) brightness(${isAssistantStaggered ? 1.045 : 1.02})`,
-    boxShadow: baseBoxShadow ? `${baseBoxShadow}, ${isVisible ? landingShadow : hiddenShadow}` : (isVisible ? landingShadow : hiddenShadow),
-    transitionDuration: `${ASSISTANT_MULTI_BUBBLE_REVEAL_DURATION_MS}ms`
-  };
-
-  return (
-    <div
-      className={`${className} relative overflow-hidden transform-gpu transition-[opacity,transform,filter,box-shadow] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[transform,opacity,filter]`}
-      style={composedStyle}
-    >
-      {isAssistantStaggered && (
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/40 via-white/12 to-transparent transition-opacity duration-500"
-          style={{ opacity: isVisible ? 0 : 0.75 }}
-        />
-      )}
-      <div className="relative z-10">
-        {children}
-      </div>
-    </div>
-  );
-};
+  style
+}) => (
+  <div className={`${className} relative overflow-hidden`} style={style}>
+    {children}
+  </div>
+);

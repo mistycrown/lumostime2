@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatBackgroundTriggers.ts
+ * @updated 2026-11-03: Retains pending triggers during native execution and allows Web recovery after a failed native attempt.
  * @updated 2026-10-11: Uses recovered reply destinations for toast names and avoids stale persona callbacks.
  * @input Background assistant triggers, conversation history, and persistence callbacks
  * @output Background trigger processing handlers
@@ -90,14 +91,18 @@ export function useAIBackfillChatBackgroundTriggers(options: Record<string, any>
         if (nativeTriggerId) {
           try {
             const diagnosticResult = await AssistantAgent.listDiagnostics();
-            const nativeAlreadyHandling = normalizeAssistantNativeDiagnostics(diagnosticResult.entries)
-              .some((entry) => entry.triggerId === nativeTriggerId
-                && (entry.type === 'native_request_started' || entry.type === 'native_request_completed'));
-            if (nativeAlreadyHandling) {
+            const nativeRequests = normalizeAssistantNativeDiagnostics(diagnosticResult.entries)
+              .filter((entry) => entry.triggerId === nativeTriggerId
+                && ['native_request_started', 'native_request_completed', 'native_request_failed', 'native_request_skipped'].includes(entry.type))
+              .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt));
+            if (nativeRequests.some((entry) => entry.type === 'native_request_completed')) {
               await AssistantAgent.acknowledgeSystemTrigger({ id: triggerId });
               handledAssistantTriggerIdsRef.current.add(triggerId);
               return;
             }
+            // Keep the fallback queued until the native request actually succeeds.
+            // An older start record must not suppress recovery after a failure.
+            if (nativeRequests[0]?.type === 'native_request_started') return;
           } catch (error) {
             console.error('[AIBackfillChatModal] Failed to check native reminder execution before Web fallback', error);
           }

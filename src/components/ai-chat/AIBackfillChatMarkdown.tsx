@@ -4,8 +4,24 @@
  * @output Shared Markdown element styling for AI chat messages
  * @pos Component Support (AI Integration)
  * @description Keeps the presentation-only Markdown renderer configuration separate from chat orchestration.
+ * @updated 2026-11-03: Memoizes message Markdown so composer updates do not reparse conversation history.
  */
-import React from 'react';
+import React, { memo } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkBreaks from 'remark-breaks';
+import remarkGfm from 'remark-gfm';
+
+const CHAT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
+
+export const ChatMessageMarkdown = memo(function ChatMessageMarkdown({
+  children,
+  components
+}: {
+  children: string;
+  components: Components;
+}) {
+  return <ReactMarkdown remarkPlugins={CHAT_REMARK_PLUGINS} components={components}>{children}</ReactMarkdown>;
+});
 
 export const CHAT_MARKDOWN_COMPONENTS = {
   h1: ({ node, ...props }: any) => <h1 className="mb-3 mt-1 text-[1.05rem] font-bold leading-7" {...props} />,
