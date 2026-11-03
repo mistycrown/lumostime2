@@ -1,5 +1,6 @@
 /**
  * @file imageManagementHarness.tsx
+ * @updated 2026-11-03: Reproduces private TimePal deletion with real IndexedDB and checks checkbox-only bulk selection.
  * @input Real settings view, IndexedDB storage, shared references and ZIP services
  * @output Renderer assertions and desktop/mobile screenshot checkpoints using synthetic data
  * @updated 2026-11-03: Tests cloud recovery, selectable invalid references, cancellation and persistence.
@@ -127,6 +128,27 @@ async function run() {
   check((await imageService.listImages()).length === 6, 'TimePal deletion removed shared or saved resources');
   passed.push('TimePal removal preserves content, saved themes and draft images');
 
+  const beforePrivateManifest = imageService.getReferencedImageManifest();
+  const beforePrivatePresets = localStorage.getItem(THEME_KEYS.CUSTOM_PRESETS)!;
+  const privateStages = Array.from({ length: 5 }, (_, i) => `private-pal-${i}.png`);
+  for (const filename of privateStages) await imageService.writeImage(filename, pixel);
+  const privatePal = { id: 'private-pal', name: 'Private pal', stageFilenames: privateStages, createdAt: 1, updatedAt: 1 };
+  localStorage.setItem(TIMEPAL_KEYS.CUSTOM_ITEMS, JSON.stringify([privatePal]));
+  localStorage.setItem(TIMEPAL_KEYS.TYPE, 'custom:private-pal');
+  localStorage.setItem(THEME_KEYS.CUSTOM_PRESETS, JSON.stringify([...JSON.parse(beforePrivatePresets), {
+    id: 'old-copy', timePal: 'custom:private-pal', snapshot: { storage: {
+      [TIMEPAL_KEYS.CUSTOM_ITEMS]: JSON.stringify([privatePal]), [TIMEPAL_KEYS.TYPE]: 'custom:private-pal'
+    } }
+  }]));
+  localStorage.setItem('lumos_referenced_images', JSON.stringify([...beforePrivateManifest.content, ...beforePrivateManifest.theme, ...privateStages]));
+  await timePalCustomService.deleteItem('private-pal');
+  check(!(await imageService.listImages()).some(filename => privateStages.includes(filename)), 'Private TimePal files survived deletion');
+  check(!imageService.getReferencedImagesList().some(filename => privateStages.includes(filename)), 'Legacy manifest retained deleted stages');
+  check(!localStorage.getItem(THEME_KEYS.CUSTOM_PRESETS)!.includes('private-pal'), 'Saved catalogs retained deleted TimePal references');
+  localStorage.setItem(THEME_KEYS.CUSTOM_PRESETS, beforePrivatePresets);
+  imageService.updateReferencedImageManifest(beforePrivateManifest);
+  passed.push('Deleting a private TimePal releases all five IndexedDB files and old snapshot/manifest references');
+
   const probeHost = document.createElement('div');
   document.body.appendChild(probeHost);
   const probeRoot = createRoot(probeHost);
@@ -158,7 +180,20 @@ async function run() {
   check(latestLogs[0].images.includes('missing.png'), 'Restoration removed a valid link');
   await capture('image-unlink-desktop');
   await capture('image-unlink-mobile');
-  click('全选');
+  const selectAll = document.querySelector<HTMLInputElement>('input[aria-label="全选无效图片引用"]')!;
+  check(!!selectAll && !selectAll.checked && !selectAll.indeterminate, 'Missing unchecked select-all checkbox');
+  check(![...document.querySelectorAll('button')].some(button => ['全选', '取消全选'].includes(button.textContent?.trim() || '')), 'Select-all still displays text');
+  const firstItem = document.querySelector<HTMLInputElement>('[data-image-missing-preview] label input')!;
+  firstItem.click();
+  await delay();
+  check(selectAll.indeterminate && !selectAll.checked, 'Partial selection is not shown as indeterminate');
+  selectAll.click();
+  await delay();
+  check(selectAll.checked && !selectAll.indeterminate, 'Select-all did not select all rows');
+  selectAll.click();
+  await delay();
+  check(!selectAll.checked && !firstItem.checked, 'Select-all did not clear selected rows');
+  selectAll.click();
   await delay();
   click('清除所选引用（5 张）');
   await until(() => document.body.innerText.includes('清除无效图片引用'));

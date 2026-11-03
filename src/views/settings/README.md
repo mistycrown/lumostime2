@@ -1,5 +1,7 @@
 # Settings Views
 
+Update 2026-11-03: Invalid-reference previews use a checkbox-only select-all control with an accessible label and indeterminate state when only some rows are selected.
+
 Update 2026-11-03: The standalone “清除无效引用” action first checks connected cloud storage and restores available files, then lists remaining images with their referring records/settings. Selection and confirmation are required; cancellation preserves references. Execution rechecks cloud/local state and applies content, theme catalogs and saved-theme changes through Settings' normal local persistence path.
 
 Update 2026-11-03: Data Management displays original/thumbnail file totals, content/theme/shared image counts, unclassified local files, missing references and orphaned thumbnails. Rebuild produces a readable inventory report, export reports actual archive contents and failed filenames, and all image maintenance controls are mutually disabled during ZIP export/import and cleanup.

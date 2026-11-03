@@ -1,5 +1,6 @@
 /**
  * @file timePalCustomService.ts
+ * @updated 2026-11-03: Unlinks deleted TimePals from saved preset catalogs/selections and releases legacy manifest references.
  * @updated 2026-11-03: Removes metadata before reference-aware deletion to preserve saved-theme/shared stage images.
  * @description 自定义时光小友服务 - 负责本地校验、保存、读取和删除，并通过图片引用清单参与云同步。
  * @input 用户上传的 5 张图片（建议 1:1 PNG）、名称
@@ -8,9 +9,11 @@
  * @updated 2026-08-10: Registers TimePal stage images in the canonical image list for export, sync, and cleanup protection.
  * @updated 2026-09-25: Keeps TimePal stage images in the theme image manifest group.
  */
-import { TIMEPAL_KEYS, storage } from '../constants/storageKeys';
+import { THEME_KEYS, TIMEPAL_KEYS, storage } from '../constants/storageKeys';
 import { CUSTOM_TIMEPAL_PREFIX, extractCustomTimePalId } from '../constants/timePalConfig';
 import { imageService } from './imageService';
+import { getSettingsReferencedImages } from './settingsImageReferenceService';
+import { markLocalDataEdited } from '../utils/localDataTimestamp';
 
 export interface CustomTimePalItem {
     id: string;
@@ -136,7 +139,7 @@ class TimePalCustomService {
     }
 
     /**
-     * 删除自定义时光小友，保留其它数据或保存方案仍引用的图片
+     * 删除小友及保存方案中的同一条目录记录，保留其他用途仍引用的图片
      */
     async deleteItem(id: string): Promise<boolean> {
         const items = this.getAllItems();
@@ -145,13 +148,61 @@ class TimePalCustomService {
             return false;
         }
 
-        const filtered = items.filter(item => item.id !== id);
-        this.saveItems(filtered);
+        // Resolve old flat manifests while the original catalog can still classify stage images as theme assets.
+        const manifest = imageService.getReferencedImageManifest();
+        const selection = this.getSelectionValue(id);
+        const keys = [TIMEPAL_KEYS.CUSTOM_ITEMS, TIMEPAL_KEYS.TYPE, THEME_KEYS.CUSTOM_PRESETS];
+        const before = Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)]));
+        const presets = JSON.parse(before[THEME_KEYS.CUSTOM_PRESETS] || '[]');
+        if (!Array.isArray(presets)) throw new Error('无法读取保存方案，已取消删除');
+        const nextPresets = presets.map(preset => {
+            if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return preset;
+            const snapshot = preset?.snapshot?.storage;
+            if (snapshot && (typeof snapshot !== 'object' || Array.isArray(snapshot))) throw new Error('无法读取方案快照，已取消删除');
+            const nextStorage = snapshot ? { ...snapshot } : undefined;
+            if (nextStorage) {
+                const catalog = JSON.parse(nextStorage[TIMEPAL_KEYS.CUSTOM_ITEMS] || '[]');
+                if (!Array.isArray(catalog)) throw new Error('无法读取方案中的小友目录，已取消删除');
+                if (catalog.some(item => item?.id === id)) {
+                    nextStorage[TIMEPAL_KEYS.CUSTOM_ITEMS] = JSON.stringify(catalog.filter(item => item?.id !== id));
+                }
+                if (nextStorage[TIMEPAL_KEYS.TYPE] === selection) nextStorage[TIMEPAL_KEYS.TYPE] = 'none';
+            }
+            return {
+                ...preset,
+                ...(preset?.timePal === selection ? { timePal: 'none' } : {}),
+                ...(nextStorage ? { snapshot: { ...preset.snapshot, storage: nextStorage } } : {})
+            };
+        });
+        const changes: Record<string, string> = { [TIMEPAL_KEYS.CUSTOM_ITEMS]: JSON.stringify(items.filter(item => item.id !== id)) };
+        if (before[TIMEPAL_KEYS.TYPE] === selection) changes[TIMEPAL_KEYS.TYPE] = 'none';
+        if (JSON.stringify(nextPresets) !== JSON.stringify(presets)) changes[THEME_KEYS.CUSTOM_PRESETS] = JSON.stringify(nextPresets);
+        try {
+            Object.entries(changes).forEach(([key, value]) => localStorage.setItem(key, value));
+        } catch (error) {
+            Object.keys(changes).forEach(key => {
+                if (localStorage.getItem(key) === before[key]) return;
+                if (before[key] === null) localStorage.removeItem(key);
+                else localStorage.setItem(key, before[key]);
+            });
+            throw error;
+        }
+        const stageFiles = new Set(target.stageFilenames.filter(Boolean));
+        const retainedThemeFiles = getSettingsReferencedImages();
+        imageService.updateReferencedImageManifest({
+            content: manifest.content,
+            theme: manifest.theme.filter(filename => !stageFiles.has(filename) || retainedThemeFiles.has(filename))
+        });
         await Promise.all(
-            [...new Set(target.stageFilenames)].map(filename =>
-                imageService.deleteImage(filename).catch(() => undefined)
+            [...stageFiles].map(filename =>
+                imageService.deleteImage(filename).catch(error => console.warn('[TimePalCustom] 阶段图片删除失败，保留为未引用文件待清理', filename, error))
             )
         );
+        try { markLocalDataEdited(); } catch (error) { console.error('[TimePalCustom] 标记同步修改失败', error); }
+        if (typeof window !== 'undefined') {
+            if (changes[THEME_KEYS.CUSTOM_PRESETS]) window.dispatchEvent(new Event('lumostime:custom-presets-changed'));
+            if (changes[TIMEPAL_KEYS.TYPE]) window.dispatchEvent(new Event('timepal-type-changed'));
+        }
         this.emitChanged();
         return true;
     }

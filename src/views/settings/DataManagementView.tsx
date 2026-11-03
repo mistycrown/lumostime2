@@ -1,5 +1,6 @@
 /**
  * @file DataManagementView.tsx
+ * @updated 2026-11-03: Uses a checkbox-only select-all control with partial-selection feedback.
  * @updated 2026-11-03: Restores cloud images before previewing and confirming selected invalid-reference removal.
  * @updated 2026-11-03: Displays shared inventory/rebuild/export results and serializes all image maintenance.
  * @description 数据管理页面 - 备份、导入、导出、清理等
@@ -963,9 +964,11 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                                 <div className="flex items-center justify-between gap-3 text-sm text-stone-600">
                                     <span>云端已恢复 {missingReferencePreview.restoredFiles || 0} 个文件 · 无效引用图片 {missingReferencePreview.candidates.length} 张</span>
                                     {!!missingReferencePreview.candidates.length && (
-                                        <button disabled={isImageMaintenanceBusy} onClick={() => setSelectedMissingReferences(
-                                            selectedMissingReferences.length === missingReferencePreview.candidates.length ? [] : missingReferencePreview.candidates.map(item => item.filename)
-                                        )}>{selectedMissingReferences.length === missingReferencePreview.candidates.length ? '取消全选' : '全选'}</button>
+                                        <input type="checkbox" aria-label="全选无效图片引用" disabled={isImageMaintenanceBusy}
+                                            checked={selectedMissingReferences.length === missingReferencePreview.candidates.length}
+                                            ref={element => { if (element) element.indeterminate = selectedMissingReferences.length > 0 && selectedMissingReferences.length < missingReferencePreview.candidates.length; }}
+                                            onChange={event => setSelectedMissingReferences(event.target.checked ? missingReferencePreview.candidates.map(item => item.filename) : [])}
+                                            className="h-4 w-4 shrink-0 accent-stone-700 focus-visible:outline-stone-500 cursor-pointer" />
                                     )}
                                 </div>
                                 <div className="max-h-64 overflow-y-auto divide-y divide-stone-100">
