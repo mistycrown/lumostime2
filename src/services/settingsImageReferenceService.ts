@@ -3,6 +3,7 @@
  * @input Current settings or serialized appearance/theme snapshots
  * @output Referenced original filenames from all user-owned settings resources
  * @pos Service (Image Management)
+ * @updated 2026-11-03: Supports field-scoped removal of explicitly selected missing references and stale resource selections.
  * @updated 2026-11-03: Filters bundled/runtime sources and records current versus saved-theme reference origins.
  * @updated 2026-11-03: Shares snapshot scanning across cleanup, rebuild, appearance backup and theme removal.
  */
@@ -22,6 +23,7 @@ const CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY = 'lumostime_achievement_bottle_custom_i
 const CARD_BACKGROUND_GROUPS_KEY = 'lumostime_card_background_groups_v1';
 const FLOATING_BUTTON_BACKGROUND_KEY = 'lumostime_floating_button_background_v1';
 const FLOATING_BUTTON_BACKGROUND_SCHEMES_KEY = 'lumostime_floating_button_background_schemes_v1';
+const CUSTOM_STICKER_SETS_KEY = 'lumostime_custom_sticker_sets_v2';
 
 
 const IMAGE_LIST_KEYS = [
@@ -135,11 +137,137 @@ const readSettingsSnapshot = (): ImageSettingsSnapshot => (
   Object.fromEntries(SETTINGS_IMAGE_KEYS.map(key => [key, localStorage.getItem(key)]))
 );
 
+export const getImageSettingsSnapshot = (): ImageSettingsSnapshot => Object.fromEntries([
+  ...new Set([...SETTINGS_IMAGE_KEYS, CUSTOM_STICKER_SETS_KEY,
+    TIMEPAL_KEYS.TYPE, THEME_KEYS.CURRENT_BACKGROUND, THEME_KEYS.NAVIGATION_DECORATION,
+    'navigation_new_background', 'mood_calendar_fill_background',
+    THEME_KEYS.NAVIGATION_ICON_SELECTION, THEME_KEYS.NAVIGATION_ICON_SCHEMES,
+    THEME_KEYS.FLOATING_BUTTON_BACKGROUND_CURRENT, THEME_KEYS.ACHIEVEMENT_BOTTLE_ICON_PACK,
+    'lumostime_card_background_current_v1'
+  ])
+].map(key => [key, localStorage.getItem(key)]));
+
+/** Only reference-bearing fields are removed; matching notes, titles and asset paths stay intact. */
+export const pruneSettingsImageReferences = (snapshot: ImageSettingsSnapshot, removed: Set<string>): ImageSettingsSnapshot => {
+  const next = { ...snapshot };
+  const parse = (key: string): any => snapshot[key] ? JSON.parse(snapshot[key]!) : null;
+  const write = (key: string, value: unknown) => {
+    const original = parse(key);
+    if (JSON.stringify(original) !== JSON.stringify(value)) next[key] = JSON.stringify(value);
+  };
+  const pruneMap = (value: any): any => {
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => (
+      typeof item === 'string' ? removed.has(item) ? [] : [[key, item]] : [[key, pruneMap(item)]]
+    )));
+  };
+  const visit = (value: any, arrayItem = false): any => {
+    if (Array.isArray(value)) return value.map(item => visit(item, true)).filter(item => item !== undefined);
+    if (!value || typeof value !== 'object') return value;
+    const hasFallback = [value.url, value.filePath].some(source => typeof source === 'string' && !!source.trim()
+      && !source.startsWith('blob:'));
+    if (arrayItem && removed.has(value.imageFilename) && !hasFallback) return undefined;
+    const result: Record<string, any> = {};
+    Object.entries(value).forEach(([key, item]) => {
+      if (['imageFilename', 'thumbnailFilename', 'avatarImage', 'previewImageFilename'].includes(key)) {
+        if (!removed.has(item as string)) result[key] = item;
+      } else if (key === 'stageFilenames' && Array.isArray(item)) {
+        result[key] = item.map(filename => removed.has(filename) ? '' : filename);
+      } else if (['imageFilenames', 'filenames'].includes(key) && Array.isArray(item)) {
+        result[key] = item.filter(filename => !removed.has(filename));
+      } else if (key === 'imageAssets') result[key] = pruneMap(item);
+      else result[key] = visit(item);
+    });
+    if (arrayItem && ['stageFilenames', 'imageFilenames', 'filenames'].some(key => (
+      Array.isArray(value[key]) && value[key].some((item: unknown) => removed.has(item as string))
+      && !result[key].some(Boolean)
+    ))) return undefined;
+    return result;
+  };
+
+  const removedStickerIds = new Set<string>();
+  const stickers = parse(CUSTOM_STICKERS_KEY);
+  if (Array.isArray(stickers)) stickers.forEach(sticker => {
+    if (removed.has(sticker?.imageFilename)) removedStickerIds.add(sticker.id);
+  });
+  SETTINGS_IMAGE_KEYS.forEach(key => {
+    if (!snapshot[key] || key === THEME_KEYS.CUSTOM_PRESETS) return;
+    if (key === FLOATING_BUTTON_BACKGROUND_KEY) {
+      if (removed.has(snapshot[key]!)) next[key] = null;
+      return;
+    }
+    const original = parse(key);
+    const value = key === CUSTOM_UI_ICON_ASSETS_KEY ? pruneMap(original) : visit(original);
+    write(key, value);
+  });
+  const stickerSets = parse(CUSTOM_STICKER_SETS_KEY);
+  if (Array.isArray(stickerSets)) write(CUSTOM_STICKER_SETS_KEY, stickerSets.map(set => ({
+    ...set, stickerIds: Array.isArray(set?.stickerIds) ? set.stickerIds.filter((id: string) => !removedStickerIds.has(id)) : set?.stickerIds
+  })));
+
+  const resetSelectedListItem = (listKey: string, selectionKey: string, fallback: string | null, prefix = '', resetPartial = false) => {
+    const original = parse(listKey);
+    if (!Array.isArray(original)) return;
+    const selected = snapshot[selectionKey];
+    const affected = original.find(item => prefix + item?.id === selected);
+    if (affected) {
+      const updated = visit(affected, true);
+      if (updated === undefined || (resetPartial && JSON.stringify(updated) !== JSON.stringify(affected))) next[selectionKey] = fallback;
+    }
+  };
+  resetSelectedListItem(TIMEPAL_KEYS.CUSTOM_ITEMS, TIMEPAL_KEYS.TYPE, 'cat', 'custom:', true);
+  resetSelectedListItem(CUSTOM_BACKGROUND_KEY, THEME_KEYS.CURRENT_BACKGROUND, 'default');
+  resetSelectedListItem(CUSTOM_NAVIGATION_KEY, THEME_KEYS.NAVIGATION_DECORATION, 'default');
+  resetSelectedListItem(CUSTOM_NAVIGATION_BACKGROUND_KEY, 'navigation_new_background', 'new-none');
+  resetSelectedListItem(CUSTOM_MOOD_CALENDAR_FILL_BACKGROUND_KEY, 'mood_calendar_fill_background', 'none');
+  resetSelectedListItem(FLOATING_BUTTON_BACKGROUND_SCHEMES_KEY, THEME_KEYS.FLOATING_BUTTON_BACKGROUND_CURRENT, null);
+  resetSelectedListItem(CARD_BACKGROUND_GROUPS_KEY, 'lumostime_card_background_current_v1', null);
+
+  const packs = parse(CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY);
+  if (packs && typeof packs === 'object' && !Array.isArray(packs)) {
+    const updated = JSON.parse(next[CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY] || '{}');
+    Object.entries(packs).forEach(([id, pack]: [string, any]) => {
+      const filenames = Array.isArray(pack) ? pack : pack?.filenames;
+      if (Array.isArray(pack)) updated[id] = pack.filter(filename => !removed.has(filename));
+      if (Array.isArray(filenames) && filenames.some(filename => removed.has(filename)) && filenames.every(filename => removed.has(filename))) {
+        delete updated[id];
+        if (snapshot[THEME_KEYS.ACHIEVEMENT_BOTTLE_ICON_PACK] === id) next[THEME_KEYS.ACHIEVEMENT_BOTTLE_ICON_PACK] = 'star1';
+      }
+    });
+    write(CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY, updated);
+  }
+
+  const icons = parse(CUSTOM_NAVIGATION_ICON_KEY);
+  const removedIconIds = new Set(Array.isArray(icons) ? icons.filter(icon => removed.has(icon?.imageFilename)).map(icon => icon.id) : []);
+  [THEME_KEYS.NAVIGATION_ICON_SELECTION, THEME_KEYS.NAVIGATION_ICON_SCHEMES].forEach(key => {
+    if (!snapshot[key] || !removedIconIds.size) return;
+    const cleanMappings = (value: any): any => {
+      if (Array.isArray(value)) return value.map(cleanMappings);
+      if (!value || typeof value !== 'object') return value;
+      return Object.fromEntries(Object.entries(value).map(([field, item]) => [field,
+        ['mapping', 'customMapping'].includes(field) && item && typeof item === 'object'
+          ? Object.fromEntries(Object.entries(item).filter(([, id]) => !removedIconIds.has(id))) : cleanMappings(item)
+      ]));
+    };
+    write(key, cleanMappings(parse(key)));
+  });
+  const presets = parse(THEME_KEYS.CUSTOM_PRESETS);
+  if (Array.isArray(presets)) write(THEME_KEYS.CUSTOM_PRESETS, presets.map(preset => (
+    preset?.snapshot?.storage ? { ...preset, snapshot: { ...preset.snapshot, storage: pruneSettingsImageReferences(preset.snapshot.storage, removed) } } : preset
+  )));
+  return next;
+};
+
+export const getImageSettingsChatPatch = (snapshot: ImageSettingsSnapshot) => ({ chat: {
+  ...(snapshot[AI_CHAT_PERSONAS_KEY] ? { personas: JSON.parse(snapshot[AI_CHAT_PERSONAS_KEY]!) } : {}),
+  ...(snapshot[AI_CHAT_USER_PROFILE_KEY] ? { userProfile: JSON.parse(snapshot[AI_CHAT_USER_PROFILE_KEY]!) } : {})
+} });
+
 export const getSettingsReferencedImages = (): Set<string> => collectSettingsImageReferences(readSettingsSnapshot());
 
-export const getSettingsImageReferenceSources = (): Map<string, Set<string>> => {
+export const getSettingsImageReferenceSources = (snapshot = readSettingsSnapshot()): Map<string, Set<string>> => {
   const sources = new Map<string, Set<string>>();
-  collectSettingsImageReferences(readSettingsSnapshot(), false, (filename, source) => {
+  collectSettingsImageReferences(snapshot, false, (filename, source) => {
     const labels = sources.get(filename) || new Set<string>();
     labels.add(source);
     sources.set(filename, labels);

@@ -1,5 +1,6 @@
 /**
  * @file DataManagementView.tsx
+ * @updated 2026-11-03: Restores cloud images before previewing and confirming selected invalid-reference removal.
  * @updated 2026-11-03: Displays shared inventory/rebuild/export results and serializes all image maintenance.
  * @description 数据管理页面 - 备份、导入、导出、清理等
  * @updated 2026-10-26: Labels cloud image repair as local-authoritative synchronization and serializes image maintenance controls.
@@ -21,6 +22,7 @@ import { imageExportService, type ImageExportProgress, type ImageExportSummary }
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { JournalPdfExportPanel } from './JournalPdfExportPanel';
 import type { Goal, MajorGoal, ReviewTemplate } from '../../types';
+import { imageMissingReferenceService, type MissingImageReferencePreview } from '../../services/imageMissingReferenceService';
 
 interface DataManagementViewProps {
     onBack: () => void;
@@ -47,6 +49,7 @@ interface DataManagementViewProps {
     onCleanupCloudBackups: () => Promise<void>;
     onCheckCloudImageConsistency: () => Promise<string>;
     onSyncCloudImages: () => Promise<{ message: string; report: string }>;
+    onRemoveMissingImageReferences?: (preview: MissingImageReferencePreview, selected: string[]) => Promise<{ removedImages: number; removedFiles: number }>;
 }
 
 export const DataManagementView: React.FC<DataManagementViewProps> = ({
@@ -73,7 +76,8 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     reviewTemplates = [],
     onCleanupCloudBackups,
     onCheckCloudImageConsistency,
-    onSyncCloudImages
+    onSyncCloudImages,
+    onRemoveMissingImageReferences
 }) => {
     const isNativePlatform = Capacitor.isNativePlatform();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -85,6 +89,11 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     const [imageCleanupReport, setImageCleanupReport] = useState<string>('');
     const [imageRebuildReport, setImageRebuildReport] = useState('');
     const [imageExportReport, setImageExportReport] = useState('');
+    const [missingReferencePreview, setMissingReferencePreview] = useState<MissingImageReferencePreview | null>(null);
+    const [selectedMissingReferences, setSelectedMissingReferences] = useState<string[]>([]);
+    const [isRemovingMissingReferences, setIsRemovingMissingReferences] = useState(false);
+    const [missingReferenceProgress, setMissingReferenceProgress] = useState<string | null>(null);
+    const [isMissingReferenceConfirmOpen, setIsMissingReferenceConfirmOpen] = useState(false);
     const [isImageCleanupConfirmOpen, setIsImageCleanupConfirmOpen] = useState(false);
     const [isFixImageListConfirmOpen, setIsFixImageListConfirmOpen] = useState(false);
     const [isCleaningBackups, setIsCleaningBackups] = useState(false);
@@ -99,7 +108,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     const [imageExportSummary, setImageExportSummary] = useState<ImageExportSummary | null>(null);
     const [imageChunkSizeInput, setImageChunkSizeInput] = useState('');
     const lastImageExportProgressAt = useRef(0);
-    const isImageMaintenanceBusy = isCheckingImages || isCleaningImages || isCheckingCloudImages || isSyncingCloudImages || isImportingImages || isExportingImages;
+    const isImageMaintenanceBusy = isCheckingImages || isCleaningImages || isCheckingCloudImages || isSyncingCloudImages || isImportingImages || isExportingImages || isRemovingMissingReferences || missingReferenceProgress !== null;
 
     // Excel Export State
     const [excelStartDate, setExcelStartDate] = useState(new Date());
@@ -315,6 +324,45 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
             onToast('error', `检查失败: ${error.message}`);
         } finally {
             setIsCheckingImages(false);
+        }
+    };
+
+    const handleCheckMissingReferences = async () => {
+        setMissingReferenceProgress('检查云端连接…');
+        setSelectedMissingReferences([]);
+        try {
+            const stickers = getStoredCustomStickerState();
+            const preview = await imageMissingReferenceService.preview({ logs, todos, dailyReviews, ...stickers },
+                (completed, total) => setMissingReferenceProgress(`检查云端并恢复 ${completed}/${total}`));
+            setMissingReferencePreview(preview);
+            setImageRebuildReport('');
+            setImageCleanupReport('');
+            onToast('success', `已从云端恢复 ${preview.restoredFiles || 0} 个文件，剩余无效引用图片 ${preview.candidates.length} 张`);
+        } catch (error: any) {
+            setMissingReferencePreview(null);
+            onToast('error', `检查失败：${error.message}`);
+        } finally {
+            setMissingReferenceProgress(null);
+        }
+    };
+
+    const handleRemoveMissingReferences = async () => {
+        setIsMissingReferenceConfirmOpen(false);
+        if (!missingReferencePreview || !onRemoveMissingImageReferences) return;
+        setIsRemovingMissingReferences(true);
+        try {
+            const result = await onRemoveMissingImageReferences(missingReferencePreview, selectedMissingReferences);
+            setMissingReferencePreview(null);
+            setSelectedMissingReferences([]);
+            setImageRebuildReport('');
+            setImageCleanupReport('');
+            onToast('success', `已清除 ${result.removedImages} 张图片的失效引用（${result.removedFiles} 个文件引用）`);
+        } catch (error: any) {
+            setMissingReferencePreview(null);
+            setSelectedMissingReferences([]);
+            onToast('error', `清除失败：${error.message}`);
+        } finally {
+            setIsRemovingMissingReferences(false);
         }
     };
 
@@ -849,6 +897,12 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                     <div className="space-y-3 pt-2">
                         <p className="text-xs font-bold text-stone-400 uppercase tracking-widest px-1">图片清理</p>
                         <div className="grid grid-cols-1 gap-3">
+                            {onRemoveMissingImageReferences && (
+                                <button onClick={handleCheckMissingReferences} disabled={isImageMaintenanceBusy}
+                                    className="flex items-center justify-center gap-2 w-full py-3 bg-white border border-stone-200 text-stone-800 rounded-xl font-medium disabled:opacity-50">
+                                    <Search size={18} />{missingReferenceProgress || (isRemovingMissingReferences ? '复查云端并清除…' : '清除无效引用')}
+                                </button>
+                            )}
                             <button
                                 onClick={() => setIsFixImageListConfirmOpen(true)}
                                 disabled={isImageMaintenanceBusy}
@@ -904,6 +958,38 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                             </button>
                         </div>
 
+                        {missingReferencePreview && (
+                            <div data-image-missing-preview className="space-y-3 border-t border-stone-100 pt-3">
+                                <div className="flex items-center justify-between gap-3 text-sm text-stone-600">
+                                    <span>云端已恢复 {missingReferencePreview.restoredFiles || 0} 个文件 · 无效引用图片 {missingReferencePreview.candidates.length} 张</span>
+                                    {!!missingReferencePreview.candidates.length && (
+                                        <button disabled={isImageMaintenanceBusy} onClick={() => setSelectedMissingReferences(
+                                            selectedMissingReferences.length === missingReferencePreview.candidates.length ? [] : missingReferencePreview.candidates.map(item => item.filename)
+                                        )}>{selectedMissingReferences.length === missingReferencePreview.candidates.length ? '取消全选' : '全选'}</button>
+                                    )}
+                                </div>
+                                <div className="max-h-64 overflow-y-auto divide-y divide-stone-100">
+                                    {missingReferencePreview.candidates.map(item => (
+                                        <label key={item.filename} className="flex items-start gap-3 py-3 cursor-pointer">
+                                            <input type="checkbox" disabled={isImageMaintenanceBusy} checked={selectedMissingReferences.includes(item.filename)}
+                                                onChange={event => setSelectedMissingReferences(current => event.target.checked ? [...current, item.filename] : current.filter(filename => filename !== item.filename))}
+                                                className="mt-1 accent-stone-700 focus-visible:outline-stone-500" />
+                                            <span className="min-w-0">
+                                                <span className="block break-all text-xs font-mono text-stone-700">{item.filename}</span>
+                                                <span className="block text-xs text-stone-500 whitespace-pre-line">{item.sources.join('\n')}</span>
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                                {!!missingReferencePreview.candidates.length && (
+                                    <button disabled={isImageMaintenanceBusy || !selectedMissingReferences.length} onClick={() => setIsMissingReferenceConfirmOpen(true)}
+                                        className="w-full py-3 border border-stone-300 text-stone-700 rounded-xl font-medium disabled:opacity-50">
+                                        清除所选引用（{selectedMissingReferences.length} 张）
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
                         {imageCleanupReport && (
                             <div className="mt-4 p-4 bg-stone-50 rounded-xl">
                                 <h4 className="font-medium text-stone-700 mb-2">清理报告</h4>
@@ -925,6 +1011,15 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                 confirmText="清理旧备份"
                 cancelText="取消"
                 type="danger"
+            />
+            <ConfirmModal
+                isOpen={isMissingReferenceConfirmOpen}
+                onClose={() => setIsMissingReferenceConfirmOpen(false)}
+                onConfirm={handleRemoveMissingReferences}
+                title="清除无效图片引用"
+                description={`已核对云端，将再次尝试恢复所选 ${selectedMissingReferences.length} 张图片。仅清除无法恢复的图片在日志、待办和主题方案中的引用，不删除文件。`}
+                confirmText="清除引用"
+                type="warning"
             />
             <ConfirmModal
                 isOpen={isFixImageListConfirmOpen}

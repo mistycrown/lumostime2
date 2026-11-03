@@ -1,5 +1,6 @@
 /**
  * @file syncService.test.ts
+ * @updated 2026-11-03: Distinguishes verified native WebDAV saved files from genuinely empty downloads.
  * @updated 2026-11-03: Rejects empty downloaded data and reports missing upload references.
  * @updated 2026-10-30: Verifies upload/download progress waits for actual completion, including out-of-order failures.
  * @input Local image deletion records, backup references, and cloud image inventories
@@ -11,10 +12,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { syncService, type StorageService } from './syncService';
 import { imageService } from './imageService';
+import { Capacitor } from '@capacitor/core';
+import { webdavService } from './webdavService';
 
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false } }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: vi.fn(() => false) } }));
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: {}, Directory: { Data: 'DATA' } }));
-vi.mock('./webdavService', () => ({ webdavService: {} }));
+vi.mock('./webdavService', () => ({ webdavService: { downloadImage: vi.fn() } }));
 vi.mock('./s3Service', () => ({ s3Service: {} }));
 vi.mock('./compatibleS3Service', () => ({ compatibleS3Service: {} }));
 vi.mock('./imageService', () => ({
@@ -36,6 +39,7 @@ const createStorageService = () => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
   pendingDeletions = ['old.webp', 'thumb_old.webp'];
   vi.mocked(imageService.listImages).mockResolvedValue(['new.webp']);
   vi.mocked(imageService.readImage).mockResolvedValue(new ArrayBuffer(3));
@@ -49,6 +53,17 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('image transfer progress', () => {
+  it('accepts native WebDAV direct-to-file downloads only after verifying the saved file', async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    vi.mocked(webdavService.downloadImage).mockResolvedValue(new ArrayBuffer(0));
+    await expect(syncService.restoreImage('saved.png', webdavService as any)).resolves.toBeUndefined();
+    expect(imageService.readImage).toHaveBeenCalledWith('saved.png');
+    expect(imageService.writeImage).not.toHaveBeenCalled();
+    vi.mocked(imageService.readImage).mockResolvedValue(new ArrayBuffer(0));
+    await expect(syncService.restoreImage('empty.png', webdavService as any)).rejects.toThrow('为空');
+    vi.mocked(imageService.readImage).mockRejectedValue(new Error('file missing'));
+    await expect(syncService.restoreImage('absent.png', webdavService as any)).rejects.toThrow('file missing');
+  });
   it('does not count empty downloads as completed image files', async () => {
     vi.mocked(imageService.listImages).mockResolvedValue([]);
     const service = { ...createStorageService(), downloadImage: vi.fn().mockResolvedValue(new ArrayBuffer(0)) };

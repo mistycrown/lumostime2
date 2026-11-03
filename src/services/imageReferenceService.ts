@@ -3,6 +3,7 @@
  * @input Logs, todos, reviews, sticker metadata and settings storage
  * @output Shared content/theme image references for indexing, cleanup and backup
  * @pos Service (Image Management)
+ * @updated 2026-11-03: Accepts explicit settings-source snapshots for revalidated reference cleanup.
  * @updated 2026-11-03: Filters bundled assets and traces missing references to records, settings and saved themes.
  * @updated 2026-11-03: Centralizes reference collection and avoids double thumbnail prefixes.
  */
@@ -38,9 +39,10 @@ export const collectImageReferences = (
 
 export const getImageReferenceSources = (
   logs: Log[] = [], todos: TodoItem[] = [], dailyReviews: DailyReview[] = [],
-  customStickerSets: CustomStickerSetRecord[] = [], customStickers: CustomStickerRecord[] = []
+  customStickerSets: CustomStickerSetRecord[] = [], customStickers: CustomStickerRecord[] = [],
+  settingsSources?: Map<string, Set<string>>
 ): Map<string, Set<string>> => {
-  const sources = getSettingsImageReferenceSources();
+  const sources = settingsSources || getSettingsImageReferenceSources();
   const add = (filename: string, label: string) => {
     if (!isManagedImageFilename(filename)) return;
     const labels = sources.get(filename) || new Set<string>();

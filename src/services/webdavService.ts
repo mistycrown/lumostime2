@@ -1,5 +1,6 @@
 /**
  * @file webdavService.ts
+ * @updated 2026-11-03: Retains structured image-not-found status for cloud recovery before unlinking.
  * @updated 2026-10-27: Ensures native download parent directories exist without hiding filesystem failures.
  * @input WebDAV Server Credentials, Local Data
  * @output Remote Storage Operations (Upload/Download)
@@ -753,8 +754,8 @@ export class WebDAVService {
                 console.error(`[WebDAV] 移动端下载失败: ${filename}`, error);
                 if (isWebDAVUnavailable(error)) throw error;
                 
-                if (error?.message?.includes('404') || error?.message?.includes('Not Found')) {
-                    throw new Error(`图片不存在: ${filename}。请确保图片已上传到 /images/ 目录。`);
+                if (error?.status === 404 || error?.statusCode === 404 || error?.message?.includes('404') || error?.message?.includes('Not Found')) {
+                    throw Object.assign(new Error(`图片不存在: ${filename}。请确保图片已上传到 /images/ 目录。`), { status: 404 });
                 }
                 
                 throw new Error(`图片下载失败: ${filename} - ${error?.message || error?.error || 'Unknown error'}`);
@@ -776,7 +777,7 @@ export class WebDAVService {
             console.error(`[WebDAV] 从 ${path} 下载失败:`, error?.message);
 
             if (error?.status === 404) {
-                throw new Error(`图片不存在: ${filename}。请确保图片已上传到 /images/ 目录。`);
+                throw Object.assign(new Error(`图片不存在: ${filename}。请确保图片已上传到 /images/ 目录。`), { status: 404 });
             }
 
             throw new Error(`图片下载失败: ${filename} - ${error?.message || 'Unknown error'}`);

@@ -2,6 +2,7 @@
  * @file test-image-management-renderer.mjs
  * @input Real image settings harness, production CSS and installed Electron/esbuild
  * @output Isolated smoke results and Chinese-font desktop/mobile screenshots in a temporary directory
+ * @updated 2026-11-03: Isolates cloud recovery and captures the invalid-reference preview.
  * @updated 2026-11-03: Checks the full image workflow without accessing user data or cloud services.
  */
 import { build } from 'esbuild';
@@ -21,7 +22,7 @@ await build({
   plugins: [{ name: 'offline-image-management', setup(builder) {
     builder.onResolve({ filter: /.*/ }, args => {
       if (['@capacitor/core', '@capacitor/filesystem'].includes(args.path)
-        || ['webdavService', 'excelExportService', 'JournalPdfExportPanel'].includes(path.basename(args.path))) return { path: mocks };
+        || ['syncService', 'webdavService', 'excelExportService', 'JournalPdfExportPanel'].includes(path.basename(args.path))) return { path: mocks };
     });
   } }]
 });
@@ -43,7 +44,9 @@ app.whenReady().then(async () => {
     if (capture) {
       win.setSize(capture.endsWith('mobile') ? 390 : 1100, capture.endsWith('mobile') ? 844 : 950);
       await new Promise(resolve => setTimeout(resolve, 150));
-      await win.webContents.executeJavaScript('[...document.querySelectorAll("h3")].find(h => h.textContent.includes("图片管理")).scrollIntoView({block:"start"})');
+      await win.webContents.executeJavaScript(capture.startsWith('image-unlink')
+        ? 'document.querySelector("[data-image-missing-preview]").scrollIntoView({block:"start"})'
+        : '[...document.querySelectorAll("h3")].find(h => h.textContent.includes("图片管理")).scrollIntoView({block:"start"})');
       await new Promise(resolve => setTimeout(resolve, 150));
       const screenshot = path.join(__dirname, capture + '.png');
       await fs.writeFile(screenshot, (await win.webContents.capturePage()).toPNG());

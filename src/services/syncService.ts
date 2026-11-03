@@ -1,6 +1,6 @@
 /**
  * @file syncService.ts
- * @updated 2026-11-03: Rejects empty downloads and reports locally missing upload files accurately.
+ * @updated 2026-11-03: Verifies native direct-to-file downloads while rejecting genuinely empty cloud files.
  * @updated 2026-10-30: Reports settled image counts so queued and in-flight transfers never appear completed.
  * @input WebDAV/COS/compatible-S3 storage services, local image service, image reference lists
  * @output Image sync operations and storage service selection
@@ -57,6 +57,20 @@ const createEmptyResult = (): SyncResult => ({
 });
 
 export const syncService = {
+  async restoreImage(filename: string, service: StorageService): Promise<void> {
+    const buffer = await service.downloadImage(filename);
+    if (buffer?.byteLength) {
+      await imageService.writeImage(filename, buffer);
+      return;
+    }
+    if (service === webdavService && Capacitor.isNativePlatform()) {
+      const saved = await imageService.readImage(filename);
+      const size = typeof saved === 'string' ? saved.length : saved instanceof Blob ? saved.size : saved.byteLength;
+      if (size > 0) return;
+    }
+    throw new Error('云端图片文件为空');
+  },
+
   getActiveStorageService(): StorageService | null {
     const webdavConfig = webdavService.getConfig();
     const s3Config = s3Service.getConfig();
@@ -249,9 +263,7 @@ export const syncService = {
         const filename = toDownload[index];
         const task = (async () => {
           try {
-            const buffer = await targetService.downloadImage(filename);
-            if (!buffer?.byteLength) throw new Error('云端图片文件为空');
-            await imageService.writeImage(filename, buffer);
+            await syncService.restoreImage(filename, targetService);
             result.downloaded += 1;
             result.downloadedFiles.push(filename);
           } catch (error: any) {

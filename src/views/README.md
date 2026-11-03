@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-03: Settings persists selected invalid-image reference removal through the local-edit callback, refreshing content, custom stickers, appearance and avatar settings together after cloud recovery checks.
+
 Update 2026-11-03: `OnThisDayView` filters Plan blocks before grouping historical years. Timeline rows, schedule layout, year counts, and duration summaries now share the actual-record source used by the Chronicle timeline; review-only years and archived activities remain visible.
 
 Update 2026-11-01: `FocusDetailView` supports gallery/camera attachments with shared preview and deletion. Timer photos persist locally per session, survive closing/reopening, and join logs on submission. Submission waits for pending saves, including stops from other entry points.

@@ -2,6 +2,7 @@
  * @file imageManagementHarness.tsx
  * @input Real settings view, IndexedDB storage, shared references and ZIP services
  * @output Renderer assertions and desktop/mobile screenshot checkpoints using synthetic data
+ * @updated 2026-11-03: Tests cloud recovery, selectable invalid references, cancellation and persistence.
  * @updated 2026-11-03: Replays bundled avatar/mood defaults without creating false missing-file warnings.
  * @updated 2026-11-03: Exercises rebuild, shared theme/content files, saved presets, draft protection, export and cleanup.
  */
@@ -15,6 +16,9 @@ import { THEME_KEYS, TIMEPAL_KEYS } from '../../constants/storageKeys';
 import { savePersistedActiveSessions } from '../../utils/sessionPersistence';
 import { useImageManager } from '../../hooks/useImageManager';
 import { timePalCustomService } from '../../services/timePalCustomService';
+import { imageMissingReferenceService } from '../../services/imageMissingReferenceService';
+import { getStoredCustomStickerState } from '../../services/customStickerAssetService';
+import { cloudFiles } from './imageManagementMocks';
 
 declare global { interface Window {
   __imageManagementResult?: { passed: string[]; error?: string };
@@ -55,15 +59,25 @@ async function run() {
   savePersistedActiveSessions([{ id: 'draft', activityId: 'work', categoryId: 'category', activityName: 'Work', activityIcon: 'W', startTime: 100, images: ['draft.png'] }]);
   const logs = [{ id: 'log', images: [photo, 'missing.png'] }] as any;
   const root = createRoot(document.getElementById('root')!);
-  root.render(<DataManagementView {...{
-    logs, todos: [], dailyReviews: [{ date: '2026-01-01', moodEmoji: 'image:/sticker/water1/04' }] as any,
+  let latestLogs = logs;
+  function TestHost() {
+    const [records, setRecords] = React.useState(logs);
+    const reviews = [{ date: '2026-01-01', moodEmoji: 'image:/sticker/water1/04' }] as any;
+    return <DataManagementView {...{
+    logs: records, todos: [], dailyReviews: reviews,
     weeklyReviews: [], monthlyReviews: [], categories: [],
     todoCategories: [], scopes: [], nodes: [], nodeCategories: [], collections: [], collectionEntries: [],
     onBack() {}, onExport() {}, onImport() {}, onReset() {}, onClearData() {},
     onToast(kind: string, message: string) { console.log('TEST_TOAST', kind, message); },
     onCleanupCloudBackups: async () => {}, onCheckCloudImageConsistency: async () => '',
-    onSyncCloudImages: async () => ({ message: '', report: '' })
-  }} />);
+    onSyncCloudImages: async () => ({ message: '', report: '' }),
+    onRemoveMissingImageReferences: (preview: any, selected: string[]) => imageMissingReferenceService.remove(
+      { logs: records, todos: [], dailyReviews: reviews, ...getStoredCustomStickerState() }, preview, selected,
+      async updated => { latestLogs = updated.logs; setRecords(updated.logs); }
+    )
+  }} />;
+  }
+  root.render(<TestHost />);
   await until(() => document.body.innerText.includes('共 8 个'));
   check(document.body.innerText.includes('日志/待办 1 张，主题 3 张，共用 1 张'), 'Wrong group summary');
   passed.push('Shared image counts and saved theme resources');
@@ -133,6 +147,34 @@ async function run() {
     check(observedImages.includes('missing.png'), 'Attachment hook silently dropped a recoverable reference');
     passed.push('Attachment editor keeps unreadable image references for later recovery');
   } finally { imageService.getImageUrl = originalRead; probeRoot.unmount(); probeHost.remove(); }
+  cloudFiles.set('missing.png', await pixel.arrayBuffer());
+  localStorage.setItem(TIMEPAL_KEYS.CUSTOM_ITEMS, JSON.stringify([{
+    id: 'lost', name: 'Lost custom pal', stageFilenames: Array.from({ length: 5 }, (_, i) => `lost-pal-${i}.png`)
+  }]));
+  localStorage.setItem(TIMEPAL_KEYS.TYPE, 'custom:lost');
+  click('清除无效引用');
+  await until(() => document.body.innerText.includes('云端已恢复 1 个文件 · 无效引用图片 5 张'));
+  check((await imageService.listImages()).includes('missing.png'), 'Cloud image was not restored before selection');
+  check(latestLogs[0].images.includes('missing.png'), 'Restoration removed a valid link');
+  await capture('image-unlink-desktop');
+  await capture('image-unlink-mobile');
+  click('全选');
+  await delay();
+  click('清除所选引用（5 张）');
+  await until(() => document.body.innerText.includes('清除无效图片引用'));
+  click('取消');
+  await delay();
+  check(JSON.parse(localStorage.getItem(TIMEPAL_KEYS.CUSTOM_ITEMS)!)[0].stageFilenames.length === 5, 'Cancel modified references');
+  click('清除所选引用（5 张）');
+  await until(() => document.body.innerText.includes('清除无效图片引用'));
+  click('清除引用');
+  await until(() => localStorage.getItem(TIMEPAL_KEYS.CUSTOM_ITEMS) === '[]');
+  check(localStorage.getItem(TIMEPAL_KEYS.TYPE) === 'cat', 'Removed TimePal remained selected');
+  check(latestLogs[0].images.includes('missing.png'), 'Unlinking removed recovered content');
+  check(!imageService.getReferencedImagesList().some(name => name.startsWith('lost-pal-')), 'Manifest retained removed links');
+  click('清除无效引用');
+  await until(() => document.body.innerText.includes('无效引用图片 0 张'));
+  passed.push('Standalone unlink restores cloud images first, previews sources, respects cancel and persistently removes selected invalid links');
   window.__imageManagementResult = { passed };
 }
 run().catch(error => { window.__imageManagementResult = { passed, error: error.stack || String(error) }; });

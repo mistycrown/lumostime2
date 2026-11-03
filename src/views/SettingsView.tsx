@@ -1,5 +1,6 @@
 /**
  * @file SettingsView.tsx
+ * @updated 2026-11-03: Applies missing-image reference removal through the existing local data refresh/persistence path.
  * @updated 2026-11-03: Rebuilds complete image references before local-authoritative cloud repair.
  * @updated 2026-10-30: Leaves restore confirmation to the providers' shared in-app ConfirmModal before starting cloud sync.
  * @updated 2026-10-26: Exposes local-authoritative cloud image synchronization with transfer counts and per-file failures.
@@ -99,6 +100,9 @@ import { s3Service, S3Config } from '../services/s3Service';
 import { compatibleS3Service, CompatibleS3Config } from '../services/compatibleS3Service';
 import { imageService } from '../services/imageService';
 import { getStoredCustomStickerState } from '../services/customStickerAssetService';
+import { imageMissingReferenceService, type MissingImageReferencePreview } from '../services/imageMissingReferenceService';
+import { appearanceBackupService } from '../services/appearanceBackupService';
+import { getImageSettingsChatPatch, getImageSettingsSnapshot } from '../services/settingsImageReferenceService';
 import { syncService } from '../services/syncService';
 import { NfcService } from '../services/NfcService';
 import { aiService, AIConfig } from '../services/aiService';
@@ -277,6 +281,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
         setDailyChecksReturnTarget
     } = useNavigation();
     const mainListScrollRef = useRef<HTMLDivElement>(null);
+    const imageReferenceDataRef = useRef({ logs, todos, dailyReviews });
+    imageReferenceDataRef.current = { logs, todos, dailyReviews };
     const mainListScrollTopRef = useRef(0);
     const shouldRestoreMainListScrollRef = useRef(false);
     const previousSubmenuRef = useRef<SettingsSubmenu>(activeSubmenu);
@@ -804,6 +810,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
         };
     };
 
+    const handleRemoveMissingImageReferences = async (preview: MissingImageReferencePreview, selected: string[]) => {
+        const stickers = getStoredCustomStickerState();
+        return imageMissingReferenceService.remove({ logs, todos, dailyReviews, ...stickers }, preview, selected, async updated => {
+            await onLocalDataUpdate({
+                ...updated,
+                appearanceData: appearanceBackupService.buildBackupPayload(),
+                aiData: getImageSettingsChatPatch(getImageSettingsSnapshot())
+            });
+        }, () => ({ ...imageReferenceDataRef.current, ...getStoredCustomStickerState() }));
+    };
+
 
 
     // Filters子页面
@@ -1012,6 +1029,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
                 onCleanupCloudBackups={handleCleanupCloudBackups}
                 onCheckCloudImageConsistency={handleCheckCloudImageConsistency}
                 onSyncCloudImages={handleSyncCloudImages}
+                onRemoveMissingImageReferences={handleRemoveMissingImageReferences}
                 reviewTemplates={reviewTemplates}
                 goals={syncData.goals || []}
                 majorGoals={syncData.majorGoals || []}

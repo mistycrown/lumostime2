@@ -1,5 +1,6 @@
 /**
  * @file s3Service.ts
+ * @updated 2026-11-03: Retains NoSuchKey metadata so cloud absence is distinct from transport failures.
  * @input S3 Credentials, Local Data
  * @output Remote Storage Operations (Upload/Download)
  * @pos Service (Data Synchronization)
@@ -409,7 +410,7 @@ export class S3Service {
                     console.error(`[COS] Image download failed: ${filename}`, err);
 
                     if (err.code === 'NoSuchKey') {
-                        reject(new Error(`Image not found: ${filename}`));
+                        reject(Object.assign(new Error(`Image not found: ${filename}`), { code: 'NoSuchKey', statusCode: 404 }));
                     } else {
                         reject(err);
                     }
