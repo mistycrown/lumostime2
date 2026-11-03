@@ -1,26 +1,11 @@
 /**
  * @file settingsImageReferenceService.ts
- * @input Local settings data stored in localStorage
- * @output Referenced image filenames used by settings features
+ * @input Current settings or serialized appearance/theme snapshots
+ * @output Referenced original filenames from all user-owned settings resources
  * @pos Service (Image Management)
- * @description Collects persisted settings-level image filenames so cleanup and sync manifest rebuild can keep user-owned assets.
- * @updated 2026-10-11: Protects original theme resources only, including legacy stickers and saved snapshots.
- * @updated 2026-10-04: Protects modern navigation background images and thumbnails during sync and cleanup.
- * @updated 2026-09-25: Included active custom sticker assets and custom navigation icon assets so legacy flat manifests can be migrated into the theme group.
- * @updated 2026-09-26: Protects custom Memoir mood-calendar background images from cleanup.
- * @updated 2026-09-26: Protects imported theme package image assets from cleanup and sync manifest rebuilds.
- * @updated 2026-09-26: Protects image-backed custom UIIcon assets from cleanup and sync manifest rebuilds.
- * @updated 2026-09-26: Protects custom achievement-bottle icon frames from cleanup and sync manifest rebuilds.
- * @updated 2026-09-26: Reads named custom icon-pack configuration while retaining legacy filename-array support.
- * @updated 2026-09-26: Protects single-image Memoir Fill backgrounds from cleanup and sync manifest rebuilds.
- * @updated 2026-09-26: Protects image assets retained by immutable saved theme snapshots.
- * @updated 2026-09-26: Reads achievement icon-pack filenames without treating display names as assets.
- * @updated 2026-09-26: Protects custom card-background group images from cleanup and sync manifest rebuilds.
- * @updated 2026-05-05: Added AI assistant persona and AI user avatar images to the protected settings reference set.
- * @updated 2026-08-10: Added custom background and navigation decoration image filenames to the protected settings reference set.
+ * @updated 2026-11-03: Shares snapshot scanning across cleanup, rebuild, appearance backup and theme removal.
  */
-
-import { THEME_KEYS, TIMEPAL_KEYS, storage } from '../constants/storageKeys';
+import { THEME_KEYS, TIMEPAL_KEYS } from '../constants/storageKeys';
 
 const AI_CHAT_PERSONAS_KEY = 'lumostime_ai_chat_personas_v1';
 const AI_CHAT_USER_PROFILE_KEY = 'lumostime_ai_chat_user_profile_v1';
@@ -36,250 +21,83 @@ const CARD_BACKGROUND_GROUPS_KEY = 'lumostime_card_background_groups_v1';
 const FLOATING_BUTTON_BACKGROUND_KEY = 'lumostime_floating_button_background_v1';
 const FLOATING_BUTTON_BACKGROUND_SCHEMES_KEY = 'lumostime_floating_button_background_schemes_v1';
 
-interface StoredCustomTimePalItem {
-  stageFilenames?: unknown;
-}
 
-interface StoredAIChatPersona {
-  avatarImage?: unknown;
-}
+const IMAGE_LIST_KEYS = [
+  CUSTOM_BACKGROUND_KEY, CUSTOM_NAVIGATION_KEY, CUSTOM_NAVIGATION_BACKGROUND_KEY,
+  CUSTOM_NAVIGATION_ICON_KEY, CUSTOM_MOOD_CALENDAR_FILL_BACKGROUND_KEY,
+  FLOATING_BUTTON_BACKGROUND_SCHEMES_KEY
+];
+const SETTINGS_IMAGE_KEYS = [
+  ...IMAGE_LIST_KEYS, AI_CHAT_PERSONAS_KEY, AI_CHAT_USER_PROFILE_KEY,
+  TIMEPAL_KEYS.CUSTOM_ITEMS, CUSTOM_STICKERS_KEY, CUSTOM_UI_ICON_ASSETS_KEY,
+  CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY, CARD_BACKGROUND_GROUPS_KEY,
+  FLOATING_BUTTON_BACKGROUND_KEY, THEME_KEYS.IMPORTED_THEME_PACKAGES, THEME_KEYS.CUSTOM_PRESETS
+];
 
-interface StoredAIChatUserProfile {
-  avatarImage?: unknown;
-}
+export type ImageSettingsSnapshot = Record<string, string | null>;
 
-interface StoredImageAsset {
-  imageFilename?: unknown;
-}
+export const collectAIChatImageReferences = (personas: unknown, userProfile: unknown): string[] => {
+  const profile = userProfile as { avatarImage?: unknown } | null;
+  const candidates = [
+    ...(Array.isArray(personas) ? personas.map(persona => persona?.avatarImage) : []),
+    profile?.avatarImage
+  ];
+  return [...new Set(candidates.filter((filename): filename is string => (
+    typeof filename === 'string' && !!filename.trim() && !filename.startsWith('thumb_')
+  )))];
+};
 
-interface StoredCustomSticker {
-  imageFilename?: unknown;
-  status?: unknown;
-}
-
-interface StoredThemePackage {
-  imageAssets?: unknown;
-}
-
-interface StoredCustomPreset {
-  snapshot?: {
-    storage?: Record<string, string | null>;
+export const collectSettingsImageReferences = (
+  snapshot: ImageSettingsSnapshot,
+  savedSnapshot = false
+): Set<string> => {
+  const references = new Set<string>();
+  const add = (value: unknown) => {
+    if (typeof value === 'string' && value.trim() && !value.startsWith('thumb_')) references.add(value);
   };
-}
+  const parse = (key: string): any => {
+    try { return JSON.parse(snapshot[key] || 'null'); } catch { return null; }
+  };
+  const list = (key: string): any[] => {
+    const value = parse(key);
+    return Array.isArray(value) ? value : [];
+  };
+  const addValues = (value: unknown) => {
+    if (typeof value === 'string') add(value);
+    else if (Array.isArray(value)) value.forEach(addValues);
+    else if (value && typeof value === 'object') Object.values(value).forEach(addValues);
+  };
 
-interface StoredCardBackgroundGroup {
-  imageFilenames?: unknown;
-}
+  add(snapshot[FLOATING_BUTTON_BACKGROUND_KEY]);
+  IMAGE_LIST_KEYS.forEach(key => list(key).forEach(item => add(item?.imageFilename)));
+  list(TIMEPAL_KEYS.CUSTOM_ITEMS).forEach(item => {
+    if (Array.isArray(item?.stageFilenames)) item.stageFilenames.forEach(add);
+  });
+  list(CARD_BACKGROUND_GROUPS_KEY).forEach(group => {
+    if (Array.isArray(group?.imageFilenames)) group.imageFilenames.forEach(add);
+  });
+  collectAIChatImageReferences(parse(AI_CHAT_PERSONAS_KEY), parse(AI_CHAT_USER_PROFILE_KEY)).forEach(add);
+  list(CUSTOM_STICKERS_KEY).forEach(sticker => {
+    if (savedSnapshot || sticker?.status === 'active') add(sticker?.imageFilename);
+  });
+  list(THEME_KEYS.IMPORTED_THEME_PACKAGES).forEach(themePackage => addValues(themePackage?.imageAssets));
+  addValues(parse(CUSTOM_UI_ICON_ASSETS_KEY));
+  const packs = parse(CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY);
+  if (packs && typeof packs === 'object' && !Array.isArray(packs)) {
+    Object.values(packs).forEach((pack: any) => {
+      const filenames = Array.isArray(pack) ? pack : pack?.filenames;
+      if (Array.isArray(filenames)) filenames.forEach(add);
+    });
+  }
+  list(THEME_KEYS.CUSTOM_PRESETS).forEach(preset => {
+    const nested = preset?.snapshot?.storage;
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+      collectSettingsImageReferences(nested, true).forEach(add);
+    }
+  });
+  return references;
+};
 
-const isValidFilename = (value: unknown): value is string => (
-  typeof value === 'string' && value.trim().length > 0
+export const getSettingsReferencedImages = (): Set<string> => collectSettingsImageReferences(
+  Object.fromEntries(SETTINGS_IMAGE_KEYS.map(key => [key, localStorage.getItem(key)]))
 );
-
-const readRawJson = <T>(key: string, fallback: T): T => {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) {
-      return fallback;
-    }
-    return JSON.parse(raw) as T;
-  } catch (error) {
-    console.error(`[settingsImageReferenceService] Failed to parse localStorage key "${key}"`, error);
-    return fallback;
-  }
-};
-
-export const getSettingsReferencedImages = (): Set<string> => {
-  const referencedImages = new Set<string>();
-  const customTimePalItems = storage.getJSON<StoredCustomTimePalItem[]>(TIMEPAL_KEYS.CUSTOM_ITEMS, []);
-  const aiChatPersonas = readRawJson<StoredAIChatPersona[]>(AI_CHAT_PERSONAS_KEY, []);
-  const aiChatUserProfile = readRawJson<StoredAIChatUserProfile | null>(AI_CHAT_USER_PROFILE_KEY, null);
-  const customBackgrounds = readRawJson<StoredImageAsset[]>(CUSTOM_BACKGROUND_KEY, []);
-  const customNavigationDecorations = readRawJson<StoredImageAsset[]>(CUSTOM_NAVIGATION_KEY, []);
-  const customNavigationBackgrounds = readRawJson<StoredImageAsset[]>(CUSTOM_NAVIGATION_BACKGROUND_KEY, []);
-  const customNavigationIcons = readRawJson<StoredImageAsset[]>(CUSTOM_NAVIGATION_ICON_KEY, []);
-  const customMoodCalendarFillBackgrounds = readRawJson<StoredImageAsset[]>(CUSTOM_MOOD_CALENDAR_FILL_BACKGROUND_KEY, []);
-  const customStickers = readRawJson<StoredCustomSticker[]>(CUSTOM_STICKERS_KEY, []);
-  const importedThemePackages = readRawJson<StoredThemePackage[]>(
-    'lumostime_theme_packages_v1',
-    []
-  );
-  const customUiIconAssets = readRawJson<Record<string, Record<string, unknown>>>(CUSTOM_UI_ICON_ASSETS_KEY, {});
-  const customAchievementIconPacks = readRawJson<Record<string, unknown>>(CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY, {});
-  const cardBackgroundGroups = readRawJson<StoredCardBackgroundGroup[]>(CARD_BACKGROUND_GROUPS_KEY, []);
-  const savedPresets = storage.getJSON<StoredCustomPreset[]>(THEME_KEYS.CUSTOM_PRESETS, []);
-  const floatingButtonBackground = localStorage.getItem(FLOATING_BUTTON_BACKGROUND_KEY);
-
-  if (isValidFilename(floatingButtonBackground)) {
-    referencedImages.add(floatingButtonBackground);
-  }
-  const floatingButtonSchemes = readRawJson<Array<{ imageFilename?: unknown }>>(FLOATING_BUTTON_BACKGROUND_SCHEMES_KEY, []);
-  if (Array.isArray(floatingButtonSchemes)) {
-    floatingButtonSchemes.forEach((scheme) => {
-      if (!isValidFilename(scheme?.imageFilename)) return;
-      referencedImages.add(scheme.imageFilename);
-    });
-  }
-
-  if (Array.isArray(customTimePalItems)) {
-    customTimePalItems.forEach((item) => {
-      if (!Array.isArray(item?.stageFilenames)) {
-        return;
-      }
-
-      item.stageFilenames.forEach((filename) => {
-        if (isValidFilename(filename)) {
-          referencedImages.add(filename);
-        }
-      });
-    });
-  }
-
-  if (Array.isArray(cardBackgroundGroups)) {
-    cardBackgroundGroups.forEach((group) => {
-      if (!Array.isArray(group?.imageFilenames)) return;
-      group.imageFilenames.forEach((filename) => {
-        if (isValidFilename(filename)) {
-          referencedImages.add(filename);
-        }
-      });
-    });
-  }
-
-  if (Array.isArray(aiChatPersonas)) {
-    aiChatPersonas.forEach((persona) => {
-      if (isValidFilename(persona?.avatarImage)) {
-        referencedImages.add(persona.avatarImage);
-      }
-    });
-  }
-
-  if (isValidFilename(aiChatUserProfile?.avatarImage)) {
-    referencedImages.add(aiChatUserProfile.avatarImage);
-  }
-
-  [...customBackgrounds, ...customNavigationDecorations, ...customNavigationBackgrounds, ...customMoodCalendarFillBackgrounds].forEach((asset) => {
-    if (isValidFilename(asset?.imageFilename)) {
-      referencedImages.add(asset.imageFilename);
-    }
-  });
-
-  customNavigationIcons.forEach((asset) => {
-    if (isValidFilename(asset?.imageFilename)) {
-      referencedImages.add(asset.imageFilename);
-    }
-  });
-
-  customStickers.forEach((sticker) => {
-    if (sticker?.status !== 'active' || !isValidFilename(sticker.imageFilename)) {
-      return;
-    }
-    referencedImages.add(sticker.imageFilename);
-  });
-
-  importedThemePackages.forEach((themePackage) => {
-    if (!themePackage || typeof themePackage.imageAssets !== 'object' || !themePackage.imageAssets) {
-      return;
-    }
-
-    Object.values(themePackage.imageAssets as Record<string, unknown>).forEach((filename) => {
-      if (!isValidFilename(filename)) {
-        return;
-      }
-      referencedImages.add(filename);
-    });
-  });
-
-  Object.values(customUiIconAssets).forEach((mapping) => {
-    if (!mapping || typeof mapping !== 'object') return;
-    Object.values(mapping).forEach((filename) => {
-      if (isValidFilename(filename)) {
-        referencedImages.add(filename);
-      }
-    });
-  });
-
-  Object.values(customAchievementIconPacks).forEach((pack) => {
-    const filenames = Array.isArray(pack)
-      ? pack
-      : pack && typeof pack === 'object' && Array.isArray((pack as { filenames?: unknown }).filenames)
-        ? (pack as { filenames: unknown[] }).filenames
-        : [];
-    if (!Array.isArray(filenames)) return;
-    filenames.forEach((filename) => {
-      if (isValidFilename(filename)) {
-        referencedImages.add(filename);
-      }
-    });
-  });
-
-  if (Array.isArray(savedPresets)) {
-    const snapshotKeys = [
-      TIMEPAL_KEYS.CUSTOM_ITEMS,
-      CUSTOM_BACKGROUND_KEY,
-      CUSTOM_NAVIGATION_KEY,
-      CUSTOM_NAVIGATION_BACKGROUND_KEY,
-      CUSTOM_NAVIGATION_ICON_KEY,
-      CUSTOM_MOOD_CALENDAR_FILL_BACKGROUND_KEY,
-      CUSTOM_STICKERS_KEY
-    ];
-    savedPresets.forEach((preset) => {
-      const snapshot = preset?.snapshot?.storage;
-      if (!snapshot) return;
-      snapshotKeys.forEach((key) => {
-        let value: unknown;
-        try {
-          value = JSON.parse(snapshot[key] || 'null');
-        } catch {
-          return;
-        }
-        if (!Array.isArray(value)) return;
-        value.forEach((item) => {
-          if (isValidFilename(item?.imageFilename)) {
-            referencedImages.add(item.imageFilename);
-          }
-          if (Array.isArray(item?.stageFilenames)) {
-            item.stageFilenames.forEach((filename: unknown) => {
-              if (isValidFilename(filename)) referencedImages.add(filename);
-            });
-          }
-        });
-      });
-
-      const collect = (candidate: unknown) => {
-        if (typeof candidate === 'string' && isValidFilename(candidate)) {
-          referencedImages.add(candidate);
-        } else if (Array.isArray(candidate)) {
-          candidate.forEach(collect);
-        } else if (candidate && typeof candidate === 'object') {
-          Object.values(candidate).forEach(collect);
-        }
-      };
-      let uiIconAssets: unknown;
-      try {
-        uiIconAssets = JSON.parse(snapshot[CUSTOM_UI_ICON_ASSETS_KEY] || 'null');
-      } catch {
-        uiIconAssets = null;
-      }
-      collect(uiIconAssets);
-
-      let achievementIconPacks: unknown;
-      try {
-        achievementIconPacks = JSON.parse(snapshot[CUSTOM_ACHIEVEMENT_ICON_PACKS_KEY] || 'null');
-      } catch {
-        achievementIconPacks = null;
-      }
-      if (achievementIconPacks && typeof achievementIconPacks === 'object' && !Array.isArray(achievementIconPacks)) {
-        Object.values(achievementIconPacks).forEach((pack) => {
-          const filenames = Array.isArray(pack)
-            ? pack
-            : pack && typeof pack === 'object' && Array.isArray((pack as { filenames?: unknown }).filenames)
-              ? (pack as { filenames: unknown[] }).filenames
-              : [];
-          filenames.forEach(collect);
-        });
-      }
-    });
-  }
-
-  return referencedImages;
-};

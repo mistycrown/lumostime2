@@ -1,5 +1,7 @@
 # 图片优化脚本使用说明
 
+2026-11-03：`node scripts/test-image-management-renderer.mjs` 使用隔离、隐藏的 Electron 和真实 IndexedDB/ZIP 验证图片管理页的分类统计、重建报告、共享与保存方案资源、草稿保护、导出文件数及清理后的刷新。先运行 `npm run build`；桌面和手机尺寸截图保存在临时目录，显式使用已验证的微软雅黑字体，不读取真实用户数据或连接云端。
+
 2026-10-30：S3 User-Agent 的 Electron 联调服务按实际收到的 URL、请求头与请求体重新计算完整 SigV4 签名；缺少签名头或签名不匹配均返回 401，覆盖 SDK 重试/请求编号请求头被转发过滤导致的鉴权失败。
 
 2026-10-30：`node scripts/test-s3-user-agent.mjs` 在隔离、隐藏的 Electron 中连接本地 HTTP 测试服务，验证实际 User-Agent、签名上传/下载、图片二进制、条件读取、401 提示及设置页草稿/保存/重载；先运行 `npm run build`，移动尺寸截图保存在临时目录。`node node_modules/vitest/vitest.mjs run --config vitest.s3.config.ts` 运行相关单元测试。

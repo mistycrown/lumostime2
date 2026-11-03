@@ -1,5 +1,6 @@
 /**
  * @file imageExportService.ts
+ * @updated 2026-11-03: Shares inventory counts, reports actual archive contents/failures, and normalizes image-only imports.
  * @description 图片导出导入服务 - 将图片打包成ZIP文件或从ZIP文件导入
  * @updated 2026-03-24: 增加分块导出能力，避免移动端一次性导出全部图片时内存峰值过高。
  */
@@ -7,6 +8,15 @@ import JSZip from 'jszip';
 import { imageService } from './imageService';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
+import { buildImageInventory, getImageFileStats, type ImageFileStats, type ImageManifestGroups } from './imageManifest';
+
+export interface ImageExportSummary extends ImageFileStats {
+    contentImages: number;
+    themeImages: number;
+    sharedImages: number;
+    unreferencedFiles: number;
+    missingFiles: number;
+}
 
 export type ImageExportStage = 'preparing' | 'reading' | 'zipping' | 'writing' | 'done';
 
@@ -26,6 +36,11 @@ export interface ImageExportResult {
     totalImages: number;
     totalFiles: number;
     chunkSize: number;
+    summary: ImageExportSummary;
+    exportedFiles: string[];
+    failedFiles: Array<{ filename: string; message: string }>;
+    exportedOriginals: number;
+    exportedThumbnails: number;
 }
 
 class ImageExportService {
@@ -210,14 +225,30 @@ class ImageExportService {
         }
     }
 
-    async getExportImageSummary(): Promise<{ totalImages: number; totalFiles: number }> {
-        const imageList = await imageService.listImages();
-        const imageGroups = this.buildImageGroups(imageList);
-
+    private summarize(imageList: string[], references: ImageManifestGroups): ImageExportSummary {
+        const inventory = buildImageInventory(imageList, references);
         return {
-            totalImages: imageGroups.length,
-            totalFiles: imageList.length
+            ...inventory.local,
+            contentImages: inventory.content.totalImages,
+            themeImages: inventory.theme.totalImages,
+            sharedImages: inventory.sharedImages,
+            unreferencedFiles: inventory.unreferencedFiles.length,
+            missingFiles: inventory.missingFiles.length
         };
+    }
+
+    async getExportImageSummary(references = imageService.getReferencedImageManifest()): Promise<ImageExportSummary> {
+        return this.summarize(await imageService.listImages(), references);
+    }
+
+    private getArchiveImages(zip: JSZip): Array<{ path: string; filename: string }> {
+        return Object.keys(zip.files).flatMap(path => {
+            const parts = path.split(/[\\/]/);
+            const filename = parts[parts.length - 1];
+            if (zip.files[path].dir || parts.some(part => part.startsWith('.') || part === '__MACOSX')
+                || !/\.(png|jpe?g|webp|gif|avif|heic|heif|bmp|svg|ico)$/i.test(filename)) return [];
+            return [{ path, filename }];
+        });
     }
 
     /**
@@ -226,6 +257,7 @@ class ImageExportService {
     async exportImagesToZip(options: {
         onProgress?: (progress: ImageExportProgress) => void;
         chunkSize?: number;
+        references?: ImageManifestGroups;
     } = {}): Promise<ImageExportResult> {
         console.log('[ImageExportService] 开始导出图片...');
         const { onProgress, chunkSize } = options;
@@ -239,7 +271,8 @@ class ImageExportService {
                 percent: 0
             });
 
-            const imageList = await imageService.listImages();
+            const imageList = [...new Set(await imageService.listImages())];
+            const summary = this.summarize(imageList, options.references || imageService.getReferencedImageManifest());
             console.log(`[ImageExportService] 找到 ${imageList.length} 个图片文件`);
 
             if (imageList.length === 0) {
@@ -269,6 +302,8 @@ class ImageExportService {
             let successCount = 0;
             let failCount = 0;
             let processedFiles = 0;
+            const exportedFiles: string[] = [];
+            const failedFiles: ImageExportResult['failedFiles'] = [];
 
             for (let chunkIndex = 0; chunkIndex < groupedChunks.length; chunkIndex++) {
                 const imageChunk = groupedChunks[chunkIndex];
@@ -276,7 +311,7 @@ class ImageExportService {
                 const chunkFilename = this.getExportFilename(timestamp, chunkIndex, groupedChunks.length);
                 const zip = new JSZip();
 
-                filenames.push(chunkFilename);
+                const chunkFiles: string[] = [];
 
                 this.emitChunkProgress(onProgress, {
                     stage: 'reading',
@@ -299,17 +334,24 @@ class ImageExportService {
                             const base64Data = imageData.includes(',')
                                 ? imageData.split(',')[1]
                                 : imageData;
+                            if (!base64Data.trim()) throw new Error('图片文件为空');
                             zip.file(currentFile, base64Data, { base64: true });
                         } else if (imageData instanceof ArrayBuffer) {
+                            if (!imageData.byteLength) throw new Error('图片文件为空');
                             zip.file(currentFile, imageData);
                         } else if (imageData instanceof Blob) {
-                            zip.file(currentFile, imageData);
+                            if (!imageData.size) throw new Error('图片文件为空');
+                            zip.file(currentFile, await imageData.arrayBuffer());
+                        } else {
+                            throw new Error('图片文件不存在或数据格式不受支持');
                         }
 
                         successCount++;
+                        chunkFiles.push(currentFile);
                     } catch (error) {
                         console.error(`[ImageExportService] 处理图片失败: ${currentFile}`, error);
                         failCount++;
+                        failedFiles.push({ filename: currentFile, message: error instanceof Error ? error.message : String(error) });
                     }
 
                     processedFiles++;
@@ -327,6 +369,8 @@ class ImageExportService {
                         await this.yieldToUI();
                     }
                 }
+
+                if (!chunkFiles.length) continue;
 
                 const onZipGenerateProgress = (metadata: { percent?: number; currentFile?: string }) => {
                     const zipPercent = typeof metadata?.percent === 'number' ? metadata.percent : 0;
@@ -436,11 +480,14 @@ class ImageExportService {
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
-                    URL.revokeObjectURL(url);
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
 
                     await this.yieldToUI();
                     console.log(`[ImageExportService] 导出完成(Web): ${chunkFilename}`);
                 }
+
+                filenames.push(chunkFilename);
+                exportedFiles.push(...chunkFiles);
 
                 this.emitChunkProgress(onProgress, {
                     stage: 'done',
@@ -456,25 +503,32 @@ class ImageExportService {
             console.log(`[ImageExportService] 图片处理完成: 成功 ${successCount}, 失败 ${failCount}`);
 
             if (successCount === 0) {
-                throw new Error('没有成功处理任何图片');
+                throw new Error('没有成功处理任何图片，失败 ' + failedFiles.length + ' 个文件\n'
+                    + failedFiles.map(file => file.filename + '：' + file.message).join('\n'));
             }
 
             this.emitProgress(onProgress, {
                 stage: 'done',
-                message: '导出完成',
+                message: `已打包 ${exportedFiles.length} 个文件，失败 ${failedFiles.length} 个`,
                 current: groupedChunks.length,
                 total: groupedChunks.length,
                 percent: 100
             });
 
+            const exportedStats = getImageFileStats(exportedFiles);
             return {
                 filenames,
                 mode: isNative ? 'native' : 'web',
                 savedPaths: isNative ? savedPaths : undefined,
-                totalChunks: groupedChunks.length,
-                totalImages,
-                totalFiles,
-                chunkSize: effectiveChunkSize
+                totalChunks: filenames.length,
+                totalImages: exportedStats.totalImages,
+                totalFiles: exportedStats.totalFiles,
+                chunkSize: effectiveChunkSize,
+                summary,
+                exportedFiles,
+                failedFiles,
+                exportedOriginals: exportedStats.originalFiles,
+                exportedThumbnails: exportedStats.thumbnailFiles
             };
         } catch (error) {
             console.error('[ImageExportService] 导出失败:', error);
@@ -494,10 +548,7 @@ class ImageExportService {
             const zip = await JSZip.loadAsync(file);
 
             // 2. 获取ZIP中的所有文件
-            const files = Object.keys(zip.files).filter(name => {
-                // 过滤掉目录和隐藏文件
-                return !zip.files[name].dir && !name.startsWith('__MACOSX') && !name.startsWith('.');
-            });
+            const files = this.getArchiveImages(zip);
 
             console.log(`[ImageExportService] ZIP中包含 ${files.length} 个文件`);
 
@@ -514,7 +565,7 @@ class ImageExportService {
             let skippedCount = 0;
 
             // 4. 处理每个文件
-            for (const filename of files) {
+            for (const { path, filename } of files) {
                 try {
                     // 检查是否已存在
                     if (existingSet.has(filename)) {
@@ -526,13 +577,15 @@ class ImageExportService {
                     console.log(`[ImageExportService] 正在导入: ${filename}`);
 
                     // 读取文件内容
-                    const fileData = zip.files[filename];
+                    const fileData = zip.files[path];
                     const blob = await fileData.async('blob');
+                    if (!blob.size) throw new Error('图片文件为空');
 
                     // 写入到图片服务
                     await imageService.writeImage(filename, blob);
 
                     successCount++;
+                    existingSet.add(filename);
                     console.log(`[ImageExportService] ✓ 导入成功: ${filename}`);
                 } catch (error) {
                     console.error(`[ImageExportService] 导入失败: ${filename}`, error);
@@ -541,6 +594,7 @@ class ImageExportService {
             }
 
             console.log(`[ImageExportService] 导入完成: 成功 ${successCount}, 失败 ${failCount}, 跳过 ${skippedCount}`);
+            if (successCount) imageService.notifyImagesChanged();
 
             return {
                 success: successCount,
@@ -559,13 +613,11 @@ class ImageExportService {
     async previewZipContents(file: File): Promise<{ fileCount: number; totalSize: number; files: string[] }> {
         try {
             const zip = await JSZip.loadAsync(file);
-            const files = Object.keys(zip.files).filter(name => {
-                return !zip.files[name].dir && !name.startsWith('__MACOSX') && !name.startsWith('.');
-            });
+            const files = this.getArchiveImages(zip);
 
             let totalSize = 0;
-            for (const filename of files) {
-                const fileData = zip.files[filename];
+            for (const { path } of files) {
+                const fileData = zip.files[path];
                 // @ts-ignore - _data存在但类型定义中没有
                 totalSize += fileData._data?.uncompressedSize || 0;
             }
@@ -573,7 +625,7 @@ class ImageExportService {
             return {
                 fileCount: files.length,
                 totalSize,
-                files: files.slice(0, 10) // 只返回前10个文件名作为预览
+                files: files.slice(0, 10).map(file => file.filename)
             };
         } catch (error) {
             console.error('[ImageExportService] 预览ZIP失败:', error);

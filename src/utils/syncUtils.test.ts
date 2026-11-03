@@ -1,5 +1,6 @@
 /**
  * @file syncUtils.test.ts
+ * @updated 2026-11-03: Verifies restore requests every real reference despite an incomplete cloud manifest.
  * @updated 2026-10-30: Checks live transfer, verification and restore stage callbacks.
  * @updated 2026-10-02: Covers exact-snapshot restores, missing-object classification, and destination identity.
  * @updated 2026-10-11: Ensures unavailable image inventories stop further uploads.
@@ -180,8 +181,19 @@ describe('downloadWithBackup', () => {
     expect(cloud.downloadData).toHaveBeenCalledWith(expect.stringMatching(/^backups\/local_backup_/));
     expect(progress.mock.calls.map(([message]) => message)).toEqual([
       '正在备份本地数据...', '正在校验本地安全备份...',
-      expect.stringContaining('备份'), expect.stringContaining('正在从'), '正在读取云端图片清单...'
+      expect.stringContaining('备份'), expect.stringContaining('正在从')
     ]);
+  });
+  test('downloads referenced images omitted from the cloud manifest', async () => {
+    const selected = buildValidPayload(20);
+    const local = buildValidPayload(10);
+    const cloud = createMockCloudService(vi.fn(async () => local));
+    cloud.downloadImageList.mockResolvedValue({ images: ['photo.jpg'], timestamp: 1 });
+    vi.mocked(imageService.buildReferencedImagesList).mockReturnValueOnce(['photo.jpg', 'thumb_photo.jpg', 'theme.png']);
+    vi.mocked(syncService.downloadImages).mockResolvedValueOnce({ downloaded: 3, failedFiles: [], errors: [] } as any);
+    const result = await downloadWithBackup(cloud as any, local, undefined, selected);
+    expect(result.success).toBe(true);
+    expect(syncService.downloadImages).toHaveBeenCalledWith(cloud, undefined, ['photo.jpg', 'thumb_photo.jpg', 'theme.png']);
   });
   test('does not restore from cloud when the local safety backup fails', async () => {
     const cloud = createMockCloudService(vi.fn(async () => buildValidPayload(20)));

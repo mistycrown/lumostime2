@@ -1,5 +1,6 @@
 /**
  * @file useImageManager.ts
+ * @updated 2026-11-03: Keeps unreadable/missing attachment references until explicit removal so later import/sync can restore them.
  * @description Custom hook for managing image attachments with proper cleanup
  * @updated 2026-05-21: Added sequential batch image saving so one picker selection can append multiple images while preserving per-file failure handling.
  */
@@ -36,7 +37,6 @@ export const useImageManager = (initialImages: string[] = []) => {
   useEffect(() => {
     const loadUrls = async () => {
       const newUrls: Record<string, string> = {};
-      const missingImgs: string[] = [];
       let changed = false;
 
       for (const img of images) {
@@ -44,9 +44,7 @@ export const useImageManager = (initialImages: string[] = []) => {
         if (imageUrls[img]) continue;
 
         const url = await imageService.getImageUrl(img);
-        if (!url) {
-          missingImgs.push(img);
-        } else {
+        if (url) {
           newUrls[img] = url;
           changed = true;
         }
@@ -54,12 +52,6 @@ export const useImageManager = (initialImages: string[] = []) => {
 
       // 只在组件仍然挂载时更新状态
       if (!isMountedRef.current) return;
-
-      // 自动移除缺失的图片
-      if (missingImgs.length > 0) {
-        console.log('Auto-removing missing images:', missingImgs);
-        setImages(prev => prev.filter(i => !missingImgs.includes(i)));
-      }
 
       if (changed) {
         setImageUrls(prev => ({ ...prev, ...newUrls }));

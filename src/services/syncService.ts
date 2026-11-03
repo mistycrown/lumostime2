@@ -1,5 +1,6 @@
 /**
  * @file syncService.ts
+ * @updated 2026-11-03: Rejects empty downloads and reports locally missing upload files accurately.
  * @updated 2026-10-30: Reports settled image counts so queued and in-flight transfers never appear completed.
  * @input WebDAV/COS/compatible-S3 storage services, local image service, image reference lists
  * @output Image sync operations and storage service selection
@@ -158,6 +159,12 @@ export const syncService = {
       }
 
       const toUpload = Array.from(localSet).filter((filename) => localFileSet.has(filename) && !cloudSet.has(filename));
+      for (const filename of localSet) {
+        if (!localFileSet.has(filename) && !cloudSet.has(filename)) {
+          result.failedFiles.push(filename);
+          result.errors.push(`Upload failed: ${filename} - 本地缺少引用文件`);
+        }
+      }
       const concurrentUploads = SYNC_CONFIG.CONCURRENT_OPERATIONS;
       const batch: Promise<void>[] = [];
       let serviceUnavailable: unknown;
@@ -243,9 +250,8 @@ export const syncService = {
         const task = (async () => {
           try {
             const buffer = await targetService.downloadImage(filename);
-            if (buffer.byteLength > 0) {
-              await imageService.writeImage(filename, buffer);
-            }
+            if (!buffer?.byteLength) throw new Error('云端图片文件为空');
+            await imageService.writeImage(filename, buffer);
             result.downloaded += 1;
             result.downloadedFiles.push(filename);
           } catch (error: any) {
@@ -273,6 +279,8 @@ export const syncService = {
       if (result.failedFiles.length > 0) {
         console.warn('[Sync] Image downloads failed:', result.failedFiles);
       }
+
+      if (result.downloaded > 0) imageService.notifyImagesChanged();
 
       onProgress?.('图片下载完成');
       return result;

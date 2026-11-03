@@ -1,5 +1,6 @@
 /**
  * @file syncUtils.ts
+ * @updated 2026-11-03: Restores all backup image references even when the cloud manifest is stale.
  * @updated 2026-10-30: Reports transfer, inventory, verification and manifest stages to persistent sync feedback.
  * @description Unified cloud sync helpers for WebDAV, COS, and compatible S3.
  * @updated 2026-10-22: Uses conditional snapshot reads and native WebDAV manifests to avoid redundant transfers.
@@ -18,6 +19,7 @@ import { s3Service } from '../services/s3Service';
 import { compatibleS3Service } from '../services/compatibleS3Service';
 import { Capacitor } from '@capacitor/core';
 import { imageService } from '../services/imageService';
+import { collectAIChatImageReferences } from '../services/settingsImageReferenceService';
 import { appearanceBackupService } from '../services/appearanceBackupService';
 import { syncService } from '../services/syncService';
 import { isWebDAVUnavailable } from '../services/webdavRequestQueue';
@@ -104,13 +106,18 @@ function buildBackupFailureMessage(service: CloudService, error: any): string {
 }
 
 function buildReferencedImageManifest(data: any): ImageManifestGroups {
+  const backupThemeReferences = [
+    ...appearanceBackupService.getReferencedImageFilenames(data?.appearanceData),
+    ...collectAIChatImageReferences(data?.aiData?.chat?.personas, data?.aiData?.chat?.userProfile)
+  ];
   const manifest = typeof imageService.buildReferencedImageManifest === 'function'
     ? imageService.buildReferencedImageManifest(
       data?.logs || [],
       data?.todos || [],
       data?.dailyReviews || [],
       data?.customStickerSets || [],
-      data?.customStickers || []
+      data?.customStickers || [],
+      data?.appearanceData || data?.aiData ? backupThemeReferences : undefined
     )
     : {
       content: imageService.buildReferencedImagesList(
@@ -127,7 +134,7 @@ function buildReferencedImageManifest(data: any): ImageManifestGroups {
     content: [...new Set(manifest.content)],
     theme: [...new Set([
       ...manifest.theme,
-      ...appearanceBackupService.getReferencedImageFilenames(data?.appearanceData)
+      ...backupThemeReferences
     ])]
   };
 }
@@ -472,20 +479,7 @@ export async function downloadDataFromCloud(
       imageService.updateReferencedImagesList(restoredImageList);
     }
 
-    let cloudImageList: string[] = [];
-    onProgress?.('正在读取云端图片清单...');
-    try {
-      const cloudImageData = await service.downloadImageList();
-      const normalizedCloudManifest = normalizeCloudImageManifest(cloudImageData);
-      cloudImageList = normalizedCloudManifest.images;
-    } catch (error) {
-      console.warn('[syncUtils] Failed to read cloud image manifest during restore, fallback to restored JSON references.', error);
-    }
-
-    const restoredImageSet = new Set(restoredImageList);
-    const requestedImageList = cloudImageList.length > 0
-      ? cloudImageList.filter((filename) => restoredImageSet.has(filename))
-      : restoredImageList;
+    const requestedImageList = restoredImageList;
 
     let imageResult: Awaited<ReturnType<typeof syncService.downloadImages>> | undefined;
     if (requestedImageList.length > 0) {

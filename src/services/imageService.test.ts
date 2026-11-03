@@ -1,5 +1,6 @@
 /**
  * @file imageService.test.ts
+ * @updated 2026-11-03: Verifies rebuild counts/missing references and single-file deletion outcomes.
  * @updated 2026-11-01: Verifies draft saves stay out of sync manifests and survive cleanup.
  * @input Image formats, stored manifests, and persisted theme image references
  * @output Regression coverage for image formats and theme manifest rebuilding
@@ -7,14 +8,15 @@
  * @updated 2026-10-04: Protects modern navigation backgrounds during manifest rebuild and cleanup.
  * @updated 2026-10-11: Covers original-only theme saves, legacy manifests, and retained content thumbnails.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Filesystem } from '@capacitor/filesystem';
+import { Capacitor } from '@capacitor/core';
 
 import { imageService } from './imageService';
 import { savePersistedActiveSessions } from '../utils/sessionPersistence';
 
 vi.mock('@capacitor/filesystem', () => ({
-  Filesystem: { readFile: vi.fn() },
+  Filesystem: { readFile: vi.fn(), readdir: vi.fn(), deleteFile: vi.fn() },
   Directory: { Data: 'DATA' }
 }));
 
@@ -27,7 +29,7 @@ describe('imageService format preservation', () => {
     });
     vi.spyOn(Filesystem, 'readFile').mockResolvedValue({ data: 'aW1hZ2U=' });
     const write = vi.spyOn(imageService, 'writeImage').mockResolvedValue(undefined);
-    vi.spyOn(imageService, 'checkFileExists').mockResolvedValue(true);
+    vi.spyOn(imageService as any, 'checkFileExists').mockResolvedValue(true);
     vi.spyOn(imageService as any, 'generateThumbnail').mockResolvedValue(new Blob(['thumb']));
     try {
       const filename = source === 'gallery'
@@ -97,6 +99,7 @@ describe('imageService format preservation', () => {
     });
     const images = ['navigation.webp', 'thumb_navigation.webp'];
     const listImages = vi.spyOn(imageService, 'listImages').mockResolvedValue(images);
+    const deleteFile = vi.spyOn(imageService, 'deleteImageLocalOnly').mockResolvedValue(undefined);
     try {
       values.set('navigation_new_background_custom_list', JSON.stringify([{ imageFilename: images[0] }]));
       values.set('lumos_referenced_images', JSON.stringify(images));
@@ -106,6 +109,7 @@ describe('imageService format preservation', () => {
       expect(await imageService.cleanupUnreferencedImages([])).toEqual({ cleaned: 1, kept: 1 });
     } finally {
       listImages.mockRestore();
+      deleteFile.mockRestore();
       vi.unstubAllGlobals();
     }
   });
@@ -117,7 +121,7 @@ describe('imageService format preservation', () => {
       setItem: (key: string, value: string) => values.set(key, value)
     });
     const writeImage = vi.spyOn(imageService, 'writeImage').mockResolvedValue(undefined);
-    vi.spyOn(imageService, 'checkFileExists').mockResolvedValue(true);
+    vi.spyOn(imageService as any, 'checkFileExists').mockResolvedValue(true);
     const generateThumbnail = vi.spyOn(imageService as any, 'generateThumbnail').mockResolvedValue(new Blob(['thumb']));
     try {
       const filename = await imageService.saveImage(new Blob(['image'], { type: 'image/webp' }), group);
@@ -139,7 +143,7 @@ describe('imageService format preservation', () => {
     });
     vi.spyOn(Filesystem, 'readFile').mockResolvedValue({ data: 'aW1hZ2U=' });
     const writeImage = vi.spyOn(imageService, 'writeImage').mockResolvedValue(undefined);
-    vi.spyOn(imageService, 'checkFileExists').mockResolvedValue(true);
+    vi.spyOn(imageService as any, 'checkFileExists').mockResolvedValue(true);
     const generateThumbnail = vi.spyOn(imageService as any, 'generateThumbnail').mockResolvedValue(new Blob(['thumb']));
     try {
       const filename = await imageService.saveNativeCameraImage('camera/photo.png', 'png', group);
@@ -151,5 +155,91 @@ describe('imageService format preservation', () => {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('image inventory and protected deletion', () => {
+  beforeEach(() => {
+    const values = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value)
+    });
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('rebuilds classified statistics while preserving missing references for recovery', async () => {
+    localStorage.setItem('lumos_custom_backgrounds', JSON.stringify([{ imageFilename: 'theme.webp' }]));
+    vi.spyOn(imageService, 'listImages').mockResolvedValue(['photo.jpg', 'thumb_photo.jpg', 'theme.webp', 'thumb_theme.webp']);
+    const result = await imageService.rebuildReferencedImageManifest([{ images: ['photo.jpg', 'missing.png'] }] as any);
+    expect(result.inventory.local).toMatchObject({ totalImages: 2, originalFiles: 2, thumbnailFiles: 2 });
+    expect(result.inventory.content).toMatchObject({ totalImages: 1, totalFiles: 2 });
+    expect(result.inventory.theme).toMatchObject({ totalImages: 1, thumbnailFiles: 0 });
+    expect(result.inventory.missingFiles).toEqual(['missing.png', 'thumb_missing.png']);
+    expect(imageService.getReferencedImagesList()).toContain('missing.png');
+    expect(result.report).toContain('日志/待办：1 张');
+    expect(result.report).toContain('主题资源：1 张原图');
+  });
+
+  it('recreates missing thumbnails for content originals only and reports generation failures', async () => {
+    localStorage.setItem('lumos_custom_backgrounds', JSON.stringify([{ imageFilename: 'theme.png' }]));
+    vi.spyOn(imageService, 'listImages').mockResolvedValue(['photo.jpg', 'broken.jpg', 'theme.png']);
+    vi.spyOn(imageService, 'readImage').mockImplementation(async filename => {
+      if (filename === 'broken.jpg') throw new Error('unreadable original');
+      return new Blob(['photo']);
+    });
+    vi.spyOn(imageService as any, 'generateThumbnail').mockResolvedValue(new Blob(['thumbnail']));
+    const write = vi.spyOn(imageService, 'writeImage').mockResolvedValue(undefined);
+    vi.spyOn(imageService as any, 'checkFileExists').mockResolvedValue(true);
+    const result = await imageService.rebuildReferencedImageManifest([{ images: ['photo.jpg', 'broken.jpg'] }] as any);
+    expect(result.generatedThumbnails).toEqual(['thumb_photo.jpg']);
+    expect(result.thumbnailErrors).toEqual(['thumb_broken.jpg：unreadable original']);
+    expect(write.mock.calls.map(([filename]) => filename)).toEqual(['thumb_photo.jpg']);
+    expect(result.inventory.missingFiles).toEqual(['thumb_broken.jpg']);
+    expect(result.inventory.local).toMatchObject({ originalFiles: 3, thumbnailFiles: 1 });
+  });
+
+  it('defers deleting content attachments and originals retained in saved settings', async () => {
+    imageService.updateReferencedImageManifest({ content: ['photo.jpg', 'thumb_photo.jpg'], theme: [] });
+    localStorage.setItem('lumos_custom_backgrounds', JSON.stringify([{ imageFilename: 'theme.webp' }]));
+    const deletion = vi.spyOn(imageService, 'deleteImageLocalOnly');
+    await imageService.deleteImage('photo.jpg');
+    await imageService.deleteImage('theme.webp');
+    expect(imageService.getDeletedImages()).toEqual([]);
+    expect(imageService.getReferencedImagesList()).toContain('photo.jpg');
+    expect(deletion).not.toHaveBeenCalled();
+  });
+
+  it('preserves content thumbnails during flat-list migration when the original is also a theme asset', () => {
+    localStorage.setItem('lumos_custom_backgrounds', JSON.stringify([{ imageFilename: 'shared.webp' }]));
+    localStorage.setItem('lumostime_logs', JSON.stringify([{ images: ['shared.webp'] }]));
+    localStorage.setItem('lumos_referenced_images', JSON.stringify(['shared.webp', 'thumb_shared.webp']));
+    expect(imageService.getReferencedImageManifest()).toEqual({
+      content: ['shared.webp', 'thumb_shared.webp'], theme: ['shared.webp']
+    });
+  });
+
+  it('retains review mood files even without catalog records or a current manifest', async () => {
+    localStorage.setItem('lumostime_dailyReviews', JSON.stringify([{ moodEmoji: 'image:archived.webp' }]));
+    await imageService.deleteImage('archived.webp');
+    expect(imageService.getDeletedImages()).toEqual([]);
+  });
+
+  it('does not mark a failed native deletion as deleted or count it as cleaned', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    vi.mocked(Filesystem.deleteFile).mockRejectedValue(new Error('permission denied'));
+    vi.spyOn(imageService, 'listImages').mockResolvedValue(['unused.png']);
+    expect(await imageService.cleanupUnreferencedImages([])).toEqual({ cleaned: 0, kept: 1 });
+    expect(imageService.getDeletedImages()).toEqual([]);
+  });
+
+  it('excludes native directories from image counts and surfaces inventory failures', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    vi.mocked(Filesystem.readdir).mockResolvedValue({ files: [
+      { name: 'photo.png', type: 'file' }, { name: 'folder', type: 'directory' }
+    ] } as any);
+    expect(await imageService.listImages()).toEqual(['photo.png']);
+    vi.mocked(Filesystem.readdir).mockRejectedValue(new Error('permission denied'));
+    await expect(imageService.listImages()).rejects.toThrow('无法读取本地图片目录');
   });
 });

@@ -1,5 +1,6 @@
 /**
  * @file timePalCustomService.ts
+ * @updated 2026-11-03: Removes metadata before reference-aware deletion to preserve saved-theme/shared stage images.
  * @description 自定义时光小友服务 - 负责本地校验、保存、读取和删除，并通过图片引用清单参与云同步。
  * @input 用户上传的 5 张图片（建议 1:1 PNG）、名称
  * @output 自定义时光小友元数据（localStorage）和本地图片文件（imageService）
@@ -135,7 +136,7 @@ class TimePalCustomService {
     }
 
     /**
-     * 删除自定义时光小友（仅本地）
+     * 删除自定义时光小友，保留其它数据或保存方案仍引用的图片
      */
     async deleteItem(id: string): Promise<boolean> {
         const items = this.getAllItems();
@@ -144,15 +145,13 @@ class TimePalCustomService {
             return false;
         }
 
-        await Promise.all(
-            target.stageFilenames.map(filename =>
-                imageService.deleteImageLocalOnly(filename).catch(() => undefined)
-            )
-        );
-        target.stageFilenames.forEach(filename => imageService.removeFromReferencedList(filename));
-
         const filtered = items.filter(item => item.id !== id);
         this.saveItems(filtered);
+        await Promise.all(
+            [...new Set(target.stageFilenames)].map(filename =>
+                imageService.deleteImage(filename).catch(() => undefined)
+            )
+        );
         this.emitChanged();
         return true;
     }

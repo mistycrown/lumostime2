@@ -1,5 +1,6 @@
 /**
  * @file DataManagementView.tsx
+ * @updated 2026-11-03: Displays shared inventory/rebuild/export results and serializes all image maintenance.
  * @description 数据管理页面 - 备份、导入、导出、清理等
  * @updated 2026-10-26: Labels cloud image repair as local-authoritative synchronization and serializes image maintenance controls.
  * @updated 2026-10-23: Adds date- and section-selectable journal PDF export alongside Excel.
@@ -16,15 +17,10 @@ import { getStoredCustomStickerState } from '../../services/customStickerAssetSe
 import excelExportService from '../../services/excelExportService';
 import { imageService } from '../../services/imageService';
 import { imageCleanupService } from '../../services/imageCleanupService';
-import { imageExportService, type ImageExportProgress } from '../../services/imageExportService';
+import { imageExportService, type ImageExportProgress, type ImageExportSummary } from '../../services/imageExportService';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { JournalPdfExportPanel } from './JournalPdfExportPanel';
 import type { Goal, MajorGoal, ReviewTemplate } from '../../types';
-
-interface ImageExportSummary {
-    totalImages: number;
-    totalFiles: number;
-}
 
 interface DataManagementViewProps {
     onBack: () => void;
@@ -87,6 +83,8 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     const [isCheckingImages, setIsCheckingImages] = useState(false);
     const [isCleaningImages, setIsCleaningImages] = useState(false);
     const [imageCleanupReport, setImageCleanupReport] = useState<string>('');
+    const [imageRebuildReport, setImageRebuildReport] = useState('');
+    const [imageExportReport, setImageExportReport] = useState('');
     const [isImageCleanupConfirmOpen, setIsImageCleanupConfirmOpen] = useState(false);
     const [isFixImageListConfirmOpen, setIsFixImageListConfirmOpen] = useState(false);
     const [isCleaningBackups, setIsCleaningBackups] = useState(false);
@@ -101,7 +99,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     const [imageExportSummary, setImageExportSummary] = useState<ImageExportSummary | null>(null);
     const [imageChunkSizeInput, setImageChunkSizeInput] = useState('');
     const lastImageExportProgressAt = useRef(0);
-    const isImageMaintenanceBusy = isCheckingImages || isCleaningImages || isCheckingCloudImages || isSyncingCloudImages || isImportingImages;
+    const isImageMaintenanceBusy = isCheckingImages || isCleaningImages || isCheckingCloudImages || isSyncingCloudImages || isImportingImages || isExportingImages;
 
     // Excel Export State
     const [excelStartDate, setExcelStartDate] = useState(new Date());
@@ -138,7 +136,9 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
 
         const loadImageExportSummary = async () => {
             try {
-                const summary = await imageExportService.getExportImageSummary();
+                const { customStickerSets, customStickers } = getStoredCustomStickerState();
+                const references = imageService.buildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
+                const summary = await imageExportService.getExportImageSummary(references);
                 if (cancelled) {
                     return;
                 }
@@ -161,7 +161,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
             cancelled = true;
             window.removeEventListener('imageListChanged', handleImageListChanged as EventListener);
         };
-    }, []);
+    }, [logs, todos, dailyReviews]);
 
     const setExcelQuickRange = (type: string) => {
         const today = new Date();
@@ -286,33 +286,14 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
         }
     };
 
-    const handleFixImageList = async () => {
-        // The visible flow now confirms through ConfirmModal before invoking this legacy helper.
-        const confirm = () => true;
-        if (!confirm('这将根据本地数据引用和本地实际存在的图片文件重建图片列表，建议在同步前执行。是否继续？')) {
-            return;
-        }
-
-        setIsCheckingImages(true);
-        try {
-            const { customStickerSets, customStickers } = getStoredCustomStickerState();
-            const list = await imageService.rebuildReferencedListFromLogs(logs, todos, dailyReviews, customStickerSets, customStickers);
-            onToast('success', `图片列表重建完成，当前有效图片引用 ${list.length} 个`);
-        } catch (error: any) {
-            console.error('修复图片列表失败:', error);
-            onToast('error', `修复失败: ${error.message}`);
-        } finally {
-            setIsCheckingImages(false);
-        }
-    };
-
     const handleConfirmFixImageList = async () => {
         setIsFixImageListConfirmOpen(false);
         setIsCheckingImages(true);
         try {
             const { customStickerSets, customStickers } = getStoredCustomStickerState();
-            const list = await imageService.rebuildReferencedListFromLogs(logs, todos, dailyReviews, customStickerSets, customStickers);
-            onToast('success', `图片列表重建完成，当前有效图片引用 ${list.length} 项`);
+            const result = await imageService.rebuildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
+            setImageRebuildReport(result.report);
+            onToast(result.inventory.missingFiles.length ? 'info' : 'success', '重建完成：原图 ' + result.inventory.available.originalFiles + ' 个，缩略图 ' + result.inventory.available.thumbnailFiles + ' 个，缺失 ' + result.inventory.missingFiles.length + ' 个文件');
         } catch (error: any) {
             console.error('Failed to rebuild image list:', error);
             onToast('error', `修复失败: ${error.message}`);
@@ -347,13 +328,14 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                 deleteRemote: true
             }, todos, dailyReviews, customStickerSets, customStickers);
 
-            let message = `清理完成: 本地-${result.deletedLocal}, 远程-${result.deletedRemote}`;
+            let message = `清理完成（文件）: 本地-${result.deletedLocal}, 远程-${result.deletedRemote}`;
             if (result.errors.length > 0) {
                 message += `, 失败-${result.errors.length}`;
             }
 
-            onToast('success', message);
-            handleCheckUnreferencedImages();
+            const report = await imageCleanupService.generateCleanupReport(logs, todos, dailyReviews, customStickerSets, customStickers);
+            setImageCleanupReport(message + '\n' + result.errors.join('\n') + '\n\n' + report);
+            onToast(result.errors.length ? 'info' : 'success', message);
         } catch (error: any) {
             console.error('清理图片失败:', error);
             onToast('error', `清理失败: ${error.message}`);
@@ -407,6 +389,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
 
     const handleExportImages = async () => {
         setIsExportingImages(true);
+        setImageExportReport('');
         setImageExportProgress({
             stage: 'preparing',
             message: '正在准备导出...',
@@ -418,7 +401,10 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
         try {
             const parsedChunkSize = parseInt(imageChunkSizeInput, 10);
             const fallbackChunkSize = imageExportSummary?.totalImages;
+            const { customStickerSets, customStickers } = getStoredCustomStickerState();
+            const references = imageService.buildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
             const result = await imageExportService.exportImagesToZip({
+                references,
                 chunkSize: Number.isFinite(parsedChunkSize) && parsedChunkSize > 0
                     ? parsedChunkSize
                     : fallbackChunkSize,
@@ -439,26 +425,17 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
             });
 
             setImageChunkSizeInput(String(result.chunkSize));
-            setImageExportSummary({
-                totalImages: result.totalImages,
-                totalFiles: result.totalFiles
-            });
-
-            if (result.mode === 'native' && result.savedPaths?.length) {
-                if (result.totalChunks === 1) {
-                    onToast('success', `图片导出成功：${result.savedPaths[0]}`);
-                } else {
-                    onToast('success', `图片导出成功，共 ${result.totalChunks} 个压缩包`);
-                }
-            } else {
-                if (result.totalChunks === 1) {
-                    onToast('success', `图片导出成功：${result.filenames[0]}`);
-                } else {
-                    onToast('success', `图片导出成功，已开始下载 ${result.totalChunks} 个压缩包`);
-                }
-            }
+            setImageExportSummary(result.summary);
+            const message = '已打包 ' + result.totalImages + ' 张，' + result.totalFiles
+                + ' 个文件（原图 ' + result.exportedOriginals + ' 个，缩略图 ' + result.exportedThumbnails
+                + ' 个），共 ' + result.totalChunks + ' 包，失败 ' + result.failedFiles.length + ' 个文件';
+            setImageExportReport(message
+                + (result.savedPaths?.length ? '\n保存位置：\n' + result.savedPaths.join('\n') : '')
+                + (result.failedFiles.length ? '\n失败明细：\n' + result.failedFiles.map(file => file.filename + '：' + file.message).join('\n') : ''));
+            onToast(result.failedFiles.length ? 'info' : 'success', message);
         } catch (error: any) {
             console.error('图片导出失败:', error);
+            setImageExportReport('图片导出失败：' + error.message);
             onToast('error', `图片导出失败: ${error.message}`);
         } finally {
             setIsExportingImages(false);
@@ -478,8 +455,8 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
         setIsImportingImages(true);
         try {
             const result = await imageExportService.importImagesFromZip(file);
-            const message = `导入完成: 成功 ${result.success} 张, 跳过 ${result.skipped} 张${result.failed > 0 ? `, 失败 ${result.failed} 张` : ''}`;
-            onToast('success', message);
+            const message = `导入完成: 成功 ${result.success} 个文件, 跳过 ${result.skipped} 个文件${result.failed > 0 ? `, 失败 ${result.failed} 个文件` : ''}`;
+            onToast(result.failed ? 'info' : 'success', message);
         } catch (error: any) {
             console.error('图片导入失败:', error);
             onToast('error', `图片导入失败: ${error.message}`);
@@ -746,7 +723,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                         <h3 className="font-bold text-lg">图片管理</h3>
                     </div>
                     <p className="text-sm text-stone-500 mb-4 leading-relaxed">
-                        导出和导入图片，或检查并清理未被专注记录引用的图片
+                        导出、导入和管理日志、待办及主题资源图片
                     </p>
 
                     {/* 图片导出导入 */}
@@ -763,6 +740,13 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                                     </span>
                                 )}
                             </div>
+                            {imageExportSummary && (
+                                <div className="text-xs text-stone-500 leading-relaxed whitespace-pre-line">
+                                    {'本地文件：原图 ' + imageExportSummary.originalFiles + ' 个，缩略图 ' + imageExportSummary.thumbnailFiles + ' 个，共 ' + imageExportSummary.totalFiles + ' 个\n'
+                                    + '日志/待办 ' + imageExportSummary.contentImages + ' 张，主题 ' + imageExportSummary.themeImages + ' 张，共用 ' + imageExportSummary.sharedImages + ' 张\n'
+                                    + '其他本地文件 ' + imageExportSummary.unreferencedFiles + ' 个，引用缺失 ' + imageExportSummary.missingFiles + ' 个，孤立缩略图 ' + imageExportSummary.orphanedThumbnails + ' 个'}
+                                </div>
+                            )}
                             <input
                                 id="image-chunk-size"
                                 type="text"
@@ -782,7 +766,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                         <div className="grid grid-cols-2 gap-3">
                             <button
                                 onClick={handleExportImages}
-                                disabled={isExportingImages}
+                                disabled={isImageMaintenanceBusy}
                                 className="flex items-center justify-center gap-2 py-3 bg-stone-800 text-white rounded-xl font-medium active:scale-[0.98] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {isExportingImages ? (
@@ -848,6 +832,18 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                             导出所有图片为ZIP压缩包；分块导出时，导入阶段把各个 ZIP 逐个导入即可。
                         </p>
                     </div>
+
+                    {imageExportReport && (
+                        <div className="text-sm text-stone-600 whitespace-pre-line max-h-48 overflow-y-auto">
+                            {imageExportReport}
+                        </div>
+                    )}
+
+                    {imageRebuildReport && (
+                        <div className="text-sm text-stone-600 whitespace-pre-line max-h-64 overflow-y-auto">
+                            {imageRebuildReport}
+                        </div>
+                    )}
 
                     {/* 图片清理 */}
                     <div className="space-y-3 pt-2">
@@ -935,7 +931,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                 onClose={() => setIsFixImageListConfirmOpen(false)}
                 onConfirm={handleConfirmFixImageList}
                 title="修复图片列表"
-                description="将根据本地数据引用与实际图片文件重建图片列表，建议在同步前执行。"
+                description="将重新扫描日志、待办与全部主题资源，核对本地原图和缩略图，并列出缺失文件。"
                 confirmText="开始修复"
                 cancelText="取消"
                 type="warning"

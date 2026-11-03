@@ -1,5 +1,6 @@
 /**
  * @file themeSnapshotService.test.ts
+ * @updated 2026-11-03: Uses the shared real snapshot scanner with mocked current references.
  * @updated 2026-10-11: Verifies legacy snapshot thumbnail metadata does not create image dependencies.
  * @input Current theme settings in local storage
  * @output Regression coverage for complete saved-theme snapshots
@@ -56,7 +57,10 @@ vi.mock('./imageService', () => ({ imageService: {
   getImageUrl: vi.fn(async () => ''),
   getReferencedImageManifest: () => ({ content: [] })
 } }));
-vi.mock('./settingsImageReferenceService', () => ({ getSettingsReferencedImages: () => new Set<string>() }));
+vi.mock('./settingsImageReferenceService', async importOriginal => ({
+  ...await importOriginal<typeof import('./settingsImageReferenceService')>(),
+  getSettingsReferencedImages: () => new Set<string>()
+}));
 vi.mock('./uiIconService', () => ({ UI_ICON_CUSTOM_ASSETS_KEY: 'ui-icons', uiIconService: { registerCustomThemeAssets: vi.fn() } }));
 
 const makeLocalStorage = () => {

@@ -1,5 +1,6 @@
 /**
  * @file settingsImageReferenceService.test.ts
+ * @updated 2026-11-03: Covers snapshot-only resources, malformed catalogs and metadata display names.
  * @updated 2026-10-11: Verifies original-only settings references across theme image categories.
  * @input Persisted settings image filenames
  * @output Regression coverage for settings image references used by sync and cleanup
@@ -7,8 +8,8 @@
  * @updated 2026-10-04: Covers selected and unused modern navigation backgrounds and thumbnails.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TIMEPAL_KEYS } from '../constants/storageKeys';
-import { getSettingsReferencedImages } from './settingsImageReferenceService';
+import { TIMEPAL_KEYS, THEME_KEYS } from '../constants/storageKeys';
+import { collectSettingsImageReferences, getSettingsReferencedImages } from './settingsImageReferenceService';
 
 type LocalStorageMock = {
   getItem: (key: string) => string | null;
@@ -42,6 +43,30 @@ const createLocalStorageMock = (): LocalStorageMock => {
 };
 
 describe('getSettingsReferencedImages', () => {
+  it('scans all resource categories inside saved presets with no current catalog', () => {
+    const snapshot = {
+      'lumostime_card_background_groups_v1': JSON.stringify([{ imageFilenames: ['saved-card.png'] }]),
+      [THEME_KEYS.FLOATING_BUTTON_BACKGROUND]: 'saved-button.png',
+      [THEME_KEYS.FLOATING_BUTTON_BACKGROUND_SCHEMES]: JSON.stringify([{ imageFilename: 'saved-scheme.png' }]),
+      [THEME_KEYS.IMPORTED_THEME_PACKAGES]: JSON.stringify([{ imageAssets: { sticker: 'saved-package.png' } }]),
+      'lumostime_achievement_bottle_custom_icon_packs_v1': JSON.stringify({ pack: { name: 'Display name', filenames: ['saved-bottle.png'] } })
+    };
+    localStorage.setItem(THEME_KEYS.CUSTOM_PRESETS, JSON.stringify([{ snapshot: { storage: snapshot } }]));
+    expect([...getSettingsReferencedImages()].sort()).toEqual([
+      'saved-bottle.png', 'saved-button.png', 'saved-card.png', 'saved-package.png', 'saved-scheme.png'
+    ]);
+    expect([...collectSettingsImageReferences(snapshot)].sort()).toEqual([...getSettingsReferencedImages()].sort());
+  });
+
+  it('tolerates valid JSON with wrong catalog shapes', () => {
+    const snapshot = {
+      lumos_custom_backgrounds: '{}',
+      navigation_decoration_custom_list: 'null',
+      [THEME_KEYS.CUSTOM_PRESETS]: 'true',
+      [THEME_KEYS.FLOATING_BUTTON_BACKGROUND]: 'button.webp'
+    };
+    expect([...collectSettingsImageReferences(snapshot)]).toEqual(['button.webp']);
+  });
   beforeEach(() => {
     Object.defineProperty(globalThis, 'localStorage', {
       value: createLocalStorageMock(),

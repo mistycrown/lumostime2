@@ -1,5 +1,6 @@
 /**
  * @file cloudImageConsistencyService.ts
+ * @updated 2026-11-03: Normalizes cloud manifests and refuses destructive repair while referenced local files are missing.
  * @input Local logs/todos, local image files, cloud image manifest, cloud image files
  * @output Cloud image consistency analysis and optional repair
  * @pos Service (Cloud Image Diagnostics)
@@ -15,7 +16,7 @@ import { imageService } from './imageService';
 import { s3Service } from './s3Service';
 import { compatibleS3Service } from './compatibleS3Service';
 import { webdavService } from './webdavService';
-import { ImageManifestGroups } from './imageManifest';
+import { ImageManifestGroups, normalizeCloudImageManifest, getImageFileStats } from './imageManifest';
 
 type ActiveCloudKind = 's3' | 'compatible-s3' | 'webdav';
 type ActiveCloudService = typeof s3Service | typeof compatibleS3Service | typeof webdavService;
@@ -115,7 +116,7 @@ class CloudImageConsistencyService {
 
     private async loadCloudManifest(context: ActiveCloudContext): Promise<string[]> {
         const manifest = await context.service.downloadImageList();
-        const images = Array.isArray(manifest?.images) ? manifest.images : [];
+        const images = normalizeCloudImageManifest(manifest).images;
         return Array.from(new Set(images)).sort();
     }
 
@@ -176,7 +177,7 @@ class CloudImageConsistencyService {
                 cloudManifestExtraEntries,
                 localManifestMissingCloudFiles,
                 cloudFilesExtraEntries,
-                repairable: true
+                repairable: localManifestMissingLocalFiles.length === 0
             };
         } catch (error: any) {
             return {
@@ -211,6 +212,10 @@ class CloudImageConsistencyService {
         report += `- 本地实际文件数：${analysis.localFiles.length}\n`;
         report += `- 云端图片列表数：${analysis.cloudManifest.length}\n`;
         report += `- 云端实际文件数：${analysis.cloudFiles.length}\n\n`;
+        const localStats = getImageFileStats(analysis.localFiles);
+        const cloudStats = getImageFileStats(analysis.cloudFiles);
+        report += `- 本地：${localStats.totalImages} 张，原图 ${localStats.originalFiles} 个文件，缩略图 ${localStats.thumbnailFiles} 个文件\n`;
+        report += `- 云端：${cloudStats.totalImages} 张，原图 ${cloudStats.originalFiles} 个文件，缩略图 ${cloudStats.thumbnailFiles} 个文件\n\n`;
         report += `- 待补传云端文件数：${analysis.localManifestMissingCloudFiles.length}\n`;
         report += `- 待删除云端多余文件数：${analysis.cloudFilesExtraEntries.length}\n\n`;
 
@@ -275,6 +280,16 @@ class CloudImageConsistencyService {
         const errors: string[] = [];
         const cloudFileSet = new Set(analysis.cloudFiles);
         const localFileSet = new Set(analysis.localFiles);
+
+        if (analysis.localManifestMissingLocalFiles.length) {
+            return {
+                success: false,
+                message: `本地缺少 ${analysis.localManifestMissingLocalFiles.length} 个引用文件，请先导入图片或从云端恢复后再同步`,
+                uploaded: [], deleted: [], manifestEntries: analysis.cloudManifest,
+                unresolved: analysis.localManifestMissingLocalFiles,
+                errors: ['为保留云端可恢复的图片，本次未修改云端文件和图片列表']
+            };
+        }
 
         for (const filename of analysis.localManifestMissingCloudFiles) {
             if (!localFileSet.has(filename)) {

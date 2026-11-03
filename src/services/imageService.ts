@@ -1,5 +1,6 @@
 /**
  * @file imageService.ts
+ * @updated 2026-11-03: Shares reference/inventory rules, reports rebuild details, and counts successful single-file cleanup.
  * @updated 2026-11-01: Supports local-only timer saves and protects running attachments during cleanup.
  * @input Image Files (Blob/File), content references, and theme settings references
  * @output Persistence, grouped image manifests, and URL Generation
@@ -19,9 +20,10 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
 import { getActiveSessionImageFiles } from '../utils/sessionPersistence';
 import { CustomStickerRecord, CustomStickerSetRecord, DailyReview, Log, TodoItem } from '../types';
-import { collectCustomStickerReferencedImages } from './customStickerAssetService';
-import { getSettingsReferencedImages } from './settingsImageReferenceService';
+import { collectImageReferences, getPersistedImageReferences } from './imageReferenceService';
 import {
+    buildImageInventory,
+    formatImageInventory,
     createEmptyImageManifestGroups,
     flattenImageManifestGroups,
     ImageManifestGroups,
@@ -315,6 +317,16 @@ class ImageService {
         // 确保初始化完成
         await this.ensureInit();
 
+        // Detaching a photo or removing a theme catalog entry must not destroy files
+        // retained by other records, saved presets or running timers. Explicit cleanup
+        // uses deleteSingleImage after evaluating the complete reference set.
+        const manifest = this.getReferencedImageManifest();
+        const persistedReferences = new Set(flattenImageManifestGroups(getPersistedImageReferences()));
+        if (manifest.content.includes(filename) || manifest.content.includes(`thumb_${filename}`)
+            || persistedReferences.has(filename) || getActiveSessionImageFiles().has(filename)) {
+            return;
+        }
+
         // 1. Track deletion for sync (Original)
         this.trackDeletion(filename);
         // Track deletion for sync (Thumbnail)
@@ -361,8 +373,8 @@ class ImageService {
 
     /** Delete one file for cleanup, retaining its original/thumbnail counterpart. */
     async deleteSingleImage(filename: string): Promise<void> {
-        this.trackDeletion(filename);
         await this.deleteImageLocalOnly(filename);
+        this.trackDeletion(filename);
         const manifest = this.getReferencedImageManifest();
         this.updateReferencedImageManifest({
             content: manifest.content.filter(file => file !== filename),
@@ -383,14 +395,14 @@ class ImageService {
             await Filesystem.deleteFile({
                 path: `images/${filename}`,
                 directory: Directory.Data,
-            }).catch(() => { });
+            });
 
             return;
         }
 
         const db = await this.dbPromise;
         if (!db) {
-            return;
+            throw new Error('IndexedDB not initialized');
         }
 
         await new Promise<void>((resolve, reject) => {
@@ -546,9 +558,9 @@ class ImageService {
                     path: 'images',
                     directory: Directory.Data
                 });
-                return result.files.map(f => f.name);
+                return result.files.filter(f => f.type === 'file').map(f => f.name);
             } catch (e) {
-                return [];
+                throw new Error('无法读取本地图片目录', { cause: e });
             }
         } else {
             const db = await this.dbPromise;
@@ -577,7 +589,9 @@ class ImageService {
                 directory: Directory.Data
                 // 不指定encoding，Capacitor会返回Base64字符串
             });
+            if (result.data instanceof Blob && result.data.size > 0) return result.data;
             const base64String = typeof result.data === 'string' ? result.data : '';
+            if (!base64String) throw new Error('图片文件为空: ' + filename);
             // console.log(`[ImageService] Native读取完成: ${filename}, 数据长度: ${base64String.length}`);
             // result.data is Base64 string
             return base64String;
@@ -588,7 +602,10 @@ class ImageService {
                 const transaction = db.transaction([STORE_NAME], 'readonly');
                 const store = transaction.objectStore(STORE_NAME);
                 const request = store.get(filename);
-                request.onsuccess = () => resolve(request.result);
+                request.onsuccess = () => {
+                    if (request.result === undefined || request.result === null) reject(new Error('图片文件不存在: ' + filename));
+                    else resolve(request.result);
+                };
                 request.onerror = () => reject(request.error);
             });
         }
@@ -837,7 +854,9 @@ class ImageService {
 
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) {
-                const themeReferences = getSettingsReferencedImages();
+                const references = getPersistedImageReferences();
+                const themeReferences = new Set(references.theme);
+                const contentReferences = new Set(references.content);
                 const content: string[] = [];
                 const theme: string[] = [];
                 parsed.forEach((filename: unknown) => {
@@ -846,7 +865,8 @@ class ImageService {
                     }
                     if (themeReferences.has(filename)) {
                         theme.push(filename);
-                    } else if (filename.startsWith('thumb_') && themeReferences.has(filename.substring(6))) {
+                        if (contentReferences.has(filename)) content.push(filename);
+                    } else if (!contentReferences.has(filename) && filename.startsWith('thumb_') && themeReferences.has(filename.substring(6))) {
                         // Old flat manifests included generated theme thumbnails.
                         return;
                     } else {
@@ -878,8 +898,18 @@ class ImageService {
                 version: IMAGE_MANIFEST_VERSION,
                 groups: normalizeImageManifestGroups(groups)
             }));
+            this.notifyImagesChanged();
         } catch (e) {
             console.error('[ImageService] 更新引用列表失败', e);
+        }
+    }
+
+    notifyImagesChanged(): void {
+        if (typeof window !== 'undefined') {
+            const groups = this.getReferencedImageManifest();
+            window.dispatchEvent(new CustomEvent('imageListChanged', {
+                detail: { images: flattenImageManifestGroups(groups), groups }
+            }));
         }
     }
 
@@ -906,7 +936,7 @@ class ImageService {
             }
 
             // 同时添加缩略图
-            if (includeThumbnail && group === 'content') {
+            if (includeThumbnail && group === 'content' && !filename.startsWith('thumb_')) {
                 const thumbName = `thumb_${filename}`;
                 if (!list.includes(thumbName)) {
                     list.push(thumbName);
@@ -916,14 +946,6 @@ class ImageService {
 
             if (updated) {
                 this.updateReferencedImageManifest({ ...manifest, [group]: list });
-                // console.log(`[ImageService] 添加到引用列表: ${filename}, 当前总数: ${list.length}`);
-
-                // 触发图片列表变化事件
-                if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('imageListChanged', {
-                        detail: { images: this.getReferencedImagesList(), groups: this.getReferencedImageManifest() }
-                    }));
-                }
             }
         } catch (e) {
             console.error('[ImageService] 添加到引用列表失败', e);
@@ -945,14 +967,6 @@ class ImageService {
 
             if (nextLength !== originalLength) {
                 this.updateReferencedImageManifest(nextManifest);
-                // console.log(`[ImageService] 从引用列表移除: ${filename}, 剩余: ${list.length}`);
-
-                // 触发图片列表变化事件
-                if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('imageListChanged', {
-                        detail: { images: flattenImageManifestGroups(nextManifest), groups: nextManifest }
-                    }));
-                }
             }
         } catch (e) {
             console.error('[ImageService] 从引用列表移除失败', e);
@@ -962,69 +976,15 @@ class ImageService {
     /**
      * 根据logs重建引用列表（用于修复/同步）
      */
-    private collectContentReferencedImages(logs: Log[] = [], todos: TodoItem[] = []): Set<string> {
-        const referencedSet = new Set<string>();
-        logs.forEach(log => {
-            if (log.images && Array.isArray(log.images)) {
-                log.images.forEach((img: string) => {
-                    if (img && typeof img === 'string') {
-                        referencedSet.add(img);
-                        referencedSet.add(`thumb_${img}`);
-                    }
-                });
-            }
-        });
-        todos.forEach(todo => {
-            if (!todo?.coverImage || typeof todo.coverImage !== 'string') {
-                return;
-            }
-            referencedSet.add(todo.coverImage);
-            if (!todo.coverImage.startsWith('thumb_')) {
-                referencedSet.add(`thumb_${todo.coverImage}`);
-            }
-        });
-        return referencedSet;
-    }
-
-    private collectThemeReferencedImages(
-        dailyReviews: DailyReview[] = [],
-        customStickerSets: CustomStickerSetRecord[] = [],
-        customStickers: CustomStickerRecord[] = []
-    ): Set<string> {
-        const referencedSet = new Set<string>();
-        getSettingsReferencedImages().forEach((filename) => {
-            referencedSet.add(filename);
-        });
-        collectCustomStickerReferencedImages(dailyReviews, customStickerSets, customStickers).forEach((filename) => {
-            referencedSet.add(filename);
-        });
-        return referencedSet;
-    }
-
-    private collectReferencedImages(
-        logs: Log[] = [],
-        todos: TodoItem[] = [],
-        dailyReviews: DailyReview[] = [],
-        customStickerSets: CustomStickerSetRecord[] = [],
-        customStickers: CustomStickerRecord[] = []
-    ): Set<string> {
-        return new Set([
-            ...this.collectContentReferencedImages(logs, todos),
-            ...this.collectThemeReferencedImages(dailyReviews, customStickerSets, customStickers)
-        ]);
-    }
-
     buildReferencedImageManifest(
         logs: Log[] = [],
         todos: TodoItem[] = [],
         dailyReviews: DailyReview[] = [],
         customStickerSets: CustomStickerSetRecord[] = [],
-        customStickers: CustomStickerRecord[] = []
+        customStickers: CustomStickerRecord[] = [],
+        settingsReferences?: Iterable<string>
     ): ImageManifestGroups {
-        return {
-            content: Array.from(this.collectContentReferencedImages(logs, todos)),
-            theme: Array.from(this.collectThemeReferencedImages(dailyReviews, customStickerSets, customStickers))
-        };
+        return collectImageReferences(logs, todos, dailyReviews, customStickerSets, customStickers, settingsReferences);
     }
 
     buildReferencedImagesList(
@@ -1034,7 +994,7 @@ class ImageService {
         customStickerSets: CustomStickerSetRecord[] = [],
         customStickers: CustomStickerRecord[] = []
     ): string[] {
-        return Array.from(this.collectReferencedImages(logs, todos, dailyReviews, customStickerSets, customStickers));
+        return flattenImageManifestGroups(this.buildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers));
     }
 
     async rebuildReferencedListFromLogs(
@@ -1044,24 +1004,49 @@ class ImageService {
         customStickerSets: CustomStickerSetRecord[] = [],
         customStickers: CustomStickerRecord[] = []
     ): Promise<string[]> {
-        const referencedGroups = this.buildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
-        const localFiles = new Set(await this.listImages());
-        const groups: ImageManifestGroups = {
-            content: referencedGroups.content.filter((filename) => localFiles.has(filename)),
-            theme: referencedGroups.theme.filter((filename) => localFiles.has(filename))
-        };
-        const list = flattenImageManifestGroups(groups);
-        this.updateReferencedImageManifest(groups);
-        // console.log(`[ImageService] 重建引用列表: ${list.length} 个图片`);
+        await this.rebuildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
+        return this.getReferencedImagesList();
+    }
 
-        // 触发图片列表变化事件
-        if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('imageListChanged', {
-                detail: { images: list, groups }
-            }));
+    async rebuildReferencedImageManifest(
+        logs: Log[],
+        todos: TodoItem[] = [],
+        dailyReviews: DailyReview[] = [],
+        customStickerSets: CustomStickerSetRecord[] = [],
+        customStickers: CustomStickerRecord[] = []
+    ) {
+        const groups = this.buildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
+        const files = new Set(await this.listImages());
+        const generatedThumbnails: string[] = [];
+        const thumbnailErrors: string[] = [];
+        for (const filename of groups.content) {
+            if (!filename.startsWith('thumb_') || files.has(filename)) continue;
+            const original = filename.slice(6);
+            if (!files.has(original)) continue;
+            try {
+                const data = await this.readImage(original);
+                const mimeType = this.getMimeTypeFromFilename(original);
+                const blob = data instanceof Blob ? data : typeof data === 'string'
+                    ? this.base64ToBlob(this.normalizeBase64Payload(data), mimeType)
+                    : new Blob([data], { type: mimeType });
+                await this.writeImage(filename, await this.generateThumbnail(blob, mimeType));
+                if (!await this.checkFileExists(filename)) throw new Error('缩略图写入后验证失败');
+                files.add(filename);
+                generatedThumbnails.push(filename);
+            } catch (error) {
+                thumbnailErrors.push(filename + '：' + (error instanceof Error ? error.message : String(error)));
+            }
         }
-
-        return list;
+        const inventory = buildImageInventory([...files], groups);
+        // Missing files remain references: rebuilding must not turn them into remote deletion candidates.
+        this.updateReferencedImageManifest(groups);
+        const report = '# 图片列表重建报告\n\n' + formatImageInventory(inventory)
+            + '\n本次补建内容缩略图：' + generatedThumbnails.length + ' 个，失败 ' + thumbnailErrors.length + ' 个'
+            + '\n\n缺失文件仍保留引用，可通过图片导入或云端下载补齐。'
+            + (inventory.missingFiles.length ? '\n\n缺失文件：\n' + inventory.missingFiles.join('\n') : '')
+            + (thumbnailErrors.length ? '\n\n缩略图补建失败：\n' + thumbnailErrors.join('\n') : '');
+        console.log('[ImageService] ' + report);
+        return { inventory, report, generatedThumbnails, thumbnailErrors };
     }
 
     /**
@@ -1074,79 +1059,23 @@ class ImageService {
         customStickerSets: CustomStickerSetRecord[] = [],
         customStickers: CustomStickerRecord[] = []
     ): Promise<{ cleaned: number, kept: number }> {
-        console.log('[ImageService] ========== 开始清理未引用的图片 ==========');
-
-        // 1. 从logs重建正确的引用列表
-        const referencedGroups = this.buildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
-        const referencedImages = new Set(flattenImageManifestGroups(referencedGroups));
-
-        // console.log(`[ImageService] Logs中引用的图片: ${referencedImages.size} 个`);
-
-        // 2. 获取当前列表中的所有图片
-        const currentList = this.getReferencedImagesList();
-        // console.log(`[ImageService] 当前列表中的图片: ${currentList.length} 个`);
-
-        // 3. 找出未被引用的图片
-        const unreferencedImages = currentList.filter(img => !referencedImages.has(img));
-        // console.log(`[ImageService] 未引用的图片: ${unreferencedImages.length} 个`, unreferencedImages);
-
-        // 4. 从列表中移除未引用的图片
-        if (unreferencedImages.length > 0) {
-            this.updateReferencedImageManifest(referencedGroups);
-            // console.log(`[ImageService] ✓ 已从列表中移除 ${unreferencedImages.length} 个未引用的图片`);
-        }
-
-        // 5. 获取本地实际存在的文件
-        const localFiles = await this.listImages();
-        // console.log(`[ImageService] 本地文件: ${localFiles.length} 个`);
-
-        // 6. 找出本地存在但未被引用的文件
-        const activeImageFiles = getActiveSessionImageFiles();
-        const filesToDelete = localFiles.filter(file => !referencedImages.has(file) && !activeImageFiles.has(file));
-        // console.log(`[ImageService] 需要删除的文件: ${filesToDelete.length} 个`, filesToDelete);
-
-        // 7. 删除这些文件
-        let deletedCount = 0;
-        for (const filename of filesToDelete) {
+        const groups = this.buildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
+        const inventory = buildImageInventory(await this.listImages(), groups);
+        const activeFiles = getActiveSessionImageFiles();
+        let cleaned = 0;
+        for (const filename of inventory.unreferencedFiles) {
+            if (activeFiles.has(filename)) continue;
             try {
-                if (Capacitor.isNativePlatform()) {
-                    await Filesystem.deleteFile({
-                        path: `images/${filename}`,
-                        directory: Directory.Data,
-                    });
-                } else {
-                    const db = await this.dbPromise;
-                    if (db) {
-                        await new Promise<void>((resolve, reject) => {
-                            const transaction = db.transaction([STORE_NAME], 'readwrite');
-                            const store = transaction.objectStore(STORE_NAME);
-                            store.delete(filename);
-                            transaction.oncomplete = () => resolve();
-                            transaction.onerror = () => reject(transaction.error);
-                        });
-                    }
-                }
-                deletedCount++;
-                // console.log(`[ImageService] ✓ 已删除: ${filename}`);
+                await this.deleteSingleImage(filename);
+                cleaned++;
             } catch (error) {
-                console.warn(`[ImageService] 删除失败: ${filename}`, error);
+                console.warn('[ImageService] Cleanup failed:', filename, error);
             }
         }
-
-        console.log('[ImageService] ========== 清理完成 ==========');
-        console.log(`[ImageService] 保留: ${referencedImages.size} 个, 清理: ${deletedCount} 个`);
-
-        // 触发图片列表变化事件（如果有清理操作）
-        if (unreferencedImages.length > 0 && typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('imageListChanged', {
-                detail: { images: Array.from(referencedImages) }
-            }));
-        }
-
-        return {
-            cleaned: deletedCount,
-            kept: referencedImages.size
-        };
+        this.updateReferencedImageManifest(groups);
+        const kept = inventory.local.totalFiles - cleaned;
+        console.log('[ImageService] Cleanup:', { cleaned, kept });
+        return { cleaned, kept };
     }
 
     /**

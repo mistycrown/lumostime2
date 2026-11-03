@@ -1,5 +1,6 @@
 /**
  * @file imageCleanupService.test.ts
+ * @updated 2026-11-03: Covers stale classifications, shared references, accurate failures and missing-only reports.
  * @updated 2026-11-01: Protects timer draft originals and thumbnails during explicit cleanup.
  * @input Theme originals, obsolete thumbnails, content references, and cloud inventories
  * @output Regression coverage for settings image cleanup and report generation
@@ -16,7 +17,7 @@ vi.mock('../utils/sessionPersistence', () => ({ getActiveSessionImageFiles: vi.f
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false } }));
 vi.mock('./imageService', () => ({ imageService: {
-  listImages: vi.fn(), getReferencedImageManifest: vi.fn(), deleteSingleImage: vi.fn(), deleteImage: vi.fn()
+  listImages: vi.fn(), getReferencedImageManifest: vi.fn(), updateReferencedImageManifest: vi.fn(), deleteSingleImage: vi.fn(), deleteImage: vi.fn()
 } }));
 vi.mock('./webdavService', () => ({ webdavService: {
   getConfig: vi.fn(), getDirectoryContents: vi.fn(), deleteImage: vi.fn()
@@ -48,6 +49,45 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('settings image cleanup', () => {
+  it('uses actual references even when the old manifest assigns a file to the opposite group', async () => {
+    vi.mocked(imageService.getReferencedImageManifest).mockReturnValue({
+      content: ['theme.webp', 'theme-only.webp'], theme: ['photo.jpg', 'cover.jpg']
+    });
+    expect((await imageCleanupService.checkUnreferencedImages(logs, todos)).unreferencedImages).toEqual(['thumb_theme.webp']);
+  });
+
+  it('retains shared content/theme originals and their required content thumbnails', async () => {
+    vi.mocked(getSettingsReferencedImages).mockReturnValue(new Set(['photo.jpg', 'theme.webp', 'theme-only.webp']));
+    const result = await imageCleanupService.checkUnreferencedImages(logs, todos);
+    expect(result.unreferencedImages).toEqual(['thumb_theme.webp']);
+    expect(result.inventory.sharedImages).toBe(1);
+    expect(result.referencedImages).toBe(6);
+  });
+
+  it('reports missing referenced files even when there are no cleanup candidates', async () => {
+    files = new Set(['photo.jpg']);
+    vi.mocked(getSettingsReferencedImages).mockReturnValue(new Set(['missing-theme.png']));
+    const result = await imageCleanupService.checkUnreferencedImages(logs);
+    expect(result.referencedImages).toBe(1);
+    expect(result.inventory.missingFiles).toEqual(['thumb_photo.jpg', 'missing-theme.png']);
+    const report = await imageCleanupService.generateCleanupReport(logs);
+    expect(report).toContain('引用但本地缺失的文件 (2 个)');
+    expect(report).toContain('缺少缩略图的原图 (1 个)');
+  });
+
+  it('counts only successful deletions and continues after local and remote errors', async () => {
+    files = new Set(['unused.jpg', 'thumb_unused.jpg']);
+    vi.mocked(getSettingsReferencedImages).mockReturnValue(new Set());
+    vi.mocked(imageService.deleteSingleImage).mockRejectedValueOnce(new Error('permission denied'));
+    vi.mocked(webdavService.getConfig).mockReturnValue({} as any);
+    vi.mocked(webdavService.getDirectoryContents).mockResolvedValue([...files].map(basename => ({ type: 'file', basename })) as any);
+    vi.mocked(webdavService.deleteImage).mockRejectedValueOnce(new Error('offline'));
+    const result = await imageCleanupService.cleanupUnreferencedImages([]);
+    expect(result).toMatchObject({ deletedLocal: 1, deletedRemote: 1 });
+    expect(result.errors).toHaveLength(2);
+    expect(files.has('unused.jpg')).toBe(true);
+    expect(files.has('thumb_unused.jpg')).toBe(false);
+  });
   it('preserves unsubmitted timer photos until the session is cancelled', async () => {
     files.add('draft.jpg');
     files.add('thumb_draft.jpg');

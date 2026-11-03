@@ -1,5 +1,6 @@
 /**
  * @file appearanceBackupService.ts
+ * @updated 2026-11-03: Reuses the complete settings and saved-snapshot reference scanner.
  * @updated 2026-10-11: Includes theme originals without generated thumbnail references.
  * @input Theme, background, navigation, TimePal, font, and style preferences from localStorage
  * @output Versioned appearance backup payloads, restore helpers, and referenced theme image filenames
@@ -20,6 +21,7 @@
  * @updated 2026-10-05: Compacts file-backed image URLs in backups and restores, including saved theme snapshots.
  * @updated 2026-10-07: Keeps modern navigation background adjustments local to each device instead of syncing them.
  */
+import { collectSettingsImageReferences } from './settingsImageReferenceService';
 import { TIMEPAL_KEYS, THEME_KEYS } from '../constants/storageKeys';
 import { sanitizeAppearanceImageStorage } from '../utils/imageAssetStorage';
 import { fontService } from './fontService';
@@ -136,64 +138,6 @@ const normalizeStorageForRestore = (snapshot: AppearanceStorage): AppearanceStor
   return next;
 };
 
-const addImageReference = (set: Set<string>, value: unknown): void => {
-  if (typeof value === 'string' && value.trim()) {
-    set.add(value.trim());
-  }
-};
-
-const collectImageReferencesFromSnapshot = (snapshot: AppearanceStorage): string[] => {
-  const referenced = new Set<string>();
-  addImageReference(referenced, snapshot[THEME_KEYS.FLOATING_BUTTON_BACKGROUND]);
-  const floatingButtonSchemes = parseJsonValue(snapshot, THEME_KEYS.FLOATING_BUTTON_BACKGROUND_SCHEMES);
-  if (Array.isArray(floatingButtonSchemes)) {
-    floatingButtonSchemes.forEach((scheme) => addImageReference(referenced, scheme?.imageFilename));
-  }
-  const cardBackgroundGroups = parseJsonValue(snapshot, CARD_BACKGROUND_GROUPS_KEY);
-  if (Array.isArray(cardBackgroundGroups)) {
-    cardBackgroundGroups.forEach((group) => {
-      if (Array.isArray(group?.imageFilenames)) {
-        group.imageFilenames.forEach((filename: unknown) => addImageReference(referenced, filename));
-      }
-    });
-  }
-  const customTimePalItems = parseJsonValue(snapshot, TIMEPAL_KEYS.CUSTOM_ITEMS);
-  if (Array.isArray(customTimePalItems)) {
-    customTimePalItems.forEach((item) => {
-      if (Array.isArray(item?.stageFilenames)) {
-        item.stageFilenames.forEach((filename: unknown) => addImageReference(referenced, filename));
-      }
-    });
-  }
-
-  const customBackgrounds = parseJsonValue(snapshot, 'lumos_custom_backgrounds');
-  if (Array.isArray(customBackgrounds)) {
-    customBackgrounds.forEach((item) => addImageReference(referenced, item?.imageFilename));
-  }
-
-  const customDecorations = parseJsonValue(snapshot, 'navigation_decoration_custom_list');
-  if (Array.isArray(customDecorations)) {
-    customDecorations.forEach((item) => addImageReference(referenced, item?.imageFilename));
-  }
-
-  const customNavigationBackgrounds = parseJsonValue(snapshot, 'navigation_new_background_custom_list');
-  if (Array.isArray(customNavigationBackgrounds)) {
-    customNavigationBackgrounds.forEach((item) => addImageReference(referenced, item?.imageFilename));
-  }
-
-  const customNavigationIcons = parseJsonValue(snapshot, 'navigation_icon_custom_list_v1');
-  if (Array.isArray(customNavigationIcons)) {
-    customNavigationIcons.forEach((item) => addImageReference(referenced, item?.imageFilename));
-  }
-
-  const customMoodCalendarFillBackgrounds = parseJsonValue(snapshot, 'mood_calendar_fill_background_custom_list');
-  if (Array.isArray(customMoodCalendarFillBackgrounds)) {
-    customMoodCalendarFillBackgrounds.forEach((item) => addImageReference(referenced, item?.imageFilename));
-  }
-
-  return [...referenced];
-};
-
 export const appearanceBackupService = {
   buildBackupPayload(): AppearanceBackupPayload {
     return {
@@ -249,7 +193,7 @@ export const appearanceBackupService = {
   },
 
   getReferencedImageFilenames(payload?: AppearanceBackupPayload): string[] {
-    return collectImageReferencesFromSnapshot(payload?.storage || readStorageSnapshot());
+    return [...collectSettingsImageReferences(payload?.storage || readStorageSnapshot())];
   },
 
   getStorageKeys(): readonly string[] {

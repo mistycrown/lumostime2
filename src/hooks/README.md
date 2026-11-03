@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-03: `useImageManager` retains attachment filenames when a local image cannot be loaded, allowing later ZIP import/cloud download to restore it. Only explicit attachment removal changes the draft's image references; shared physical files are evaluated by centralized image cleanup.
+
 Update 2026-11-01: `useWidgetBridgeSync` mirrors simultaneous timing preferences and retired session IDs, imports native switches with day splits and local session metadata, and deduplicates replay against app-side completion.
 
 Update 2026-11-01: `useWidgetBridgeSync` waits for in-flight timer photos, merges persisted session attachments into native completion logs, and publishes photo references only after importing the completion.

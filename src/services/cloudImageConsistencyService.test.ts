@@ -1,5 +1,6 @@
 /**
  * @file cloudImageConsistencyService.test.ts
+ * @updated 2026-11-03: Protects recovery files and manifests when local referenced images are unavailable.
  * @input Local image manifests/files and mocked COS, compatible S3 and WebDAV inventories
  * @output Regression coverage for local-authoritative cloud image synchronization
  * @pos Test (Cloud Image Consistency)
@@ -129,6 +130,7 @@ describe('local-authoritative cloud image synchronization', () => {
     expect(result.success).toBe(false);
     expect(result.unresolved).toEqual(['theme.webp', 'thumb_photo.jpg']);
     expect(s3Service.deleteImage).not.toHaveBeenCalled();
+    expect(s3Service.uploadImageList).not.toHaveBeenCalled();
   });
 
   it.each(['false', 'throw'])('reports unsuccessful manifest writes (%s)', async (failure) => {

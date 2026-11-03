@@ -1,5 +1,6 @@
 /**
  * @file syncService.test.ts
+ * @updated 2026-11-03: Rejects empty downloaded data and reports missing upload references.
  * @updated 2026-10-30: Verifies upload/download progress waits for actual completion, including out-of-order failures.
  * @input Local image deletion records, backup references, and cloud image inventories
  * @output Regression coverage for safe image deletion during backup uploads
@@ -22,7 +23,8 @@ vi.mock('./imageService', () => ({
     readImage: vi.fn(),
     writeImage: vi.fn(),
     getDeletedImages: vi.fn(),
-    clearDeletedImages: vi.fn()
+    clearDeletedImages: vi.fn(),
+    notifyImagesChanged: vi.fn()
   }
 }));
 
@@ -47,6 +49,23 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('image transfer progress', () => {
+  it('does not count empty downloads as completed image files', async () => {
+    vi.mocked(imageService.listImages).mockResolvedValue([]);
+    const service = { ...createStorageService(), downloadImage: vi.fn().mockResolvedValue(new ArrayBuffer(0)) };
+    const result = await syncService.downloadImages(service as any, undefined, ['empty.jpg']);
+    expect(result.downloaded).toBe(0);
+    expect(result.failedFiles).toEqual(['empty.jpg']);
+    expect(imageService.writeImage).not.toHaveBeenCalled();
+  });
+
+  it('reports local references unavailable both locally and remotely', async () => {
+    pendingDeletions = [];
+    vi.mocked(imageService.listImages).mockResolvedValue([]);
+    const result = await syncService.uploadImages(createStorageService() as any, undefined, ['missing.jpg'], []);
+    expect(result.uploaded).toBe(0);
+    expect(result.failedFiles).toEqual(['missing.jpg']);
+    expect(result.errors[0]).toContain('本地缺少引用文件');
+  });
   it.each(['upload', 'download'] as const)('counts settled %s transfers rather than scheduled requests', async direction => {
     const files = ['first.webp', 'second.webp', 'third.webp'];
     pendingDeletions = [];

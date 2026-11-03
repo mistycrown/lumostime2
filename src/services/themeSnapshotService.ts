@@ -1,5 +1,6 @@
 /**
  * @file themeSnapshotService.ts
+ * @updated 2026-11-03: Shares complete snapshot scanning with backup and cleanup.
  * @updated 2026-10-11: Saved theme snapshots retain original assets without thumbnail dependencies.
  * @input Current appearance storage and saved theme snapshots
  * @output Complete local theme snapshots, application, default fallback, and snapshot image references
@@ -31,7 +32,7 @@ import { backgroundService } from './backgroundService';
 import { navigationDecorationService } from './navigationDecorationService';
 import { cardBackgroundService } from './cardBackgroundService';
 import { floatingButtonBackgroundService } from './floatingButtonBackgroundService';
-import { getSettingsReferencedImages } from './settingsImageReferenceService';
+import { collectSettingsImageReferences, getSettingsReferencedImages } from './settingsImageReferenceService';
 import { UI_ICON_CUSTOM_ASSETS_KEY, uiIconService } from './uiIconService';
 import { extractCustomTimePalId } from '../constants/timePalConfig';
 
@@ -221,62 +222,7 @@ const getThemeSwitchStorage = (snapshot: ThemeSettingsSnapshot): Record<string, 
 );
 
 export const getThemeSnapshotImageReferences = (snapshot: ThemeSettingsSnapshot | undefined): string[] => {
-  const values = snapshot?.storage || {};
-  const references = new Set<string>();
-  const add = (filename: unknown) => {
-    if (typeof filename !== 'string' || !filename.trim()) return;
-    references.add(filename);
-  };
-  const parse = (key: string): unknown => {
-    try {
-      return JSON.parse(values[key] || 'null');
-    } catch {
-      return null;
-    }
-  };
-  const addImageList = (key: string) => {
-    const list = parse(key);
-    if (!Array.isArray(list)) return;
-    list.forEach((item) => {
-      add(item?.imageFilename);
-      if (Array.isArray(item?.stageFilenames)) item.stageFilenames.forEach(add);
-    });
-  };
-
-  add(values[THEME_KEYS.FLOATING_BUTTON_BACKGROUND]);
-  addImageList(THEME_KEYS.FLOATING_BUTTON_BACKGROUND_SCHEMES);
-
-  addImageList('lumos_custom_backgrounds');
-  addImageList('navigation_decoration_custom_list');
-  addImageList('navigation_new_background_custom_list');
-  addImageList('navigation_icon_custom_list_v1');
-  addImageList('mood_calendar_fill_background_custom_list');
-  addImageList('lumostime_timepal_custom_items');
-  addImageList('lumostime_custom_stickers_v2');
-
-  const customUiThemes = parse(UI_ICON_CUSTOM_ASSETS_KEY);
-  if (customUiThemes && typeof customUiThemes === 'object' && !Array.isArray(customUiThemes)) {
-    const addValues = (value: unknown) => {
-      if (typeof value === 'string') add(value);
-      else if (Array.isArray(value)) value.forEach(addValues);
-      else if (value && typeof value === 'object') Object.values(value).forEach(addValues);
-    };
-    addValues(customUiThemes);
-  }
-
-  const customIconPacks = parse('lumostime_achievement_bottle_custom_icon_packs_v1');
-  if (customIconPacks && typeof customIconPacks === 'object' && !Array.isArray(customIconPacks)) {
-    Object.values(customIconPacks).forEach((pack) => {
-      const filenames = Array.isArray(pack)
-        ? pack
-        : pack && typeof pack === 'object' && Array.isArray(pack.filenames)
-          ? pack.filenames
-          : [];
-      filenames.forEach(add);
-    });
-  }
-
-  return [...references];
+  return [...collectSettingsImageReferences(snapshot?.storage || {}, true)];
 };
 
 export const applyThemeSettingsSnapshot = async (snapshot: ThemeSettingsSnapshot): Promise<string[]> => {

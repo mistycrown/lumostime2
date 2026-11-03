@@ -1,5 +1,6 @@
 /**
  * @file SettingsView.tsx
+ * @updated 2026-11-03: Rebuilds complete image references before local-authoritative cloud repair.
  * @updated 2026-10-30: Leaves restore confirmation to the providers' shared in-app ConfirmModal before starting cloud sync.
  * @updated 2026-10-26: Exposes local-authoritative cloud image synchronization with transfer counts and per-file failures.
  * @updated 2026-10-23: Passes goals and major goals to journal PDF export in data management.
@@ -97,6 +98,7 @@ import { webdavService, WebDAVConfig } from '../services/webdavService';
 import { s3Service, S3Config } from '../services/s3Service';
 import { compatibleS3Service, CompatibleS3Config } from '../services/compatibleS3Service';
 import { imageService } from '../services/imageService';
+import { getStoredCustomStickerState } from '../services/customStickerAssetService';
 import { syncService } from '../services/syncService';
 import { NfcService } from '../services/NfcService';
 import { aiService, AIConfig } from '../services/aiService';
@@ -783,6 +785,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
     };
 
     const handleSyncCloudImages = async (): Promise<{ message: string; report: string }> => {
+        const { customStickerSets, customStickers } = getStoredCustomStickerState();
+        await imageService.rebuildReferencedImageManifest(logs, todos, dailyReviews, customStickerSets, customStickers);
         const repairResult = await cloudImageConsistencyService.repairUsingLocalState(logs, todos);
         const { report } = await cloudImageConsistencyService.generateReport(logs, todos);
 
