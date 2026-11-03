@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-03: Adds guarded plan time editing with delay presets and numeric date/time entry.
  * @input Selected date, logs, categories, scopes, todos, quick-color selection, and record mutation callbacks
  * @output A full-day scrollable schedule canvas with actionable idle-time gaps, plan drops, quick-color record creation, editable time bounds, and touch pinch zoom
  * @pos Component
@@ -29,7 +30,7 @@
  */
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
+import { Clock3, Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
 import { Category, Log, Scope, TodoItem } from '../types';
 import { toCssColor } from '../utils/colorUtils';
 import { isAutoRecurringPlanDeleteLocked } from '../utils/todoRecurringPlanUtils';
@@ -37,6 +38,8 @@ import { clampEndTimeToStartDay } from '../utils/logUtils';
 import { ActivityAttributeSummary } from './ActivityAttributeSummary';
 import { RoutineChecklistPreview } from './RoutineChecklistPreview';
 import { isRoutineChecklistMarkdown } from '../utils/routineChecklist';
+import { TimelinePlanTimeEditor } from './TimelinePlanTimeEditor';
+import { buildRescheduledTimelinePlan, formatTimelinePlanTime } from '../utils/timelinePlanTimeUtils';
 
 const MIN_HOUR_HEIGHT = 52;
 const MAX_HOUR_HEIGHT = 180;
@@ -337,6 +340,9 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   const [planActionLogId, setPlanActionLogId] = useState<string | null>(null);
   const [planActionOpenedAt, setPlanActionOpenedAt] = useState(0);
   const [isPlanDeleteConfirming, setIsPlanDeleteConfirming] = useState(false);
+  const [isPlanTimeEditing, setIsPlanTimeEditing] = useState(false);
+  const planTimeTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasPlanTimeEditingRef = useRef(false);
   const [todoDropPreview, setTodoDropPreview] = useState<TodoDropPreview | null>(null);
   const [quickColorDropPreview, setQuickColorDropPreview] = useState<QuickColorPreview | null>(null);
   const [quickColorRangePreview, setQuickColorRangePreview] = useState<QuickColorPreview | null>(null);
@@ -431,13 +437,24 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   ), [activePlanLog, todos]);
   const isLogTimeEditingLocked = (log: Log): boolean => isTimelinePlanTimeEditingLocked(log, todos);
 
+  useEffect(() => {
+    if (wasPlanTimeEditingRef.current && !isPlanTimeEditing) planTimeTriggerRef.current?.focus({ preventScroll: true });
+    wasPlanTimeEditingRef.current = isPlanTimeEditing;
+  }, [isPlanTimeEditing]);
+
+  useEffect(() => {
+    if (!activePlanLog || isActivePlanDeleteLocked) setIsPlanTimeEditing(false);
+  }, [activePlanLog?.id, isActivePlanDeleteLocked]);
+
   const openPlanActions = (logId: string) => {
+    setIsPlanTimeEditing(false);
     setPlanActionOpenedAt(Date.now());
     setIsPlanDeleteConfirming(false);
     setPlanActionLogId(logId);
   };
 
   const closePlanActions = () => {
+    setIsPlanTimeEditing(false);
     setIsPlanDeleteConfirming(false);
     setPlanActionLogId(null);
   };
@@ -1276,7 +1293,18 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         </div>
       </div>
       {activePlanLog && typeof document !== 'undefined' && createPortal(
-        <div
+        isPlanTimeEditing && !isActivePlanDeleteLocked ? (
+          <TimelinePlanTimeEditor key={`${activePlanLog.id}-${activePlanLog.startTime}-${activePlanLog.endTime}`}
+            log={activePlanLog} title={activePlanTodo?.title || activePlanLog.title || '计划'} isDarkMode={isDarkMode}
+            onBack={() => setIsPlanTimeEditing(false)} onSave={(range) => {
+              const liveLog = logs.find((log) => log.id === activePlanLog.id) || null;
+              const updated = buildRescheduledTimelinePlan(liveLog, todos, range);
+              if (!updated) return false;
+              onUpdateLog(updated);
+              setIsPlanTimeEditing(false);
+              return true;
+            }} />
+        ) : <div
           className="fixed inset-0 z-[130] flex items-end justify-center bg-[rgba(15,23,42,0.12)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-12 backdrop-blur-sm md:items-center md:pb-4"
           onPointerDown={(event) => {
             event.stopPropagation();
@@ -1300,6 +1328,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
             <div className="relative border-b border-stone-200 px-5 py-4 pr-14 dark:border-stone-700">
               <div className="text-[11px] uppercase tracking-[0.22em] text-stone-400">Plan</div>
               <div className="mt-1 min-w-0 truncate text-lg font-medium text-stone-800 dark:text-stone-100">{activePlanTodo?.title || activePlanLog.title || '计划'}</div>
+              <div className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">{formatTimelinePlanTime(activePlanLog)}</div>
               <button type="button" onClick={withPlanActionInteractionGuard(closePlanActions)} className="absolute right-4 top-4 rounded-full p-2 text-stone-400 transition-colors hover:bg-white hover:text-stone-600 dark:hover:bg-stone-800 dark:hover:text-stone-200" aria-label="关闭计划操作">
                 <X size={16} />
               </button>
@@ -1317,6 +1346,12 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
               >
                 <Play size={16} className="text-stone-400" />
                 开始计时
+              </button>
+              <button ref={planTimeTriggerRef} type="button" disabled={isActivePlanDeleteLocked} aria-haspopup="dialog"
+                onClick={withPlanActionInteractionGuard(() => { setIsPlanDeleteConfirming(false); setIsPlanTimeEditing(true); })}
+                className="flex w-full items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-left text-sm text-stone-700 transition-colors hover:border-stone-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:bg-stone-800">
+                {isActivePlanDeleteLocked ? <Lock size={16} className="text-stone-400" /> : <Clock3 size={16} className="text-stone-400" />}
+                调整时间
               </button>
               <button
                 type="button"

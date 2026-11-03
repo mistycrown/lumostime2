@@ -1,5 +1,6 @@
 /**
  * @file vitest.todo.config.ts
+ * @updated 2026-11-03: Includes plan rescheduling validation and existing timeline gesture helpers.
  * @updated 2026-10-29: Covers execution library persistence, migrations and association management.
  * @updated 2026-10-18: Includes terminal todo status and dated abandonment regressions.
  * @input Todo scheduling and related sidebar/widget regression tests
@@ -16,6 +17,8 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['src/utils/__tests__/todoTestSetup.ts'],
     include: [
+      'src/utils/timelinePlanTimeUtils.test.ts',
+      'src/components/TimelineScheduleCanvas.test.ts',
       'src/utils/todoStatusUtils.test.ts',
       'src/utils/todoListDisplayUtils.test.ts',
       'src/services/assistantContextBuilder.test.ts',
