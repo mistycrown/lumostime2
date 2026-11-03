@@ -7,6 +7,7 @@
  * @description The main landing page for the "Scopes" (Domains) feature. Displays a card list of all active scopes with summary statistics (Total Time, Monthly Time).
  * @updated 2026-08-09: Planned timeline blocks are excluded from scope overview statistics.
  * @updated 2026-09-26: Removes the extra transparent-title-bar background mask from the scope index.
+ * @updated 2026-11-03: Match scope-detail goal progress by inheriting series rules and providing the full filter context to cards.
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
@@ -19,6 +20,7 @@ import { IconRenderer } from '../components/IconRenderer';
 import { useGoalStatus } from '../hooks/useGoalStatus';
 import { getNormalizedScopeIds } from '../utils/scopeStatsUtils';
 import { filterCountableLogs } from '../utils/statLogUtils';
+import { applyMajorGoalInheritance } from '../utils/goalInheritanceUtils';
 
 
 interface ScopeViewProps {
@@ -57,6 +59,10 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
     const [showArchivedScopes, setShowArchivedScopes] = useState(false);
     // 用于跟踪刚刚归档的目标（显示第二步）
     const [recentlyArchivedGoals, setRecentlyArchivedGoals] = useState<Set<string>>(new Set());
+    const inheritedGoals = useMemo(() => goals.map(goal => {
+        const majorGoal = majorGoals.find(item => item.id === goal.majorGoalId);
+        return majorGoal ? applyMajorGoalInheritance(goal, majorGoal) : goal;
+    }), [goals, majorGoals]);
 
     // Calculate stats for each scope
     const scopeStats = useMemo(() => {
@@ -129,7 +135,7 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
     // 为每个领域找到需要提示的目标（成功和失败分别显示）
     const ScopeGoalAlert: React.FC<{ scopeId: string; scopeGoals: Goal[] }> = ({ scopeId, scopeGoals }) => {
         // 包含活跃目标和最近归档的目标
-        const allRelevantGoals = goals.filter(g => 
+        const allRelevantGoals = inheritedGoals.filter(g =>
             g.scopeId === scopeId && 
             (g.status === 'active' || recentlyArchivedGoals.has(g.id))
         );
@@ -205,7 +211,7 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
                 ) : (
                     activeScopes.map(scope => {
                         const stats = scopeStats.get(scope.id) || { allTime: 0, thisMonth: 0 };
-                        const scopeGoals = goals.filter(g => g.scopeId === scope.id && g.status === 'active');
+                        const scopeGoals = inheritedGoals.filter(g => g.scopeId === scope.id && g.status === 'active');
 
                         return (
                             <div
@@ -263,6 +269,9 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
                                                     goal={goal}
                                                     logs={logs}
                                                     todos={todos}
+                                                    categories={categories}
+                                                    scopes={scopes}
+                                                    todoCategories={todoCategories}
                                                     compact={true}
                                                 />
                                             ))}

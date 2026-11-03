@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-03: `ScopeView` applies the same major-goal inheritance as `ScopeDetailView` to index cards and status alerts, and passes tag, scope and todo-category context into compact goal cards so expression-based progress agrees with the detail page.
+
 Update 2026-11-03: Settings persists selected invalid-image reference removal through the local-edit callback, refreshing content, custom stickers, appearance and avatar settings together after cloud recovery checks.
 
 Update 2026-11-03: `OnThisDayView` filters Plan blocks before grouping historical years. Timeline rows, schedule layout, year counts, and duration summaries now share the actual-record source used by the Chronicle timeline; review-only years and archived activities remain visible.
