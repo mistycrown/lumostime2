@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-04: Supplies cross-date Plan candidates and connects batch arrangement undo.
  * @updated 2026-11-04: Explicit AI shortcuts enter the conversation and focus its composer after window activation.
  * @updated 2026-11-03: Keeps persistence refresh callbacks stable so typing does not restart reminder polling.
  * @updated 2026-10-14: Reloads repaired native background message timestamps without raising another unread alert.
@@ -1147,12 +1148,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   ), [categories, logs, nodes, scopes, todoCategories, todos]);
 
   const buildAssistantDictionaryContext = useCallback((logsInput: Log[] = logs) => {
-    const candidateLogs = logsInput
-      .filter((log) => formatDateKey(new Date(log.startTime)) === defaultDateKey)
-      .sort((left, right) => left.startTime - right.startTime)
-      .slice(0, 60);
-    const latestActualLog = [...logsInput].filter((log) => !log.isPlanned).sort((left, right) => right.startTime - left.startTime)[0];
-    if (latestActualLog && !candidateLogs.some((log) => log.id === latestActualLog.id)) candidateLogs.push(latestActualLog);
+    const candidateLogs = assistantContextBuilder.buildForegroundLogCandidates(logsInput, defaultDateKey);
     return assistantContextBuilder.buildDictionaryContext({
       nodes,
       categories,
@@ -1994,7 +1990,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleUndoPrincipleAction,
     handleUndoSelfBeliefAction,
     handleUndoTodoAction,
-    handleUndoUpdateTodoAction
+    handleUndoUpdateTodoAction,
+    handleUndoPlannedArrangement
   } = useAIBackfillChatAppliedActionHandlers({
     updateNodeRecords,
     activeSession,
@@ -2769,6 +2766,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
           messagesScrollContainerRef={messagesScrollContainerRef}
           handleConversationScroll={handleConversationScroll}
           renderAppliedAction={renderAppliedAction}
+          handleUndoPlannedArrangement={handleUndoPlannedArrangement}
           revealedAssistantPartCounts={revealedAssistantPartCounts}
           resolveMessageDebugViewer={resolveMessageDebugViewer}
           resolveSessionPersona={resolveSessionPersona}

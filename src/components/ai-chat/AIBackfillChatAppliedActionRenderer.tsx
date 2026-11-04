@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatAppliedActionRenderer.tsx
+ * @updated 2026-11-04: Keeps the task title visible after a Plan block is rescheduled.
  * @updated 2026-10-26: Displays application reminder timestamps and calendar preferences on todo results.
  * @updated 2026-10-09: Renders node description writebacks with open and undo actions.
  * @input Applied assistant actions, live log/todo lookups, theme tokens, and action callbacks
@@ -697,7 +698,7 @@ const RenderEditLogAction: React.FC<AIBackfillChatAppliedActionRendererProps & {
           </span>
         </div>
         <p className="mt-1 font-serif text-[1rem] leading-6" style={{ color: theme.textPrimary }}>
-          {displayLog?.note?.trim() || activity?.name || '已修改记录'}
+          {displayLog?.note?.trim() || (displayLog?.isPlanned ? displayLog.title || linkedTodo?.title || '已修改计划' : activity?.name || '已修改记录')}
         </p>
       </div>
 

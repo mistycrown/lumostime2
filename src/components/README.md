@@ -2,6 +2,8 @@
 
 Update 2026-11-04: `AddLogModal` and the active timer use icon-only completion actions beside a quick-create plus button. `TodoAssociation` opens `TodoQuickCreateModal`, reuses `AssociationOptionGrid` and `TagAssociation`, persists through the existing todo manager, and immediately selects the new task. Cancel/Escape/Android back dismiss only the creation dialog. Run `node scripts/test-todo-quick-create.mjs` after building for isolated desktop/mobile/narrow-screen creation and submission checks.
 
+Update 2026-11-04: AI chat application results offer `撤回本次安排` for all Plan creations/edits in one reply, including older saved action snapshots. Undo retains todos and skips Plans converted to actual records. Foreground candidate assembly includes nearby cross-date Plans; Plan keyword/date queries survive foreground routing; rescheduled cards retain their task titles.
+
 Update 2026-11-04: AI chat error formatting reports sanitized failures not already captured by the request service and recognizes Android end-of-stream interruptions as network failures. Manual long-term-memory saves wait for chat-storage migration and retain the draft/composer after persistence failure. Ordinary foreground turns keep generated replies and successful actions when memory/reminder updates cannot be saved, showing a storage notice and retaining pre-change reminder snapshots for retry rollback.
 
 Update 2026-11-04: `FloatingMenuButtonEditor` customizes each of four slots' action, visibility, order and icon, with shared CustomSelect controls and UIIcon/Lucide previews. `AIBackfillChatModal` handles explicit composer-focus requests by entering the conversation, closing tool overlays and waiting for input mounting/window activation while preserving the draft.

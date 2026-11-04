@@ -75,7 +75,7 @@
 - 对 `state_reflection`，结合当前时间、今天/昨天的活动摘要、active session 和最近对话来推断用户状态，但保持克制，不要过度断言。
 - 对 `create_log`，只为已经发生的事情，或明显是在补记的事情创建 logs。
 - 对 `create_planned_log`，只为“安排 / 排到时间轴 / 创建计划块”这类未来计划创建，并且必须绑定已有 todo。
-- 对 `edit_log`，只有当目标记录能从提供的 candidates 里识别出来时才编辑。
+- 对 `edit_log`，可修改实际记录和已有计划时间块；目标须来自 candidates 或本地查询结果。批量改期在同轮返回多个 `edit_log`，找不到目标先查询，不能因是计划块就让用户手动拖动。
 - 对 `upsert_node`，已有节点使用词典 id 补充简介；新节点使用 name，app 会在最新实际 Log 中提及并创建节点。
 - 对 `create_todo`，优先创建清晰、可执行的事项，而不是模糊的大项目容器，除非用户明确想要更宽泛的任务。
 - 如果用户想“创建一个任务，并顺手拆成几个子任务”，优先返回一个 `create_todo`，并把直接子任务放进 `create_todo.args.subtasks`。

@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatAppliedActionHandlers.ts
+ * @updated 2026-11-04: Undoes all Plan creations/edits in one reply while retaining todos and actual records.
  * @updated 2026-10-09: Restores node metadata and linked logs together when undoing node actions.
  * @input Applied AI action snapshots, local logs/todos, and principle/self-belief editor state
  * @output Undo handlers and knowledge-library editing handlers used by applied-action cards
@@ -14,6 +15,7 @@ import {
   applyLogSave,
   applyTodoSave,
   rollbackAppliedChatActions,
+  rollbackPlannedArrangement,
   getStoredPrincipleById,
   getStoredSelfBeliefById,
   removeStoredPrincipleById,
@@ -95,6 +97,27 @@ export const useAIBackfillChatAppliedActionHandlers = ({
   setLogs,
   setTodos
 }: AIBackfillChatAppliedActionHandlerOptions) => {
+  const handleUndoPlannedArrangement = (messageId: string) => {
+    if (!activeSession) return;
+    const actions = activeSession.messages.find((message) => message.id === messageId)?.appliedActions || [];
+    try {
+      const result = rollbackPlannedArrangement(actions, logs, todos);
+      if (result.undoneActionIds.length === 0) {
+        addToast('info', '本次安排已无可撤回的计划块');
+        return;
+      }
+      setLogs(result.logs);
+      setTodos(result.todos);
+      result.undoneActionIds.forEach((actionId) => {
+        updateAppliedActionStatus(activeSession.id, messageId, actionId, 'undone');
+      });
+      addToast('success', '已撤回本次安排');
+    } catch (error) {
+      console.error('[AIBackfillChatModal] Failed to undo planned arrangement', error);
+      addToast('error', '撤回本次安排失败');
+    }
+  };
+
   const handleUndoNodeAction = (messageId: string, action: AppliedUpsertNodeAction) => {
     if (action.status !== 'applied' || !activeSession) return;
     updateNodeRecords((currentNodes, currentLogs) => {
@@ -307,6 +330,7 @@ export const useAIBackfillChatAppliedActionHandlers = ({
   };
 
   return {
+    handleUndoPlannedArrangement,
     handleUndoNodeAction,
     handleAddSelfBeliefDescription,
     handleCancelPrincipleEditor,

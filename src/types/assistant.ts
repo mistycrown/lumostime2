@@ -1,5 +1,6 @@
 /**
  * @file assistant.ts
+ * @updated 2026-11-04: Identifies planned blocks in assistant log dictionaries.
  * @updated 2026-10-29: Exposes structured todo execution tags to assistant dictionary contexts.
  * @updated 2026-10-26: Defines todo reminder patches independently of assistant reminder drafts.
  * @updated 2026-10-18: Exposes optional abandonment timestamps in todo dictionary context.
@@ -435,6 +436,7 @@ export interface AssistantLogDictionaryItem {
   linkedTodoId?: string;
   linkedTodoTitle?: string;
   note?: string;
+  isPlanned?: boolean;
 }
 
 export interface AssistantTurnDictionaryContext {

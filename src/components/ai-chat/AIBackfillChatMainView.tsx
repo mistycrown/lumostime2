@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMainView.tsx
+ * @updated 2026-11-04: Connects reply-level Plan arrangement undo.
  * @updated 2026-10-09: Hides the home composer whenever a chat overlay is open.
  * @input Chat home and conversation-pane props
  * @output Main AI chat view
@@ -51,6 +52,7 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
     handleOpenWeeklyNewspaper,
     handleOpenWeeklyReviewNarrative,
     handleRetryMessage,
+    handleUndoPlannedArrangement,
     isHomeView,
     isLoading,
     isOverlayOpen,
@@ -201,6 +203,7 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
             onOpenWeeklyNewspaper={handleOpenWeeklyNewspaper}
             onOpenWeeklyReviewNarrative={handleOpenWeeklyReviewNarrative}
             onRetryMessage={handleRetryMessage}
+            onUndoPlannedArrangement={handleUndoPlannedArrangement}
             renderAppliedAction={renderAppliedAction}
             revealedAssistantPartCounts={revealedAssistantPartCounts}
             setDreamUpdateExpansion={toggleDreamUpdateExpansion}

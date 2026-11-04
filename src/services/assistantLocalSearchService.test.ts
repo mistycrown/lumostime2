@@ -1,5 +1,6 @@
 /**
  * @file assistantLocalSearchService.test.ts
+ * @updated 2026-11-04: Finds virtual Plan blocks by task/date without real activity dictionaries.
  * @updated 2026-10-26: Verifies reminder settings survive lookup and digest serialization.
  * @input Synthetic local assistant-query requests plus lightweight logs/todos/categories/reviews fixtures
  * @output Regression coverage for foreground local-query matching and digest formatting
@@ -25,6 +26,21 @@ const installLocalStorageMock = () => {
 };
 
 describe('assistantLocalSearchService', () => {
+  it.each(['写论文', '2026-11-05'])('finds virtual Plans by keyword %s and exposes their identity', (query) => {
+    const result = assistantLocalSearchService.runQuery({ round: 1,
+      request: { mode: 'keyword_search', targets: ['logs'], query },
+      logs: [{ id: 'plan', categoryId: '__timeline_plan__', activityId: '__timeline_plan__',
+        title: '计划', isPlanned: true, linkedTodoId: 'paper', duration: 3600,
+        startTime: new Date('2026-11-05T09:00:00').getTime(), endTime: new Date('2026-11-05T10:00:00').getTime() }],
+      todos: [{ id: 'paper', categoryId: 'projects', title: '写论文', isCompleted: false }],
+      categories: [], todoCategories: [], scopes: [], dailyReviews: [], weeklyReviews: [], monthlyReviews: []
+    });
+    expect(result.hitCount).toBe(1);
+    expect(result.items[0]).toMatchObject({ id: 'plan', metadata: { isPlanned: true, linkedTodoId: 'paper' } });
+    expect(result.digest).toContain('[计划]');
+    expect(result.digest).toContain('@写论文');
+  });
+
   beforeEach(() => {
     installLocalStorageMock();
   });

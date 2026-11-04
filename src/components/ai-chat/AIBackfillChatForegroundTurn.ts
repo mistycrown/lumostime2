@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatForegroundTurn.ts
+ * @updated 2026-11-04: Preserves Plan keyword/date lookups instead of rewriting them into actual-log tag filters.
  * @updated 2026-11-04: Preserves replies, applied actions and retry snapshots when memory/reminder writes fail.
  * @updated 2026-10-26: Routes named todo reminders to application tools and reports permission limitations.
  * @input Foreground send text, active session state, and modal orchestration callbacks
@@ -286,6 +287,12 @@ const resolveQueryRoute = (
       mode: 'keyword_search',
       targets: Array.from(new Set(libraryTargets))
     };
+  }
+
+  if (request.targets.length === 1 && request.targets[0] === 'logs' && request.mode === 'keyword_search'
+    && (/(计划|时间块|安排|改期|排期|plan|reschedul)/i.test(userMessage)
+      || /^\d{4}-\d{2}-\d{2}$/.test(request.query.trim()))) {
+    return { mode: 'keyword_search', targets: ['logs'] };
   }
 
   if (isLikelyLogLookup(userMessage, request.targets)) {

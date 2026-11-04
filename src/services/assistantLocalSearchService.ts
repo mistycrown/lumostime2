@@ -1,5 +1,6 @@
 /**
  * @file assistantLocalSearchService.ts
+ * @updated 2026-11-04: Marks Plan query hits and exposes their linked todo ids for rescheduling.
  * @updated 2026-10-26: Includes todo reminder settings in query digests for tasks outside the initial dictionary.
  * @input Assistant local-query requests plus local logs, todos, categories, scopes, reviews, principles, and self-beliefs
  * @output Structured local-query hits and compact text digests for foreground assistant retrieval loops
@@ -142,6 +143,7 @@ const buildLogItem = (log: Log, context: AssistantLocalSearchContext): Assistant
     id: log.id,
     title: log.title || activityName || 'untitled_log',
     summary: [
+      log.isPlanned ? '[计划]' : '[实际]',
       formatDateKey(log.startTime),
       formatRange(log),
       category?.name,
@@ -150,12 +152,14 @@ const buildLogItem = (log: Log, context: AssistantLocalSearchContext): Assistant
       linkedTodo ? `@${linkedTodo.title}` : ''
     ].filter(Boolean).join(' | '),
     metadata: {
+      isPlanned: Boolean(log.isPlanned),
       date: formatDateKey(log.startTime),
       timeRange: formatRange(log),
       categoryName: category?.name,
       activityName: activityName || undefined,
       note: log.note,
-      linkedTodoTitle: linkedTodo?.title
+      linkedTodoTitle: linkedTodo?.title,
+      linkedTodoId: log.linkedTodoId
     }
   };
 };
@@ -506,7 +510,7 @@ const runKeywordSearchQuery = (
       query: request.query,
       searchMode: 'partial',
       selectedTypes: Array.from(new Set(selectedTypes)),
-      logs: context.logs,
+      logs: context.logs.filter((log) => !log.isPlanned),
       categories: context.categories,
       todos: context.todos,
       todoCategories: context.todoCategories,
@@ -517,7 +521,16 @@ const runKeywordSearchQuery = (
     })
     : undefined;
 
+  const planQuery = request.query.trim().toLowerCase();
+  const plannedItems = targets.includes('logs') && planQuery
+    ? context.logs.filter((log) => log.isPlanned && [
+      log.title, log.note, findTodo(context.todos, log.linkedTodoId)?.title,
+      formatDateKey(log.startTime), formatRange(log)
+    ].some((value) => value?.toLowerCase().includes(planQuery))).map((log) => buildLogItem(log, context))
+    : [];
+
   return [
+    ...plannedItems,
     ...(searchResults
       ? [
         ...searchResults.records.map(({ log }) => buildLogItem(log, context)),

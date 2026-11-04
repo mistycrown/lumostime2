@@ -1,5 +1,6 @@
 /**
  * @file assistantActionExecutor.ts
+ * @updated 2026-11-04: Reschedules virtual Plan blocks and rolls back plan batches without changing todo progress.
  * @updated 2026-10-26: Executes reversible todo reminder patches with atomic date/time validation.
  * @updated 2026-10-18: Preserves principle group membership during AI writes.
  * @updated 2026-10-09: Executes reversible node writes and links AI notes to dictionary nodes.
@@ -430,7 +431,7 @@ export const applyLogSave = (
   const nextTodos = [...currentTodos];
 
   if (nextLog.linkedTodoId || existingLog?.linkedTodoId) {
-    if (existingLog?.linkedTodoId) {
+    if (existingLog?.linkedTodoId && !existingLog.isPlanned) {
       const oldTodoIndex = nextTodos.findIndex((todo) => todo.id === existingLog.linkedTodoId);
       if (oldTodoIndex >= 0 && getTodoProgressTrackingMode(nextTodos[oldTodoIndex], nextTodos) === 'manual') {
         nextTodos[oldTodoIndex] = {
@@ -442,7 +443,7 @@ export const applyLogSave = (
       }
     }
 
-    if (nextLog.linkedTodoId) {
+    if (nextLog.linkedTodoId && !nextLog.isPlanned) {
       const newTodoIndex = nextTodos.findIndex((todo) => todo.id === nextLog.linkedTodoId);
       if (newTodoIndex >= 0 && getTodoProgressTrackingMode(nextTodos[newTodoIndex], nextTodos) === 'manual') {
         nextTodos[newTodoIndex] = {
@@ -478,8 +479,8 @@ export const applyLogDelete = (
     };
   }
 
-  const nextTodos = currentTodos.map((todo) => {
-    if (todo.id !== existingLog.linkedTodoId || getTodoProgressTrackingMode(todo, currentTodos) !== 'manual') {
+  const nextTodos: TodoItem[] = currentTodos.map((todo) => {
+    if (existingLog.isPlanned || todo.id !== existingLog.linkedTodoId || getTodoProgressTrackingMode(todo, currentTodos) !== 'manual') {
       return todo;
     }
 
@@ -503,6 +504,26 @@ export interface AppliedChatActionRollbackResult {
   todos: TodoItem[];
   undoneActionIds: string[];
 }
+
+export const getPlannedArrangementActions = (actions: AppliedChatAction[]): Array<AppliedCreatePlannedLogAction | AppliedEditLogAction> => (
+  actions.filter((action): action is AppliedCreatePlannedLogAction | AppliedEditLogAction => action.status === 'applied' && (
+    action.kind === 'create_planned_log'
+    || (action.kind === 'edit_log' && action.snapshot.previousLog?.isPlanned === true)
+  ))
+);
+
+export const rollbackPlannedArrangement = (
+  actions: AppliedChatAction[],
+  logs: Log[],
+  todos: TodoItem[]
+): AppliedChatActionRollbackResult => {
+  const eligibleActions = getPlannedArrangementActions(actions).filter((action) => {
+    const liveLog = logs.find((log) => log.id === action.snapshot.logId);
+    // A completed block is now an actual record; a deleted edit target must stay deleted.
+    return liveLog ? liveLog.isPlanned === true : action.kind === 'create_planned_log';
+  });
+  return rollbackAppliedChatActions(eligibleActions, logs, todos);
+};
 
 const assertRollbackSnapshot = (action: AppliedChatAction) => {
   if (action.kind === 'upsert_node' && (!action.snapshot.nodeId || !action.snapshot.nextNode)) {
@@ -1891,6 +1912,33 @@ export const assistantActionExecutor = {
       const endTime = args.patch.endTime
         ? parseTimeOnDateKey(targetDateKey, args.patch.endTime)
         : parseTimeOnDateKey(targetDateKey, formatTimeKey(currentLog.endTime));
+
+      if (currentLog.isPlanned) {
+        if (startTime === null || endTime === null || !Number.isFinite(startTime) || !Number.isFinite(endTime)
+          || formatDateKey(new Date(startTime)) !== targetDateKey || endTime <= startTime) {
+          actions.push({
+            actionId: buildActionId(), kind: 'edit_log', status: 'failed',
+            errorMessage: '计划时间无效，请提供同一天内结束晚于开始的时间段。',
+            snapshot: { logId: currentLog.id, previousLog: currentLog }
+          });
+          return;
+        }
+        const nextLog: Log = {
+          ...currentLog,
+          startTime,
+          endTime,
+          duration: (endTime - startTime) / 1000,
+          ...(args.patch.note !== undefined ? { note: linkAINoteNodes(args.patch.note || '', context.nodes || []) } : {})
+        };
+        const result = applyLogSave(nextLogs, nextTodos, nextLog);
+        nextLogs = result.logs;
+        nextTodos = result.todos;
+        actions.push({
+          actionId: buildActionId(), kind: 'edit_log', status: 'applied',
+          snapshot: { logId: currentLog.id, previousLog: currentLog, nextLog }
+        });
+        return;
+      }
 
       const resolvedActivity = args.patch.activityId
         ? getActivityById(context, args.patch.activityId)

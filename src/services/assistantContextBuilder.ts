@@ -1,5 +1,6 @@
 ﻿/**
  * @file assistantContextBuilder.ts
+ * @updated 2026-11-04: Exposes Plan markers and bounded cross-date foreground Plan candidates for rescheduling.
  * @updated 2026-10-29: Includes structured todo execution tags in compact and JSON assistant dictionaries.
  * @updated 2026-10-26: Exposes application reminder settings in JSON and compact todo dictionaries.
  * @updated 2026-10-18: Excludes abandonment from active summaries and exposes it in todo dictionaries.
@@ -219,6 +220,7 @@ const buildLogDigestLine = (
   const note = compactInlineText(log.note);
 
   return [
+    log.isPlanned ? '[计划]' : '[实际]',
     formatDateKey(new Date(log.startTime)),
     formatTimeRange(log.startTime, log.endTime),
     label,
@@ -255,6 +257,19 @@ const buildDayTimelineSummary = (
 );
 
 export const assistantContextBuilder = {
+  buildForegroundLogCandidates(logs: Log[], dateKey: string): Log[] {
+    const targetTime = new Date(`${dateKey}T12:00:00`).getTime();
+    const sameDay = logs.filter((log) => formatDateKey(new Date(log.startTime)) === dateKey)
+      .sort((left, right) => left.startTime - right.startTime).slice(0, 60);
+    const plans = logs.filter((log) => log.isPlanned)
+      .sort((left, right) => Math.abs(left.startTime - targetTime) - Math.abs(right.startTime - targetTime)
+        || left.startTime - right.startTime).slice(0, 60);
+    const latestActual = [...logs].filter((log) => !log.isPlanned)
+      .sort((left, right) => right.startTime - left.startTime)[0];
+    const candidates = [...sameDay, ...plans, ...(latestActual ? [latestActual] : [])];
+    return [...new Map(candidates.map((log) => [log.id, log])).values()];
+  },
+
   summarizeConversationTurns(turns: AssistantConversationEntry[], limit = 30): string {
     return turns
       .slice(-limit)
@@ -436,7 +451,8 @@ export const assistantContextBuilder = {
       log.activityName,
       log.linkedTodoId,
       log.linkedTodoTitle,
-      log.note
+      log.note,
+      Boolean(log.isPlanned)
     ]));
 
     return [
@@ -447,7 +463,7 @@ export const assistantContextBuilder = {
       buildExactTableSection('Nodes', ['id', 'name', 'aliases', 'description', 'categoryId'], (context.nodes || []).map((node) => [node.id, node.name, node.aliases, node.description, node.categoryId])),
       buildExactTableSection('TodoCategories', ['id', 'name'], todoCategoryRows),
       buildExactTableSection('Todos', ['id', 'title', 'kind', 'path', 'parentTodoId', 'parentTodoTitle', 'categoryId', 'categoryName', 'linkedCategoryId', 'linkedActivityId', 'linkedActivityName', 'defaultScopeIds', 'executionTags', 'scheduledDate', 'deadlineDate', 'reminders', 'pin', 'isCompleted', 'abandonedAt'], todoRows),
-      buildExactTableSection('Logs', ['id', 'date', 'timeRange', 'categoryId', 'categoryName', 'activityId', 'activityName', 'linkedTodoId', 'linkedTodoTitle', 'note'], logRows)
+      buildExactTableSection('Logs', ['id', 'date', 'timeRange', 'categoryId', 'categoryName', 'activityId', 'activityName', 'linkedTodoId', 'linkedTodoTitle', 'note', 'isPlanned'], logRows)
     ].join('\n\n');
   },
 
@@ -524,6 +540,7 @@ export const assistantContextBuilder = {
 
       return {
         id: log.id,
+        isPlanned: Boolean(log.isPlanned),
         date: formatDateKey(new Date(log.startTime)),
         timeRange: formatTimeRange(log.startTime, log.endTime),
         ...(log.categoryId ? { categoryId: log.categoryId } : {}),

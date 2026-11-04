@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
+ * @updated 2026-11-04: Adds one-click undo for reply-level Plan arrangements.
  * @updated 2026-11-03: Reuses memoized Markdown and static bubbles during typing and conversation re-entry.
  * @input Chat session messages, reveal/expansion state, message action renderers, and navigation callbacks
  * @output Empty-state prompt list plus the rendered AI/user conversation pane
@@ -17,7 +18,7 @@
 import React from 'react';
 import { ChevronDown, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import { ChatMessageMarkdown } from './AIBackfillChatMarkdown';
-import type { AppliedChatAction } from '../../services/assistantActionExecutor';
+import { getPlannedArrangementActions, type AppliedChatAction } from '../../services/assistantActionExecutor';
 import type { AssistantLocalQueryResult } from '../../types/assistant';
 import type {
   AIChatDailyNewspaperWritebackResult,
@@ -92,6 +93,7 @@ interface AIBackfillChatConversationPaneProps {
   onOpenWeeklyNewspaper: (weekStartDate: string, weekEndDate: string) => void;
   onOpenWeeklyReviewNarrative: (weekStartDate: string, weekEndDate: string) => void;
   onRetryMessage: (message: AIChatMessage) => void;
+  onUndoPlannedArrangement: (messageId: string) => void;
   renderAppliedAction: (messageId: string, action: AppliedChatAction) => React.ReactNode;
   revealedAssistantPartCounts: Record<string, number>;
   setDreamUpdateExpansion: (messageId: string) => void;
@@ -433,6 +435,7 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
   onOpenWeeklyNewspaper,
   onOpenWeeklyReviewNarrative,
   onRetryMessage,
+  onUndoPlannedArrangement,
   renderAppliedAction,
   revealedAssistantPartCounts,
   setDreamUpdateExpansion,
@@ -686,9 +689,23 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
                   borderColor: theme.activeBorder
                 }}
               >
-                <p className="font-serif text-[10px] tracking-[0.08em]" style={{ color: theme.textFaint }}>
-                  应用结果
-                </p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="font-serif text-[10px] tracking-[0.08em]" style={{ color: theme.textFaint }}>
+                    应用结果
+                  </p>
+                  {getPlannedArrangementActions(message.appliedActions || []).length > 0 && (
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => onUndoPlannedArrangement(message.id)}
+                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400 disabled:opacity-40"
+                      style={{ color: theme.textSecondary }}
+                    >
+                      <RotateCcw size={12} />
+                      撤回本次安排
+                    </button>
+                  )}
+                </div>
                 <div className="space-y-2">
                   {message.appliedActions?.map((action) => (
                     <React.Fragment key={`${message.id}-action-${action.actionId}`}>

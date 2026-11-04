@@ -1,5 +1,6 @@
 /**
  * @file assistantContextBuilder.test.ts
+ * @updated 2026-11-04: Verifies Plan markers and bounded, deduplicated cross-date candidates.
  * @updated 2026-10-29: Checks structured todo execution tags in assistant dictionaries.
  * @updated 2026-10-26: Checks lossless todo reminder time and calendar preference context.
  * @updated 2026-10-18: Ensures abandoned tasks remain dated in dictionaries and leave active summaries.
@@ -106,6 +107,30 @@ const createLog = (
 };
 
 describe('assistantContextBuilder', () => {
+  it('includes nearby cross-date Plan blocks and the latest actual log in a bounded deduplicated list', () => {
+    const today = createLog('today', 2026, 10, 4, 9, 10);
+    const tomorrow = { ...createLog('tomorrow', 2026, 10, 5, 9, 10), isPlanned: true };
+    const latest = createLog('latest-actual', 2026, 10, 6, 9, 10);
+    const plans = Array.from({ length: 100 }, (_, index) => ({
+      ...createLog(`plan-${index}`, 2026, 11, index + 1, 9, 10), isPlanned: true
+    }));
+    const candidates = assistantContextBuilder.buildForegroundLogCandidates([today, tomorrow, latest, ...plans], '2026-11-04');
+    expect(candidates.map((log) => log.id)).toEqual(expect.arrayContaining(['today', 'tomorrow', 'latest-actual']));
+    expect(candidates.filter((log) => log.isPlanned)).toHaveLength(60);
+    expect(new Set(candidates.map((log) => log.id)).size).toBe(candidates.length);
+  });
+
+  it('marks virtual Plan blocks in structured and compact dictionaries', () => {
+    const dictionary = assistantContextBuilder.buildDictionaryContext({ todos, logs: [{
+      ...createLog('plan', 2026, 10, 5, 9, 10, undefined, 'todo-draft'),
+      categoryId: '__timeline_plan__', activityId: '__timeline_plan__', title: '计划 · Draft chapter', isPlanned: true
+    }] });
+    expect(dictionary.logs?.[0]).toMatchObject({ id: 'plan', isPlanned: true, linkedTodoTitle: 'Draft chapter' });
+    const digest = assistantContextBuilder.buildDictionaryDigest(dictionary);
+    expect(digest).toContain('note\tisPlanned');
+    expect(digest).toContain('"Draft chapter"\t-\ttrue');
+  });
+
   it('exposes existing todo reminder times and calendar opt-in in both dictionary forms', () => {
     const reminders = { scheduledDate: { daysBefore: 1, time: '08:30', calendarSync: true } };
     const context = assistantContextBuilder.buildDictionaryContext({ categories, todos: [{ ...todos[0], scheduledDate: '2099-12-31', reminders }] });
