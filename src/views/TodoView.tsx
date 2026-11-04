@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-04: Wires subtask promotion into the shared quick-actions sheet.
  * @updated 2026-10-29: Uses an icon-only mode switch and single-row scrollable execution categories.
  * @updated 2026-10-29: Uses schedule-style execution category tabs with label subgroups.
  * @updated 2026-10-29: Switches schedule/execution beside Tasks and filters by reusable execution labels.
@@ -1202,7 +1203,8 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
     handleQuickActionUpdateNote,
     handleQuickActionUpdateReminder,
     handleQuickActionSaveTodo,
-    handleQuickActionLinkParent
+    handleQuickActionLinkParent,
+    handleQuickActionUnlinkParent
   } = useTodoQuickActions({ todos, onSaveTodo, onEditTodo, onDeleteTodo });
 
   // 濞?localStorage 閻犲洩顕цぐ鍥偨閵婏箑鐓曞☉鎾筹攻椤愬ジ鏌呮径瀣仴闁汇劌瀚～瀣炊閻愵儫浣割嚕?
@@ -2352,6 +2354,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       onTogglePin={handleQuickActionTogglePin}
       onDuplicate={() => quickActionTodo && handleOpenDuplicateModal(quickActionTodo)}
       onLinkParent={handleQuickActionLinkParent}
+      onUnlinkParent={handleQuickActionUnlinkParent}
       onEditMaybeDates={handleQuickActionMaybeDates}
       onSkipNextRecurrence={handleQuickActionSkipNextRecurrence}
       onSkipToMaybeDate={handleQuickActionSkipToMaybeDate}

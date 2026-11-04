@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-04: `TodoView` wires `独立为主任务` into shared task quick actions so promoted subtasks immediately reappear as root tasks through the existing hierarchy/progress save pipeline.
+
 Update 2026-11-03: Tags whose migration impact counts are all zero default to direct deletion with the decision picker disabled. Tags with existing references still require an explicit decision; unavailable impact data is not treated as zero.
 
 Update 2026-11-03: `BatchManageView` offers explicit deletion without migration alongside existing migration targets through `CustomSelect`. Direct deletion preserves historical records and todos, including when no migration target remains. Each deleted tag requires an explicit decision before submission.

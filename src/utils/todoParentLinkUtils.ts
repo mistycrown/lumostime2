@@ -1,5 +1,6 @@
 /**
  * @file todoParentLinkUtils.ts
+ * @updated 2026-11-04: Detaches subtasks while retaining current inherited metadata and task data.
  * @input Source todo, flat todo collection, category and search filters
  * @output Eligible main tasks and validated subtask association payloads
  * @pos Utility (Todo hierarchy)
@@ -7,7 +8,7 @@
  * @updated 2026-10-04: Added quick-action parent selection and association validation.
  */
 import { TodoItem } from '../types';
-import { applyParentTodoInheritance, getNextChildOrder } from './todoHierarchyUtils';
+import { applyParentTodoInheritance, getNextChildOrder, getParentTodo } from './todoHierarchyUtils';
 import { isQuickTodo } from './todoKindUtils';
 
 export const canTodoLinkToParent = (todo: TodoItem | null, todos: TodoItem[]): boolean => (
@@ -47,4 +48,15 @@ export const buildTodoParentLink = (
     kind: 'project',
     childOrder: getNextChildOrder(todos, parentTodoId)
   }, parent);
+};
+
+export const buildTodoParentUnlink = (todo: TodoItem | null, todos: TodoItem[]): TodoItem | null => {
+  if (!todo?.parentTodoId) return null;
+
+  const parent = getParentTodo(todos, todo);
+  return {
+    ...(parent ? applyParentTodoInheritance(todo, parent) : todo),
+    parentTodoId: undefined,
+    childOrder: undefined
+  };
 };

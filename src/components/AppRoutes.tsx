@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-04: Exposes independent subtask promotion in timeline quick actions.
  * @updated 2026-11-03: Saves direct tag deletion without migration side effects or a misleading migration toast.
  * @updated 2026-10-29: Enables execution label quick editing for timeline-launched task shortcuts.
  * @updated 2026-10-27: Persists date-created plan blocks from both todo and timeline quick actions.
@@ -461,7 +462,8 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         handleQuickActionUpdateTitle,
         handleQuickActionUpdateNote,
         handleQuickActionUpdateReminder,
-        handleQuickActionSaveTodo
+        handleQuickActionSaveTodo,
+        handleQuickActionUnlinkParent
     } = useTodoQuickActions({
         todos,
         onSaveTodo: handleSaveTodo,
@@ -955,6 +957,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     todo={quickActionTodo}
                     todos={todos}
                     onSaveTodo={handleQuickActionSaveTodo}
+                    onUnlinkParent={handleQuickActionUnlinkParent}
                     occurrenceDateKey={quickActionOccurrenceDateKey}
                     todoCategories={getRealTodoCategories(todoCategories)}
                     onMoveDate={handleQuickActionMove}

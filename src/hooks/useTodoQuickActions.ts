@@ -1,5 +1,6 @@
 /**
  * @file useTodoQuickActions.ts
+ * @updated 2026-11-04: Promotes the latest saved subtask to an independent main task.
  * @updated 2026-11-03: Builds append-only child tasks from the latest eligible parent and sibling order.
  * @updated 2026-10-29: Keeps the current quick-action snapshot in sync with execution-library task saves.
  * @updated 2026-10-27: Can retain the sheet after calendar selection for plan/reminder follow-up actions.
@@ -29,7 +30,7 @@ import { useRef, useState } from 'react';
 import { TodoItem, TodoReminderField, TodoReminderSetting } from '../types';
 import { formatDateKey, getNextRecurrenceOccurrenceDateKey, normalizeMaybeDates, normalizeSkipDates, parseDateKey } from '../utils/todoScheduleUtils';
 import { isQuickTodo } from '../utils/todoKindUtils';
-import { buildTodoParentLink } from '../utils/todoParentLinkUtils';
+import { buildTodoParentLink, buildTodoParentUnlink } from '../utils/todoParentLinkUtils';
 import { canCompleteTodoOccurrence, setTodoCompletion } from '../utils/todoOccurrenceUtils';
 import { normalizeTodoReminders } from '../utils/todoReminderUtils';
 import { isTodoClosed, setTodoStatus } from '../utils/todoStatusUtils';
@@ -263,6 +264,15 @@ export const useTodoQuickActions = ({ todos, onSaveTodo, onEditTodo, onDeleteTod
     closeQuickActions(true);
   };
 
+  const handleQuickActionUnlinkParent = () => {
+    const currentTodo = todos.find((todo) => todo.id === quickActionTodo?.id) || null;
+    const independentTodo = buildTodoParentUnlink(currentTodo, todos);
+    if (!independentTodo) return;
+
+    onSaveTodo(independentTodo);
+    closeQuickActions(true);
+  };
+
   const handleQuickActionUpgradeToProject = (categoryId: string) => {
     const upgradedTodo = buildQuickActionUpgradeToProjectTodo(quickActionTodo, categoryId);
 
@@ -390,6 +400,7 @@ export const useTodoQuickActions = ({ todos, onSaveTodo, onEditTodo, onDeleteTod
     handleQuickActionSkipToMaybeDate,
     handleQuickActionMoveCategory,
     handleQuickActionLinkParent,
+    handleQuickActionUnlinkParent,
     handleQuickActionUpgradeToProject,
     handleQuickActionDelete,
     handleQuickActionUpdateTitle,

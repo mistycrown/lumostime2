@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.test.tsx
+ * @updated 2026-11-04: Shows independent promotion only for subtasks with a save callback.
  * @updated 2026-11-03: Checks subtask entry counts and latest-parent eligibility across quick-action hosts.
  * @updated 2026-10-29: Places execution labels beside Pin for both pinned and unpinned tasks.
  * @updated 2026-10-18: Verifies abandon/restore entries, dated status and suppressed actions for closed tasks.
@@ -68,6 +69,19 @@ const baseProps = {
 };
 
 describe('TodoQuickActionsModal category move', () => {
+  test('offers independent promotion for subtasks while retaining parent reassociation', () => {
+    const todo = { id: 'child', categoryId: 'cat-a', title: 'Child', isCompleted: false, parentTodoId: 'parent' };
+    const render = (patch = {}, onUnlinkParent: (() => void) | undefined = vi.fn()) => renderToStaticMarkup(
+      <TodoQuickActionsModal {...baseProps} todo={{ ...todo, ...patch }} onUnlinkParent={onUnlinkParent} onLinkParent={vi.fn()} />
+    );
+    expect(render()).toContain('独立为主任务');
+    expect(render()).toContain('关联到主任务');
+    expect(render({ parentTodoId: undefined })).not.toContain('独立为主任务');
+    expect(renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} />)).not.toContain('独立为主任务');
+    expect(render({ isCompleted: true })).toContain('独立为主任务');
+    expect(render({ abandonedAt: '2026-11-04' })).toContain('独立为主任务');
+  });
+
   test('offers subtask entry with a count only for live active ordinary parents', () => {
     const parent = { id: 'parent', categoryId: 'cat-a', title: '主任务', isCompleted: false };
     const child = { ...parent, id: 'child', parentTodoId: parent.id, title: '步骤' };

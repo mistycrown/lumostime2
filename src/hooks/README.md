@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-04: `useTodoQuickActions.handleQuickActionUnlinkParent` promotes the latest saved subtask through the shared save pipeline, ignores deleted/already-independent tasks, and closes the quick-actions sheet after saving.
+
 Update 2026-11-03: `useTodoQuickActions` exposes eligibility and append-only subtask builders. Creation validates the latest active ordinary root task, allocates the next sibling order, and inherits category/activity/scope through the shared hierarchy helper without copying dates, notes or execution labels.
 
 Update 2026-11-03: `useSyncManager` coalesces content notifications with a bounded delay, flushes checks before backgrounding, and compares raw storage snapshots before rebuilding backups during legacy idle audits. Unchanged audits no longer traverse all records and AI history.

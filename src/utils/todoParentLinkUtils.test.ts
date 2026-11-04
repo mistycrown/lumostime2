@@ -1,5 +1,6 @@
 /**
  * @file todoParentLinkUtils.test.ts
+ * @updated 2026-11-04: Covers independent promotion with live inheritance and orphaned parents.
  * @input Existing tasks, hierarchy and main-task filters
  * @output Regression coverage for association eligibility and inherited task fields
  * @pos Test
@@ -7,7 +8,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { TodoItem } from '../types';
-import { buildTodoParentLink, canTodoLinkToParent, getTodoParentCandidates } from './todoParentLinkUtils';
+import { buildTodoParentLink, buildTodoParentUnlink, canTodoLinkToParent, getTodoParentCandidates } from './todoParentLinkUtils';
 
 const task = (id: string, overrides: Partial<TodoItem> = {}): TodoItem => ({
   id, title: id, categoryId: 'cat-a', isCompleted: false, ...overrides
@@ -19,6 +20,25 @@ const parent = task('parent', {
 });
 
 describe('main-task association', () => {
+  test('detaches without losing task data and freezes the latest inherited fields', () => {
+    const child = { ...source, parentTodoId: parent.id, childOrder: 8, isCompleted: true,
+      completedAt: '2026-11-04T08:00:00Z', pin: true };
+    const result = buildTodoParentUnlink(child, [child, parent]);
+    expect(result).toEqual({ ...child, categoryId: parent.categoryId,
+      linkedCategoryId: parent.linkedCategoryId, linkedActivityId: parent.linkedActivityId,
+      defaultScopeIds: ['scope'], recurrenceRule: undefined, parentTodoId: undefined, childOrder: undefined });
+    expect(result!.defaultScopeIds).not.toBe(parent.defaultScopeIds);
+    expect(child.parentTodoId).toBe(parent.id);
+    expect(buildTodoParentUnlink(result, [parent])).toBeNull();
+  });
+
+  test('rejects roots and missing tasks but lets orphaned subtasks become independent', () => {
+    expect(buildTodoParentUnlink(null, [parent])).toBeNull();
+    expect(buildTodoParentUnlink(source, [source, parent])).toBeNull();
+    const orphan = { ...source, parentTodoId: 'missing', childOrder: 2, linkedActivityId: 'saved-activity' };
+    expect(buildTodoParentUnlink(orphan, [orphan])).toEqual({ ...orphan, parentTodoId: undefined, childOrder: undefined });
+  });
+
   test('filters across categories and searches Chinese titles and notes', () => {
     const other = task('other', { title: 'Reading', note: 'PAPER notes' });
     const todos = [source, parent, other];

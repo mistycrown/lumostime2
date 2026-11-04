@@ -1,5 +1,6 @@
 /**
  * @file TodoDetailModal.test.tsx
+ * @updated 2026-11-04: Covers header-level subtask promotion in every detail tab.
  * @updated 2026-10-18: Verifies abandoned date editing and terminal status controls in detail rendering.
  * @updated 2026-10-17: Covers dated reminder entry visibility and isolates unrelated settings providers.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -88,6 +89,15 @@ const activityCategories = [
 ] as any;
 
 describe('TodoDetailModal parent navigation regression', () => {
+  test('shows independent promotion in the persistent header only for subtasks', () => {
+    const render = (parentTodoId?: string) => renderToStaticMarkup(<TodoDetailModal
+      initialTodo={{ id: 'child', categoryId: 'cat-1', title: 'Child', isCompleted: false, parentTodoId }}
+      currentCategory={todoCategories[0]} displayMode="page" onClose={() => {}} onSave={() => {}}
+      logs={[]} todoCategories={todoCategories} categories={activityCategories} scopes={[]} />);
+    expect(render('parent')).toContain('独立为主任务');
+    expect(render()).not.toContain('独立为主任务');
+  });
+
   test('shows an abandonment date and restore control without a completion date or reminder', () => {
     const html = renderToStaticMarkup(<TodoDetailModal
       initialDraft={{ categoryId: 'cat-1', title: 'Abandoned', abandonedAt: '2026-10-18T04:00:00Z', scheduledDate: '2026-10-20' }}

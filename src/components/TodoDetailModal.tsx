@@ -1,5 +1,6 @@
 /**
  * @file TodoDetailModal.tsx
+ * @updated 2026-11-04: Detaches subtasks in place while preserving live inherited fields through autosave.
  * @updated 2026-10-29: Wires reusable execution labels and usage-aware global label management.
  * @updated 2026-10-29: Adds lightweight execution-tag editing for todo energy, scene, time, and custom context.
  * @updated 2026-10-27: Shares date-scoped quick plan/reminder actions with the list sheet.
@@ -53,7 +54,7 @@ import { TodoItem, TodoCategory, Log, Category, Scope, TodoProgressTrackingMode,
 import { ScopeAssociation } from './ScopeAssociation';
 import { TagAssociation } from './TagAssociation';
 import { AssociationOptionGrid } from './AssociationOptionGrid';
-import { Ban, Trash2, Check, CheckCircle2, TrendingUp, ChevronLeft, ChevronRight, Circle, Image as ImageIcon, Pin, RotateCcw, CalendarDays, Flag, Repeat2, Plus, X } from 'lucide-react';
+import { Ban, Trash2, Check, CheckCircle2, TrendingUp, ChevronLeft, ChevronRight, Circle, Image as ImageIcon, Pin, RotateCcw, CalendarDays, Flag, Repeat2, Plus, Unlink, X } from 'lucide-react';
 import { DetailTimelineCard } from './DetailTimelineCard';
 import { FeatureHint } from './FeatureHint';
 import { TimelineImage } from './TimelineImage';
@@ -91,6 +92,7 @@ import { filterCountableLogs } from '../utils/statLogUtils';
 import { setTodoCompletion } from '../utils/todoOccurrenceUtils';
 import { normalizeTodoExecutionTags } from '../utils/todoExecutionTags';
 import { TodoExecutionTagPicker } from './TodoExecutionTagPicker';
+import { buildTodoParentUnlink } from '../utils/todoParentLinkUtils';
 
 interface TodoDetailModalProps {
   initialTodo?: TodoItem | null;
@@ -336,8 +338,8 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
   const [coverImage, setCoverImage] = useState<string | undefined>(initialCoverImage);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [pin, setPin] = useState(initialPin);
-  const [parentTodoId] = useState<string | undefined>(initialParentTodoId);
-  const [childOrder] = useState<number | undefined>(initialChildOrder);
+  const [parentTodoId, setParentTodoId] = useState<string | undefined>(initialParentTodoId);
+  const [childOrder, setChildOrder] = useState<number | undefined>(initialChildOrder);
 
   // Schedule State
   const [scheduledDate, setScheduledDate] = useState(initialScheduledDate);
@@ -919,6 +921,20 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
     setCompletedAt('');
   };
 
+  const handleUnlinkParent = () => {
+    if (!title.trim()) return;
+    const independentTodo = buildTodoParentUnlink(buildTodoPayload(), todos);
+    if (!independentTodo) return;
+
+    setSelectedCategoryId(independentTodo.categoryId);
+    setLinkedCategoryId(independentTodo.linkedCategoryId || '');
+    setLinkedActivityId(independentTodo.linkedActivityId || '');
+    setDefaultScopeIds(independentTodo.defaultScopeIds);
+    setParentTodoId(undefined);
+    setChildOrder(undefined);
+    onSave(independentTodo);
+  };
+
   const handleUpgradeQuickTodoToProject = () => {
     if (isSubtask || !isQuickReminder) {
       return;
@@ -1203,6 +1219,16 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                 <Pin size={10} className="rotate-[28deg]" />
                 Pin
               </span>
+            )}
+            {isSubtask && (
+              <button
+                type="button"
+                onClick={handleUnlinkParent}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-stone-200 bg-white text-xs font-bold text-stone-500 transition-colors hover:border-stone-300 hover:text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
+              >
+                <Unlink size={12} />
+                独立为主任务
+              </button>
             )}
             {isQuickReminder && !isSubtask && (
               <button

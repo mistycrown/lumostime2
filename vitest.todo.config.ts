@@ -1,5 +1,6 @@
 /**
  * @file vitest.todo.config.ts
+ * @updated 2026-11-04: Includes parent association and independent promotion data regressions.
  * @updated 2026-11-03: Includes plan rescheduling validation and existing timeline gesture helpers.
  * @updated 2026-10-29: Covers execution library persistence, migrations and association management.
  * @updated 2026-10-18: Includes terminal todo status and dated abandonment regressions.
@@ -37,6 +38,7 @@ export default defineConfig({
       'src/utils/referenceDeleteTargets.test.ts',
       'src/utils/referenceDeletion.test.ts',
       'src/utils/todoHierarchyUtils.test.ts',
+      'src/utils/todoParentLinkUtils.test.ts',
       'src/utils/todoScheduleUtils.test.ts',
       'src/utils/todoExecutionTags.test.ts',
       'src/utils/todoExecutionGrouping.test.ts',

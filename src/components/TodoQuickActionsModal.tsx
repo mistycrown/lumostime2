@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.tsx
+ * @updated 2026-11-04: Adds an independent-main-task shortcut for subtasks.
  * @updated 2026-11-03: Opens a same-sheet subtask preview/composer and retains unsaved titles on return.
  * @updated 2026-10-29: Edits reusable execution labels beside Pin without leaving quick actions.
  * @updated 2026-10-27: Keeps selected arrange/deadline dates open for linked plan blocks and independent reminders.
@@ -47,7 +48,7 @@
  */
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRightLeft, Ban, CalendarDays, Check, CheckCircle2, Copy, FilePenLine, Flag, Link, ListPlus, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Trash2, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, CalendarDays, Check, CheckCircle2, Copy, FilePenLine, Flag, Link, ListPlus, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Trash2, Unlink, X } from 'lucide-react';
 import { Log, TodoCategory, TodoItem, TodoReminderField, TodoReminderSetting } from '../types';
 import { formatDateKey, formatTodoRecurrenceSummary, normalizeMaybeDates, parseDateKey } from '../utils/todoScheduleUtils';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
@@ -74,6 +75,7 @@ interface TodoQuickActionsModalProps {
   todoCategories: TodoCategory[];
   todos?: TodoItem[];
   onLinkParent?: (parentTodoId: string) => void;
+  onUnlinkParent?: () => void;
   onMoveDate: (type: 'scheduled' | 'deadline', mode: 'today' | 'tomorrow' | 'nextWeek') => void;
   onSelectDate: (type: 'scheduled' | 'deadline', dateKey: string, keepOpen?: boolean) => void;
   onSavePlan?: (log: Log) => void;
@@ -107,6 +109,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   todoCategories,
   todos = [],
   onLinkParent,
+  onUnlinkParent,
   onMoveDate,
   onSelectDate,
   onSavePlan,
@@ -871,6 +874,17 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
                   </button>
                 )}
               </div>
+            )}
+
+            {todo.parentTodoId && onUnlinkParent && (
+              <button
+                type="button"
+                onClick={withActionGuard(onUnlinkParent)}
+                className="flex w-full items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-left text-sm text-stone-700 transition-colors hover:border-stone-300 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
+              >
+                <Unlink size={15} className="shrink-0 text-stone-400" />
+                <span>独立为主任务</span>
+              </button>
             )}
 
             {(canMoveCategory || onUpdateNote) && (

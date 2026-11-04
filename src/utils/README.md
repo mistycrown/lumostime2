@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-04: `todoParentLinkUtils.buildTodoParentUnlink` clears parent/order metadata while preserving task data and freezing the live parent's category/activity/scope inheritance. Orphaned subtasks retain their saved metadata.
+
 Update 2026-11-03: `timelinePlanTimeUtils` strictly parses local numeric dates/times, validates same-day ranges, shifts complete plan ranges without truncating duration, and preserves the latest plan metadata while enforcing recurring-auto-plan locks on save.
 
 Update 2026-11-03: `syncContentTracking` supplies raw-storage change detection and bounded content-check coalescing. `nodeUtils.createCachedNodeNameReader` weakly caches parsed links by source identity and text, shared by discovery and index construction without retaining deleted source objects.

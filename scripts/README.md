@@ -1,5 +1,7 @@
 # 图片优化脚本使用说明
 
+2026-11-04：`node scripts/test-todo-parent-unlink.mjs` 在生产构建后使用隔离、隐藏的 Electron 验证快捷栏和详情页的子任务独立操作，覆盖最新数据、继承信息保留、原主任务进度刷新、自动保存稳定及已删除任务保护。桌面、手机和窄屏截图位于 `node_modules/.cache/todo-parent-unlink`，显式加载微软雅黑字体。
+
 2026-11-03：`node scripts/test-image-management-renderer.mjs` 使用隔离、隐藏的 Electron 和真实 IndexedDB/ZIP 验证图片管理页的分类统计、重建报告、共享与保存方案资源、草稿保护、导出文件数及清理后的刷新。先运行 `npm run build`；桌面和手机尺寸截图保存在临时目录，显式使用已验证的微软雅黑字体，不读取真实用户数据或连接云端。
 
 2026-10-30：S3 User-Agent 的 Electron 联调服务按实际收到的 URL、请求头与请求体重新计算完整 SigV4 签名；缺少签名头或签名不匹配均返回 401，覆盖 SDK 重试/请求编号请求头被转发过滤导致的鉴权失败。
