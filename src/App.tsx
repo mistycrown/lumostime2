@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-04: Persists quick-created tasks from log and active-session association pickers.
  * @updated 2026-11-04: AI shortcut entry explicitly requests composer focus instead of stopping at the AI homepage.
  * @updated 2026-11-03: Routes the floating-menu open-timer shortcut to the record page without changing active sessions.
  * @updated 2026-11-01: Registers automatic switch log persistence and clears Routine state when its timer is replaced.
@@ -1173,6 +1174,7 @@ const AppContent: React.FC = () => {
           onClose={logManager.closeModal}
           onSave={logManager.handleSaveLog}
           onCompleteLinkedTodo={todoManager.handleCompleteTodo}
+          onCreateTodo={todoManager.handleSaveTodo}
           onDelete={logManager.handleDeleteLog}
           onImageRemove={logManager.handleLogImageRemove}
           categories={categories}
@@ -1290,6 +1292,7 @@ const AppContent: React.FC = () => {
                   setShouldAutoEnterImmersive(false);
                 }}
                 onCompleteLinkedTodo={todoManager.handleCompleteTodo}
+                onCreateTodo={todoManager.handleSaveTodo}
                 onUpdate={(updated) => {
                   setActiveSessions(prev => prev.map(s =>
                     s.id === updated.id ? updated : s

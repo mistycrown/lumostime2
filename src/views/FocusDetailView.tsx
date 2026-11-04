@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Save focus-note drafts on blur/exit/background and discard after completion or cancellation.
  * @file FocusDetailView.tsx
+ * @updated 2026-11-04: Uses an icon-only completion toggle and creates/links tasks without leaving the timer.
  * @updated 2026-11-01: Adds persistent local gallery/camera attachments and waits for photo saves before submission.
  * @updated 2026-10-16: Completes the recurring occurrence on the session start date.
  * @updated 2026-10-09: Adds inline historical note completion while preserving buffered focus-note commits.
@@ -60,6 +61,7 @@ interface FocusDetailViewProps {
     onCancel?: (sessionId: string) => void;
     onComplete: (session: ActiveSession) => void;
     onCompleteLinkedTodo?: (todoId: string, occurrenceDateKey?: string) => boolean;
+    onCreateTodo?: (todo: TodoItem) => void;
     onUpdate: (session: ActiveSession) => void;
     onImagesChange?: React.Dispatch<React.SetStateAction<string[]>>;
     onUpdateActivity?: (activity: Activity) => void;
@@ -68,7 +70,7 @@ interface FocusDetailViewProps {
     autoEnterImmersive?: boolean; // 新增：是否自动进入沉浸式模式
 }
 
-export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos, categories, todoCategories, scopes, autoLinkRules = [], autoApplyAutoLinkRules = true, autoApplyTodoLink = true, onClose, onCancel, onComplete, onCompleteLinkedTodo, onUpdate, onImagesChange, onUpdateActivity, logs = [], autoFocusNote = true, autoEnterImmersive = false }) => {
+export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos, categories, todoCategories, scopes, autoLinkRules = [], autoApplyAutoLinkRules = true, autoApplyTodoLink = true, onClose, onCancel, onComplete, onCompleteLinkedTodo, onCreateTodo, onUpdate, onImagesChange, onUpdateActivity, logs = [], autoFocusNote = true, autoEnterImmersive = false }) => {
     const [elapsed, setElapsed] = useState(0);
     const [isSavingImages, setIsSavingImages] = useState(false);
     const savingImagesRef = useRef(false);
@@ -547,6 +549,8 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                     <TodoAssociation
                         todos={todos}
                         todoCategories={todoCategories}
+                        categories={categories}
+                        onCreateTodo={onCreateTodo}
                         linkedTodoId={session.linkedTodoId}
                         headerActions={(
                             <button
@@ -558,7 +562,7 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                                     setCompleteLinkedTodoOnSubmit((current) => !current);
                                 }}
                                 disabled={!isTodoEligibleForCompletionMode(linkedTodo)}
-                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                                className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400 ${
                                     isTodoEligibleForCompletionMode(linkedTodo)
                                         ? completeLinkedTodoOnSubmit
                                             ? 'text-stone-900'
@@ -572,10 +576,10 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                                     }
                                     : undefined}
                                 aria-pressed={completeLinkedTodoOnSubmit}
+                                aria-label="完成模式"
                                 title={isTodoEligibleForCompletionMode(linkedTodo) ? '提交时同时完成关联待办' : '请选择一个未完成待办'}
                             >
-                                <CheckCircle2 size={12} className={completeLinkedTodoOnSubmit ? 'fill-current' : ''} />
-                                <span>完成模式</span>
+                                <CheckCircle2 size={16} className={completeLinkedTodoOnSubmit ? 'fill-current' : ''} />
                             </button>
                         )}
                         enableHierarchy={true}

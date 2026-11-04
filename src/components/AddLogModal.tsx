@@ -1,5 +1,6 @@
 /**
  * @file AddLogModal.tsx
+ * @updated 2026-11-04: Uses an icon-only completion toggle and quick task creation in the todo picker.
  * @updated 2026-10-16: Completes the recurring occurrence on the log start date.
  * @updated 2026-10-11: Settles note positioning after delayed keyboard panning/native scroll and stops correction on manual navigation.
  * @updated 2026-10-10: Aligns note shortcuts near the visible scroll area's top and corrects their position after keyboard viewport changes.
@@ -80,6 +81,7 @@ interface AddLogModalProps {
   onSplit?: (id: string, splitTime: number) => boolean;
   onMerge?: (sourceLogId: string, targetLogId: string) => boolean;
   onCompleteLinkedTodo?: (todoId: string, occurrenceDateKey?: string) => boolean;
+  onCreateTodo?: (todo: TodoItem) => void;
 
   onDelete?: (id: string) => void;
   onImageRemove?: (logId: string, filename: string) => void;
@@ -96,7 +98,7 @@ interface AddLogModalProps {
   allLogs?: Log[]; // 添加所有日志用于计算上一条记录
 }
 
-export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialStartTime, initialEndTime, prefilledData, onClose, onSave, onSplit, onMerge, onCompleteLinkedTodo, onDelete, onImageRemove, categories, onUpdateActivity, todos, todoCategories, scopes, autoLinkRules = [], autoApplyAutoLinkRules = true, autoApplyTodoLink = true, lastLogEndTime, autoFocusNote = true, allLogs = [] }) => {
+export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialStartTime, initialEndTime, prefilledData, onClose, onSave, onSplit, onMerge, onCompleteLinkedTodo, onCreateTodo, onDelete, onImageRemove, categories, onUpdateActivity, todos, todoCategories, scopes, autoLinkRules = [], autoApplyAutoLinkRules = true, autoApplyTodoLink = true, lastLogEndTime, autoFocusNote = true, allLogs = [] }) => {
   // 使用自定义 Hooks 管理状态
   const { setIsShareViewOpen, setSharingLog } = useNavigation();
   const { addToast } = useToast();
@@ -970,6 +972,8 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
             <TodoAssociation
               todos={todos}
               todoCategories={todoCategories}
+              categories={categories}
+              onCreateTodo={onCreateTodo}
               linkedTodoId={formState.linkedTodoId}
               headerActions={(
                 <button
@@ -981,7 +985,7 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
                     setCompleteLinkedTodoOnSave((current) => !current);
                   }}
                   disabled={!isTodoEligibleForCompletionMode(linkedTodo)}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400 ${
                     isTodoEligibleForCompletionMode(linkedTodo)
                       ? completeLinkedTodoOnSave
                         ? 'text-stone-900'
@@ -995,10 +999,10 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
                       }
                     : undefined}
                   aria-pressed={completeLinkedTodoOnSave}
+                  aria-label="完成模式"
                   title={isTodoEligibleForCompletionMode(linkedTodo) ? '提交时同时完成关联待办' : '请选择一个未完成待办'}
                 >
-                  <CheckCircle2 size={12} className={completeLinkedTodoOnSave ? 'fill-current' : ''} />
-                  <span>完成模式</span>
+                  <CheckCircle2 size={16} className={completeLinkedTodoOnSave ? 'fill-current' : ''} />
                 </button>
               )}
               enableHierarchy={true}

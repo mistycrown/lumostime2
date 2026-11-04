@@ -1,5 +1,6 @@
 /**
  * @file TodoAssociation.tsx
+ * @updated 2026-11-04: Adds optional quick task creation and immediate selection for record editors.
  * @updated 2026-08-02: Reused the adaptive association option grid for associated-todo category filters so narrow log modals switch to three readable columns.
  * @updated 2026-08-26: Supports title-free embedding for compact settings editors.
  * @updated 2026-08-26: Supports caller-provided title text for embedded settings editors.
@@ -22,8 +23,8 @@
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronRight, Circle, TrendingUp } from 'lucide-react';
-import { TodoCategory, TodoItem } from '../types';
+import { CheckCircle2, ChevronDown, ChevronRight, Circle, Plus, TrendingUp } from 'lucide-react';
+import { Category, TodoCategory, TodoItem } from '../types';
 import {
   buildTodoAssociationRows,
   filterTodoAssociationCategories,
@@ -36,6 +37,7 @@ import {
   TODO_ASSOCIATION_TODAY_CATEGORY_ID
 } from '../utils/todoScheduleUtils';
 import { AssociationOptionGrid } from './AssociationOptionGrid';
+import { TodoQuickCreateModal } from './TodoQuickCreateModal';
 
 interface TodoAssociationProps {
   todos: TodoItem[];
@@ -44,6 +46,8 @@ interface TodoAssociationProps {
   onChange: (todoId: string | undefined) => void;
   renderExtraContent?: (todoId: string) => React.ReactNode;
   headerActions?: React.ReactNode;
+  categories?: Category[];
+  onCreateTodo?: (todo: TodoItem) => void;
   enableHierarchy?: boolean;
   hideTitle?: boolean;
   title?: string;
@@ -86,10 +90,13 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
   onChange,
   renderExtraContent,
   headerActions,
+  categories = [],
+  onCreateTodo,
   enableHierarchy = false,
   hideTitle = false,
   title = 'Associated Todo'
 }) => {
+  const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
   const [selectedCatId, setSelectedCatId] = useState<string>(() => resolveSelectedCategoryId(todos, linkedTodoId));
   const [expandedParentIds, setExpandedParentIds] = useState<string[]>(() => (
     getInitialExpandedTodoParentIds(todos, linkedTodoId)
@@ -174,7 +181,7 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
 
   return (
     <div className="w-full">
-      {(!hideTitle || linkedTodoId || headerActions) && (
+      {(!hideTitle || linkedTodoId || headerActions || onCreateTodo) && (
         <div className="mb-4 flex items-center justify-between px-1">
           {!hideTitle && <span className="text-xs font-bold text-stone-400 uppercase tracking-widest">{title}</span>}
           <div className="flex items-center gap-2">
@@ -190,6 +197,12 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
             </button>
           )}
           {headerActions}
+          {onCreateTodo && (
+            <button type="button" onClick={() => setIsQuickCreateOpen(true)} aria-label="新建任务" title="新建任务"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400">
+              <Plus size={16} />
+            </button>
+          )}
           </div>
         </div>
       )}
@@ -286,6 +299,14 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
           </div>
         )}
       </div>
+      {isQuickCreateOpen && onCreateTodo && (
+        <TodoQuickCreateModal todoCategories={todoCategories} categories={categories} initialCategoryId={selectedCatId}
+          onCreate={(todo) => {
+            onCreateTodo(todo);
+            onChange(todo.id);
+          }}
+          onClose={() => setIsQuickCreateOpen(false)} />
+      )}
     </div>
   );
 };
