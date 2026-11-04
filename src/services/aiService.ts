@@ -1,5 +1,6 @@
 /**
  * @file aiService.ts
+ * @updated 2026-11-04: Flushes/retries chat persistence before structured AI requests so unsaved local edits cannot be overlooked.
  * @updated 2026-11-04: Reports sanitized AI failures, preserves native transport errors and rejects HTTP errors before normalization.
  * @updated 2026-10-26: Preserves validated application todo reminder create/update/cancel payloads.
  * @updated 2026-10-09: Normalizes foreground node-description tool calls.
@@ -296,6 +297,7 @@ import { Capacitor } from '@capacitor/core';
 import AssistantAgent from '../plugins/AssistantAgentPlugin';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import { reportAIRequestFailure } from './aiErrorReporting';
+import { aiChatStorageService } from './aiChatStorageService';
 
 const DEFAULT_AI_CONFIG: AIConfig = {
     provider: 'openai',
@@ -1829,6 +1831,7 @@ const requestJsonObjectWithDebug = async <T>(
         options?: AIRequestOptions;
     }
 ): Promise<{ result: T; debug: AIDebugExchange }> => {
+    await aiChatStorageService.flush();
     const transport: AIDebugExchange['transport'] = fetchFn === nativeFetch ? 'native-http' : 'web-fetch';
 
     if (config.provider === 'openai') {

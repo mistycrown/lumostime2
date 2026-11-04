@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.integration.test.ts
+ * @updated 2026-11-04: Verifies aggregate quota evidence remains free of storage contents and custom keys.
  * @updated 2026-11-04: Verifies normalized long-log contexts, attachments and AI content isolation.
  * @input Real Sentry SDK with isolated transport responses and local diagnostic identity
  * @output Regression coverage for repeated imports, delivery failures and manual report receipts
@@ -49,7 +50,10 @@ describe('real Sentry error report delivery', () => {
     const values = new Map<string, string>([[DIAGNOSTICS_KEYS.USER_ID, '1234567890123456']]);
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value)
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null
     });
     vi.stubGlobal('window', { addEventListener: () => {} });
     vi.stubEnv('VITE_SENTRY_DSN', 'https://public@example.invalid/1');
@@ -152,5 +156,19 @@ describe('real Sentry error report delivery', () => {
     expect(transport.events[0].breadcrumbs || []).toEqual([]);
     expect(transport.attachments).toEqual([]);
     expect(JSON.stringify(transport.events[0])).not.toContain('private');
+  });
+
+  it('attaches useful capacity evidence without exposing custom storage keys or values', async () => {
+    localStorage.setItem('private-capacity-canary-key', 'private-capacity-canary-content');
+    try {
+      const eventId = reportDiagnostic('ai_storage_failed', { feature: 'ai', category: 'storage_quota' })!;
+      await waitForErrorReport(eventId);
+      const summary = transport.events[0].contexts?.local_storage_capacity!;
+      expect(summary.available).toBe(true);
+      expect(summary.estimated_bytes).toBeGreaterThan(0);
+      expect(JSON.stringify(transport.events[0])).not.toContain('private-capacity-canary');
+    } finally {
+      localStorage.removeItem('private-capacity-canary-key');
+    }
   });
 });

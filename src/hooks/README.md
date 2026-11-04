@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-04: `useSyncManager` awaits durable chat flush/recovery before reading transfer snapshots or recording sync checkpoints, preserving sync safety when localStorage is full or chat persistence temporarily fails.
+
 Update 2026-11-04: `useFloatingQuickMenuSync`, called by `useFloatingWindowSync`, mirrors menu customization and UIIcon theme changes/hydration to native storage on Android and refreshes on foreground activation without enabling the bubble or restarting its service.
 
 Update 2026-11-04: `useTodoQuickActions.handleQuickActionUnlinkParent` promotes the latest saved subtask through the shared save pipeline, ignores deleted/already-independent tasks, and closes the quick-actions sheet after saving.

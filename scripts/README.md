@@ -1,5 +1,9 @@
 # 图片优化脚本使用说明
 
+## AI 存储容量回归
+
+运行 `node scripts/test-ai-storage-recovery.mjs`，在隔离的 Electron 配置中使用可控配额故障注入和真实 IndexedDB，验证数据库恢复、最新聊天完整落盘、旧副本释放以及同步检查点恢复写入。不会访问用户实际数据或在线 AI 接口。
+
 2026-11-04：`node scripts/generate-floating-menu-icons.mjs` 从已安装的 lucide-react 生成原生悬浮球矢量图标并保留许可证。生产构建后运行 `node scripts/test-floating-menu-renderer.mjs`，使用隔离、隐藏的 Electron 验证悬浮球设置的确认、自定义、排序、隐藏、恢复默认、主题图片导出及中文草稿聚焦。截图和结果位于 `node_modules/.cache/floating-menu`，显式加载微软雅黑字体。
 
 2026-11-04：`node scripts/test-todo-parent-unlink.mjs` 在生产构建后使用隔离、隐藏的 Electron 验证快捷栏和详情页的子任务独立操作，覆盖最新数据、继承信息保留、原主任务进度刷新、自动保存稳定及已删除任务保护。桌面、手机和窄屏截图位于 `node_modules/.cache/todo-parent-unlink`，显式加载微软雅黑字体。

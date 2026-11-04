@@ -1,5 +1,6 @@
 /**
  * @file useSyncManager.ts
+ * @updated 2026-11-04: Recovers and flushes chat persistence before snapshot transfer and local sync checkpoints.
  * @updated 2026-11-03: Coalesces content notifications and checks raw storage values before idle backup audits.
  * @updated 2026-10-30: Publishes live stage and settled image progress for every cloud-sync entry point.
  * @updated 2026-10-18: Backs up and restores principle groups, clearing stale groups on legacy library restores.
@@ -503,7 +504,7 @@ export const useSyncManager = () => {
         let imageWarnings = false;
 
         try {
-            await aiChatStorageService.initialize();
+            await aiChatStorageService.flush();
             const destination = await hashSyncContent(identity);
             const result = await runSyncCycle({
                 readLocal: () => latestRef.current.getLocal(),

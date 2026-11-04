@@ -1,5 +1,6 @@
 /**
  * @file aiErrorReporting.ts
+ * @updated 2026-11-04: Avoids duplicate request reports for already diagnosed chat persistence failures.
  * @input AI configuration, request failure and transport metadata
  * @output Deduplicated diagnostics containing only allowlisted request metadata
  * @pos Service (AI Diagnostics)
@@ -42,7 +43,7 @@ export const reportAIRequestFailure = (
 ): string | null => {
   try {
     if (metadata.signal?.aborted || (error instanceof Error
-      && ['AbortError', 'AssistantMemoryStorageError', 'AssistantReminderStorageError'].includes(error.name))) return null;
+      && ['AbortError', 'AssistantMemoryStorageError', 'AssistantReminderStorageError', 'AIChatStorageError'].includes(error.name))) return null;
     if (error && typeof error === 'object' && reportedErrors.has(error)) return reportedErrors.get(error)!;
     const candidate = error as { message?: unknown; error?: unknown; status?: unknown; debug?: AIDebugExchange } | null;
     const status = metadata.status || Number(candidate?.status) || candidate?.debug?.response?.status || 0;

@@ -1,0 +1,125 @@
+/**
+ * @file test-ai-storage-recovery.mjs
+ * @input Injected browser localStorage quota, real IndexedDB and an isolated Electron profile
+ * @output Offline capacity recovery and durable conversation persistence smoke results
+ * @pos Test Runner
+ * @updated 2026-11-04: Verifies recovery with a deterministic quota against real browser persistence.
+ */
+import { build } from 'esbuild';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-ai-storage-'));
+await build({
+  stdin: {
+    sourcefile: 'ai-storage-smoke.ts', loader: 'ts', resolveDir: process.cwd(),
+    contents: `
+import { aiChatStorageService } from './src/services/aiChatStorageService';
+const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
+const run = async () => {
+  const browserDatabase = window.indexedDB;
+  let failFirstOpen = true;
+  Object.defineProperty(window, 'indexedDB', { configurable: true, value: {
+    open: (...args: Parameters<IDBFactory['open']>) => {
+      if (failFirstOpen) { failFirstOpen = false; throw new Error('simulated transient open failure'); }
+      return browserDatabase.open(...args);
+    }
+  } });
+  const originalText = 'A'.repeat(512 * 1024);
+  aiChatStorageService.setSessions([{ id: 'legacy-session', messages: [{ id: 'message', content: originalText }] }]);
+  await aiChatStorageService.initialize();
+  assert(!aiChatStorageService.isIndexedDbReady(), 'Expected the first database attempt to fail');
+  const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)!);
+  const legacyKey = keys.find((key) => localStorage.getItem(key)?.includes('legacy-session'));
+  assert(legacyKey, 'Expected the durable legacy conversation before recovery');
+  const browserSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function(key: string, value: string) {
+    key = String(key); value = String(value);
+    let bytes = 0;
+    for (let index = 0; index < this.length; index += 1) {
+      const storedKey = this.key(index)!;
+      bytes += (storedKey.length + (this.getItem(storedKey)?.length || 0)) * 2;
+    }
+    const previous = this.getItem(key);
+    bytes += ((previous === null ? key.length : 0) + value.length - (previous?.length || 0)) * 2;
+    if (bytes > 2 * 1024 * 1024) throw new DOMException('Injected browser storage quota', 'QuotaExceededError');
+    return browserSetItem.call(this, key, value);
+  };
+  let filled = false;
+  let fillError = '';
+  for (let index = 0; index < 200; index += 1) {
+    try { localStorage.setItem('capacity-test-padding-' + index, 'p'.repeat(128 * 1024)); }
+    catch (error) { fillError = String((error as Error).name) + ': ' + String((error as Error).message);
+      filled = (error as Error).name === 'QuotaExceededError'; break; }
+  }
+  assert(filled, 'Expected the injected browser quota exception; keys=' + localStorage.length + '; error=' + fillError);
+  const latestText = originalText + 'tail'.repeat(128 * 1024);
+  aiChatStorageService.setSessions([{ id: 'legacy-session', messages: [{ id: 'message', content: latestText }] }]);
+  assert(!localStorage.getItem(legacyKey!)?.includes('tail'), 'The oversized legacy replacement should have failed');
+  await aiChatStorageService.flush();
+  assert(aiChatStorageService.isIndexedDbReady(), 'Expected database recovery');
+  assert(localStorage.getItem(legacyKey!) === null, 'Expected the committed legacy copy to be released');
+  const request = browserDatabase.open('lumostime_ai_storage_v1');
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+  });
+  const stored = await new Promise<any[]>((resolve, reject) => {
+    const read = database.transaction('chat_sessions', 'readonly').objectStore('chat_sessions').get('current');
+    read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
+  });
+  database.close();
+  assert(stored[0].messages[0].content === latestText, 'Expected the entire latest message in durable IndexedDB');
+  localStorage.setItem('sync-capacity-test', 'checkpoint');
+  assert(localStorage.getItem('sync-capacity-test') === 'checkpoint', 'Expected capacity for critical small writes');
+  assert(localStorage.getItem('capacity-test-padding-0') !== null, 'Recovery must not clear unrelated data');
+  return { passed: ['Quota pressure injected against real browser storage', 'Transient IndexedDB failure recovered',
+    'Latest unsaved conversation persisted without text loss', 'Committed legacy copy released',
+    'Small checkpoint writes resume without clearing unrelated data'] };
+};
+void run().then(result => { (window as any).__storageResult = result; })
+  .catch(error => { (window as any).__storageResult = { error: String(error?.stack || error) }; });
+`
+  },
+  bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
+  define: { 'process.env.NODE_ENV': '"test"', 'import.meta.env': '{}' }
+});
+await writeFile(path.join(directory, 'index.html'), '<!doctype html><meta charset="utf-8"><script src="test.js"></script>', 'utf8');
+const server = createServer(async (request, response) => {
+  try {
+    const filename = request.url === '/test.js' ? 'test.js' : 'index.html';
+    response.setHeader('Content-Type', filename === 'test.js' ? 'text/javascript' : 'text/html; charset=utf-8');
+    response.end(await readFile(path.join(directory, filename)));
+  } catch { response.writeHead(500).end(); }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const address = server.address();
+if (!address || typeof address === 'string') throw new Error('Missing local test server address');
+const testUrl = `http://127.0.0.1:${address.port}/`;
+await writeFile(path.join(directory, 'main.cjs'), `
+const { app, BrowserWindow } = require('electron');
+const path = require('node:path');
+app.setPath('userData', path.join(__dirname, 'profile'));
+setTimeout(() => { console.error('Storage smoke exceeded 45 seconds'); app.exit(1); }, 45000);
+app.whenReady().then(async () => {
+  const window = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, backgroundThrottling: false } });
+  await window.loadURL(${JSON.stringify(testUrl)});
+  let result;
+  for (let attempt = 0; attempt < 800; attempt += 1) {
+    result = await window.webContents.executeJavaScript('window.__storageResult');
+    if (result) break;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  console.log(JSON.stringify(result || { error: 'Renderer timeout' }, null, 2));
+  app.exit(result && !result.error ? 0 : 1);
+}).catch(error => { console.error(error); app.exit(1); });
+`, 'utf8');
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const child = spawn(require('electron'), [path.join(directory, 'main.cjs')], { env, stdio: 'inherit', windowsHide: true });
+child.on('exit', (code) => { server.close(); process.exitCode = code ?? 1; });
+child.on('error', (error) => { server.close(); console.error(error); process.exitCode = 1; });

@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatAssistantTaskHandlers.ts
+ * @updated 2026-11-04: Attempts durable chat recovery before manual memory writes.
  * @updated 2026-11-04: Waits for chat migration before memory edits and preserves drafts when persistence fails.
  * @input Assistant memory, reminder, and scheduled-task snapshots plus their UI state setters
  * @output Viewer, editor, persistence, and deletion handlers for assistant task data
@@ -145,7 +146,7 @@ export const useAIBackfillChatAssistantTaskHandlers = ({
     }
 
     try {
-      await aiChatStorageService.initialize();
+      await aiChatStorageService.flush();
       assistantMemoryService.appendEditableListEntry(key, draft);
     } catch (error) {
       addToast('error', error instanceof Error ? error.message : '记忆保存失败，请重试。');

@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-04: `aiStorageDebugBudget` caps optional chat/background diagnostic copies at 256 KiB per store while preserving all user text, reply content and rollback snapshots. `localStorageCapacity` reports only estimated UTF-16 totals/counts by fixed category, so quota diagnostics identify storage pressure without exposing keys or values.
+
 Update 2026-11-04: `aiComposerFocus.scheduleAIComposerFocus` waits for the actual textarea and active document after explicit AI navigation, preserves the draft/cursor end, cancels on chat close and bounds retries. It does not change regular AI-home entry behavior.
 
 Update 2026-11-04: `todoParentLinkUtils.buildTodoParentUnlink` clears parent/order metadata while preserving task data and freezing the live parent's category/activity/scope inheritance. Orphaned subtasks retain their saved metadata.

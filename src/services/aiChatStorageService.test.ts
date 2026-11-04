@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.test.ts
+ * @updated 2026-11-04: Covers failed-backend recovery, latest dirty writes and awaited persistence failures.
  * @input Legacy storage and asynchronous IndexedDB transactions
  * @output Migration, concurrent-write and quota notification regression coverage
  * @pos Service test
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const createDatabase = () => {
   const stores = new Map<string, unknown>([['chat_sessions', []], ['background_history', []]]);
   let failWrites = false;
+  let openFailures = 0;
   let beforeCommit: (() => void) | undefined;
   let beforeOpen: (() => void) | undefined;
   const database = {
@@ -45,11 +47,17 @@ const createDatabase = () => {
   return {
     stores,
     failWrites: () => { failWrites = true; },
+    allowWrites: () => { failWrites = false; },
+    failNextOpen: () => { openFailures += 1; },
     beforeCommit: (callback: () => void) => { beforeCommit = callback; },
     beforeOpen: (callback: () => void) => { beforeOpen = callback; },
     indexedDB: { open: () => {
-      const request = { result: database, onsuccess: undefined as (() => void) | undefined };
-      queueMicrotask(() => { beforeOpen?.(); request.onsuccess?.(); });
+      const request = { result: database, error: new Error('open failed'),
+        onsuccess: undefined as (() => void) | undefined, onerror: undefined as (() => void) | undefined };
+      queueMicrotask(() => {
+        if (openFailures > 0) { openFailures -= 1; request.onerror?.(); }
+        else { beforeOpen?.(); request.onsuccess?.(); }
+      });
       return request;
     } }
   };
@@ -103,7 +111,7 @@ describe('AI chat storage recovery', () => {
     database.failWrites();
     await service.initialize();
     expect(service.isIndexedDbReady()).toBe(false);
-    expect(values.size).toBe(2);
+    expect(values.size).toBe(3);
     expect(service.getSessions()).toEqual(legacySessions);
     expect(service.getBackgroundHistory()).toEqual(legacyHistory);
     expect(database.stores.get('chat_sessions')).toEqual([]);
@@ -141,6 +149,64 @@ describe('AI chat storage recovery', () => {
     await vi.waitFor(() => expect(database.stores.get('chat_sessions')).toEqual(latest));
     await Promise.resolve();
     expect(service.isIndexedDbReady()).toBe(true);
+    expect(values.size).toBe(0);
+  });
+
+  it('retries a transient open failure and frees legacy storage before continuing', async () => {
+    const { service, database } = await restartWithLegacy();
+    database.failNextOpen();
+    await service.initialize();
+    expect(service.isIndexedDbReady()).toBe(false);
+    await service.flush();
+    expect(service.isIndexedDbReady()).toBe(true);
+    expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
+    expect(values.size).toBe(0);
+  });
+
+  it('recovers the newest cached replacement instead of stale IndexedDB data after failed writes', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    database.failWrites();
+    service.setSessions([{ id: 'first-replacement' }]);
+    service.setSessions([]);
+    await vi.waitFor(() => expect(service.isIndexedDbReady()).toBe(false));
+    database.allowWrites();
+    await service.flush();
+    expect(service.isIndexedDbReady()).toBe(true);
+    expect(service.getSessions()).toEqual([]);
+    expect(database.stores.get('chat_sessions')).toEqual([]);
+  });
+
+  it('rejects flush when neither backend can retain edits, then recovers without losing the cached text', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    database.failWrites();
+    vi.mocked(localStorage.setItem).mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    const latest = [{ id: 'unsaved', messages: [{ content: '完整对话仍保留' }] }];
+    service.setSessions(latest);
+    await expect(service.flush()).rejects.toThrow('聊天记录尚未保存');
+    expect(service.getSessions()).toEqual(latest);
+    expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
+    database.allowWrites();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
+    await service.flush();
+    expect(database.stores.get('chat_sessions')).toEqual(latest);
+  });
+
+  it('keeps fallback replacements authoritative after restart, including explicit deletion', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    database.failWrites();
+    service.setSessions([]);
+    service.setBackgroundHistory([{ id: 'newest-background' }]);
+    await vi.waitFor(() => expect(values.size).toBe(3));
+    database.allowWrites();
+    vi.resetModules();
+    const { aiChatStorageService: restarted } = await import('./aiChatStorageService');
+    await restarted.initialize();
+    expect(restarted.getSessions()).toEqual([]);
+    expect(restarted.getBackgroundHistory()).toEqual([{ id: 'newest-background' }]);
+    expect(database.stores.get('chat_sessions')).toEqual([]);
     expect(values.size).toBe(0);
   });
 });

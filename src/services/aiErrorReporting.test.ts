@@ -1,5 +1,6 @@
 /**
  * @file aiErrorReporting.test.ts
+ * @updated 2026-11-04: Blocks provider requests when chat persistence cannot be made durable.
  * @input Mock AI transports, provider failures and diagnostic capture
  * @output Regression coverage for safe metadata, cancellation and request failure delivery
  * @pos Service test
@@ -9,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportDiagnostic } from './errorReporting';
 import { reportAIRequestFailure } from './aiErrorReporting';
 import { aiService, normalizeNativeFetchError } from './aiService';
+import { aiChatStorageService } from './aiChatStorageService';
 import { getRetryableAIErrorMessage } from '../components/ai-chat/AIBackfillChatHelpers';
 
 vi.mock('./errorReporting', () => ({ reportDiagnostic: vi.fn(() => 'ai-event') }));
@@ -119,5 +121,14 @@ describe('AI failure diagnostics', () => {
 
   it('keeps native timeout codes instead of exposing a misleading JSON parse error', () => {
     expect(() => normalizeNativeFetchError({ status: -4, error: 'Request timed out' })).toThrow('Request timed out');
+  });
+
+  it('does not call the AI provider when chat persistence fails', async () => {
+    vi.spyOn(aiChatStorageService, 'flush').mockRejectedValueOnce(new Error('unsaved chat'));
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(aiService.requestStructuredJsonWithDebug({ systemPrompt: 'system', userPrompt: 'user',
+      normalizeResult: (value) => value })).rejects.toThrow('unsaved chat');
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

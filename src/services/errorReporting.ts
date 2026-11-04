@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.ts
+ * @updated 2026-11-04: Attaches aggregate storage-capacity evidence to quota events without exposing stored keys or values.
  * @updated 2026-11-04: Uses structured console summaries and complete UTF-8 attachments; isolates AI telemetry from user content.
  * @updated 2026-10-25: Shares delivery-checked receipts, console context and retry handling across automatic and manual reports.
  * @input Optional Vite Sentry DSN and sanitized diagnostic contexts
@@ -11,6 +12,7 @@
 import * as Sentry from '@sentry/react';
 import { getDiagnosticIdentity } from './diagnosticIdentityService';
 import { RedemptionService } from './redemptionService';
+import { getLocalStorageCapacitySummary } from '../utils/localStorageCapacity';
 
 type DiagnosticContext = Record<string, unknown>;
 type DiagnosticLevel = 'fatal' | 'error' | 'warning' | 'log' | 'info' | 'debug';
@@ -148,6 +150,10 @@ export const initializeErrorReporting = (): boolean => {
       event.user = { id: userId, username: userId };
       event.tags = { ...event.tags, user_id: userId, user_type: event.tags?.[REPORT_TAG] === 'true' ? event.tags.user_type : identity.type };
       delete event.request;
+      if (event.contexts?.diagnostic?.category === 'storage_quota'
+        || event.exception?.values?.some((value) => value.type === 'QuotaExceededError')) {
+        event.contexts = { ...event.contexts, local_storage_capacity: getLocalStorageCapacitySummary() };
+      }
       if (event.contexts?.diagnostic?.feature === 'ai') {
         delete event.breadcrumbs;
         delete event.extra;
