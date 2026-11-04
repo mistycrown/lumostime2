@@ -1,6 +1,6 @@
 /**
  * @file useAIBackfillChatAppliedActionHandlers.ts
- * @updated 2026-11-04: Undoes all Plan creations/edits in one reply while retaining todos and actual records.
+ * @updated 2026-11-04: Separates full reply-action rollback from Plan-only rollback.
  * @updated 2026-10-09: Restores node metadata and linked logs together when undoing node actions.
  * @input Applied AI action snapshots, local logs/todos, and principle/self-belief editor state
  * @output Undo handlers and knowledge-library editing handlers used by applied-action cards
@@ -54,6 +54,7 @@ export interface AIBackfillChatAppliedActionHandlerOptions {
   selfBeliefDescriptionDrafts: SelfBeliefDescriptionDraft[];
   selfBeliefTitleDraft: string;
   logs: Log[];
+  nodes: NoteNode[];
   updateNodeRecords: (transform: (nodes: NoteNode[], logs: Log[]) => { nodes: NoteNode[]; logs: Log[] }) => void;
   todos: TodoItem[];
   updateAppliedActionStatus: (sessionId: string, messageId: string, actionId: string, status: 'undone') => void;
@@ -83,6 +84,7 @@ export const useAIBackfillChatAppliedActionHandlers = ({
   selfBeliefDescriptionDrafts,
   selfBeliefTitleDraft,
   logs,
+  nodes,
   updateNodeRecords,
   todos,
   updateAppliedActionStatus,
@@ -97,6 +99,24 @@ export const useAIBackfillChatAppliedActionHandlers = ({
   setLogs,
   setTodos
 }: AIBackfillChatAppliedActionHandlerOptions) => {
+  const handleUndoAllActions = (messageId: string) => {
+    if (!activeSession) return;
+    const actions = activeSession.messages.find((message) => message.id === messageId)?.appliedActions || [];
+    if (!actions.some((action) => action.status === 'applied')) return;
+    try {
+      const result = rollbackAppliedChatActions(actions, logs, todos, nodes);
+      updateNodeRecords(() => ({ nodes: result.nodes, logs: result.logs }));
+      setTodos(result.todos);
+      result.undoneActionIds.forEach((actionId) => {
+        updateAppliedActionStatus(activeSession.id, messageId, actionId, 'undone');
+      });
+      addToast('success', '已全部撤回');
+    } catch (error) {
+      console.error('[AIBackfillChatModal] Failed to undo all reply actions', error);
+      addToast('error', '全部撤回失败');
+    }
+  };
+
   const handleUndoPlannedArrangement = (messageId: string) => {
     if (!activeSession) return;
     const actions = activeSession.messages.find((message) => message.id === messageId)?.appliedActions || [];
@@ -111,10 +131,10 @@ export const useAIBackfillChatAppliedActionHandlers = ({
       result.undoneActionIds.forEach((actionId) => {
         updateAppliedActionStatus(activeSession.id, messageId, actionId, 'undone');
       });
-      addToast('success', '已撤回本次安排');
+      addToast('success', '已撤回计划');
     } catch (error) {
       console.error('[AIBackfillChatModal] Failed to undo planned arrangement', error);
-      addToast('error', '撤回本次安排失败');
+      addToast('error', '撤回计划失败');
     }
   };
 
@@ -330,6 +350,7 @@ export const useAIBackfillChatAppliedActionHandlers = ({
   };
 
   return {
+    handleUndoAllActions,
     handleUndoPlannedArrangement,
     handleUndoNodeAction,
     handleAddSelfBeliefDescription,

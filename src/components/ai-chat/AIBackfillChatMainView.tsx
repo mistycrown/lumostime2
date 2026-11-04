@@ -1,6 +1,6 @@
 /**
  * @file AIBackfillChatMainView.tsx
- * @updated 2026-11-04: Connects reply-level Plan arrangement undo.
+ * @updated 2026-11-04: Connects full and Plan-only reply rollback controls.
  * @updated 2026-10-09: Hides the home composer whenever a chat overlay is open.
  * @input Chat home and conversation-pane props
  * @output Main AI chat view
@@ -53,6 +53,8 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
     handleOpenWeeklyReviewNarrative,
     handleRetryMessage,
     handleUndoPlannedArrangement,
+    handleUndoAllActions,
+    plannedLogIds,
     isHomeView,
     isLoading,
     isOverlayOpen,
@@ -204,6 +206,8 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
             onOpenWeeklyReviewNarrative={handleOpenWeeklyReviewNarrative}
             onRetryMessage={handleRetryMessage}
             onUndoPlannedArrangement={handleUndoPlannedArrangement}
+            onUndoAllActions={handleUndoAllActions}
+            plannedLogIds={plannedLogIds}
             renderAppliedAction={renderAppliedAction}
             revealedAssistantPartCounts={revealedAssistantPartCounts}
             setDreamUpdateExpansion={toggleDreamUpdateExpansion}

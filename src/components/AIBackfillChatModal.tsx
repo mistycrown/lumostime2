@@ -1,6 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
- * @updated 2026-11-04: Supplies cross-date Plan candidates and connects batch arrangement undo.
+ * @updated 2026-11-04: Supplies cross-date Plan candidates and connects full/Plan-only reply rollback.
  * @updated 2026-11-04: Explicit AI shortcuts enter the conversation and focus its composer after window activation.
  * @updated 2026-11-03: Keeps persistence refresh callbacks stable so typing does not restart reminder polling.
  * @updated 2026-10-14: Reloads repaired native background message timestamps without raising another unread alert.
@@ -461,6 +461,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const isDesktopWidgetMode = displayMode === 'desktop-widget';
 
   const { logs, setLogs, nodes, updateNodeRecords, todos, setTodos, todoCategories, isReady: isDataReady } = useData();
+  const plannedLogIds = useMemo(() => new Set(logs.filter((log) => log.isPlanned).map((log) => log.id)), [logs]);
   const {
     dailyReviews,
     setDailyReviews,
@@ -1991,7 +1992,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleUndoSelfBeliefAction,
     handleUndoTodoAction,
     handleUndoUpdateTodoAction,
-    handleUndoPlannedArrangement
+    handleUndoPlannedArrangement,
+    handleUndoAllActions
   } = useAIBackfillChatAppliedActionHandlers({
     updateNodeRecords,
     activeSession,
@@ -2007,6 +2009,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     selfBeliefDescriptionDrafts,
     selfBeliefTitleDraft,
     logs,
+    nodes,
     todos,
     updateAppliedActionStatus,
     setEditingPrincipleId,
@@ -2729,6 +2732,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
           accentMix={accentMix}
           activePersona={activePersona}
           activeSession={activeSession}
+          plannedLogIds={plannedLogIds}
           assistantLetterSnapshot={assistantLetterSnapshot}
           assistantMemorySnapshot={assistantMemorySnapshot}
           assistantNewspaperSnapshot={assistantNewspaperSnapshot}
@@ -2767,6 +2771,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
           handleConversationScroll={handleConversationScroll}
           renderAppliedAction={renderAppliedAction}
           handleUndoPlannedArrangement={handleUndoPlannedArrangement}
+          handleUndoAllActions={handleUndoAllActions}
           revealedAssistantPartCounts={revealedAssistantPartCounts}
           resolveMessageDebugViewer={resolveMessageDebugViewer}
           resolveSessionPersona={resolveSessionPersona}
