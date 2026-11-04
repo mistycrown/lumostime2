@@ -1,7 +1,11 @@
+<!-- @file widget_daily_check_week_4x3_list_item.xml
+     @input Daily-check row bitmap.
+     @output Compact weekly matrix row.
+     @updated 2026-11-04: Preserves text, icon and square-cell proportions. -->
 <ImageView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_daily_check_week_4x3_row_bitmap"
     android:layout_width="match_parent"
     android:layout_height="31dp"
     android:adjustViewBounds="false"
     android:contentDescription="@null"
-    android:scaleType="fitXY" />
+    android:scaleType="fitStart" />

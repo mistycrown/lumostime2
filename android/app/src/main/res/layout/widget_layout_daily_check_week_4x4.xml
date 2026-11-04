@@ -1,3 +1,7 @@
+<!-- @file widget_layout_daily_check_week_4x4.xml
+     @input Weekly matrix bitmap and native date/refresh header.
+     @output Full-size daily-check statistics widget.
+     @updated 2026-11-04: Preserves bitmap proportions when launcher bounds differ. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -9,7 +13,7 @@
         android:layout_height="match_parent"
         android:adjustViewBounds="false"
         android:contentDescription="@null"
-        android:scaleType="fitXY" />
+        android:scaleType="fitStart" />
 
     <LinearLayout
         android:id="@+id/widget_daily_check_week_header"

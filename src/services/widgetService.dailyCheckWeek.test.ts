@@ -11,6 +11,7 @@
  * @updated 2026-08-10: Added reference-gap and RemoteViews cache-busting coverage.
  * @updated 2026-08-10: Added single-header collection and shared-size coverage.
  * @updated 2026-08-11: Covers shared geometric picker previews.
+ * @updated 2026-11-04: Guards aspect-preserving bitmap display and shared size resolution.
  */
 import { describe, expect, it } from 'vitest';
 import type { CheckTemplate, DailyReview } from '../types';
@@ -27,6 +28,7 @@ import compactWidgetInfoSource from '../../android/app/src/main/res/xml/widget_i
 import widgetLayoutSource from '../../android/app/src/main/res/layout/widget_layout_daily_check_week_4x4.xml?raw';
 import compactWidgetLayoutSource from '../../android/app/src/main/res/layout/widget_layout_daily_check_week_4x3.xml?raw';
 import compactWeekdayItemSource from '../../android/app/src/main/res/layout/widget_daily_check_week_4x3_weekday_item.xml?raw';
+import compactRowItemSource from '../../android/app/src/main/res/layout/widget_daily_check_week_4x3_list_item.xml?raw';
 import widgetPreviewSource from '../../android/app/src/main/res/drawable/widget_preview_daily_check_week_4x4.xml?raw';
 import compactWidgetPreviewSource from '../../android/app/src/main/res/drawable/widget_preview_daily_check_week_4x3.xml?raw';
 
@@ -87,6 +89,16 @@ describe('buildDailyWidgetSyncPayload', () => {
 });
 
 describe('daily-check weekly Android widget wiring', () => {
+  it('preserves bitmap proportions for the full widget, compact rows and weekday header', () => {
+    for (const layout of [widgetLayoutSource, compactRowItemSource, compactWeekdayItemSource]) {
+      expect(layout).toContain('android:scaleType="fitStart"');
+      expect(layout).not.toContain('android:scaleType="fitXY"');
+    }
+    expect(rendererSource).toContain('WidgetDailyCheckWeekSize.resolveWidthPx');
+    expect(rendererSource).toContain('WidgetDailyCheckWeekSize.resolveHeightPx');
+    expect(compactRendererSource).toContain('WidgetDailyCheckWeekSize.resolveWidthPx');
+  });
+
   it('registers a 4x4 read-only widget with a dedicated refresh action', () => {
     expect(androidManifestSource).toContain('android:name=".QuickLogWidgetDailyCheckWeek4x4"');
     expect(androidManifestSource).toContain('@xml/widget_info_daily_check_week_4x4');

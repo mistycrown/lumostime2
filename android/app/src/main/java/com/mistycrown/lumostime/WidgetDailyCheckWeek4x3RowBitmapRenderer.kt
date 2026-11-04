@@ -1,6 +1,5 @@
 package com.mistycrown.lumostime
 
-import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,6 +15,7 @@ import java.util.Locale
  * Renders compact rows and the weekday header for the 4x3 daily-check widget.
  * Updated 2026-08-10: Matched the shared reference square-cell style and weekday alignment.
  * Updated 2026-08-10: Rendered at content width to preserve text proportions.
+ * Updated 2026-11-04: Uses orientation-aware content width for rows and their weekday header.
  */
 object WidgetDailyCheckWeek4x3RowBitmapRenderer {
     private const val FALLBACK_WIDTH_DP = 250f
@@ -31,7 +31,7 @@ object WidgetDailyCheckWeek4x3RowBitmapRenderer {
         item: WidgetDailyCheckMeta
     ): Bitmap {
         val density = context.resources.displayMetrics.density
-        val width = resolveWidthPx(context, appWidgetId, density)
+        val width = resolveWidthPx(context, appWidgetId)
         val height = (ROW_HEIGHT_DP * density).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -97,7 +97,7 @@ object WidgetDailyCheckWeek4x3RowBitmapRenderer {
     @JvmStatic
     fun renderWeekdays(context: Context, appWidgetId: Int): Bitmap {
         val density = context.resources.displayMetrics.density
-        val width = resolveWidthPx(context, appWidgetId, density)
+        val width = resolveWidthPx(context, appWidgetId)
         val height = (WEEKDAY_HEIGHT_DP * density).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -138,20 +138,8 @@ object WidgetDailyCheckWeek4x3RowBitmapRenderer {
         return if (value.isBlank()) suffix else value + suffix
     }
 
-    private fun resolveWidthPx(context: Context, appWidgetId: Int, density: Float): Int {
-        val fallback = ((FALLBACK_WIDTH_DP - CONTENT_HORIZONTAL_INSET_DP) * density).toInt().coerceAtLeast(1)
-        if (appWidgetId <= 0) return fallback
-        return runCatching {
-            val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
-            val widthDp = maxOf(
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            )
-            if (widthDp > CONTENT_HORIZONTAL_INSET_DP) {
-                ((widthDp - CONTENT_HORIZONTAL_INSET_DP) * density).toInt().coerceAtLeast(1)
-            } else {
-                fallback
-            }
-        }.getOrDefault(fallback)
-    }
+    private fun resolveWidthPx(context: Context, appWidgetId: Int): Int =
+        WidgetDailyCheckWeekSize.resolveWidthPx(
+            context, appWidgetId, FALLBACK_WIDTH_DP, CONTENT_HORIZONTAL_INSET_DP
+        )
 }

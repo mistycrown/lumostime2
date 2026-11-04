@@ -1,6 +1,5 @@
 package com.mistycrown.lumostime
 
-import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -19,6 +18,7 @@ import kotlin.math.min
  * Updated 2026-08-10: Limited row height so sparse daily checks remain compact.
  * Updated 2026-08-10: Tightened row spacing to better match the reference table density.
  * Updated 2026-08-10: Matched the compact widget's content inset, row height, and state-cell scale.
+ * Updated 2026-11-04: Resolves a matching width/height pair for the current orientation.
  */
 object WidgetDailyCheckWeekBitmapRenderer {
     private const val FALLBACK_WIDTH_DP = 250f
@@ -27,21 +27,16 @@ object WidgetDailyCheckWeekBitmapRenderer {
     @JvmStatic
     fun render(context: Context, appWidgetId: Int, payload: WidgetDailySyncPayload?): Bitmap {
         val density = context.resources.displayMetrics.density
-        val width = resolveDimensionPx(
+        val width = WidgetDailyCheckWeekSize.resolveWidthPx(
             context,
             appWidgetId,
-            AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
-            AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
             FALLBACK_WIDTH_DP,
-            density
+            0f
         )
-        val height = resolveDimensionPx(
+        val height = WidgetDailyCheckWeekSize.resolveHeightPx(
             context,
             appWidgetId,
-            AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
-            AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-            FALLBACK_HEIGHT_DP,
-            density
+            FALLBACK_HEIGHT_DP
         )
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -159,23 +154,5 @@ object WidgetDailyCheckWeekBitmapRenderer {
         var value = text
         while (value.isNotEmpty() && paint.measureText(value + suffix) > maxWidth) value = value.dropLast(1)
         return if (value.isBlank()) suffix else value + suffix
-    }
-
-    private fun resolveDimensionPx(
-        context: Context,
-        appWidgetId: Int,
-        primaryKey: String,
-        fallbackKey: String,
-        fallbackDp: Float,
-        density: Float
-    ): Int {
-        val fallback = (fallbackDp * density).toInt().coerceAtLeast(1)
-        if (appWidgetId <= 0) return fallback
-        return runCatching {
-            val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
-            val primary = options.getInt(primaryKey, 0)
-            val secondary = options.getInt(fallbackKey, 0)
-            (maxOf(primary, secondary).takeIf { it > 0 }?.times(density)?.toInt() ?: fallback).coerceAtLeast(1)
-        }.getOrDefault(fallback)
     }
 }
