@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-04: `JournalView` always displays its mood calendar and monthly review introduction, including months with no entries or no filter matches.
+
 Update 2026-11-04: `TodoView` wires `独立为主任务` into shared task quick actions so promoted subtasks immediately reappear as root tasks through the existing hierarchy/progress save pipeline.
 
 Update 2026-11-03: Tags whose migration impact counts are all zero default to direct deletion with the decision picker disabled. Tags with existing references still require an explicit decision; unavailable impact data is not treated as zero.

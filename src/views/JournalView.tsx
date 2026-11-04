@@ -15,6 +15,7 @@
  * @updated 2026-09-28: Mirrors the selected Memoir calendar texture on its quick navigation actions.
  * @updated 2026-09-28: Reduces the Memoir quick-action white overlay so its texture remains visible.
  * @updated 2026-09-29: Disables custom Memoir and transparent-header visuals while effective dark mode is active.
+ * @updated 2026-11-04: Keeps the mood calendar and monthly review introduction visible even when the selected month has no matching entries.
  */
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { DailyReview, Log, WeeklyReview, MonthlyReview } from '../types';
@@ -812,77 +813,73 @@ export const JournalView: React.FC<JournalViewProps> = ({
                         </div>
 
                         {/* Mood Calendar Card */}
-                        {displayedEntries.length > 0 && (
-                            <>
-                                <MoodCalendar
-                                    year={selectedDate.getFullYear()}
-                                    month={selectedDate.getMonth()}
-                                    dailyReviews={dailyReviews}
-                                    onCalendarBackgroundChange={handleMemoirCalendarBackgroundChange}
-                                    onUpdateMood={async (date, emoji) => {
-                                        // 找到或创建对应日期的 DailyReview
-                                        const existingReview = dailyReviews.find(r => r.date === date);
-                                        if (existingReview) {
-                                            // 更新现有 review 的 moodEmoji
-                                            if (onUpdateDailyReview) {
-                                                onUpdateDailyReview({ ...existingReview, moodEmoji: emoji, updatedAt: Date.now() });
-                                            }
-                                        } else {
-                                            // 创建新的 review
-                                            if (onCreateDailyReviewSilently && onUpdateDailyReview) {
-                                                const dateObj = new Date(date);
-                                                const newReview = await onCreateDailyReviewSilently(dateObj);
-                                                if (newReview) {
-                                                    // 立即更新新创建的 review，添加 moodEmoji
-                                                    onUpdateDailyReview({ ...newReview, moodEmoji: emoji, updatedAt: Date.now() });
-                                                }
-                                            }
+                        <MoodCalendar
+                            year={selectedDate.getFullYear()}
+                            month={selectedDate.getMonth()}
+                            dailyReviews={dailyReviews}
+                            onCalendarBackgroundChange={handleMemoirCalendarBackgroundChange}
+                            onUpdateMood={async (date, emoji) => {
+                                // 找到或创建对应日期的 DailyReview
+                                const existingReview = dailyReviews.find(r => r.date === date);
+                                if (existingReview) {
+                                    // 更新现有 review 的 moodEmoji
+                                    if (onUpdateDailyReview) {
+                                        onUpdateDailyReview({ ...existingReview, moodEmoji: emoji, updatedAt: Date.now() });
+                                    }
+                                } else {
+                                    // 创建新的 review
+                                    if (onCreateDailyReviewSilently && onUpdateDailyReview) {
+                                        const dateObj = new Date(date);
+                                        const newReview = await onCreateDailyReviewSilently(dateObj);
+                                        if (newReview) {
+                                            // 立即更新新创建的 review，添加 moodEmoji
+                                            onUpdateDailyReview({ ...newReview, moodEmoji: emoji, updatedAt: Date.now() });
                                         }
-                                    }}
-                                    onClearMood={(date) => {
-                                        const existingReview = dailyReviews.find(r => r.date === date);
-                                        if (existingReview && onUpdateDailyReview) {
-                                            onUpdateDailyReview({ ...existingReview, moodEmoji: undefined, updatedAt: Date.now() });
+                                    }
+                                }
+                            }}
+                            onClearMood={(date) => {
+                                const existingReview = dailyReviews.find(r => r.date === date);
+                                if (existingReview && onUpdateDailyReview) {
+                                    onUpdateDailyReview({ ...existingReview, moodEmoji: undefined, updatedAt: Date.now() });
+                                }
+                            }}
+                            onUpdateSummary={async (date, summary) => {
+                                // 找到或创建对应日期的 DailyReview
+                                const existingReview = dailyReviews.find(r => r.date === date);
+                                if (existingReview) {
+                                    // 更新现有 review 的 summary
+                                    if (onUpdateDailyReview) {
+                                        onUpdateDailyReview({ ...existingReview, summary, summaryUpdatedAt: Date.now(), updatedAt: Date.now() });
+                                    }
+                                } else {
+                                    // 创建新的 review
+                                    if (onCreateDailyReviewSilently && onUpdateDailyReview) {
+                                        const dateObj = new Date(date);
+                                        const newReview = await onCreateDailyReviewSilently(dateObj);
+                                        if (newReview) {
+                                            // 立即更新新创建的 review，添加 summary
+                                            onUpdateDailyReview({ ...newReview, summary, summaryUpdatedAt: Date.now(), updatedAt: Date.now() });
                                         }
-                                    }}
-                                    onUpdateSummary={async (date, summary) => {
-                                        // 找到或创建对应日期的 DailyReview
-                                        const existingReview = dailyReviews.find(r => r.date === date);
-                                        if (existingReview) {
-                                            // 更新现有 review 的 summary
-                                            if (onUpdateDailyReview) {
-                                                onUpdateDailyReview({ ...existingReview, summary, summaryUpdatedAt: Date.now(), updatedAt: Date.now() });
-                                            }
-                                        } else {
-                                            // 创建新的 review
-                                            if (onCreateDailyReviewSilently && onUpdateDailyReview) {
-                                                const dateObj = new Date(date);
-                                                const newReview = await onCreateDailyReviewSilently(dateObj);
-                                                if (newReview) {
-                                                    // 立即更新新创建的 review，添加 summary
-                                                    onUpdateDailyReview({ ...newReview, summary, summaryUpdatedAt: Date.now(), updatedAt: Date.now() });
-                                                }
-                                            }
-                                        }
-                                    }}
-                                    onOpenDailyReview={onOpenDailyReview}
-                                />
+                                    }
+                                }
+                            }}
+                            onOpenDailyReview={onOpenDailyReview}
+                        />
 
-                                {/* Quote Text - Click to Open Monthly Review */}
-                                <div 
-                                    className="text-center mb-10 px-4 cursor-pointer group"
-                                    onClick={() => {
-                                        const start = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
-                                        const end = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0);
-                                        onOpenMonthlyReview(start, end);
-                                    }}
-                                >
-                                    <p className="text-sm font-serif text-stone-400 italic leading-relaxed group-hover:text-stone-600 transition-colors">
-                                        {currentMonthCite || "Every day is a line in your life's letter."}
-                                    </p>
-                                </div>
-                            </>
-                        )}
+                        {/* Quote Text - Click to Open Monthly Review */}
+                        <div
+                            className="text-center mb-10 px-4 cursor-pointer group"
+                            onClick={() => {
+                                const start = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+                                const end = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0);
+                                onOpenMonthlyReview(start, end);
+                            }}
+                        >
+                            <p className="text-sm font-serif text-stone-400 italic leading-relaxed group-hover:text-stone-600 transition-colors">
+                                {currentMonthCite || "Every day is a line in your life's letter."}
+                            </p>
+                        </div>
                     </div>
 
                     {/* Timeline Section */}
