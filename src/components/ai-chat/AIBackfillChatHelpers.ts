@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatHelpers.ts
+ * @updated 2026-11-04: Reports otherwise unhandled AI result failures through sanitized diagnostics.
  * @input AI debug exchanges, assistant memory/reminder snapshots, background history entries, and lightweight chat formatting values
  * @output Reusable formatter/debug/helper functions for AIBackfillChatModal
  * @pos Component Support (AI Integration)
@@ -12,6 +13,8 @@
  * @updated 2026-05-15: Extracted chat formatting, debug block generation, background-history labels, and retry/debug helpers from AIBackfillChatModal.
  */
 import type { AIDebugExchange } from '../../services/aiService';
+import { aiService } from '../../services/aiService';
+import { reportAIRequestFailure } from '../../services/aiErrorReporting';
 import type { AssistantBackgroundCallHistoryEntry } from '../../services/assistantOrchestratorService';
 import type {
   AssistantMemory,
@@ -646,6 +649,9 @@ export const isAbortError = (error: unknown): boolean => (
 );
 
 export const getRetryableAIErrorMessage = (error: unknown): string => {
+  try {
+    reportAIRequestFailure(aiService.getConfig(), error, { operation: 'assistant_result' });
+  } catch {}
   const debugExchange = (
     typeof error === 'object'
     && error !== null
@@ -674,7 +680,7 @@ export const getRetryableAIErrorMessage = (error: unknown): string => {
     return 'AI 请求失败了。你可以点“重试”再试一次。';
   }
 
-  if (/failed to fetch|networkerror|load failed|err_connection_closed|err_connection_reset|err_connection_close/i.test(message)) {
+  if (/failed to fetch|networkerror|load failed|err_connection_closed|err_connection_reset|err_connection_close|unexpected end of stream|connection reset|connection closed/i.test(message)) {
     return '网络连接失败，可能是连接被关闭、网络波动，或 AI 服务暂时不可用。你可以点“重试”再试一次。';
   }
 

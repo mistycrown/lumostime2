@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-04: AI chat error formatting reports sanitized failures not already captured by the request service and recognizes Android end-of-stream interruptions as network failures. Manual long-term-memory saves wait for chat-storage migration and retain the draft/composer after persistence failure. Ordinary foreground turns keep generated replies and successful actions when memory/reminder updates cannot be saved, showing a storage notice and retaining pre-change reminder snapshots for retry rollback.
+
 Update 2026-11-04: `FloatingMenuButtonEditor` customizes each of four slots' action, visibility, order and icon, with shared CustomSelect controls and UIIcon/Lucide previews. `AIBackfillChatModal` handles explicit composer-focus requests by entering the conversation, closing tool overlays and waiting for input mounting/window activation while preserving the draft.
 
 Update 2026-11-04: `TodoQuickActionsModal` and the persistent `TodoDetailModal` header offer `独立为主任务` for subtasks. `AppRoutes` also wires the action in timeline quick menus. Promotion preserves live inherited metadata and local detail edits, clears hierarchy state, and unlocks main-task controls without autosave relinking. Run `node scripts/test-todo-parent-unlink.mjs` after a production build for isolated desktop/mobile interaction checks and Chinese-font screenshots.

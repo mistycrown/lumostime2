@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatAssistantTaskHandlers.ts
+ * @updated 2026-11-04: Waits for chat migration before memory edits and preserves drafts when persistence fails.
  * @input Assistant memory, reminder, and scheduled-task snapshots plus their UI state setters
  * @output Viewer, editor, persistence, and deletion handlers for assistant task data
  * @pos Component Support (AI Integration)
@@ -8,6 +9,7 @@
  */
 import type { Dispatch, SetStateAction } from 'react';
 import { assistantMemoryService } from '../../services/assistantMemoryService';
+import { aiChatStorageService } from '../../services/aiChatStorageService';
 import { assistantReminderQueueService } from '../../services/assistantReminderQueueService';
 import { assistantScheduledTaskService } from '../../services/assistantScheduledTaskService';
 import type {
@@ -128,7 +130,7 @@ export const useAIBackfillChatAssistantTaskHandlers = ({
     }));
   };
 
-  const handleSaveAssistantEditableMemoryEntry = (key: AssistantEditableMemoryListKey) => {
+  const handleSaveAssistantEditableMemoryEntry = async (key: AssistantEditableMemoryListKey) => {
     const draft = assistantEditableMemoryDrafts[key].trim();
     const sectionMeta = ASSISTANT_EDITABLE_MEMORY_SECTION_META[key];
 
@@ -142,7 +144,13 @@ export const useAIBackfillChatAssistantTaskHandlers = ({
       return;
     }
 
-    assistantMemoryService.appendEditableListEntry(key, draft);
+    try {
+      await aiChatStorageService.initialize();
+      assistantMemoryService.appendEditableListEntry(key, draft);
+    } catch (error) {
+      addToast('error', error instanceof Error ? error.message : '记忆保存失败，请重试。');
+      return;
+    }
     refreshAssistantMemorySnapshot();
     setAssistantEditableMemoryDrafts((current) => ({
       ...current,
@@ -162,7 +170,12 @@ export const useAIBackfillChatAssistantTaskHandlers = ({
   };
 
   const handleConfirmAssistantEditableMemoryDelete = (key: AssistantEditableMemoryListKey, value: string) => {
-    assistantMemoryService.removeEditableListEntry(key, value);
+    try {
+      assistantMemoryService.removeEditableListEntry(key, value);
+    } catch (error) {
+      addToast('error', error instanceof Error ? error.message : '记忆保存失败，请重试。');
+      return;
+    }
     refreshAssistantMemorySnapshot();
     setAssistantEditableMemoryDeleteTarget((current) => (
       current && current.key === key && current.value === value

@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.integration.test.ts
+ * @updated 2026-11-04: Verifies normalized long-log contexts, attachments and AI content isolation.
  * @input Real Sentry SDK with isolated transport responses and local diagnostic identity
  * @output Regression coverage for repeated imports, delivery failures and manual report receipts
  * @pos Test
@@ -9,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as Sentry from '@sentry/react';
 import { DIAGNOSTICS_KEYS } from '../constants/storageKeys';
 
-const transport = vi.hoisted(() => ({ statusCode: 200, offline: false, events: [] as Sentry.ErrorEvent[] }));
+const transport = vi.hoisted(() => ({ statusCode: 200, offline: false, events: [] as Sentry.ErrorEvent[], attachments: [] as Uint8Array[] }));
 
 vi.mock('@sentry/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sentry/react')>();
@@ -23,6 +24,7 @@ vi.mock('@sentry/react', async (importOriginal) => {
           if (transport.offline) throw new Error('offline');
           for (const [header, event] of envelope[1]) {
             if (header.type === 'event') transport.events.push(event as Sentry.ErrorEvent);
+            if (header.type === 'attachment') transport.attachments.push(event as Uint8Array);
           }
           return { statusCode: transport.statusCode };
         },
@@ -34,7 +36,7 @@ vi.mock('@sentry/react', async (importOriginal) => {
 
 vi.mock('./redemptionService', () => ({ RedemptionService: class { async isVerified() { return false; } } }));
 
-import { initializeErrorReporting, reportException, reportRecentConsoleErrors, retryErrorReport, waitForErrorReport } from './errorReporting';
+import { initializeErrorReporting, reportDiagnostic, reportException, reportRecentConsoleErrors, retryErrorReport, waitForErrorReport } from './errorReporting';
 
 const backupError = () => {
   const error = new SyntaxError('Unterminated string in JSON at position 70357 (line 2158 column 36)');
@@ -55,6 +57,7 @@ describe('real Sentry error report delivery', () => {
 
   beforeEach(() => {
     transport.events.length = 0;
+    transport.attachments.length = 0;
     transport.statusCode = 200;
     transport.offline = false;
     initializeErrorReporting();
@@ -125,5 +128,29 @@ describe('real Sentry error report delivery', () => {
     expect((await reportRecentConsoleErrors()).status).toBe('sent');
     expect(transport.events).toHaveLength(2);
     expect(transport.events[0].event_id).not.toBe(transport.events[1].event_id);
+  });
+
+  it('preserves Chinese and escaped log entries through real SDK normalization', async () => {
+    for (let index = 0; index < 30; index += 1) console.warn(`日志-${index}: ${'中文\\\"'.repeat(600)}`);
+    await reportRecentConsoleErrors();
+    const summary = transport.events[0].contexts?.recent_console_errors!;
+    const entries = summary.entries as { message: string }[];
+    expect(entries).toHaveLength(30);
+    expect(entries[29].message).toContain('日志-29');
+    expect(entries[29].message).not.toBe('[Object]');
+    const attachment = JSON.parse(new TextDecoder().decode(transport.attachments[0]));
+    expect(attachment.entries).toHaveLength(30);
+    expect(attachment.entries[29].message.length).toBeGreaterThan(entries[29].message.length);
+  });
+
+  it('excludes console context, attachments and breadcrumbs from AI reports', async () => {
+    console.error('private prompt and provider body');
+    Sentry.addBreadcrumb({ message: 'private user content', category: 'console' });
+    const eventId = reportDiagnostic('ai_request_failed:timeout', { feature: 'ai', status: -4 })!;
+    await waitForErrorReport(eventId);
+    expect(transport.events[0].contexts?.recent_console_errors).toBeUndefined();
+    expect(transport.events[0].breadcrumbs || []).toEqual([]);
+    expect(transport.attachments).toEqual([]);
+    expect(JSON.stringify(transport.events[0])).not.toContain('private');
   });
 });

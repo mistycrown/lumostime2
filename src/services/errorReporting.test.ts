@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.test.ts
+ * @updated 2026-11-04: Covers parseable structured logs, complete attachments and AI content isolation.
  * @input Sentry transport, console entries and local sponsorship state
  * @output Diagnostics sanitization, delivery and searchable identity regression coverage
  * @pos Test
@@ -13,7 +14,9 @@ const sentryScope = {
   setLevel: vi.fn(),
   setContext: vi.fn(),
   setTag: vi.fn(),
-  setUser: vi.fn()
+  setUser: vi.fn(),
+  clearBreadcrumbs: vi.fn(),
+  addAttachment: vi.fn()
 };
 let afterSend: (event: { event_id: string }, response?: { statusCode: number }) => void;
 
@@ -91,7 +94,7 @@ describe('errorReporting recent console diagnostics', () => {
     await expect(reportRecentConsoleErrors()).resolves.toEqual({ status: 'sent', eventId: 'event-123', userId: '1234567890123456' });
     expect(sentryScope.setContext).toHaveBeenCalledWith('recent_console_errors', expect.objectContaining({
       count: expect.any(Number),
-      entries: expect.any(String)
+      entries: expect.any(Array)
     }));
   });
 
@@ -112,6 +115,28 @@ describe('errorReporting recent console diagnostics', () => {
     const anonymousEvent = await beforeSend({ type: undefined }, {});
     expect(anonymousEvent?.user).toEqual({ id: '1234567890123456', username: '1234567890123456' });
     expect(anonymousEvent?.tags?.user_type).toBe('anonymous');
+  });
+
+  it('keeps long escaped Chinese console logs parseable and attaches the complete bounded buffer', async () => {
+    for (let index = 0; index < 30; index += 1) console.warn(`日志-${index}: ${'中文\\\"'.repeat(600)}`);
+    await reportRecentConsoleErrors();
+    const summary = sentryScope.setContext.mock.calls.filter(([name]) => name === 'recent_console_errors').at(-1)![1];
+    expect(summary.entries).toHaveLength(30);
+    expect(summary.entries.at(-1).message).toContain('日志-29');
+    expect(summary.entries.every((entry: { message: string }) => entry.message.length <= 600)).toBe(true);
+    const attachment = sentryScope.addAttachment.mock.calls.at(-1)![0];
+    const payload = JSON.parse(new TextDecoder().decode(attachment.data));
+    expect(payload.entries).toEqual(getRecentConsoleEntries());
+    expect(payload.entries.at(-1).message.length).toBeGreaterThan(600);
+  });
+
+  it('redacts complete quoted and bearer credentials before attaching logs', async () => {
+    console.error('Authorization: Bearer private-bearer, password="two word password", api_key=private-key');
+    await reportRecentConsoleErrors();
+    const attachment = sentryScope.addAttachment.mock.calls.at(-1)![0];
+    const text = new TextDecoder().decode(attachment.data);
+    expect(text).not.toMatch(/private-bearer|two word password|private-key/);
+    expect(JSON.parse(text).entries.at(-1).message).toContain('[REDACTED]');
   });
 
   it('waits for the transport to finish before returning the feedback receipt', async () => {

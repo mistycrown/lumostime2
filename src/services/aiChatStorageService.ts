@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.ts
+ * @updated 2026-11-04: Recovers legacy records from empty stores and preserves writes during migration and notification failures.
  * @input AI chat sessions and assistant background history JSON snapshots
  * @output Synchronous cached storage with IndexedDB persistence and localStorage fallback
  * @pos Service (AI Chat Storage)
@@ -140,7 +141,11 @@ const persistIndexedDb = (storeName: string, value: StorageRecord): void => {
       transaction.onerror = () => reject(transaction.error || new Error(`Failed to persist ${storeName}`));
       transaction.onabort = () => reject(transaction.error || new Error(`Aborted ${storeName} persistence`));
     });
-    localStorage.setItem(AI_CHAT_STORAGE_SIGNAL_KEY, String(Date.now()));
+    try {
+      localStorage.setItem(AI_CHAT_STORAGE_SIGNAL_KEY, String(Date.now()));
+    } catch (error) {
+      console.warn('[aiChatStorageService] Saved to IndexedDB but could not notify other windows', error);
+    }
   }).catch((error) => {
     indexedDbReady = false;
     persistLegacy(storeName === SESSIONS_STORE ? SESSIONS_KEY : HISTORY_KEY, value);
@@ -154,6 +159,7 @@ const initialize = async (): Promise<void> => {
   }
 
   initializationStarted = true;
+  refreshCacheStorageReference();
   sessionsCache = sessionsCache || parseLegacy(SESSIONS_KEY);
   historyCache = historyCache || parseLegacy(HISTORY_KEY);
 
@@ -164,22 +170,25 @@ const initialize = async (): Promise<void> => {
   }
 
   try {
+    const initialSessions = sessionsCache;
+    const initialHistory = historyCache;
     const database = await openDatabase();
     const storedSessions = await readStore(database, SESSIONS_STORE);
     const storedHistory = await readStore(database, HISTORY_STORE);
-    const sessions = storedSessions ?? sessionsCache ?? [];
-    const history = storedHistory ?? historyCache ?? [];
-
-    if ((sessionsCache?.length || 0) > 0 && sessions.length === 0) {
-      throw new Error('Refusing to replace non-empty legacy chat sessions with an empty IndexedDB store');
+    if (sessionsCache === initialSessions) {
+      sessionsCache = storedSessions?.length ? storedSessions : sessionsCache?.length ? sessionsCache : storedSessions ?? [];
     }
-    if ((historyCache?.length || 0) > 0 && history.length === 0) {
-      throw new Error('Refusing to replace non-empty legacy background history with an empty IndexedDB store');
+    if (historyCache === initialHistory) {
+      historyCache = storedHistory?.length ? storedHistory : historyCache?.length ? historyCache : storedHistory ?? [];
     }
 
-    await writeStores(database, sessions, history);
-    sessionsCache = sessions;
-    historyCache = history;
+    let persistedSessions: StorageRecord;
+    let persistedHistory: StorageRecord;
+    do {
+      persistedSessions = sessionsCache ?? [];
+      persistedHistory = historyCache ?? [];
+      await writeStores(database, persistedSessions, persistedHistory);
+    } while (persistedSessions !== sessionsCache || persistedHistory !== historyCache);
     indexedDbReady = true;
     localStorage.removeItem(SESSIONS_KEY);
     localStorage.removeItem(HISTORY_KEY);

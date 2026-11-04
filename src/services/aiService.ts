@@ -1,5 +1,6 @@
 /**
  * @file aiService.ts
+ * @updated 2026-11-04: Reports sanitized AI failures, preserves native transport errors and rejects HTTP errors before normalization.
  * @updated 2026-10-26: Preserves validated application todo reminder create/update/cancel payloads.
  * @updated 2026-10-09: Normalizes foreground node-description tool calls.
  * @input AI Configuration (OpenAI/Gemini keys), User Natural Language Input, Context Data (categories, scopes, todos)
@@ -294,6 +295,7 @@ import { HTTP } from '@awesome-cordova-plugins/http';
 import { Capacitor } from '@capacitor/core';
 import AssistantAgent from '../plugins/AssistantAgentPlugin';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
+import { reportAIRequestFailure } from './aiErrorReporting';
 
 const DEFAULT_AI_CONFIG: AIConfig = {
     provider: 'openai',
@@ -532,7 +534,14 @@ const stringifyNativeResponseData = (data: unknown): string => {
     }
 };
 
-export const normalizeNativeFetchError = (error: any) => {
+interface AIFetchResponse {
+    ok: boolean;
+    status: number;
+    text: () => Promise<string>;
+    json: () => Promise<any>;
+}
+
+export const normalizeNativeFetchError = (error: any): AIFetchResponse => {
     console.error('Native AI Request Error', error);
 
     let errMsg = error?.error || error?.message || JSON.stringify(error);
@@ -547,6 +556,12 @@ export const normalizeNativeFetchError = (error: any) => {
     // Expose to global for UI alerts
     // @ts-ignore
     if (typeof window !== 'undefined') window.webdavLastError = `NativeAI: ${error?.status || 'Err'} - ${errMsg}`;
+
+    if (typeof error?.status === 'number' && error.status < 0) {
+        const failure = new Error(typeof errMsg === 'string' ? errMsg : stringifyNativeResponseData(errMsg));
+        Object.assign(failure, { status: error.status });
+        throw failure;
+    }
 
     if (error?.status) {
         const errorBodyText = stringifyNativeResponseData(error.error);
@@ -571,7 +586,7 @@ export const normalizeNativeFetchError = (error: any) => {
 };
 
 // Helper for Native Requests
-const nativeFetch = async (url: string, options: any) => {
+const nativeFetch = async (url: string, options: any): Promise<AIFetchResponse> => {
     const signal = options?.signal as AbortSignal | undefined;
     const requestOptions = {
         method: (options.method || 'GET').toLowerCase(),
@@ -588,7 +603,7 @@ const nativeFetch = async (url: string, options: any) => {
         HTTP.setDataSerializer('json');
 
         if (signal) {
-            return await new Promise((resolve, reject) => {
+            return await new Promise<AIFetchResponse>((resolve, reject) => {
                 let settled = false;
                 let requestId = '';
 
@@ -596,7 +611,7 @@ const nativeFetch = async (url: string, options: any) => {
                     signal.removeEventListener('abort', handleAbort);
                 };
 
-                const resolveOnce = (value: unknown) => {
+                const resolveOnce = (value: AIFetchResponse) => {
                     if (settled) {
                         return;
                     }
@@ -1810,6 +1825,7 @@ const requestJsonObjectWithDebug = async <T>(
         conversationHistory?: AIConversationTurn[];
         cacheHint?: AIPromptCacheHint;
         normalizeResult: (rawValue: any, meta?: AIResponseNormalizationMeta) => T;
+        operation: string;
         options?: AIRequestOptions;
     }
 ): Promise<{ result: T; debug: AIDebugExchange }> => {
@@ -1876,8 +1892,8 @@ const requestJsonObjectWithDebug = async <T>(
                 }
             };
 
-            if ((responseBody as any)?.error) {
-                const error = new Error((responseBody as any).error.message || 'AI request failed');
+            if (!responseOk || (responseBody as any)?.error) {
+                const error = new Error((responseBody as any)?.error?.message || `AI request failed (HTTP ${responseStatus})`);
                 (error as Error & { debug?: AIDebugExchange }).debug = debug;
                 throw error;
             }
@@ -1917,6 +1933,11 @@ const requestJsonObjectWithDebug = async <T>(
 
             const finalError = error instanceof Error ? error : new Error(String(error));
             (finalError as Error & { debug?: AIDebugExchange }).debug = debug;
+            reportAIRequestFailure(config, finalError, {
+                operation: params.operation, transport,
+                status: Number((error as { status?: unknown })?.status) || responseStatus,
+                startedAt: Date.parse(requestedAt), signal: params.options?.signal
+            });
             throw finalError;
         }
     }
@@ -1977,8 +1998,8 @@ const requestJsonObjectWithDebug = async <T>(
                 }
             };
 
-            if ((responseBody as any)?.error) {
-                const error = new Error((responseBody as any).error.message || 'AI request failed');
+            if (!responseOk || (responseBody as any)?.error) {
+                const error = new Error((responseBody as any)?.error?.message || `AI request failed (HTTP ${responseStatus})`);
                 (error as Error & { debug?: AIDebugExchange }).debug = debug;
                 throw error;
             }
@@ -2014,6 +2035,11 @@ const requestJsonObjectWithDebug = async <T>(
 
             const finalError = error instanceof Error ? error : new Error(String(error));
             (finalError as Error & { debug?: AIDebugExchange }).debug = debug;
+            reportAIRequestFailure(config, finalError, {
+                operation: params.operation, transport,
+                status: Number((error as { status?: unknown })?.status) || responseStatus,
+                startedAt: Date.parse(requestedAt), signal: params.options?.signal
+            });
             throw finalError;
         }
     }
@@ -2186,6 +2212,8 @@ export const aiService = {
 
     // Check connection by sending a simple "hello"
     checkConnection: async (config: AIConfig): Promise<boolean> => {
+        const startedAt = Date.now();
+        const transport = Capacitor.isNativePlatform() ? 'native-http' : 'web-fetch';
         try {
             const fetchFn = Capacitor.isNativePlatform() ? nativeFetch : fetch;
 
@@ -2202,6 +2230,9 @@ export const aiService = {
                         max_tokens: 5
                     })
                 });
+                if (!response.ok) reportAIRequestFailure(config, new Error('Connection rejected'), {
+                    operation: 'connection_test', transport, status: response.status, startedAt
+                });
                 return response.ok;
             } else if (config.provider === 'gemini') {
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.modelName}:generateContent?key=${config.apiKey}`;
@@ -2212,10 +2243,14 @@ export const aiService = {
                         contents: [{ parts: [{ text: "Hello" }] }]
                     })
                 });
+                if (!response.ok) reportAIRequestFailure(config, new Error('Connection rejected'), {
+                    operation: 'connection_test', transport, status: response.status, startedAt
+                });
                 return response.ok;
             }
             return false;
         } catch (e) {
+            reportAIRequestFailure(config, e, { operation: 'connection_test', transport, startedAt });
             console.error('AI Connection Failed', e);
             return false;
         }
@@ -2232,6 +2267,8 @@ export const aiService = {
     ): Promise<ParsedTimeEntry[]> => {
         const config = aiService.getConfig();
         const fetchFn = Capacitor.isNativePlatform() ? nativeFetch : fetch;
+        const startedAt = Date.now();
+        let responseStatus = 0;
 
         // ... context preparation ...
         const tagList = context.categories.map(c => ({
@@ -2306,6 +2343,8 @@ Output:
                         response_format: { type: "json_object" }
                     })
                 });
+                responseStatus = response.status;
+                if (!response.ok) throw new Error(`AI request failed (HTTP ${responseStatus})`);
                 const data = await response.json();
 
                 if (data.error) throw new Error(data.error.message);
@@ -2335,6 +2374,8 @@ Output:
                     body: JSON.stringify(body)
                 });
 
+                responseStatus = response.status;
+                if (!response.ok) throw new Error(`AI request failed (HTTP ${responseStatus})`);
                 const data = await response.json();
 
                 if (data.error) throw new Error(data.error.message);
@@ -2348,6 +2389,9 @@ Output:
 
             return [];
         } catch (error) {
+            reportAIRequestFailure(config, error, { operation: 'parse_time_entries', startedAt,
+                status: Number((error as { status?: unknown })?.status) || responseStatus,
+                transport: fetchFn === nativeFetch ? 'native-http' : 'web-fetch' });
             console.error(error);
             throw new Error('Failed to parse time entries');
         }
@@ -2451,6 +2495,7 @@ Output:
         };
 
         const { result, debug } = await requestJsonObjectWithDebug(config, fetchFn, {
+            operation: `assistant_${params.mode}`,
             systemPrompt: params.systemPrompt,
             userPrompt: params.userPrompt,
             conversationHistory: params.conversationHistory,
@@ -2478,6 +2523,7 @@ Output:
         }
 
         return requestJsonObjectWithDebug(config, fetchFn, {
+            operation: 'structured_json',
             systemPrompt: params.systemPrompt,
             userPrompt: params.userPrompt,
             conversationHistory: params.conversationHistory,
@@ -2510,6 +2556,8 @@ Output:
     generateNarrative: async (prompt: string, systemPrompt?: string): Promise<string> => {
         const config = aiService.getConfig();
         const fetchFn = Capacitor.isNativePlatform() ? nativeFetch : fetch;
+        const startedAt = Date.now();
+        let responseStatus = 0;
 
         const effectiveSystemPrompt = systemPrompt || '你是一位有帮助的写作助手，会基于提供的数据生成人的、细腻的个人复盘叙事。';
 
@@ -2529,6 +2577,8 @@ Output:
                         ]
                     })
                 });
+                responseStatus = response.status;
+                if (!response.ok) throw new Error(`AI request failed (HTTP ${responseStatus})`);
                 const data = await response.json();
                 if (data.error) throw new Error(data.error.message);
                 return data.choices?.[0]?.message?.content || '';
@@ -2546,6 +2596,8 @@ Output:
                         system_instruction: { parts: [{ text: effectiveSystemPrompt }] }
                     })
                 });
+                responseStatus = response.status;
+                if (!response.ok) throw new Error(`AI request failed (HTTP ${responseStatus})`);
                 const data = await response.json();
                 if (data.error) throw new Error(data.error.message);
                 return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -2553,6 +2605,9 @@ Output:
 
             return 'AI Configuration Error: Unknown provider';
         } catch (error: any) {
+            reportAIRequestFailure(config, error, { operation: 'generate_narrative', startedAt,
+                status: Number(error?.status) || responseStatus,
+                transport: fetchFn === nativeFetch ? 'native-http' : 'web-fetch' });
             console.error('AI Generation Error', error);
             throw new Error(error.message || 'Failed to generate narrative');
         }

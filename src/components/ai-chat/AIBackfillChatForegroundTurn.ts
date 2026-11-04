@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatForegroundTurn.ts
+ * @updated 2026-11-04: Preserves replies, applied actions and retry snapshots when memory/reminder writes fail.
  * @updated 2026-10-26: Routes named todo reminders to application tools and reports permission limitations.
  * @input Foreground send text, active session state, and modal orchestration callbacks
  * @output Shared foreground-turn preparation helpers and unified-turn runner for ordinary chat
@@ -18,6 +19,8 @@
 import type { AIConversationTurn } from '../../services/aiService';
 import type { AppliedChatAction } from '../../services/assistantActionExecutor';
 import { assistantLocalSearchService } from '../../services/assistantLocalSearchService';
+import { reportAIStorageFailure } from '../../services/aiErrorReporting';
+import { assistantReminderQueueService } from '../../services/assistantReminderQueueService';
 import { getAssistantTodoReminderNotices, getAssistantTodoReminderStatus } from '../../services/assistantTodoReminderService';
 import { routeAITodoReminders } from '../../utils/aiTodoReminderRouting';
 import type {
@@ -712,10 +715,27 @@ export const runOrdinaryForegroundTurn = async ({
       : [];
     const unifiedSuccessCount = unifiedAppliedActions.filter((action) => action.status === 'applied').length;
 
-    const reminderResult = applyUnifiedReminders(outputForReply);
-    const memoryResult = assistantMemoryEnabled && outputForReply.memoryAction === 'update_memory'
-      ? applyAssistantMemoryPatch(outputForReply.memoryPatch)
-      : null;
+    const remindersBefore = assistantReminderQueueService.listReminders();
+    let reminderResult = { before: remindersBefore, updates: [] as string[] };
+    let reminderSaveNotice = '';
+    try {
+      reminderResult = applyUnifiedReminders(outputForReply);
+    } catch (error) {
+      const isStorageError = error instanceof Error && error.name === 'AssistantReminderStorageError';
+      if (!isStorageError) reportAIStorageFailure(error, 'apply_reminders');
+      reminderSaveNotice = isStorageError ? error.message : '提醒保存失败，请检查提醒列表。';
+    }
+    let memoryResult: ReturnType<typeof applyAssistantMemoryPatch> = null;
+    let memorySaveNotice = '';
+    if (assistantMemoryEnabled && outputForReply.memoryAction === 'update_memory') {
+      try {
+        memoryResult = applyAssistantMemoryPatch(outputForReply.memoryPatch);
+      } catch (error) {
+        const isStorageError = error instanceof Error && error.name === 'AssistantMemoryStorageError';
+        if (!isStorageError) reportAIStorageFailure(error, 'apply_memory');
+        memorySaveNotice = isStorageError ? error.message : '记忆保存失败，请重试保存记忆。';
+      }
+    }
     const reminderUpdates = reminderResult.updates;
     const memoryUpdates = memoryResult?.updates || [];
 
@@ -729,6 +749,8 @@ export const runOrdinaryForegroundTurn = async ({
     );
     const unifiedContent = [
       resolveForegroundAssistantReply(rawUnifiedContent, trimmedText, unifiedAppliedActions),
+      memorySaveNotice,
+      reminderSaveNotice,
       ...getAssistantTodoReminderNotices(unifiedAppliedActions, todoReminderStatus)
     ].filter(Boolean).join('\n\n');
     const displayParts = resolveAssistantDisplayParts(unifiedContent);
@@ -742,7 +764,7 @@ export const runOrdinaryForegroundTurn = async ({
       ...(memoryUpdates.length > 0 ? { memoryUpdates: memoryUpdates } : {}),
       ...(memoryResult ? { memoryBefore: memoryResult.before } : {}),
       ...(reminderUpdates.length > 0 ? { reminderUpdates } : {}),
-      ...(reminderUpdates.length > 0 ? { remindersBefore: reminderResult.before } : {}),
+      ...(reminderUpdates.length > 0 || reminderSaveNotice ? { remindersBefore: reminderResult.before } : {}),
       retryInput: trimmedText,
       retrySourceUserMessageId: userMessageId
     });

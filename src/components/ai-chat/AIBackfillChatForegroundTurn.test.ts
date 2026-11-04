@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatForegroundTurn.test.ts
+ * @updated 2026-11-04: Keeps successful replies and actions when memory/reminder persistence fails.
  * @input Foreground local-query normalization helpers plus dictionary-like category/scope fixtures
  * @output Regression coverage for log-query routing and filter-expression name normalization
  * @pos Test (AI Foreground Turn)
@@ -9,11 +10,54 @@
  * @updated 2026-09-23: Covers native user-turn notification for new foreground messages.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { runOrdinaryForegroundTurn } from './AIBackfillChatForegroundTurn';
 import {
   normalizeLocalQueryRequestForExecution,
   prepareForegroundTurn
 } from './AIBackfillChatForegroundTurn';
+
+describe('foreground memory persistence failure', () => {
+  it.each(['memory', 'reminders'] as const)('keeps the generated reply and successful actions when %s cannot be saved', async (failedStore) => {
+    const controller = new AbortController();
+    const replacePendingWithResult = vi.fn();
+    const getRetryableAIErrorMessage = vi.fn();
+    const notifyAssistantTaskStateChanged = vi.fn();
+    const appliedActions = [{ status: 'applied', toolName: 'create_log' }];
+    const notice = failedStore === 'memory' ? '记忆未保存' : '提醒未保存';
+    const error = new Error(`本地存储空间不足，${notice}。`);
+    error.name = failedStore === 'memory' ? 'AssistantMemoryStorageError' : 'AssistantReminderStorageError';
+    const options = {
+      activePersona: {}, activeRequestRef: { current: { controller, pendingMessageId: 'pending' } },
+      controller, pendingMessageId: 'pending', sessionId: 'session', userMessageId: 'user', now: Date.now(),
+      assistantMemoryEnabled: true, debugMode: false, trimmedText: 'record activity', historyBeforeCurrent: [],
+      buildPromptLayers: async () => ({ basePrompt: '', foregroundModePrompt: '' }),
+      narrowConversationContext: vi.fn(), buildStateContext: vi.fn(), buildDictionaryContext: vi.fn(),
+      buildDreamContext: vi.fn(), buildForegroundAssistantMemory: vi.fn(), buildForegroundAssistantReminderSummary: vi.fn(),
+      handleRunUnifiedTurn: vi.fn().mockResolvedValue({ output: {
+        assistantReply: '记录已添加', memoryAction: 'update_memory', memoryPatch: {},
+        toolCalls: [{ toolName: 'create_log', args: {} }]
+      } }),
+      applyUnifiedToolCalls: vi.fn(() => appliedActions),
+      applyUnifiedReminders: () => {
+        if (failedStore === 'reminders') throw error;
+        return { before: [], updates: [] };
+      },
+      applyAssistantMemoryPatch: () => { if (failedStore === 'memory') throw error; return null; },
+      resolveAssistantReplyContent: (output: { assistantReply: string }) => output.assistantReply,
+      resolveForegroundAssistantReply: (value: string) => value, resolveAssistantDisplayParts: vi.fn(),
+      replacePendingWithResult, getRetryableAIErrorMessage, notifyAssistantTaskStateChanged, setIsLoading: vi.fn(),
+      isAbortError: () => false, getErrorDebugSections: vi.fn(),
+      categories: [], logs: [], todos: [], todoCategories: [], scopes: [], dailyReviews: [], weeklyReviews: [], monthlyReviews: []
+    };
+    await runOrdinaryForegroundTurn(options as unknown as Parameters<typeof runOrdinaryForegroundTurn>[0]);
+    expect(replacePendingWithResult).toHaveBeenLastCalledWith('session', 'pending',
+      expect.stringContaining('记录已添加'), expect.objectContaining({ appliedActions }));
+    expect(replacePendingWithResult.mock.calls.at(-1)![2]).toContain(notice);
+    expect(getRetryableAIErrorMessage).not.toHaveBeenCalled();
+    expect(notifyAssistantTaskStateChanged).toHaveBeenCalledOnce();
+  });
+});
 
 describe('foreground local-query normalization contract', () => {
   it('converts id-like filter-expression tokens into display names before executing log queries', () => {

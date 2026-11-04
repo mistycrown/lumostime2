@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryService.ts
+ * @updated 2026-11-04: Keeps memory reads usable under storage pressure and reports failed writes without losing saved values.
  * @updated 2026-10-02: Persists normalized defaults once so repeated backup reads keep stable timestamps.
  * @input Local storage state plus optional assistant memory patches and decision summaries
  * @output Persistent structured assistant memory snapshots
@@ -23,6 +24,7 @@ import type {
   AssistantReminder
 } from '../types/assistant';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
+import { reportAIStorageFailure } from './aiErrorReporting';
 
 const ASSISTANT_MEMORY_KEY = 'lumostime_assistant_memory_v1';
 
@@ -194,7 +196,13 @@ export const assistantMemoryService = {
     const memory = normalizeMemory(safeParseJson<unknown>(raw, null));
     const serialized = JSON.stringify(memory);
     // Persist generated defaults/migrations once; a read must not invent a new backup version.
-    if (serialized !== raw) localStorage.setItem(ASSISTANT_MEMORY_KEY, serialized);
+    if (serialized !== raw) {
+      try {
+        localStorage.setItem(ASSISTANT_MEMORY_KEY, serialized);
+      } catch (error) {
+        reportAIStorageFailure(error, 'normalize_memory');
+      }
+    }
     return memory;
   },
 
@@ -204,7 +212,16 @@ export const assistantMemoryService = {
       ...normalized,
       updatedAt: new Date().toISOString()
     };
-    localStorage.setItem(ASSISTANT_MEMORY_KEY, JSON.stringify(next));
+    try {
+      localStorage.setItem(ASSISTANT_MEMORY_KEY, JSON.stringify(next));
+    } catch (error) {
+      reportAIStorageFailure(error, 'save_memory');
+      const failure = new Error(/quota/i.test(String((error as Error)?.name || ''))
+        ? '本地存储空间不足，记忆未保存。请先导出备份，再清理不需要的聊天记录。'
+        : '记忆保存失败，请重试。');
+      failure.name = 'AssistantMemoryStorageError';
+      throw failure;
+    }
     notifyAIBackupDataChanged();
     return next;
   },

@@ -1,3 +1,10 @@
+/**
+ * @file assistantMemoryService.test.ts
+ * @input Memory edits and unavailable local persistence
+ * @output Memory normalization, editing and quota regression coverage
+ * @pos Service test
+ * @updated 2026-11-04: Covers quota failures preserving existing memory and usable reads.
+ */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assistantMemoryService } from './assistantMemoryService';
 
@@ -62,6 +69,24 @@ describe('assistantMemoryService', () => {
     assistantMemoryService.replaceActiveReminders([]);
 
     expect(assistantMemoryService.getMemory().activeReminders).toEqual([]);
+  });
+
+  it('retains the previous persisted memory when a new entry exceeds quota', () => {
+    assistantMemoryService.appendEditableListEntry('profileMemory', 'existing memory');
+    const previous = localStorage.getItem(assistantMemoryService.getStorageKey());
+    const write = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === assistantMemoryService.getStorageKey()) throw new DOMException('full', 'QuotaExceededError');
+      write(key, value);
+    });
+    expect(() => assistantMemoryService.appendEditableListEntry('profileMemory', 'new memory')).toThrow('本地存储空间不足');
+    expect(localStorage.getItem(assistantMemoryService.getStorageKey())).toBe(previous);
+    expect(assistantMemoryService.getMemory().profileMemory).toEqual(['existing memory']);
+  });
+
+  it('allows memory reads when persisting normalized defaults exceeds quota', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    expect(assistantMemoryService.getMemory().profileMemory).toEqual([]);
   });
 
   it('replaceActiveReminders overwrites old reminder ids instead of merging stale entries', () => {

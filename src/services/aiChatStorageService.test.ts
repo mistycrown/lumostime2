@@ -1,0 +1,146 @@
+/**
+ * @file aiChatStorageService.test.ts
+ * @input Legacy storage and asynchronous IndexedDB transactions
+ * @output Migration, concurrent-write and quota notification regression coverage
+ * @pos Service test
+ * @updated 2026-11-04: Reproduces empty-store migration fallback and failed localStorage notifications.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const createDatabase = () => {
+  const stores = new Map<string, unknown>([['chat_sessions', []], ['background_history', []]]);
+  let failWrites = false;
+  let beforeCommit: (() => void) | undefined;
+  let beforeOpen: (() => void) | undefined;
+  const database = {
+    transaction: (names: string | string[], mode: string) => {
+      const writes = new Map<string, unknown>();
+      const transaction = {
+        error: new Error('transaction failed'),
+        oncomplete: undefined as (() => void) | undefined,
+        onerror: undefined as (() => void) | undefined,
+        onabort: undefined as (() => void) | undefined,
+        objectStore: (name: string) => ({
+          get: () => {
+            const request = { result: undefined as unknown, onsuccess: undefined as (() => void) | undefined };
+            queueMicrotask(() => { request.result = stores.get(name); request.onsuccess?.(); });
+            return request;
+          },
+          put: (value: unknown) => { writes.set(name, structuredClone(value)); }
+        })
+      };
+      if (mode === 'readwrite') queueMicrotask(() => {
+        const callback = beforeCommit;
+        beforeCommit = undefined;
+        callback?.();
+        if (failWrites) transaction.onabort?.();
+        else {
+          writes.forEach((value, name) => stores.set(name, value));
+          transaction.oncomplete?.();
+        }
+      });
+      return transaction;
+    }
+  };
+  return {
+    stores,
+    failWrites: () => { failWrites = true; },
+    beforeCommit: (callback: () => void) => { beforeCommit = callback; },
+    beforeOpen: (callback: () => void) => { beforeOpen = callback; },
+    indexedDB: { open: () => {
+      const request = { result: database, onsuccess: undefined as (() => void) | undefined };
+      queueMicrotask(() => { beforeOpen?.(); request.onsuccess?.(); });
+      return request;
+    } }
+  };
+};
+
+describe('AI chat storage recovery', () => {
+  let values: Map<string, string>;
+  const legacySessions = [{ id: 'old-session', messages: [{ id: 'old-message' }] }];
+  const legacyHistory = [{ id: 'old-history' }];
+
+  beforeEach(() => {
+    vi.resetModules();
+    values = new Map();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: vi.fn((key: string, value: string) => { values.set(key, value); }),
+      removeItem: (key: string) => values.delete(key)
+    });
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    vi.stubGlobal('indexedDB', undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  const restartWithLegacy = async () => {
+    const { aiChatStorageService: legacy } = await import('./aiChatStorageService');
+    legacy.setSessions(legacySessions);
+    legacy.setBackgroundHistory(legacyHistory);
+    await legacy.initialize();
+    vi.resetModules();
+    const database = createDatabase();
+    vi.stubGlobal('indexedDB', database.indexedDB);
+    const { aiChatStorageService: service, AI_CHAT_STORAGE_SIGNAL_KEY: signalKey } = await import('./aiChatStorageService');
+    return { database, service, signalKey };
+  };
+
+  it('migrates non-empty legacy records over empty stores and frees their localStorage copies', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    expect(service.isIndexedDbReady()).toBe(true);
+    expect(service.getSessions()).toEqual(legacySessions);
+    expect(service.getBackgroundHistory()).toEqual(legacyHistory);
+    expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
+    expect(database.stores.get('background_history')).toEqual(legacyHistory);
+    expect(values.size).toBe(0);
+  });
+
+  it('retains legacy data if the migration transaction fails', async () => {
+    const { service, database } = await restartWithLegacy();
+    database.failWrites();
+    await service.initialize();
+    expect(service.isIndexedDbReady()).toBe(false);
+    expect(values.size).toBe(2);
+    expect(service.getSessions()).toEqual(legacySessions);
+    expect(service.getBackgroundHistory()).toEqual(legacyHistory);
+    expect(database.stores.get('chat_sessions')).toEqual([]);
+  });
+
+  it('commits edits made while migration is writing before deleting legacy records', async () => {
+    const { service, database } = await restartWithLegacy();
+    const latest = [...legacySessions, { id: 'new-session', messages: [] }];
+    database.beforeCommit(() => service.setSessions(latest));
+    await service.initialize();
+    expect(database.stores.get('chat_sessions')).toEqual(latest);
+    expect(service.getSessions()).toEqual(latest);
+    expect(values.size).toBe(0);
+  });
+
+  it('preserves explicit writes made while opening a database with older records', async () => {
+    const { service, database } = await restartWithLegacy();
+    database.stores.set('chat_sessions', [{ id: 'stale-session' }]);
+    const latest = [{ id: 'latest-session', messages: [] }];
+    database.beforeOpen(() => service.setSessions(latest));
+    await service.initialize();
+    expect(database.stores.get('chat_sessions')).toEqual(latest);
+    expect(service.getSessions()).toEqual(latest);
+  });
+
+  it('keeps IndexedDB active when only the localStorage change notification exceeds quota', async () => {
+    const { service, database, signalKey } = await restartWithLegacy();
+    await service.initialize();
+    vi.mocked(localStorage.setItem).mockImplementation((key, value) => {
+      if (key === signalKey) throw new DOMException('full', 'QuotaExceededError');
+      values.set(key, value);
+    });
+    const latest = [{ id: 'saved-session' }];
+    service.setSessions(latest);
+    await vi.waitFor(() => expect(database.stores.get('chat_sessions')).toEqual(latest));
+    await Promise.resolve();
+    expect(service.isIndexedDbReady()).toBe(true);
+    expect(values.size).toBe(0);
+  });
+});

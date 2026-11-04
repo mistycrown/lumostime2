@@ -1,5 +1,6 @@
 /**
  * @file assistantReminderQueueService.test.ts
+ * @updated 2026-11-04: Covers quota failures and durable queue writes surviving failed memory mirrors.
  * @input Reminder queue operations against mocked local storage
  * @output Regression coverage for due-reminder retry gating and queue deletion behavior
  * @pos Service Tests (Assistant Reminders)
@@ -34,6 +35,9 @@ import {
   assistantReminderQueueService,
   ASSISTANT_REMINDER_MAX_DISPATCH_ATTEMPTS
 } from './assistantReminderQueueService';
+import { assistantMemoryService } from './assistantMemoryService';
+import { Capacitor } from '@capacitor/core';
+import AssistantAgent from '../plugins/AssistantAgentPlugin';
 
 type LocalStorageMock = {
   getItem: (key: string) => string | null;
@@ -67,6 +71,35 @@ describe('assistantReminderQueueService', () => {
     });
     vi.clearAllMocks();
     assistantReminderQueueService.clearQueue();
+  });
+
+  const reminder = { id: 'quota-reminder', type: 'self_followup' as const, status: 'pending' as const,
+    dueAt: '2099-11-04T12:00:00Z', createdAt: '2099-11-04T11:00:00Z', text: 'check task', source: 'agent' as const };
+
+  it('preserves the saved queue and does not mirror a rejected reminder after a quota failure', () => {
+    assistantReminderQueueService.saveReminders([reminder]);
+    const previous = localStorage.getItem(assistantReminderQueueService.getStorageKey());
+    const memoryCalls = vi.mocked(assistantMemoryService.replaceActiveReminders).mock.calls.length;
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    expect(() => assistantReminderQueueService.saveReminders([{ ...reminder, id: 'unsaved' }])).toThrow('提醒未保存');
+    expect(localStorage.getItem(assistantReminderQueueService.getStorageKey())).toBe(previous);
+    expect(assistantMemoryService.replaceActiveReminders).toHaveBeenCalledTimes(memoryCalls);
+  });
+
+  it('keeps a persisted reminder usable and syncs native state when its memory mirror fails', () => {
+    vi.mocked(assistantMemoryService.replaceActiveReminders).mockImplementationOnce(() => { throw new Error('memory full'); });
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValueOnce(true);
+    vi.mocked(AssistantAgent.syncNativeReminders).mockResolvedValueOnce();
+    const saved = assistantReminderQueueService.saveReminders([reminder]);
+    expect(assistantReminderQueueService.listReminders()).toEqual(saved);
+    expect(AssistantAgent.syncNativeReminders).toHaveBeenCalledWith({ reminders: saved });
+  });
+
+  it('does not rewrite an unchanged queue when localStorage has no free space', () => {
+    const saved = assistantReminderQueueService.saveReminders([reminder]);
+    const write = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    expect(assistantReminderQueueService.saveReminders(saved)).toEqual(saved);
+    expect(write).not.toHaveBeenCalled();
   });
 
   it('delays retrying a failed due reminder until at least one minute after the last attempt', () => {

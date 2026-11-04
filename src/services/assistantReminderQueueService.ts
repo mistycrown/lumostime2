@@ -1,5 +1,6 @@
 /**
  * @file assistantReminderQueueService.ts
+ * @updated 2026-11-04: Preserves queued reminders on quota failure and isolates memory mirror failures from durable queue writes.
  * @input Assistant reminder definitions and current time
  * @output Persistent reminder queue operations for the background AI agent
  * @pos Service (Assistant Reminders)
@@ -19,6 +20,7 @@ import type { AssistantReminder } from '../types/assistant';
 import { Capacitor } from '@capacitor/core';
 import AssistantAgent from '../plugins/AssistantAgentPlugin';
 import { assistantMemoryService } from './assistantMemoryService';
+import { reportAIStorageFailure } from './aiErrorReporting';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import {
   isAssistantDateTimeDue,
@@ -217,10 +219,29 @@ export const assistantReminderQueueService = {
     const normalized = sortReminders(dedupePendingReminders(sortReminders(
       reminders.map(normalizeReminder).filter((item): item is AssistantReminder => Boolean(item))
     )));
-    localStorage.setItem(ASSISTANT_REMINDER_QUEUE_KEY, JSON.stringify(normalized));
-    syncRemindersToMemory(normalized);
+    const serialized = JSON.stringify(normalized);
+    const changed = serialized !== localStorage.getItem(ASSISTANT_REMINDER_QUEUE_KEY);
+    if (changed) {
+      try {
+        localStorage.setItem(ASSISTANT_REMINDER_QUEUE_KEY, serialized);
+      } catch (error) {
+        reportAIStorageFailure(error, 'save_reminders');
+        const failure = new Error(/quota/i.test(String((error as Error)?.name || ''))
+          ? '本地存储空间不足，提醒未保存。请先导出备份，再清理不需要的聊天记录。'
+          : '提醒保存失败，请重试。');
+        failure.name = 'AssistantReminderStorageError';
+        throw failure;
+      }
+    }
+    try {
+      syncRemindersToMemory(normalized);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AssistantMemoryStorageError')) {
+        reportAIStorageFailure(error, 'mirror_reminders_to_memory');
+      }
+    }
     syncRemindersToNative(normalized);
-    notifyAIBackupDataChanged();
+    if (changed) notifyAIBackupDataChanged();
     return normalized;
   },
 

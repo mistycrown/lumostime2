@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.ts
+ * @updated 2026-11-04: Uses structured console summaries and complete UTF-8 attachments; isolates AI telemetry from user content.
  * @updated 2026-10-25: Shares delivery-checked receipts, console context and retry handling across automatic and manual reports.
  * @input Optional Vite Sentry DSN and sanitized diagnostic contexts
  * @output Remote crash and startup diagnostic events when monitoring is configured
@@ -22,6 +23,7 @@ export interface RecentConsoleEntry {
   timestamp: string;
   source: 'console.error' | 'console.warn' | 'window.error' | 'unhandledrejection';
   message: string;
+  truncated?: boolean;
 }
 
 export const CRITICAL_DATA_ERROR_EVENT = 'lumostime:critical-data-error';
@@ -47,7 +49,7 @@ let latestCriticalDataError: CriticalDataErrorDetail | null = null;
 const recentConsoleEntries: RecentConsoleEntry[] = [];
 const MAX_RECENT_CONSOLE_ENTRIES = 30;
 const MAX_ENTRY_LENGTH = 4_000;
-const MAX_REPORT_LENGTH = 32_000;
+const MAX_SUMMARY_MESSAGE_LENGTH = 600;
 let consoleHooksInstalled = false;
 
 const SENSITIVE_KEY_PATTERN = /(password|passwd|token|secret|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key)/i;
@@ -62,7 +64,7 @@ const sanitizeString = (value: string): string => {
     }
   });
   return sanitized.replace(
-    /(["']?(?:password|passwd|token|secret|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key)["']?\s*[:=]\s*)(["']?)[^\s,"'}]+\2/gi,
+    /(["']?(?:password|passwd|token|secret|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|(?:Bearer|Basic)\s+[^\s,}]+|[^\s,"'}]+)/gi,
     '$1[REDACTED]'
   );
 };
@@ -80,8 +82,10 @@ const serializeValue = (value: unknown, seen = new WeakSet<object>()): string =>
 };
 
 const appendRecentConsoleEntry = (source: RecentConsoleEntry['source'], values: unknown[]): void => {
-  const message = values.map((value) => serializeValue(value)).join(' ').slice(0, MAX_ENTRY_LENGTH);
-  recentConsoleEntries.push({ timestamp: new Date().toISOString(), source, message });
+  const serialized = values.map((value) => serializeValue(value)).join(' ');
+  const message = serialized.slice(0, MAX_ENTRY_LENGTH);
+  recentConsoleEntries.push({ timestamp: new Date().toISOString(), source, message,
+    ...(serialized.length > message.length ? { truncated: true } : {}) });
   if (recentConsoleEntries.length > MAX_RECENT_CONSOLE_ENTRIES) {
     recentConsoleEntries.splice(0, recentConsoleEntries.length - MAX_RECENT_CONSOLE_ENTRIES);
   }
@@ -121,6 +125,7 @@ export const initializeErrorReporting = (): boolean => {
     release: getRelease(),
     sendDefaultPii: false,
     tracesSampleRate: 0,
+    normalizeDepth: 6,
     // A displayed receipt must survive SDK deduplication. Sentry still groups
     // repeated occurrences into the same issue; automatic events keep Dedupe.
     integrations: (defaults) => defaults.map((integration) => {
@@ -143,6 +148,11 @@ export const initializeErrorReporting = (): boolean => {
       event.user = { id: userId, username: userId };
       event.tags = { ...event.tags, user_id: userId, user_type: event.tags?.[REPORT_TAG] === 'true' ? event.tags.user_type : identity.type };
       delete event.request;
+      if (event.contexts?.diagnostic?.feature === 'ai') {
+        delete event.breadcrumbs;
+        delete event.extra;
+        delete event.contexts.recent_console_errors;
+      }
       return event;
     }
   });
@@ -173,10 +183,27 @@ const captureReport = (
     scope.setTag('user_type', identity.type);
     if (level) scope.setLevel(level);
     scope.setContext('diagnostic', context);
-    scope.setContext('recent_console_errors', {
-      count: recentConsoleEntries.length,
-      entries: JSON.stringify(recentConsoleEntries).slice(0, MAX_REPORT_LENGTH)
-    });
+    if (context.feature === 'ai') {
+      scope.setTag('feature', 'ai');
+      for (const key of ['operation', 'provider', 'model', 'transport', 'category', 'status', 'endpoint_origin']) {
+        if (typeof context[key] === 'string' || typeof context[key] === 'number') scope.setTag(`ai_${key}`, String(context[key]));
+      }
+      scope.clearBreadcrumbs();
+    } else {
+      const entries = getRecentConsoleEntries();
+      scope.setContext('recent_console_errors', {
+        count: entries.length,
+        entries: entries.map((entry) => ({ ...entry,
+          message: entry.message.slice(0, MAX_SUMMARY_MESSAGE_LENGTH),
+          truncated: Boolean(entry.truncated || entry.message.length > MAX_SUMMARY_MESSAGE_LENGTH)
+        }))
+      });
+      scope.addAttachment({
+        filename: 'recent-console-errors.json',
+        contentType: 'application/json',
+        data: new TextEncoder().encode(JSON.stringify({ entries }, null, 2))
+      });
+    }
     return capture();
   });
   errorReports.set(eventId, {
