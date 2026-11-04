@@ -1,5 +1,9 @@
 # Plugins Layer
 
+Update 2026-11-04: `FocusNotificationPlugin.setFloatingQuickMenuConfig` mirrors menu actions, icon keys and optional bounded theme PNGs into Android preferences independently of mode and visibility. Native fallback icons are generated from the installed lucide-react library by `scripts/generate-floating-menu-icons.mjs`.
+
+Update 2026-11-03: `FocusNotificationPlugin` adds `setFloatingQuickMenuEnabled` with a web no-op. Android persists the mode separately from side-bubble visibility and dismisses any open menu when it changes, without starting or stopping the shared app-awareness service.
+
 Update 2026-10-18: `TodoReminderPlugin` exposes optional calendar capability/permission/error status and explicit authorization. Native calendar coordination owns only marked events in an independent local calendar; notification scheduling remains independent when calendar operations fail.
 
 Update 2026-10-17: `TodoReminderPlugin.ts` defines the Android reminder snapshot, permissions/settings and one-shot navigation bridge. The native implementation uses durable snapshots and AlarmManager without an assistant or foreground service. See `docs/todo-local-reminders.md` for platform behavior and device verification.

@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.tsx
+ * @updated 2026-11-03: Adds the Android-only, default-off floating quick menu development opt-in.
  * @updated 2026-11-01: Adds the default-enabled simultaneous timing switch.
  * @updated 2026-10-07: Uses four-digit daily backup input with validation under manual sync preferences.
  * @updated 2026-10-07: Includes the node directory in Timeline quick-action customization.
@@ -14,6 +15,8 @@
  * @updated 2026-09-15: Added the global font-scale control under general preferences.
  */
 import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { FloatingWindowPreferences } from '../../components/FloatingWindowPreferences';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, X } from 'lucide-react';
 import { ToastType } from '../../components/Toast';
 import { useSettings, NavigationModuleKey, NavigationModuleVisibility } from '../../contexts/SettingsContext';
@@ -368,6 +371,8 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
                         )}
                     </div>
                 </div>
+
+                {Capacitor.getPlatform() === 'android' && <FloatingWindowPreferences onToast={onToast} />}
 
                 {/* 回顾设置 */}
                 <div className="space-y-3">

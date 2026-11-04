@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-04: `aiComposerFocus.scheduleAIComposerFocus` waits for the actual textarea and active document after explicit AI navigation, preserves the draft/cursor end, cancels on chat close and bounds retries. It does not change regular AI-home entry behavior.
+
 Update 2026-11-04: `todoParentLinkUtils.buildTodoParentUnlink` clears parent/order metadata while preserving task data and freezing the live parent's category/activity/scope inheritance. Orphaned subtasks retain their saved metadata.
 
 Update 2026-11-03: `timelinePlanTimeUtils` strictly parses local numeric dates/times, validates same-day ranges, shifts complete plan ranges without truncating duration, and preserves the latest plan metadata while enforcing recurring-auto-plan locks on save.

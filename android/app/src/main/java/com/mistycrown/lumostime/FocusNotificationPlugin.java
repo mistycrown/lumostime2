@@ -1,5 +1,7 @@
 /**
  * @file FocusNotificationPlugin.java
+ * @updated 2026-11-04: Accepts configurable menu actions and bounded themed icon snapshots.
+ * @updated 2026-11-03: Persists floating quick menu mode without starting the shared service.
  * @input JS Plugin Calls
  * @output Native Floating Window Control
  * @pos Native Plugin
@@ -245,6 +247,23 @@ public class FocusNotificationPlugin extends Plugin {
     public void syncActiveSessions(PluginCall call) {
         UnifiedServiceNotificationManager.setActiveFocusSessions(getContext(), call.getArray("sessions"));
         UnifiedServiceNotificationManager.reconcileNotificationState(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setFloatingQuickMenuEnabled(PluginCall call) {
+        FloatingWindowService.setQuickMenuEnabled(getContext(), call.getBoolean("enabled", false));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setFloatingQuickMenuConfig(PluginCall call) {
+        org.json.JSONArray buttons = call.getArray("buttons");
+        if (buttons == null || buttons.length() != 4) {
+            call.reject("Expected four menu slots");
+            return;
+        }
+        FloatingWindowService.setQuickMenuConfig(getContext(), buttons);
         call.resolve();
     }
 

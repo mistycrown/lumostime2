@@ -1,5 +1,6 @@
 /**
  * @file useAppInitialization.ts
+ * @updated 2026-11-03: Restores the opt-in floating menu mode before restoring side-bubble visibility.
  * @updated 2026-10-18: Applies the app-awareness master switch when syncing native bindings.
  * @input SettingsContext (setAppRules), ToastContext (addToast), DataContext (logs, setLogs)
  * @output App Initialization (data repair, dual icon migration, app rules loading, update check, background service init)
@@ -29,6 +30,7 @@ import { initResetDataTool } from '../utils/resetDataTool';
 import { DEFAULT_PRINCIPLE_PRESETS } from '../constants/principlePresets';
 import { startFloatingWindowWithGuards } from '../utils/floatingWindowStartup';
 import FocusNotification from '../plugins/FocusNotificationPlugin';
+import { syncFloatingQuickMenuPreference } from '../services/floatingWindowPreferences';
 
 // Edge-to-Edge 支持（仅在 Android 上可用）
 export const useAppInitialization = () => {
@@ -220,6 +222,11 @@ export const useAppInitialization = () => {
 
             try {
                 const floatingWindowEnabled = localStorage.getItem('floating_window_enabled') === 'true';
+                try {
+                    await syncFloatingQuickMenuPreference();
+                } catch (error) {
+                    console.warn('[AppInitialization] Could not restore experimental floating mode; continuing normal startup.', error);
+                }
                 await FocusNotification.setSideBubbleEnabled({ enabled: floatingWindowEnabled });
                 
                 if (floatingWindowEnabled) {

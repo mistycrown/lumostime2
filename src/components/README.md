@@ -1,6 +1,10 @@
 # Components Directory
 
+Update 2026-11-04: `FloatingMenuButtonEditor` customizes each of four slots' action, visibility, order and icon, with shared CustomSelect controls and UIIcon/Lucide previews. `AIBackfillChatModal` handles explicit composer-focus requests by entering the conversation, closing tool overlays and waiting for input mounting/window activation while preserving the draft.
+
 Update 2026-11-04: `TodoQuickActionsModal` and the persistent `TodoDetailModal` header offer `独立为主任务` for subtasks. `AppRoutes` also wires the action in timeline quick menus. Promotion preserves live inherited metadata and local detail edits, clears hierarchy state, and unlocks main-task controls without autosave relinking. Run `node scripts/test-todo-parent-unlink.mjs` after a production build for isolated desktop/mobile interaction checks and Chinese-font screenshots.
+
+Update 2026-11-03: `FloatingWindowPreferences` exposes the Android floating quick menu as a device-local, default-off switch marked 开发中. Enabling requires explicit confirmation; disabling restores classic mode immediately, and neither action enables the bubble itself.
 
 Update 2026-11-03: `AppRoutes` applies tag batches with no migrations by saving categories directly, preserving reference data and avoiding unrelated native migration refreshes.
 

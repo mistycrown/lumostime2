@@ -1,5 +1,7 @@
 /**
  * @file FloatingWindowService.java
+ * @updated 2026-11-04: Uses configurable themed menu buttons and shows an inactive idle timer status.
+ * @updated 2026-11-03: Adds the default-off quick menu with isolated navigation, stale-action guards and overlay lifecycle cleanup.
  * @input Intent Commands (Start/Stop/Update)
  * @output Floating UI Overlay and Foreground Notification
  * @pos Native Service
@@ -26,16 +28,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.IBinder;
+import android.net.Uri;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.TextView;
 
@@ -49,6 +54,8 @@ public class FloatingWindowService extends Service {
     private static final int NOTIFICATION_ID = 2101;
     private static final String SIDE_BUBBLE_PREFS = "floating_window_settings";
     private static final String KEY_SIDE_BUBBLE_ENABLED = "side_bubble_enabled";
+    private static final String KEY_QUICK_MENU_ENABLED = "quick_menu_enabled";
+    private static final String KEY_QUICK_MENU_BUTTONS = "quick_menu_buttons";
     private static FloatingWindowService instance = null;
     private static String pendingAppAwarenessPayloadJson = null;
 
@@ -64,6 +71,8 @@ public class FloatingWindowService extends Service {
     private android.widget.ImageView iconView;
     private android.widget.FrameLayout containerView;
     private BroadcastReceiver appChangeReceiver;
+    private BroadcastReceiver menuLifecycleReceiver;
+    private FloatingQuickMenu quickMenu;
     private String currentAppPackage = "";
 
     // State
@@ -117,7 +126,7 @@ public class FloatingWindowService extends Service {
             long cycleTime = now % CYCLE_DURATION;
 
             int newState;
-            if (cycleTime < SHOW_TIME_DURATION) {
+            if (isQuickMenuShowing() || cycleTime < SHOW_TIME_DURATION) {
                 newState = 0; // Time
             } else if (cycleTime < SHOW_EMOJI_DURATION) {
                 newState = 1; // Emoji
@@ -133,6 +142,7 @@ public class FloatingWindowService extends Service {
             long elapsedSeconds = elapsed / 1000L;
             String timeText = formatDuration(elapsed);
             timeView.setText(timeText);
+            if (quickMenu != null) quickMenu.setAnchorText(timeText);
             if (timeText.length() > 5) {
                 timeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9);
             } else {
@@ -227,6 +237,11 @@ public class FloatingWindowService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        dismissQuickMenu();
+        if (menuLifecycleReceiver != null) {
+            unregisterReceiver(menuLifecycleReceiver);
+            menuLifecycleReceiver = null;
+        }
         instance = null;
         UnifiedServiceNotificationManager.clearFloatingWindowState(this);
         stopForeground(false);
@@ -282,12 +297,14 @@ public class FloatingWindowService extends Service {
         UnifiedServiceNotificationManager.reconcileNotificationState(this);
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        quickMenu = new FloatingQuickMenu(this, windowManager, resolveOverlayLayoutType());
         if (sideBubbleEnabled) {
             initBubbleView();
         }
         initAppAwarenessWindow();
         initAppAwarenessTimerWindow();
         registerAppChangeReceiver();
+        registerMenuLifecycleReceiver();
         if (pendingAppAwarenessPayloadJson != null) {
             final String cachedPayload = pendingAppAwarenessPayloadJson;
             pendingAppAwarenessPayloadJson = null;
@@ -453,6 +470,57 @@ public class FloatingWindowService extends Service {
         }
     }
 
+    public static void setQuickMenuEnabled(Context context, boolean enabled) {
+        context.getSharedPreferences(SIDE_BUBBLE_PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_QUICK_MENU_ENABLED, enabled).apply();
+        final FloatingWindowService service = instance;
+        if (service != null) {
+            service.handler.post(service::dismissQuickMenu);
+        }
+    }
+
+    public static boolean isQuickMenuShowing() {
+        return instance != null && instance.quickMenu != null && instance.quickMenu.isShowing();
+    }
+
+    public static void setQuickMenuConfig(Context context, org.json.JSONArray buttons) {
+        context.getSharedPreferences(SIDE_BUBBLE_PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_QUICK_MENU_BUTTONS, buttons.toString()).apply();
+        final FloatingWindowService service = instance;
+        if (service != null) service.handler.post(service::dismissQuickMenu);
+    }
+
+    private boolean isQuickMenuEnabled() {
+        return getSharedPreferences(SIDE_BUBBLE_PREFS, MODE_PRIVATE)
+                .getBoolean(KEY_QUICK_MENU_ENABLED, false);
+    }
+
+    private void dismissQuickMenu() {
+        if (quickMenu != null) quickMenu.dismiss();
+    }
+
+    private void registerMenuLifecycleReceiver() {
+        menuLifecycleReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                dismissQuickMenu();
+            }
+        };
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(menuLifecycleReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(menuLifecycleReceiver, filter);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        dismissQuickMenu();
+    }
+
     private void showTempTextInternal(String text) {
         Log.d(TAG, "🔤 showTempTextInternal: " + text);
         if (timeView != null) {
@@ -493,6 +561,11 @@ public class FloatingWindowService extends Service {
             return;
         }
 
+        if (!isPromptMode || !java.util.Objects.equals(promptPackageName, packageName)
+                || !java.util.Objects.equals(promptActivityId, activityId)) {
+            dismissQuickMenu();
+        }
+
         this.isPromptMode = true;
         this.promptPackageName = packageName;
         this.promptAppLabel = appLabel;
@@ -504,6 +577,7 @@ public class FloatingWindowService extends Service {
     }
 
     private void hidePrompt() {
+        dismissQuickMenu();
         this.isPromptMode = false;
         this.promptPackageName = "";
         this.promptAppLabel = "";
@@ -617,6 +691,7 @@ public class FloatingWindowService extends Service {
     }
 
     private void showAppAwarenessOverlayInternal(String payloadJson) {
+        dismissQuickMenu();
         if (appAwarenessScrollView == null || appAwarenessPanel == null) {
             Log.e(TAG, "Cannot show app-awareness overlay: panel has not been initialized");
             return;
@@ -1004,6 +1079,7 @@ public class FloatingWindowService extends Service {
     }
 
     private void removeSideBubbleView() {
+        dismissQuickMenu();
         handler.removeCallbacks(updateRunnable);
         isFocusing = false;
         currentSessionId = null;
@@ -1240,6 +1316,11 @@ public class FloatingWindowService extends Service {
         if (containerView == null)
             return;
 
+        if (isFocusing != focusing || startTime != start
+                || !java.util.Objects.equals(currentSessionId, normalizeSessionId(sessionId))) {
+            dismissQuickMenu();
+        }
+
         this.isFocusing = focusing;
         this.startTime = start;
         this.lastNotificationElapsedSeconds = -1L;
@@ -1326,6 +1407,8 @@ public class FloatingWindowService extends Service {
     }
 
     private void setupTouchListener() {
+        floatingView.setOnClickListener(view -> handleBubbleClick());
+        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
         floatingView.setOnTouchListener(new View.OnTouchListener() {
             private int initialX;
             private int initialY;
@@ -1334,7 +1417,8 @@ public class FloatingWindowService extends Service {
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getAction()) {
+                if (params == null || floatingView == null) return false;
+                switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         initialX = params.x;
                         initialY = params.y;
@@ -1345,20 +1429,26 @@ public class FloatingWindowService extends Service {
                     case MotionEvent.ACTION_MOVE:
                         int dx = (int) (event.getRawX() - initialTouchX);
                         int dy = (int) (event.getRawY() - initialTouchY);
-                        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                        if (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop) {
                             isMoving = true;
                         }
-                        params.x = initialX + dx;
-                        params.y = initialY + dy;
-                        windowManager.updateViewLayout(floatingView, params);
+                        if (isMoving) {
+                            android.graphics.Point screen = new android.graphics.Point();
+                            windowManager.getDefaultDisplay().getSize(screen);
+                            params.x = Math.max(0, Math.min(screen.x - params.width, initialX + dx));
+                            params.y = Math.max(0, Math.min(screen.y - params.height - getStatusBarHeight(), initialY + dy));
+                            windowManager.updateViewLayout(floatingView, params);
+                        }
                         return true;
                     case MotionEvent.ACTION_UP:
                         bubbleX = params.x;
                         bubbleY = params.y;
                         if (!isMoving) {
-                            // 点击事件
-                            openApp();
+                            v.performClick();
                         }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        isMoving = false;
                         return true;
                 }
                 return false;
@@ -1366,10 +1456,128 @@ public class FloatingWindowService extends Service {
         });
     }
 
+    private FloatingQuickMenuState quickMenuState() {
+        return new FloatingQuickMenuState(isFocusing, normalizeSessionId(currentSessionId), startTime,
+                isPromptMode, promptPackageName, promptActivityId);
+    }
+
+    private void handleBubbleClick() {
+        if (isAppAwarenessMode) return;
+        if (!isQuickMenuEnabled()) {
+            openApp();
+            return;
+        }
+        if (quickMenu == null || floatingView == null) return;
+        if (quickMenu.isShowing()) {
+            dismissQuickMenu();
+            return;
+        }
+        final FloatingQuickMenuState target = quickMenuState();
+        String primaryAction = target.primaryAction();
+        if (isFocusing) {
+            emojiView.animate().cancel();
+            iconView.animate().cancel();
+            timeView.animate().cancel();
+            emojiView.setVisibility(View.GONE);
+            iconView.setVisibility(View.GONE);
+            timeView.setVisibility(View.VISIBLE);
+            timeView.setScaleY(1f);
+            currentDisplayState = 0;
+        }
+        java.util.List<FloatingQuickMenu.Action> actions = new java.util.ArrayList<>();
+        org.json.JSONArray slots;
+        try {
+            slots = new org.json.JSONArray(getSharedPreferences(SIDE_BUBBLE_PREFS, MODE_PRIVATE)
+                    .getString(KEY_QUICK_MENU_BUTTONS, defaultQuickMenuButtons()));
+        } catch (Exception error) {
+            try { slots = new org.json.JSONArray(defaultQuickMenuButtons()); }
+            catch (org.json.JSONException impossible) { return; }
+        }
+        for (int index = 0; index < Math.min(4, slots.length()); index++) {
+            org.json.JSONObject slot = slots.optJSONObject(index);
+            if (slot == null) continue;
+            final String action = slot.optString("action", "none");
+            final String label = quickMenuActionLabel(action, primaryAction);
+            if (label == null) continue;
+            String icon = slot.optString("icon", defaultQuickMenuIcon(action));
+            String iconData = slot.optString("iconData", "");
+            boolean enabled = !"timer".equals(action) || !"idle".equals(primaryAction);
+            actions.add(new FloatingQuickMenu.Action(label, icon, iconData, enabled, () -> {
+                if (!isQuickMenuEnabled() || !isSideBubbleEnabled() || isAppAwarenessMode) return;
+                if ("timer".equals(action)) {
+                    if (!target.sameTarget(quickMenuState()) || "idle".equals(primaryAction)) return;
+                    if ("open_timer".equals(primaryAction)) launchQuickMenuShortcut("open_timer");
+                    else openApp(true);
+                } else {
+                    launchQuickMenuShortcut("return_app".equals(action) ? null : action);
+                }
+            }));
+        }
+        if (actions.isEmpty()) return;
+        quickMenu.show(floatingView, isFocusing ? formatDuration(System.currentTimeMillis() - startTime) : null,
+                actions.toArray(new FloatingQuickMenu.Action[0]));
+    }
+
+    private String defaultQuickMenuButtons() {
+        return "[{\"action\":\"timer\",\"icon\":\"timer\"},{\"action\":\"open_ai_assistant\",\"icon\":\"ai\"},"
+                + "{\"action\":\"open_supplement_log\",\"icon\":\"backfill\"},{\"action\":\"return_app\",\"icon\":\"home\"}]";
+    }
+
+    private String defaultQuickMenuIcon(String action) {
+        switch (action) {
+            case "open_ai_assistant": return "ai";
+            case "open_supplement_log": return "backfill";
+            case "return_app": return "home";
+            case "quick_punch": return "punch";
+            case "open_today_review": return "review";
+            case "open_search": return "search";
+            case "open_gallery": return "gallery";
+            default: return "timer";
+        }
+    }
+
+    private String quickMenuActionLabel(String action, String primaryAction) {
+        switch (action) {
+            case "timer":
+                if ("idle".equals(primaryAction)) return "空闲";
+                if ("stop".equals(primaryAction)) return "结束计时";
+                if ("start_prompt".equals(primaryAction)) return "开始·" + promptAppLabel;
+                return "查看计时";
+            case "open_ai_assistant": return "AI 助手";
+            case "open_supplement_log": return "补记";
+            case "return_app": return "返回应用";
+            case "quick_punch": return "快速打点";
+            case "open_today_review": return "今日回顾";
+            case "open_search": return "搜索";
+            case "open_gallery": return "画廊";
+            default: return null;
+        }
+    }
+
+    private void launchQuickMenuShortcut(String action) {
+        try {
+            // Navigation deliberately bypasses openApp(), whose classic tap can stop a timer.
+            Intent intent = action == null
+                    ? getPackageManager().getLaunchIntentForPackage(getPackageName())
+                    : new Intent(Intent.ACTION_VIEW, Uri.parse("lumostime://widget?action=" + action), this, MainActivity.class);
+            if (intent == null) return;
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+        } catch (Exception error) {
+            Log.e(TAG, "Quick menu navigation failed", error);
+            android.widget.Toast.makeText(this, "暂时无法打开，请重试", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void openApp() {
+        openApp(false);
+    }
+
+    private void openApp(boolean stopOnlyMatchingAwarenessTimer) {
         try {
             // 如果当前是专注状态,通知React Native结束计时
             if (isFocusing) {
+                final long stoppedStartTime = startTime;
                 Log.d(TAG, "🎯 悬浮球点击: 专注状态 -> 触发结束计时");
                 WidgetRuntimeState stoppedWidgetRuntime = WidgetTimerController.stopWidgetRuntimeFromExternalTrigger(
                         this,
@@ -1385,7 +1593,11 @@ public class FloatingWindowService extends Service {
                         FocusNotificationPlugin.triggerStopFocusFromFloating();
                     }
                 }
-                AppUsagePlugin.stopActiveAppAwarenessTimerFromFloatingBall();
+                if (stopOnlyMatchingAwarenessTimer) {
+                    AppUsagePlugin.stopMatchingAppAwarenessTimerFromFloatingBall(stoppedStartTime);
+                } else {
+                    AppUsagePlugin.stopActiveAppAwarenessTimerFromFloatingBall();
+                }
                 updateContent("", false, 0L, null);
                 return;
             }

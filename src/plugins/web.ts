@@ -1,5 +1,7 @@
 /**
  * @file web.ts
+ * @updated 2026-11-04: Adds a configurable floating-menu snapshot web fallback.
+ * @updated 2026-11-03: Adds a no-op floating quick menu preference bridge.
  * @input N/A
  * @output Web Console Logs
  * @pos Plugin Implementation (Web)
@@ -56,6 +58,14 @@ export class FocusNotificationWeb extends WebPlugin implements FocusNotification
 
     async syncActiveSessions(options: { sessions: { id: string; label: string; startTime: number }[] }): Promise<void> {
         console.log('FocusNotification.syncActiveSessions (Web - No-op)', options);
+    }
+
+    async setFloatingQuickMenuEnabled(_options: { enabled: boolean }): Promise<void> {
+        // Android owns the actual overlay; browser previews only persist the local preference.
+    }
+
+    async setFloatingQuickMenuConfig(_options: { buttons: Array<{ action: string; icon: string; iconData: string | null }> }): Promise<void> {
+        // Native menu rendering is Android-only.
     }
 
     async consumePendingStopRequest(): Promise<{ hasPending: boolean, sessionId?: string | null, stoppedAt?: number | null }> {

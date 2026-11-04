@@ -1,6 +1,10 @@
 # Custom Hooks
 
+Update 2026-11-04: `useFloatingQuickMenuSync`, called by `useFloatingWindowSync`, mirrors menu customization and UIIcon theme changes/hydration to native storage on Android and refreshes on foreground activation without enabling the bubble or restarting its service.
+
 Update 2026-11-04: `useTodoQuickActions.handleQuickActionUnlinkParent` promotes the latest saved subtask through the shared save pipeline, ignores deleted/already-independent tasks, and closes the quick-actions sheet after saving.
+
+Update 2026-11-03: `useAppInitialization` restores the device-local floating-menu mode before restoring side-bubble visibility; failure of the experimental bridge does not block normal floating-window startup.
 
 Update 2026-11-03: `useTodoQuickActions` exposes eligibility and append-only subtask builders. Creation validates the latest active ordinary root task, allocates the next sibling order, and inherits category/activity/scope through the shared hierarchy helper without copying dates, notes or execution labels.
 

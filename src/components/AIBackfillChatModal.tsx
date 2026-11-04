@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-04: Explicit AI shortcuts enter the conversation and focus its composer after window activation.
  * @updated 2026-11-03: Keeps persistence refresh callbacks stable so typing does not restart reminder polling.
  * @updated 2026-10-14: Reloads repaired native background message timestamps without raising another unread alert.
  * @updated 2026-10-11: Defers native reply hydration until chat storage loads and resolves toast names from the persisted message destination.
@@ -51,6 +52,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { scheduleAIComposerFocus } from '../utils/aiComposerFocus';
 import {
   Check,
   ArrowLeft,
@@ -307,6 +309,7 @@ import {
 } from './ai-chat/AIBackfillChatShared';
 
 interface AIBackfillChatModalProps {
+  inputFocusRequest?: number;
   isOpen: boolean;
   onClose: () => void;
   displayMode?: 'modal' | 'desktop-widget';
@@ -348,6 +351,7 @@ const createChatLibraryId = (prefix: string): string => {
 const getTodayDateKey = (): string => formatDateKey(new Date());
 
 export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
+  inputFocusRequest = 0,
   isOpen,
   onClose,
   displayMode = 'modal',
@@ -868,6 +872,26 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     setInputText(initialInputText);
     focusComposerAtEnd();
   }, [activeSession, focusComposerAtEnd, initialInputText, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || inputFocusRequest === 0) return;
+    setIsHomeView(false);
+    setIsHistoryPanelOpen(false);
+    setIsPersonaPanelOpen(false);
+    setIsShortcutSettingsOpen(false);
+    setIsNewSessionDialogOpen(false);
+    setIsDreamViewerOpen(false);
+    setIsAssistantMemoryViewerOpen(false);
+    setIsAssistantLetterHistoryViewerOpen(false);
+    setIsNewspaperHistoryViewerOpen(false);
+    setIsAssistantLetterDetailSheetOpen(false);
+    setIsAssistantBackgroundHistoryViewerOpen(false);
+    setDebugViewer(null);
+    setEditingPrincipleId(null);
+    setEditingSelfBeliefId(null);
+    setIsComposerMenuOpen(false);
+    return scheduleAIComposerFocus(() => composerTextareaRef.current);
+  }, [isOpen, inputFocusRequest]);
 
   useEffect(() => {
     if (activeSession && !personaMap.has(activeSession.personaId)) {

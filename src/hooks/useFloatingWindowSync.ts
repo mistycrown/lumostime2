@@ -1,5 +1,6 @@
 /**
  * @file useFloatingWindowSync.ts
+ * @updated 2026-11-04: Also keeps configurable quick-menu buttons aligned with UIIcon themes.
  * @input SessionContext activeSessions, app-awareness runtime state, and local floating-window setting
  * @output Android floating window runtime synchronization
  * @pos Hook (System Integration)
@@ -14,8 +15,10 @@ import { useSession } from '../contexts/SessionContext';
 import { useSettings } from '../contexts/SettingsContext';
 import FocusNotification from '../plugins/FocusNotificationPlugin';
 import { resolveFloatingWindowSyncAction } from '../utils/floatingWindowSyncDecision';
+import { useFloatingQuickMenuSync } from './useFloatingQuickMenuSync';
 
 export const useFloatingWindowSync = () => {
+  useFloatingQuickMenuSync();
   const { activeSessions } = useSession();
   const { appAwarenessActiveRun } = useSettings();
   const lastSyncedSignatureRef = useRef<string | null>(null);

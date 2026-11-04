@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.test.tsx
+ * @updated 2026-11-03: Verifies that the floating menu development opt-in is Android-only and off by default.
  * @updated 2026-11-01: Covers the simultaneous timing switch accessibility and enabled state.
  * @updated 2026-10-07: Verifies manual-only daily backup controls and four-digit selected time.
  * @description Verifies the selected timer auto-jump label shown in preferences.
@@ -10,6 +11,7 @@
 import React from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { Capacitor } from '@capacitor/core';
 
 vi.mock('../../contexts/SettingsContext', () => ({
   useSettings: () => ({
@@ -31,6 +33,20 @@ vi.mock('../../contexts/SettingsContext', () => ({
 }));
 
 import { PreferencesSettingsView } from './PreferencesSettingsView';
+
+test.each(['android', 'web', 'electron'])('shows the experimental floating switch only on Android (%s)', platform => {
+  const platformSpy = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue(platform);
+  try {
+    const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);
+    if (platform === 'android') {
+      expect(html).toContain('aria-label="新版悬浮球（开发中）" aria-checked="false"');
+    } else {
+      expect(html).not.toContain('新版悬浮球');
+    }
+  } finally {
+    platformSpy.mockRestore();
+  }
+});
 
 test('shows simultaneous timing enabled by default', () => {
   const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);

@@ -1,5 +1,9 @@
 # Services Architecture
 
+Update 2026-11-04: `floatingQuickMenuConfig` validates four local slots with configurable actions/icons, order and hidden entries. `floatingQuickMenuIcons` exports active UIIcon assets as bounded transparent PNGs, preserving aspect ratio and falling back to native Lucide vectors on failure. `floatingQuickMenuSync` persists snapshots after native success, rolls back failed local saves and prevents stale asynchronous theme results from overwriting newer state.
+
+Update 2026-11-03: `floatingWindowPreferences` mirrors explicit quick-menu opt-in into native storage without starting the overlay service, persists only after native success and rolls back native mode on local save failure. This experimental Android setting remains device-local. `widgetShortcutService` also supports `open_timer` navigation without starting or stopping a session.
+
 Update 2026-11-03: `feishuAutoSyncService` reuses unchanged record projections across retries, invalidating on export-context changes and dropping removed records. `todoReminderService` skips identical successfully applied native snapshots, invalidates its acknowledgement after failures, and forces reconciliation on foreground refresh.
 
 Update 2026-11-03: Deleting a custom TimePal removes the same id from saved-theme catalogs and resets current/saved selections, including legacy preset `timePal` fields. Stage images are classified before catalog removal so flat manifests cannot misclassify deleted theme assets as content. Theme references are released before reference-aware file deletion; images genuinely shared by logs, other TimePals, backgrounds, imported packages or timer drafts remain protected. Failed metadata persistence rolls back before any file is deleted, and successful edits notify saved-theme/TimePal views and the sync revision tracker.

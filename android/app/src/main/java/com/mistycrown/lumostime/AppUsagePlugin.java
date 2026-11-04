@@ -1,5 +1,6 @@
 /**
  * @file AppUsagePlugin.java
+ * @updated 2026-11-03: Lets the quick menu finish only the app-awareness timer matching the displayed start time.
  * @input JS Plugin Calls
  * @output Native Usage Stats and App Rule State
  * @pos Native Plugin
@@ -642,6 +643,13 @@ public class AppUsagePlugin extends Plugin {
         }
 
         instance.clearNativeAppAwarenessTimerRuntime(true, true);
+    }
+
+    public static void stopMatchingAppAwarenessTimerFromFloatingBall(long expectedStartedAt) {
+        NativeAppAwarenessTimerRuntime runtime = nativeAppAwarenessTimerRuntime;
+        if (runtime != null && runtime.startedAt == expectedStartedAt) {
+            stopActiveAppAwarenessTimerFromFloatingBall();
+        }
     }
 
     private boolean startNativeAppAwarenessWorkflow(String packageName, String appLabel, String workflowTemplateId) {

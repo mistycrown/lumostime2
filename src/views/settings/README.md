@@ -1,5 +1,9 @@
 # Settings Views
 
+Update 2026-11-04: The experimental floating-ball preferences expose four configurable button positions, action/visibility dropdowns, icon choices, reordering and reset. The switch remains default-off and explicitly marked 开发中.
+
+Update 2026-11-03: `PreferencesSettingsView` includes the Android-only floating quick-menu development switch. Classic mode remains the default for both existing and new users; the separate Android floating-ball visibility switch keeps its existing role.
+
 Update 2026-11-03: Invalid-reference previews use a checkbox-only select-all control with an accessible label and indeterminate state when only some rows are selected.
 
 Update 2026-11-03: The standalone “清除无效引用” action first checks connected cloud storage and restores available files, then lists remaining images with their referring records/settings. Selection and confirmation are required; cancellation preserves references. Execution rechecks cloud/local state and applies content, theme catalogs and saved-theme changes through Settings' normal local persistence path.

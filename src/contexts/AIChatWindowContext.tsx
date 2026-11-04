@@ -1,5 +1,6 @@
 /**
  * @file AIChatWindowContext.tsx
+ * @updated 2026-11-04: Carries explicit composer-focus requests through shortcut navigation and repeated opens.
  * @description Keeps the shared AI chat window mounted at the app level so closing the modal only hides UI and does not interrupt in-flight AI execution.
  * @updated 2026-04-30: Added a shared hardware-back bridge so Android back presses can unwind AI subpages before closing the root chat window.
  * @updated 2026-04-26: Added session/message navigation targets so Android assistant notifications can reopen the shared chat at the exact background message.
@@ -11,6 +12,7 @@ import React, { createContext, useCallback, useContext, useMemo, useRef, useStat
 import { AIBackfillChatModal } from '../components/AIBackfillChatModal';
 
 interface OpenAIChatOptions {
+  focusInput?: boolean;
   targetDate?: Date;
   targetSessionId?: string;
   targetMessageId?: string;
@@ -56,12 +58,14 @@ export const AIChatWindowProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [targetSessionId, setTargetSessionId] = useState<string | undefined>(undefined);
   const [targetMessageId, setTargetMessageId] = useState<string | undefined>(undefined);
   const [initialInputText, setInitialInputText] = useState<string | undefined>(undefined);
+  const [inputFocusRequest, setInputFocusRequest] = useState(0);
   const [unreadTarget, setUnreadTarget] = useState<AIChatUnreadTarget | undefined>(undefined);
   const [shouldReturnToAIChat, setShouldReturnToAIChat] = useState(false);
   const shouldReturnToAIChatRef = useRef(false);
   const aiChatBackHandlerRef = useRef<(() => boolean) | null>(null);
 
   const openAIChat = useCallback((options?: OpenAIChatOptions) => {
+    setInputFocusRequest(previous => options?.focusInput ? previous + 1 : 0);
     const explicitSessionId = options?.targetSessionId?.trim() || undefined;
     const explicitMessageId = options?.targetMessageId?.trim() || undefined;
     const hasUnreadTarget = !explicitSessionId && !explicitMessageId
@@ -78,6 +82,7 @@ export const AIChatWindowProvider: React.FC<{ children: ReactNode }> = ({ childr
   }, [unreadCount, unreadTarget]);
 
   const closeAIChat = useCallback(() => {
+    setInputFocusRequest(0);
     setIsAIChatOpen(false);
     setTargetDate(undefined);
     setTargetSessionId(undefined);
@@ -177,6 +182,7 @@ export const AIChatWindowProvider: React.FC<{ children: ReactNode }> = ({ childr
         targetSessionId={targetSessionId}
         targetMessageId={targetMessageId}
         initialInputText={initialInputText}
+        inputFocusRequest={inputFocusRequest}
         registerBackHandler={registerAIChatBackHandler}
         onUnreadAssistantMessage={incrementUnreadCount}
         onMarkRead={markAIChatRead}

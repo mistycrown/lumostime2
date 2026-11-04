@@ -1,5 +1,6 @@
 /**
  * @file widgetShortcutService.ts
+ * @updated 2026-11-03: Adds an open-timer navigation action reused by the floating quick menu.
  * @input None
  * @output Shortcut widget action metadata
  * @pos Service
@@ -9,6 +10,7 @@
  */
 
 export type ShortcutWidgetAction =
+  | 'open_timer'
   | 'open_supplement_log'
   | 'quick_punch'
   | 'open_today_review'
@@ -27,6 +29,13 @@ export interface ShortcutWidgetActionOption {
 export const DEFAULT_SHORTCUT_WIDGET_COLOR = '#E7E5E4';
 
 export const SHORTCUT_WIDGET_ACTION_OPTIONS: ShortcutWidgetActionOption[] = [
+  {
+    value: 'open_timer',
+    label: '打开计时',
+    description: '进入记录页，选择活动后开始计时。',
+    defaultEmoji: '▶️',
+    defaultColor: '#E7E5E4'
+  },
   {
     value: 'open_supplement_log',
     label: '打开补记',

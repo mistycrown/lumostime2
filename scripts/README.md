@@ -1,5 +1,7 @@
 # 图片优化脚本使用说明
 
+2026-11-04：`node scripts/generate-floating-menu-icons.mjs` 从已安装的 lucide-react 生成原生悬浮球矢量图标并保留许可证。生产构建后运行 `node scripts/test-floating-menu-renderer.mjs`，使用隔离、隐藏的 Electron 验证悬浮球设置的确认、自定义、排序、隐藏、恢复默认、主题图片导出及中文草稿聚焦。截图和结果位于 `node_modules/.cache/floating-menu`，显式加载微软雅黑字体。
+
 2026-11-04：`node scripts/test-todo-parent-unlink.mjs` 在生产构建后使用隔离、隐藏的 Electron 验证快捷栏和详情页的子任务独立操作，覆盖最新数据、继承信息保留、原主任务进度刷新、自动保存稳定及已删除任务保护。桌面、手机和窄屏截图位于 `node_modules/.cache/todo-parent-unlink`，显式加载微软雅黑字体。
 
 2026-11-03：`node scripts/test-image-management-renderer.mjs` 使用隔离、隐藏的 Electron 和真实 IndexedDB/ZIP 验证图片管理页的分类统计、重建报告、共享与保存方案资源、草稿保护、导出文件数及清理后的刷新。先运行 `npm run build`；桌面和手机尺寸截图保存在临时目录，显式使用已验证的微软雅黑字体，不读取真实用户数据或连接云端。

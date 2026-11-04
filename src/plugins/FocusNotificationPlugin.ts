@@ -1,5 +1,7 @@
 /**
  * @file FocusNotificationPlugin.ts
+ * @updated 2026-11-04: Adds menu slot and themed-icon snapshot synchronization.
+ * @updated 2026-11-03: Exposes the device-local floating quick menu opt-in independently of overlay visibility.
  * @input N/A
  * @output Native Methods
  * @pos Plugin
@@ -52,6 +54,10 @@ export interface FocusNotificationPlugin {
     stopFloatingWindow(): Promise<void>;
 
     setSideBubbleEnabled(options: { enabled: boolean }): Promise<void>;
+
+    setFloatingQuickMenuEnabled(options: { enabled: boolean }): Promise<void>;
+
+    setFloatingQuickMenuConfig(options: { buttons: Array<{ action: string; icon: string; iconData: string | null }> }): Promise<void>;
 
     syncActiveSessions(options: { sessions: FocusNotificationActiveSession[] }): Promise<void>;
 

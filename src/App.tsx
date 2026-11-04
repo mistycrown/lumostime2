@@ -1,6 +1,8 @@
 /**
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-04: AI shortcut entry explicitly requests composer focus instead of stopping at the AI homepage.
+ * @updated 2026-11-03: Routes the floating-menu open-timer shortcut to the record page without changing active sessions.
  * @updated 2026-11-01: Registers automatic switch log persistence and clears Routine state when its timer is replaced.
  * @updated 2026-11-01: Appends asynchronous timer photos to the latest session even after closing the detail view.
  * @updated 2026-10-30: Keeps cloud transfer stage and image counts visible across views.
@@ -824,6 +826,11 @@ const AppContent: React.FC = () => {
     setIsSearchOpenedFromSettings(false);
 
     switch (action) {
+      case 'open_timer':
+        setCurrentView(AppView.RECORD);
+        setIsSearchOpen(false);
+        setIsGalleryViewOpen(false);
+        break;
       case 'open_supplement_log': {
         const today = new Date();
         setCurrentView(AppView.TIMELINE);
@@ -859,7 +866,7 @@ const AppContent: React.FC = () => {
         setCurrentView(AppView.TIMELINE);
         setIsSearchOpen(false);
         setIsGalleryViewOpen(false);
-        openAIChat();
+        openAIChat({ focusInput: true });
         break;
     }
   }, [

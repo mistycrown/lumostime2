@@ -1,5 +1,6 @@
 /**
  * @file AppAccessibilityService.java
+ * @updated 2026-11-03: Ignores the host quick-menu window so opening it cannot reset a linked-app prompt or workflow.
  * @input System Accessibility Events
  * @output Foreground App Change Events
  * @pos Native Service
@@ -52,8 +53,9 @@ public class AppAccessibilityService extends AccessibilityService {
             return;
         }
 
-        if (currentPackage.equals(getPackageName()) && isAppAwarenessOverlayShowing) {
-            Log.d(TAG, "Ignoring host-app accessibility event while app-awareness overlay is showing");
+        if (currentPackage.equals(getPackageName())
+                && (isAppAwarenessOverlayShowing || FloatingWindowService.isQuickMenuShowing())) {
+            Log.d(TAG, "Ignoring host-app accessibility event while a LumosTime overlay is showing");
             return;
         }
 
