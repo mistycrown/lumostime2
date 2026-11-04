@@ -2,7 +2,7 @@
 
 Update 2026-11-04: `FocusDetailView` replaces the completion-mode text pill with an accessible icon button and supports creating/associating a task through the shared todo picker while retaining the running session and note.
 
-Update 2026-11-04: `JournalView` always displays its mood calendar and monthly review introduction, including months with no entries or no filter matches.
+Update 2026-11-04: `JournalView` always displays its mood calendar and monthly review introduction, including months with no entries or no filter matches, and omits the empty timeline placeholder.
 
 Update 2026-11-04: `TodoView` wires `独立为主任务` into shared task quick actions so promoted subtasks immediately reappear as root tasks through the existing hierarchy/progress save pipeline.
 

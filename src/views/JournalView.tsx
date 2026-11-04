@@ -15,14 +15,13 @@
  * @updated 2026-09-28: Mirrors the selected Memoir calendar texture on its quick navigation actions.
  * @updated 2026-09-28: Reduces the Memoir quick-action white overlay so its texture remains visible.
  * @updated 2026-09-29: Disables custom Memoir and transparent-header visuals while effective dark mode is active.
- * @updated 2026-11-04: Keeps the mood calendar and monthly review introduction visible even when the selected month has no matching entries.
+ * @updated 2026-11-04: Keeps the mood calendar and monthly review introduction visible and omits the empty timeline placeholder when the selected month has no matching entries.
  */
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { DailyReview, Log, WeeklyReview, MonthlyReview } from '../types';
 import { DiaryEntry, MOCK_ENTRIES, MONTHS, Comment } from './journalTypes';
 import { TimelineStyleAdjuster } from '../components/TimelineStyleAdjuster';
 import TimelineItem from '../components/TimelineItem';
-import { PenLine } from 'lucide-react';
 import { MoodCalendar } from '../components/MoodCalendar';
 import { TodoDatePickerModal } from '../components/TodoDatePickerModal';
 
@@ -884,7 +883,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
 
                     {/* Timeline Section */}
                     <div className="relative">
-                        {displayedEntries.length > 0 ? (
+                        {displayedEntries.length > 0 && (
                             <div className="flex flex-col">
                                 {displayedEntries.map((dayGroup, groupIndex) => {
                                     const dateObj = new Date(dayGroup.date);
@@ -948,25 +947,6 @@ export const JournalView: React.FC<JournalViewProps> = ({
                                         </div>
                                     );
                                 })()}
-                            </div>
-                        ) : (
-                            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-                                <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-                                    <PenLine className="w-6 h-6 opacity-30" />
-                                </div>
-                                <p className="font-serif text-lg italic">No stories found for this period.</p>
-
-                                {(memoirFilterConfig.hasImage || memoirFilterConfig.minNoteLength > 0 || memoirFilterConfig.relatedTagIds.length > 0 || memoirFilterConfig.relatedScopeIds.length > 0) && (
-                                    <div className="mt-4 flex flex-col items-center gap-2">
-                                        <span className="text-xs text-stone-400">Filters are active</span>
-                                        <div className="flex flex-wrap gap-1 justify-center">
-                                            {memoirFilterConfig.hasImage && <span className="bg-stone-100 px-2 py-0.5 rounded text-[10px] text-stone-500">Image</span>}
-                                            {memoirFilterConfig.minNoteLength > 0 && <span className="bg-stone-100 px-2 py-0.5 rounded text-[10px] text-stone-500">Min {memoirFilterConfig.minNoteLength} chars</span>}
-                                            {memoirFilterConfig.relatedTagIds.length > 0 && <span className="bg-stone-100 px-2 py-0.5 rounded text-[10px] text-stone-500">Tags ({memoirFilterConfig.relatedTagIds.length})</span>}
-                                            {memoirFilterConfig.relatedScopeIds.length > 0 && <span className="bg-stone-100 px-2 py-0.5 rounded text-[10px] text-stone-500">Domains ({memoirFilterConfig.relatedScopeIds.length})</span>}
-                                        </div>
-                                    </div>
-                                )}
                             </div>
                         )}
                     </div>
