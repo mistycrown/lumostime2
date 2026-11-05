@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.test.tsx
+ * @updated 2026-11-05: Covers the default-enabled text autocomplete switch.
  * @updated 2026-11-03: Verifies that the floating menu development opt-in is Android-only and off by default.
  * @updated 2026-11-01: Covers the simultaneous timing switch accessibility and enabled state.
  * @updated 2026-10-07: Verifies manual-only daily backup controls and four-digit selected time.
@@ -18,6 +19,8 @@ vi.mock('../../contexts/SettingsContext', () => ({
     themeMode: 'light',
     allowConcurrentTimers: true,
     setAllowConcurrentTimers: vi.fn(),
+    autocompleteEnabled: true,
+    setAutocompleteEnabled: vi.fn(),
     setThemeMode: vi.fn(),
     fontScale: 1,
     setFontScale: vi.fn(),
@@ -51,6 +54,11 @@ test.each(['android', 'web', 'electron'])('shows the experimental floating switc
 test('shows simultaneous timing enabled by default', () => {
   const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);
   expect(html).toContain('role="switch" aria-label="允许同时计时" aria-checked="true"');
+});
+
+test('shows text autocomplete enabled by default', () => {
+  const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);
+  expect(html).toContain('role="switch" aria-label="自动补全" aria-checked="true"');
 });
 
 describe('PreferencesSettingsView daily backup', () => {

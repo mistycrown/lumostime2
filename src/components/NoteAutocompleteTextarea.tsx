@@ -1,5 +1,6 @@
 /**
  * @file NoteAutocompleteTextarea.tsx
+ * @updated 2026-11-05: Disables completion lookup, ghost text and Tab acceptance through the global preference.
  * @updated 2026-10-10: Calibrates Android WebView text zoom before copying computed font size and line height to the ghost layer.
  * @updated 2026-10-10: Includes live node names and aliases in completion candidates.
  * @updated 2026-10-09: Refreshes suggestions after personal dictionary edits and restores.
@@ -11,6 +12,7 @@
  */
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Log } from '../types';
+import { useOptionalSettings } from '../contexts/SettingsContext';
 import { useTextDictionary } from '../hooks/useTextDictionary';
 import { EMPTY_NOTE_HISTORY, getNoteAutocompleteIndex, getNoteCompletion } from '../utils/noteAutocomplete';
 
@@ -37,6 +39,7 @@ export const NoteAutocompleteTextarea = forwardRef<HTMLTextAreaElement, NoteAuto
   onFocus, onBlur, onSelect, onScroll, onKeyDown, onCompositionStart, onCompositionEnd,
   disabled, readOnly, className, style, ...props
 }, forwardedRef) => {
+  const autocompleteEnabled = useOptionalSettings()?.autocompleteEnabled ?? true;
   const personalWords = useTextDictionary();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
@@ -46,7 +49,7 @@ export const NoteAutocompleteTextarea = forwardRef<HTMLTextAreaElement, NoteAuto
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [mirrorStyle, setMirrorStyle] = useState<React.CSSProperties>({});
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
-  const index = useMemo(() => getNoteAutocompleteIndex(history, personalWords), [history, personalWords]);
+  const index = useMemo(() => autocompleteEnabled ? getNoteAutocompleteIndex(history, personalWords) : null, [autocompleteEnabled, history, personalWords]);
   useImperativeHandle(forwardedRef, () => inputRef.current!, []);
 
   const readCaret = () => {
@@ -58,12 +61,12 @@ export const NoteAutocompleteTextarea = forwardRef<HTMLTextAreaElement, NoteAuto
   };
   useLayoutEffect(() => { readCaret(); setDismissed(null); }, [value, activityId, personalWords]);
   const completionKey = JSON.stringify([value, caret.start, caret.end, activityId]);
-  const suggestion = focused && !isComposing && !disabled && !readOnly && caret.value === value && dismissed !== completionKey
+  const suggestion = index && focused && !isComposing && !disabled && !readOnly && caret.value === value && dismissed !== completionKey
     ? getNoteCompletion(index, value, caret.start, caret.end, activityId) : null;
 
   useLayoutEffect(() => {
     const input = inputRef.current;
-    if (!input) return;
+    if (!input || !autocompleteEnabled) return;
     const update = () => {
       const computed = window.getComputedStyle(input);
       const next: Record<string, string | number> = {};
@@ -101,7 +104,7 @@ export const NoteAutocompleteTextarea = forwardRef<HTMLTextAreaElement, NoteAuto
     observer.observe(input);
     document.fonts.addEventListener('loadingdone', update);
     return () => { observer.disconnect(); document.fonts.removeEventListener('loadingdone', update); };
-  }, [className, style, props.wrap, focused]);
+  }, [autocompleteEnabled, className, style, props.wrap, focused]);
 
   const accept = () => {
     const input = inputRef.current;
@@ -119,7 +122,7 @@ export const NoteAutocompleteTextarea = forwardRef<HTMLTextAreaElement, NoteAuto
 
   return <div className="relative" style={NOTE_TEXT_SCALING}>
     <textarea {...props} ref={inputRef} value={value} disabled={disabled} readOnly={readOnly}
-      className={className} style={{ ...style, ...NOTE_TEXT_SCALING }} aria-autocomplete="inline"
+      className={className} style={{ ...style, ...NOTE_TEXT_SCALING }} aria-autocomplete={autocompleteEnabled ? 'inline' : 'none'}
       aria-description={suggestion ? `按 Tab 补全为 ${suggestion.text}` : undefined}
       onChange={(event) => { readCaret(); onValueChange(event.target.value); }}
       onFocus={(event) => { setFocused(true); readCaret(); onFocus?.(event); }}

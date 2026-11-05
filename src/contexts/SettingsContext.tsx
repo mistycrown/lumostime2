@@ -1,5 +1,6 @@
 /**
  * @file SettingsContext.tsx
+ * @updated 2026-11-05: Persists and restores the default-enabled text autocomplete preference.
  * @updated 2026-11-01: Persists and restores the default-enabled simultaneous timing preference.
  * @updated 2026-10-18: Stores the device-local app-awareness master switch without modifying individual settings.
  * @updated 2026-10-07: Persists device-local daily backup preferences for manual sync mode.
@@ -190,6 +191,9 @@ interface SettingsContextType {
 
     autoFocusNote: boolean;
     setAutoFocusNote: React.Dispatch<React.SetStateAction<boolean>>;
+
+    autocompleteEnabled: boolean;
+    setAutocompleteEnabled: React.Dispatch<React.SetStateAction<boolean>>;
 
     autoStartTimerJumpMode: AutoStartTimerJumpMode;
     setAutoStartTimerJumpMode: React.Dispatch<React.SetStateAction<AutoStartTimerJumpMode>>;
@@ -575,6 +579,14 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         localStorage.setItem('lumostime_auto_focus_note', autoFocusNote.toString());
     }, [autoFocusNote]);
 
+    const [autocompleteEnabled, setAutocompleteEnabled] = useState(() => (
+        localStorage.getItem('lumostime_autocomplete_enabled') !== 'false'
+    ));
+
+    useEffect(() => {
+        localStorage.setItem('lumostime_autocomplete_enabled', String(autocompleteEnabled));
+    }, [autocompleteEnabled]);
+
     const [autoStartTimerJumpMode, setAutoStartTimerJumpMode] = useState<AutoStartTimerJumpMode>(() => {
         return readStoredAutoStartTimerJumpMode(localStorage);
     });
@@ -845,6 +857,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
             setAutoApplyTodoLink(get('lumostime_autoApplyTodoLink') !== 'false');
             setAllowConcurrentTimers(get(ALLOW_CONCURRENT_TIMERS_KEY) !== 'false');
             setAutoFocusNote(get('lumostime_auto_focus_note') !== 'false');
+            setAutocompleteEnabled(get('lumostime_autocomplete_enabled') !== 'false');
             const nextAutoStartTimerJumpMode = get(AUTO_START_TIMER_JUMP_MODE_STORAGE_KEY);
             setAutoStartTimerJumpMode(nextAutoStartTimerJumpMode
                 ? normalizeAutoStartTimerJumpMode(nextAutoStartTimerJumpMode)
@@ -1080,6 +1093,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         autoApplyAutoLinkRules,
         autoApplyTodoLink,
         autoFocusNote,
+        autocompleteEnabled,
         autoStartTimerJumpMode,
         allowConcurrentTimers,
         timelineGalleryMode,
@@ -1145,6 +1159,8 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
             setAutoApplyTodoLink,
             autoFocusNote,
             setAutoFocusNote,
+            autocompleteEnabled,
+            setAutocompleteEnabled,
             allowConcurrentTimers,
             setAllowConcurrentTimers,
             autoStartTimerJumpMode,

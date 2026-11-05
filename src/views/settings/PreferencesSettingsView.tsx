@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.tsx
+ * @updated 2026-11-05: Adds the global text autocomplete switch under record preferences.
  * @updated 2026-11-03: Adds the Android-only, default-off floating quick menu development opt-in.
  * @updated 2026-11-01: Adds the default-enabled simultaneous timing switch.
  * @updated 2026-10-07: Uses four-digit daily backup input with validation under manual sync preferences.
@@ -137,6 +138,8 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
     const {
         allowConcurrentTimers,
         setAllowConcurrentTimers,
+        autocompleteEnabled,
+        setAutocompleteEnabled,
         themeMode,
         setThemeMode,
         fontScale,
@@ -545,6 +548,24 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
                                         autoFocusNote ? 'translate-x-5' : 'translate-x-0'
                                     }`}
                                 />
+                            </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 p-4 border-b border-stone-100 hover:bg-stone-50 transition-colors">
+                            <h4 className="font-bold text-stone-700">自动补全</h4>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-label="自动补全"
+                                aria-checked={autocompleteEnabled}
+                                onClick={() => setAutocompleteEnabled((current) => !current)}
+                                className={`flex-shrink-0 w-12 h-7 rounded-full transition-colors flex items-center px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500 ${
+                                    autocompleteEnabled ? 'bg-stone-800' : 'bg-stone-200'
+                                }`}
+                            >
+                                <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${
+                                    autocompleteEnabled ? 'translate-x-5' : 'translate-x-0'
+                                }`} />
                             </button>
                         </div>
 

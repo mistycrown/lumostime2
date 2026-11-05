@@ -1,5 +1,6 @@
 /**
  * @file noteAutocompleteRendererHarness.tsx
+ * @updated 2026-11-05: Checks live preference toggling, native Tab behavior, persistence and backup restoration.
  * @updated 2026-10-11: Checks first-tap note positioning after delayed keyboard panning/native scroll, plus manual navigation, typing, blur, timeout and unmount cancellation.
  * @updated 2026-10-11: Exercises review guide answer completion, expansion, node shortcuts and reading/choice modes.
  * @updated 2026-10-10: Emulates WebView's zoomed computed font metrics to catch double-scaling of copied px values.
@@ -20,6 +21,8 @@ import { ToastProvider } from '../../contexts/ToastContext';
 import { SettingsProvider } from '../../contexts/SettingsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { DataProvider } from '../../contexts/DataContext';
+import { PreferencesSettingsView } from '../../views/settings/PreferencesSettingsView';
+import { preferencesBackupService } from '../../services/preferencesBackupService';
 import '../../index.css';
 
 const categories: Category[] = [{ id: 'study', name: '学习', icon: '书', themeColor: '#78716c', activities: [
@@ -46,6 +49,10 @@ const Editor = () => {
     <output hidden data-draft>{value}</output>
   </main>;
 };
+const PreferenceEditor = () => <SettingsProvider>
+  <Editor />
+  <PreferencesSettingsView onBack={() => {}} onToast={() => {}} />
+</SettingsProvider>;
 const session: ActiveSession = { id: 'focus', categoryId: 'study', activityId: 'writing', activityName: '论文', activityIcon: '书', startTime: Date.now(), note: '' };
 const Focus = () => {
   const [current, setCurrent] = useState(session);
@@ -261,6 +268,32 @@ async function run() {
     check(savedLog?.note === '今天写论文', 'Log save did not store accepted text');
   }
   passed.push('New and existing record notes accept completion and save the actual completed text');
+
+  localStorage.removeItem('lumostime_autocomplete_enabled');
+  await render(null); await render(<PreferenceEditor />); await setText('今天写论');
+  const autocompleteSwitch = () => document.querySelector<HTMLButtonElement>('[role="switch"][aria-label="自动补全"]')!;
+  check(autocompleteSwitch().getAttribute('aria-checked') === 'true' && visible() === '文', 'Autocomplete did not default to enabled');
+  autocompleteSwitch().click(); await delay();
+  check(!ghost() && !document.querySelector('[aria-label="接受备注补全"]'), 'Disabled autocomplete retained ghost text or Tab action');
+  check(input().getAttribute('aria-autocomplete') === 'none' && !input().hasAttribute('aria-description'), 'Disabled editor advertised completion');
+  const disabledTab = await key('Tab');
+  check(!disabledTab.defaultPrevented && input().value === '今天写论', 'Disabled autocomplete intercepted Tab or changed the draft');
+  await setText('Learn Type');
+  check(!ghost(), 'Typing restored suggestions while autocomplete was disabled');
+  check(localStorage.getItem('lumostime_autocomplete_enabled') === 'false', 'Disabled preference was not persisted');
+  const backup = preferencesBackupService.buildBackupPayload();
+  check(backup.storage.lumostime_autocomplete_enabled === 'false', 'Autocomplete preference was missing from backup');
+
+  await render(null); await render(<PreferenceEditor />); await setText('今天写论');
+  check(autocompleteSwitch().getAttribute('aria-checked') === 'false' && !ghost(), 'Remount lost the disabled preference');
+  autocompleteSwitch().click(); await delay();
+  check(visible() === '文', 'Re-enabling autocomplete did not restore suggestions');
+  await accept(); check(input().value === '今天写论文', 'Re-enabled autocomplete did not accept Tab');
+  await setText('今天写论');
+  preferencesBackupService.applyBackupPayload(backup); await delay();
+  check(autocompleteSwitch().getAttribute('aria-checked') === 'false' && !ghost(), 'Backup restore did not disable mounted autocomplete');
+  autocompleteSwitch().click(); await delay();
+  passed.push('Preferences switch disables ghost/Tab without changing drafts, survives remount, restores from backup and re-enables completion');
   await render(null); await render(<Editor />); await setText('今天修改论');
   return passed;
 }
