@@ -1,10 +1,12 @@
 /**
  * @file DiaryComponents.tsx
+ * @updated 2026-11-05: Preserves underlined node aliases in every export style and applies drop caps to visible text.
  * @description 画廊导出的渲染组件 - 缩小版（适配手机屏幕）
  */
 import React from 'react';
 import { format } from 'date-fns';
 import { Newspaper } from 'lucide-react';
+import { ShareCardText } from '../ShareCard/ShareCardText';
 
 // 类型定义
 export interface DiaryEntry {
@@ -100,11 +102,10 @@ export const DayCard: React.FC<DayCardProps> = ({ day, heightClass, entry, theme
                     {hasText && (
                         <div className={`${hasImage ? 'flex-1' : 'h-full'} overflow-hidden`}>
                             <p 
-                                className={`font-serif text-[8px] leading-relaxed tracking-wide text-justify ${hasImage ? 'line-clamp-3' : ''}`} 
+                                className={`font-serif text-[8px] leading-relaxed tracking-wide text-justify ${hasImage ? 'line-clamp-3' : 'first-letter:float-left first-letter:text-lg first-letter:font-display first-letter:font-bold first-letter:mr-1 first-letter:leading-none first-letter:mt-0.5'}`}
                                 style={{ color: theme.colors.ink }}
                             >
-                                {!hasImage && <span className="float-left text-lg font-display font-bold mr-1 leading-none mt-0.5" style={{ color: theme.colors.ink }}>{entry!.content.charAt(0)}</span>}
-                                {entry!.content}
+                                <ShareCardText text={entry!.content} />
                             </p>
                         </div>
                     )}
@@ -154,7 +155,7 @@ export const DayCard: React.FC<DayCardProps> = ({ day, heightClass, entry, theme
                         >
                             <div className="border border-white/20 p-0.5 w-full h-full flex items-center justify-center overflow-hidden" style={{ borderColor: theme.colors.inkLight }}>
                                 <p className="font-sans text-[8px] leading-tight tracking-wider overflow-hidden" style={{ color: theme.colors.paper, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
-                                    {entry!.content}
+                                    <ShareCardText text={entry!.content} />
                                 </p>
                             </div>
                         </div>
@@ -205,7 +206,7 @@ export const DayCard: React.FC<DayCardProps> = ({ day, heightClass, entry, theme
                     {hasText && (
                         <div className="mt-auto">
                             <p className="text-[8px] font-sans leading-relaxed line-clamp-2" style={{ color: hasImage ? '#fff' : theme.colors.ink }}>
-                                {entry!.content}
+                                <ShareCardText text={entry!.content} />
                             </p>
                         </div>
                     )}
@@ -240,7 +241,7 @@ export const DayCard: React.FC<DayCardProps> = ({ day, heightClass, entry, theme
                 {hasText && (
                     <div className={`flex-1 p-2 flex flex-col ${!hasImage ? 'justify-center' : ''} overflow-hidden`}>
                         <p className={`font-serif text-[8px] leading-relaxed tracking-wide opacity-90 text-justify ${hasImage ? 'line-clamp-3' : ''}`} style={{ color: theme.colors.ink }}>
-                            {entry!.content}
+                            <ShareCardText text={entry!.content} />
                         </p>
                     </div>
                 )}

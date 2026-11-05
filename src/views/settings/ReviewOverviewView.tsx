@@ -1,5 +1,6 @@
 /**
  * @file ReviewOverviewView.tsx
+ * @updated 2026-11-05: Renders historical text answers with shared node links and aliases.
  * @input Daily, weekly, monthly reviews and review templates
  * @output Settings subpage for browsing historical review answers by type, group, and question
  * @pos View (Settings)
@@ -30,6 +31,7 @@ import {
 import { parseDateKey } from '../../utils/todoScheduleUtils';
 import { useReview } from '../../contexts/ReviewContext';
 import { ReviewOverviewQuestionVisibilityView } from './ReviewOverviewQuestionVisibilityView';
+import { NodeText } from '../../components/NodeText';
 
 interface ReviewOverviewViewProps {
   onBack: () => void;
@@ -125,7 +127,7 @@ const ReviewOverviewAnswerValue: React.FC<{
 
   return (
     <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.65] text-stone-700">
-      {answer}
+      <NodeText text={answer} />
     </p>
   );
 };

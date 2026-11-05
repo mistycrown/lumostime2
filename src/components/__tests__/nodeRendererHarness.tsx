@@ -1,5 +1,6 @@
 /**
  * @file nodeRendererHarness.tsx
+ * @updated 2026-11-05: Checks node rendering and gesture isolation in review overview, gallery and schedule surfaces.
  * @updated 2026-10-11: Deletes linked aliases through the detail editor, checks every review kind and confirms plain text survives reload.
  * @updated 2026-10-11: Verifies bulk associations across logs and all review kinds, latest edits, existing-link protection and persistence.
  * @updated 2026-10-11: Checks inline categorized/uncategorized creation, validation, cancellation, search reset and reload persistence.
@@ -34,6 +35,7 @@ import { aiRequests, useNavigation } from './nodeRendererMocks';
 import { runRegisteredHardwareBackHandler } from '../../utils/hardwareBackHandlerStack';
 import type { Log } from '../../types';
 import { getNodeNames } from '../../utils/nodeUtils';
+import { runNodeSurfaceChecks } from './nodeSurfaceChecks';
 
 declare global {
   interface Window {
@@ -47,6 +49,7 @@ let nodes: ReturnType<typeof useNodes>;
 let reviews: ReturnType<typeof useReview>;
 let manager: ReturnType<typeof useLogManager>;
 let navigation: ReturnType<typeof useNavigation>;
+let showSurface: (surface: React.ReactNode) => void;
 const passed: string[] = [];
 const root = createRoot(document.getElementById('root')!);
 const delay = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -100,6 +103,9 @@ const DraftEditor = () => {
 
 const Probe = () => {
   data = useData(); nodes = useNodes(); reviews = useReview(); manager = useLogManager(); navigation = useNavigation();
+  const [surface, setSurface] = React.useState<React.ReactNode>(null);
+  showSurface = setSurface;
+  if (surface) return <>{surface}<NodeDetailOverlay /></>;
   return <><NodesSettingsView onBack={() => {}} /><NodeDetailOverlay />{navigation.isAddModalOpen && <DraftEditor />}
     <div className="fixed bottom-0 z-[210]" data-testid="saved-suggestions">{data.logs.find((log) => log.id === 'candidate') && <NodeSuggestions log={data.logs.find((log) => log.id === 'candidate')!} />}</div>
   </>;
@@ -122,6 +128,11 @@ async function run() {
   render();
   await until(() => data?.isReady && reviews?.isReady && nodes.nodes.length === 3, 'hydration and discovery');
   check(nodes.index.get('person')?.logs.length === 2, 'Repeated link inflated backlinks');
+  passed.push(await runNodeSurfaceChecks((surface) => showSurface(surface), () => nodes, async (phase, x, y, pointerType = 'mouse') => {
+    window.__nodeRendererPointer = { phase, x, y, pointerType };
+    await until(() => !window.__nodeRendererPointer, `node surface ${pointerType} ${phase}`);
+    await delay();
+  }, capture));
   passed.push('auto-discovery and distinct backlinks');
   check(document.querySelector('main h2')!.closest('button')!.getBoundingClientRect().height <= 64, 'Node directory row is too tall');
   assertFits(); await capture('nodes-directory-mobile');

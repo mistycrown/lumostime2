@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-05: Renders node links in actual and planned block notes without starting block gestures.
  * @updated 2026-11-03: Adds guarded plan time editing with delay presets and numeric date/time entry.
  * @input Selected date, logs, categories, scopes, todos, quick-color selection, and record mutation callbacks
  * @output A full-day scrollable schedule canvas with actionable idle-time gaps, plan drops, quick-color record creation, editable time bounds, and touch pinch zoom
@@ -39,6 +40,7 @@ import { ActivityAttributeSummary } from './ActivityAttributeSummary';
 import { RoutineChecklistPreview } from './RoutineChecklistPreview';
 import { isRoutineChecklistMarkdown } from '../utils/routineChecklist';
 import { TimelinePlanTimeEditor } from './TimelinePlanTimeEditor';
+import { NodeText } from './NodeText';
 import { buildRescheduledTimelinePlan, formatTimelinePlanTime } from '../utils/timelinePlanTimeUtils';
 
 const MIN_HOUR_HEIGHT = 52;
@@ -1260,7 +1262,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                         isExpandedNote ? 'whitespace-pre-wrap break-words' : 'truncate'
                       }`}
                     >
-                      {isExpandedNote ? noteText : noteText.replace(/\s+/g, ' ')}
+                      <NodeText text={isExpandedNote ? noteText : noteText.replace(/\s+/g, ' ')} />
                     </span>
                   ))}
                   {!isEditing && showAttributes && (

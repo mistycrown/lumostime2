@@ -1,5 +1,6 @@
 /**
  * @file GalleryView.tsx
+ * @updated 2026-11-05: Renders clickable node labels in both gallery columns.
  * @description 画廊视图 - 以瀑布流方式展示所有带图片的记录
  * @updated 2026-10-01: Limits shared preview swipe navigation to the clicked record's attachments.
  */
@@ -12,6 +13,7 @@ import { IconRenderer } from './IconRenderer';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { GalleryExportView } from './GalleryExportView';
 import { toCssColor } from '../utils/colorUtils';
+import { NodeText } from './NodeText';
 
 interface GalleryViewProps {
     logs: Log[];
@@ -398,7 +400,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                                                         {/* 第三行：备注 */}
                                                         {item.log.note && (
                                                             <p className="text-xs text-stone-500 line-clamp-2 leading-relaxed font-light">
-                                                                {item.log.note}
+                                                                <NodeText text={item.log.note} />
                                                             </p>
                                                         )}
                                                     </div>
@@ -455,7 +457,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                                                         {/* 第三行：备注 */}
                                                         {item.log.note && (
                                                             <p className="text-xs text-stone-500 line-clamp-2 leading-relaxed font-light">
-                                                                {item.log.note}
+                                                                <NodeText text={item.log.note} />
                                                             </p>
                                                         )}
                                                     </div>

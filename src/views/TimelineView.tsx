@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-05: Renders node links in daily, weekly and monthly inline review answers.
  * @updated 2026-10-11: Adds Settings home to configurable header shortcuts and the More menu.
  * @updated 2026-10-06: Adds post-save node suggestions beside rendered notes.
  * @input Logs, Categories, Todos, Scopes, Reviews (Daily/Weekly/Monthly)
@@ -67,6 +68,7 @@ import { usePrivacy } from '../contexts/PrivacyContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { CollapsibleText } from '../components/CollapsibleText';
+import { NodeText } from '../components/NodeText';
 import { calculateGoalProgress } from '../utils/goalUtils';
 import { GalleryView } from '../components/GalleryView';
 import { toCssColor } from '../utils/colorUtils';
@@ -2103,7 +2105,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                                                                 </div>
                                                             ) : (
                                                                 <div className="text-sm text-stone-500 leading-relaxed font-light whitespace-pre-wrap" style={{ marginLeft: '14px' }}>
-                                                                    {answer.answer}
+                                                                    <NodeText text={answer.answer} />
                                                                 </div>
                                                             )}
                                                         </div>
@@ -2202,7 +2204,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                                                                 </div>
                                                             ) : (
                                                                 <div className="text-sm text-stone-500 leading-relaxed font-light whitespace-pre-wrap" style={{ marginLeft: '14px' }}>
-                                                                    {answer.answer}
+                                                                    <NodeText text={answer.answer} />
                                                                 </div>
                                                             )}
                                                         </div>
@@ -2301,7 +2303,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                                                                 </div>
                                                             ) : (
                                                                 <div className="text-sm text-stone-500 leading-relaxed font-light whitespace-pre-wrap" style={{ marginLeft: '14px' }}>
-                                                                    {answer.answer}
+                                                                    <NodeText text={answer.answer} />
                                                                 </div>
                                                             )}
                                                         </div>
