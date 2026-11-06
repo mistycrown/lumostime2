@@ -4,6 +4,7 @@
  * @output The AI assistant landing workspace with entry points into chat and assistant tools
  * @pos Component (AI Integration)
  * @description Presents an editorial AI workbench before the user enters a conversation.
+ * @updated 2026-11-06: Custom shortcuts open the focused chat composer with their content prefilled for manual sending.
  * @updated 2026-09-21: Opens the homepage quick-input options from the bare plus action instead of directly adding a todo.
  * @updated 2026-09-20: Hide the homepage composer while a settings overlay is open so it does not remain visible beneath the settings page.
  * @updated 2026-09-20: Removed the composer separator line and kept compact spacing before the shortcut section.
@@ -196,11 +197,12 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
     { id: 'narrative', title: '生成叙事', text: '叙事', icon: Sparkles }
   ], []);
   const shortcutItems = [
-    ...defaultShortcuts,
+    ...defaultShortcuts.map((shortcut) => ({ ...shortcut, isCustom: false })),
     ...configuredShortcuts.filter((shortcut) => shortcut.enabled).slice(0, 4).map((shortcut) => ({
       id: shortcut.id,
       title: shortcut.title,
       text: shortcut.content,
+      isCustom: true,
       icon: Zap
     }))
   ];
@@ -319,7 +321,7 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
                 {shortcutItems.map((shortcut) => {
                   const Icon = shortcut.icon;
-                  return <button key={shortcut.id} type="button" disabled={isLoading} onClick={() => shortcut.id === 'quick-todo' ? onQuickAddTodo() : shortcut.id === 'quick-note' ? onQuickAddNote() : shortcut.id === 'quick-backfill' ? onQuickAddBackfill() : onSendShortcut(shortcut.text)} className="group inline-flex min-h-7 items-center gap-1.5 border-b pb-0.5 text-xs disabled:opacity-50" style={{ borderColor: theme.panelBorder, color: theme.textPrimary }}><Icon size={15} style={{ color: theme.textSecondary }} /><span>{shortcut.title}</span><ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" style={{ color: theme.textFaint }} /></button>;
+                  return <button key={shortcut.id} type="button" disabled={isLoading} onClick={() => shortcut.isCustom ? onFocusChat(shortcut.text) : shortcut.id === 'quick-todo' ? onQuickAddTodo() : shortcut.id === 'quick-note' ? onQuickAddNote() : shortcut.id === 'quick-backfill' ? onQuickAddBackfill() : onSendShortcut(shortcut.text)} className="group inline-flex min-h-7 items-center gap-1.5 border-b pb-0.5 text-xs disabled:opacity-50" style={{ borderColor: theme.panelBorder, color: theme.textPrimary }}><Icon size={15} style={{ color: theme.textSecondary }} /><span>{shortcut.title}</span><ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" style={{ color: theme.textFaint }} /></button>;
                 })}
               </div>
             </section>
@@ -358,7 +360,7 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
                 <button type="button" onClick={() => { closeQuickInputMenu(); onQuickAddBackfill(); }} className="min-h-10 rounded-[0.7rem] px-3 text-left text-xs" style={{ backgroundColor: theme.inputBg, color: theme.textPrimary }}>快速添加补记</button>
                 <button type="button" onClick={() => { closeQuickInputMenu(); onSendShortcut('叙事'); }} className="min-h-10 rounded-[0.7rem] px-3 text-left text-xs" style={{ backgroundColor: theme.inputBg, color: theme.textPrimary }}>叙事</button>
                 <button type="button" onClick={() => { closeQuickInputMenu(); onSendShortcut('小报'); }} className="min-h-10 rounded-[0.7rem] px-3 text-left text-xs" style={{ backgroundColor: theme.inputBg, color: theme.textPrimary }}>小报</button>
-                {configuredShortcuts.filter((shortcut) => shortcut.enabled).map((shortcut) => <button key={shortcut.id} type="button" onClick={() => { closeQuickInputMenu(); onSendShortcut(shortcut.content); }} className="min-h-10 rounded-[0.7rem] px-3 text-left text-xs" style={{ backgroundColor: theme.inputBg, color: theme.textPrimary }}>{shortcut.title}</button>)}
+                {configuredShortcuts.filter((shortcut) => shortcut.enabled).map((shortcut) => <button key={shortcut.id} type="button" onClick={() => { closeQuickInputMenu(); onFocusChat(shortcut.content); }} className="min-h-10 rounded-[0.7rem] px-3 text-left text-xs" style={{ backgroundColor: theme.inputBg, color: theme.textPrimary }}>{shortcut.title}</button>)}
               </div>
             </div>
           )}
