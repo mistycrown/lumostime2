@@ -2,6 +2,7 @@
  * @file todoExecutionGrouping.ts
  * @updated 2026-10-29: Builds category sections with label subgroups and distinct task counts.
  * @updated 2026-10-29: Resolves current library labels and respects custom category organization.
+ * @updated 2026-11-06: Hides the reserved custom category until it contains labels or task groups.
  * @input Todo items with optional execution tags
  * @output Stable tag groups for the execution view
  * @pos Utility (Todo execution context)
@@ -121,6 +122,7 @@ export const groupTodosByExecutionCategories = (
   sections.forEach((section) => {
     section.todoCount = new Set(section.groups.flatMap((group) => group.todos.map((todo) => todo.id))).size;
   });
-  return sections;
+  return sections.filter((section) => section.id !== 'custom' || section.groups.length > 0
+    || library.tags.some((tag) => getExecutionCategoryId(tag) === section.id));
 };
 

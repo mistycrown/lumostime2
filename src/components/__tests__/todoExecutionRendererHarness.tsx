@@ -6,6 +6,7 @@
  * @output Interactive desktop/mobile smoke checks and screenshot fixtures
  * @pos Test (Todo execution context)
  * @updated 2026-10-29: Verifies internal view switching and label/category lifecycle with real React events.
+ * @updated 2026-11-06: Checks that the reserved custom tab appears only after labels are added.
  */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -107,8 +108,7 @@ const run = async () => {
   check(Array.from(document.querySelectorAll('#todo-content section > div:first-child')).map((heading) => heading.textContent?.trim()).join('|') === '家里1|电脑前1|需要安静1', 'Scene labels are not category subgroups');
   await click('执行分类：时段');
   check(document.querySelectorAll('#todo-content section').length === 2, 'Time category subgroups missing');
-  await click('执行分类：自定义');
-  check(document.getElementById('todo-content')!.innerText.includes('自定义暂无任务'), 'Empty category feedback missing');
+  check(!document.querySelector('[aria-label="执行分类：自定义"]'), 'Empty reserved custom category should be hidden');
   await click('执行分类：未设置');
   check(document.getElementById('todo-content')!.innerText.includes('整理桌面') && !document.getElementById('todo-content')!.innerText.includes('回复邮件'), 'Untagged category did not isolate untagged tasks');
   await click('执行分类：精力'); await click('切换到排期'); await click('切换到执行');
@@ -152,6 +152,9 @@ const run = async () => {
   check(currentTodos.every((todo) => !todo.executionTags?.some((item) => item.id === 'energy:low')), 'Used tag was not unlinked globally');
   check(currentTodos[0].note === examples[0].note, 'Unrelated task fields changed');
   await click('完成'); await click('关闭示例编辑');
+  await click('执行分类：自定义');
+  check(document.getElementById('todo-content')!.innerText.includes('通勤阅读')
+    && document.getElementById('todo-content')!.innerText.includes('回复邮件'), 'Custom category lost migrated label or task');
   root.render(null); await delay(); root.render(<App />); await delay();
   document.getElementById('edit-mail')!.click(); await delay(); await click('添加');
   check(button('通勤阅读'), 'Unused custom label not reusable after remount');
