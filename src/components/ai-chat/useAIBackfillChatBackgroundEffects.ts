@@ -4,6 +4,7 @@
  * @output Background agent lifecycle effects
  * @pos Component Support (AI Integration)
  * @description Keeps native assistant listeners and background catch-up effects out of the modal coordinator.
+ * @updated 2026-11-06: Reloads completed native replies on foreground recovery even when new background execution is disabled.
  * @updated 2026-11-03: Separates subscriptions from render callbacks, cleans up late listener handles, and avoids duplicate startup hydration/snapshot builds.
  * @updated 2026-09-22: Extracted background assistant lifecycle effects.
  */
@@ -31,9 +32,13 @@ export function useAIBackfillChatBackgroundEffects(options: Record<string, any>)
     let cancelled = false;
     const listeners: { remove: () => Promise<void> }[] = [];
     const recover = async () => {
-      if (cancelled || !latest.current.assistantAgentConfig.enabled
-        || !latest.current.isAssistantBackgroundContextReady) return;
+      if (cancelled) return;
       try {
+        // Native completion events can be missed while the WebView is suspended.
+        // Delivered replies must be recovered independently of new-trigger settings.
+        await latest.current.refreshAssistantNativeDiagnostics();
+        if (cancelled || !latest.current.assistantAgentConfig.enabled
+          || !latest.current.isAssistantBackgroundContextReady) return;
         await latest.current.hydrateAssistantReminderSnapshotFromNative();
         if (!cancelled) await latest.current.drainPendingAssistantSystemTriggers();
       } catch (error) {

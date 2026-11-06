@@ -1,5 +1,6 @@
 /**
  * @file aiChatPerformanceRendererHarness.tsx
+ * @updated 2026-11-06: Exercises missed native completion recovery on resume/visibility, including a disabled agent.
  * @input Real conversation renderer and assistant lifecycle hook with synthetic messages/native bridges
  * @output Offline regression results for typing, history re-entry, and native subscription lifetimes
  * @pos Test (AI chat renderer)
@@ -53,6 +54,8 @@ const nativeCallbacks = new Map<string, (...args: any[]) => void>();
 let subscriptions = 0;
 let removals = 0;
 let hydrations = 0;
+let diagnosticRefreshes = 0;
+const recoveryOrder: string[] = [];
 let snapshots = 0;
 let flushes = 0;
 let handledDraft = '';
@@ -100,9 +103,9 @@ function Harness() {
     assistantMemorySnapshot: memorySnapshot, assistantReminderSnapshot: reminderSnapshot,
     conversationHistoryCache: history, isAssistantBackgroundContextReady: ready,
     syncNativeBackgroundExecutionSnapshot: syncSnapshot, hasCompletedStartupReminderCatchupRef: startup,
-    hydrateAssistantReminderSnapshotFromNative: async () => { hydrations += 1; },
-    drainPendingAssistantSystemTriggers: async () => {},
-    refreshAssistantNativeDiagnostics: async () => {},
+    hydrateAssistantReminderSnapshotFromNative: async () => { hydrations += 1; recoveryOrder.push('reminders'); },
+    drainPendingAssistantSystemTriggers: async () => { recoveryOrder.push('triggers'); },
+    refreshAssistantNativeDiagnostics: async () => { diagnosticRefreshes += 1; recoveryOrder.push('replies'); },
     handleAssistantSystemTrigger: async () => { handledDraft = draft; },
     flushDueReminders: () => { flushes += 1; handledDraft = draft; },
     flushDueAssistantLetter: noop
@@ -171,6 +174,30 @@ async function run() {
   enabled = true; render(); await settle();
   check(hydrations === 3 && !!pollCallback, 'Re-enabling assistant did not resume recovery');
   passed.push('Startup/readiness and enable/disable transitions recover reminders without duplicate hydration');
+
+  // Do not emit assistantDiagnosticsUpdated: emulate an Android completion
+  // while its existing WebView is suspended, followed by a notification tap.
+  recoveryOrder.length = 0;
+  const beforeResume = diagnosticRefreshes;
+  nativeCallbacks.get('appStateChange')?.({ isActive: false }); await settle();
+  check(diagnosticRefreshes === beforeResume, 'Background transition reloaded replies');
+  nativeCallbacks.get('appStateChange')?.({ isActive: true }); await settle();
+  check(diagnosticRefreshes === beforeResume + 1, 'Resume missed completed native replies');
+  check(recoveryOrder.join(',') === 'replies,reminders,triggers', 'Resume must hydrate completed replies before processing triggers');
+  recoveryOrder.length = 0;
+  Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  document.dispatchEvent(new Event('visibilitychange')); await settle();
+  check(recoveryOrder.join(',') === 'replies,reminders,triggers', 'Visibility recovery missed completed replies');
+  enabled = false; render(); await settle();
+  recoveryOrder.length = 0;
+  nativeCallbacks.get('appStateChange')?.({ isActive: true }); await settle();
+  check(recoveryOrder.join(',') === 'replies', 'Disabling new triggers must still recover previously completed replies');
+  ready = false; enabled = true; render(); await settle();
+  recoveryOrder.length = 0;
+  nativeCallbacks.get('appStateChange')?.({ isActive: true }); await settle();
+  check(recoveryOrder.join(',') === 'replies', 'Pending context must not block recovering already completed replies');
+  ready = true; render(); await settle();
+  passed.push('Resume and visibility recover missed native replies before triggers, including while the agent/context is disabled');
 
   flushSync(() => root.render(null)); await settle();
   check(removals === subscriptions && !pollCallback, 'Unmount leaked listeners or timer');

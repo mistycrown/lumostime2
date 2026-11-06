@@ -1,5 +1,6 @@
 /**
  * @file assistantOrchestratorService.test.ts
+ * @updated 2026-11-06: Covers native failures followed by successful retries and legacy failed deduplication records.
  * @updated 2026-10-14: Covers native completion times, timezone equivalence, fallback timestamps, and delayed hydration order.
  * @updated 2026-10-11: Covers startup readiness, persistent native deduplication after history pruning, and migration from existing messages.
  * @input Mocked assistant turns, native diagnostics, memory, reminders, and persisted chats
@@ -643,6 +644,41 @@ describe('assistantOrchestratorService', () => {
     expect(first.surfacedMessageLocations[0].sessionId).toBe(persisted[0].id);
     expect(second.surfacedMessages).toEqual([]);
     expect(AssistantAgent.showAssistantNotification).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('hydrates a successful native retry after failure (legacy handled flag: %s)', (legacy) => {
+    const failed: AssistantNativeDiagnosticEntry = {
+      id: 'retry-failed', triggerId: 'retry-trigger', triggerType: 'checkin',
+      type: 'native_request_failed', level: 'error', message: 'Network error',
+      createdAt: '2026-11-06T10:00:00+08:00'
+    };
+    const completed: AssistantNativeDiagnosticEntry = {
+      ...failed, id: 'retry-completed', type: 'native_request_completed', level: 'success',
+      createdAt: '2026-11-06T10:01:00+08:00', message: 'Completed',
+      context: { outcome: 'reply', assistantReply: 'Recovered check-in', nativeNotificationShown: 'true' }
+    };
+    assistantOrchestratorService.hydrateNativeCompletedReplies([failed]);
+    expect(JSON.parse(localStorage.getItem('lumostime_assistant_native_handled_trigger_ids_v1')!)).not.toContain('retry-trigger');
+    if (legacy) {
+      localStorage.setItem('lumostime_assistant_native_handled_trigger_ids_v1', JSON.stringify(['retry-trigger']));
+    }
+    expect(assistantOrchestratorService.hydrateNativeCompletedReplies([completed, failed]).surfacedMessages).toEqual(['Recovered check-in']);
+    expect(assistantOrchestratorService.hydrateNativeCompletedReplies([failed, completed]).surfacedMessages).toEqual([]);
+    expect(assistantOrchestratorService.listBackgroundCallHistory().find((entry) => entry.triggerId === failed.triggerId)?.status).toBe('completed');
+    expect((aiChatStorageService.getSessions()[0] as any).messages).toHaveLength(1);
+  });
+
+  it('hydrates a successful native retry when failure and completion are first read together', () => {
+    expect(assistantOrchestratorService.hydrateNativeCompletedReplies([{
+      id: 'batched-failed', triggerId: 'batched-trigger', triggerType: 'checkin',
+      type: 'native_request_failed', level: 'error', message: 'Network error',
+      createdAt: '2026-11-06T10:00:00+08:00'
+    }, {
+      id: 'batched-completed', triggerId: 'batched-trigger', triggerType: 'checkin',
+      type: 'native_request_completed', level: 'success', message: 'Completed',
+      createdAt: '2026-11-06T10:01:00+08:00',
+      context: { outcome: 'reply', assistantReply: 'Batched check-in' }
+    }]).surfacedMessages).toEqual(['Batched check-in']);
   });
 
   it('defers native replies until persisted storage is ready without consuming them', () => {

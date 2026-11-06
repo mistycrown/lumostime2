@@ -1,5 +1,6 @@
 /**
  * @file assistantOrchestratorService.ts
+ * @updated 2026-11-06: Keeps failed native attempts out of delivered-reply deduplication so successful retries can surface.
  * @updated 2026-10-14: Preserves completion timestamps, repairs retained native message times, and orders delayed background replies chronologically.
  * @updated 2026-10-11: Waits for chat storage readiness and persists native reply deduplication independently of the capped debug history.
  * @input Assistant system triggers, local todo/log/session summaries, AI service access, and assistant memory
@@ -832,10 +833,21 @@ export const assistantOrchestratorService = {
       aiChatStorageService.setSessions(repairedSessions);
       notifyAIBackupDataChanged();
     }
+    const history = loadBackgroundCallHistory();
+    const completedTriggerIds = new Set(history
+      .filter((entry) => entry.status === 'completed')
+      .map((entry) => entry.triggerId?.trim() || '').filter(Boolean));
+    const failedTriggerIds = new Set(history
+      .filter((entry) => entry.status === 'failed' && !completedTriggerIds.has(entry.triggerId?.trim() || ''))
+      .map((entry) => entry.triggerId?.trim() || '').filter(Boolean));
     const knownTriggerIds = new Set(
       [
-        ...(Array.isArray(storedTriggerIds) ? storedTriggerIds.filter((id): id is string => typeof id === 'string') : []),
-        ...loadBackgroundCallHistory().map((entry) => entry.triggerId?.trim() || '')
+        // Older versions recorded failures as handled. Migrate those entries
+        // when their retained history confirms that no reply was delivered.
+        ...(Array.isArray(storedTriggerIds) ? storedTriggerIds.filter((id): id is string => (
+          typeof id === 'string' && !failedTriggerIds.has(id)
+        )) : []),
+        ...completedTriggerIds
       ]
         .filter(Boolean)
     );
@@ -864,8 +876,8 @@ export const assistantOrchestratorService = {
           return;
         }
 
-        knownTriggerIds.add(triggerId);
         if (entry.type === 'native_request_failed') {
+          if (failedTriggerIds.has(triggerId)) return;
           upsertBackgroundCallHistory({
             id: buildNativeHydratedHistoryId(triggerId),
             triggerId,
@@ -881,10 +893,12 @@ export const assistantOrchestratorService = {
             errorMessage: normalizeAssistantText(entry.context?.error) || entry.message,
             debugExchange: buildNativeDiagnosticDebugExchange(entry)
           });
+          failedTriggerIds.add(triggerId);
           didHydrateHistory = true;
           return;
         }
 
+        knownTriggerIds.add(triggerId);
         const nativeOutcome = normalizeAssistantText(entry.context?.outcome);
         const rawAssistantReply = normalizeAssistantText(entry.context?.assistantReply);
         const assistantReply = nativeOutcome === 'silent' ? '' : rawAssistantReply;

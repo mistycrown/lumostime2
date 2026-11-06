@@ -1,5 +1,6 @@
 /**
  * @file AssistantNotificationNavigationStore.java
+ * @updated 2026-11-06: Retains message-only native notification targets for resolution after chat hydration.
  * @input Notification click intents and pending assistant chat navigation metadata
  * @output Persisted one-shot navigation targets that the Web layer can consume after app resume/cold start
  * @pos Native Helper
@@ -50,11 +51,11 @@ public final class AssistantNotificationNavigationStore {
         }
 
         String targetSessionId = safeTrim(intent.getStringExtra(EXTRA_TARGET_SESSION_ID));
-        if (targetSessionId.isEmpty()) {
+        String targetMessageId = safeTrim(intent.getStringExtra(EXTRA_TARGET_MESSAGE_ID));
+        if (targetSessionId.isEmpty() && targetMessageId.isEmpty()) {
             return;
         }
 
-        String targetMessageId = safeTrim(intent.getStringExtra(EXTRA_TARGET_MESSAGE_ID));
         String openedAt = safeTrim(intent.getStringExtra(EXTRA_OPENED_AT));
         if (openedAt.isEmpty()) {
             openedAt = String.valueOf(System.currentTimeMillis());
@@ -70,11 +71,11 @@ public final class AssistantNotificationNavigationStore {
     public static PendingNavigation consumePendingNavigation(Context context) {
         SharedPreferences sharedPreferences = prefs(context);
         String targetSessionId = safeTrim(sharedPreferences.getString(KEY_TARGET_SESSION_ID, ""));
-        if (targetSessionId.isEmpty()) {
+        String targetMessageId = safeTrim(sharedPreferences.getString(KEY_TARGET_MESSAGE_ID, ""));
+        if (targetSessionId.isEmpty() && targetMessageId.isEmpty()) {
             return null;
         }
 
-        String targetMessageId = safeTrim(sharedPreferences.getString(KEY_TARGET_MESSAGE_ID, ""));
         String openedAt = safeTrim(sharedPreferences.getString(KEY_OPENED_AT, ""));
 
         sharedPreferences.edit()

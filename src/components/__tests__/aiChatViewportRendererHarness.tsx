@@ -1,5 +1,6 @@
 /**
  * @file aiChatViewportRendererHarness.tsx
+ * @updated 2026-11-06: Checks message-only native notification navigation before and after delayed reply hydration.
  * @input Real chat viewport hook, browser layout events, and synthetic conversations
  * @output Offline browser regression results for entry, keyboard resize, and history navigation
  * @pos Test (AI chat viewport renderer)
@@ -191,6 +192,22 @@ async function run() {
   update({ growth: 900 }); await delay();
   check(target.getBoundingClientRect().top > container().getBoundingClientRect().top, 'Expansion overrode the deep link');
   passed.push('Deep links select historical messages without competing bottom scrolling');
+
+  update({ isHomeView: true, targetSessionId: undefined, targetMessageId: 'native:checkin-delayed' });
+  await delay();
+  check(state.isHomeView, 'Unhydrated native notification navigated to an unrelated conversation');
+  update({ sessions: state.sessions.map((session) => session.id === 'second'
+    ? { ...session, messages: session.messages.map((message, index) => index === 12
+      ? { ...message, backgroundDebugHistoryId: 'native:checkin-delayed' } : message) }
+    : session) });
+  await delay(700);
+  const nativeTarget = document.querySelector('[data-message="second-12"]')!;
+  check(!state.isHomeView && state.activeSessionId === 'second', 'Native notification did not resolve its hydrated conversation');
+  check(nativeTarget.getBoundingClientRect().top > container().getBoundingClientRect().top
+    && nativeTarget.getBoundingClientRect().bottom < container().getBoundingClientRect().bottom,
+  'Native notification did not scroll to the hydrated message');
+  check(!keepLatest.current, 'Native notification location was overridden by bottom scrolling');
+  passed.push('Message-only native notification waits for hydration then opens the correct conversation and bubble');
 
   update({ targetSessionId: undefined, targetMessageId: undefined, activeSessionId: 'empty', growth: 0 });
   await delay();

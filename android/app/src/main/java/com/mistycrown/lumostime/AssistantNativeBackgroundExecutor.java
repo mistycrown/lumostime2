@@ -1,5 +1,6 @@
 /**
  * @file AssistantNativeBackgroundExecutor.java
+ * @updated 2026-11-06: Links native notifications to the trigger's hydrated message before a Web conversation destination exists.
  * @updated 2026-10-14: Refreshes cached prompt clock/calendar anchors at execution time and normalizes trigger datetimes to the device timezone.
  * @input Native AI config, persisted background prompt snapshot, and a trigger payload
  * @output Immediate Android-side background AI request execution plus diagnostic events
@@ -638,7 +639,7 @@ public final class AssistantNativeBackgroundExecutor {
             title,
             notificationBody,
             "",
-            ""
+            "native:" + safeTrim(triggerPayload.optString("id", ""))
         );
         return true;
     }

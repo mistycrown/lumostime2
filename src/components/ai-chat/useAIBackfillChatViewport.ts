@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatViewport.ts
+ * @updated 2026-11-06: Resolves native notification trigger references to their hydrated conversation and message.
  * @input AI chat session navigation, message DOM refs, and viewport lifecycle state
  * @output Scroll helpers and keyboard-safe viewport effects for AIBackfillChatModal
  * @pos Component Support (AI Integration)
@@ -95,8 +96,8 @@ interface ViewportOptions {
 export const useAIBackfillChatViewport = ({
   isOpen,
   isHomeView,
-  targetSessionId,
-  targetMessageId,
+  targetSessionId: requestedTargetSessionId,
+  targetMessageId: requestedTargetMessageId,
   activeSessionId,
   activeSession,
   sessions,
@@ -112,6 +113,17 @@ export const useAIBackfillChatViewport = ({
   wasOpenRef,
   visualViewportBaselineRef
 }: ViewportOptions) => {
+  // Native replies do not have a Web session/message id until they are hydrated.
+  // Keep a message-only notification pending until its stable history id appears.
+  const messageTargetSession = requestedTargetMessageId
+    ? sessions.find((session) => session.messages.some((message) => (
+      message.id === requestedTargetMessageId || message.backgroundDebugHistoryId === requestedTargetMessageId
+    )))
+    : undefined;
+  const targetSessionId = messageTargetSession?.id || requestedTargetSessionId;
+  const targetMessageId = messageTargetSession?.messages.find((message) => (
+    message.id === requestedTargetMessageId || message.backgroundDebugHistoryId === requestedTargetMessageId
+  ))?.id || requestedTargetMessageId;
   const previousScrollMetricsRef = useRef<AIChatScrollMetrics | null>(null);
   const previousMessagesRef = useRef<{ sessionId: string; count: number } | null>(null);
   const visibleConversationKeyRef = useRef<string | null>(null);
