@@ -1,5 +1,6 @@
 /**
  * @file test-ai-storage-recovery.mjs
+ * @updated 2026-11-08: Seeds a bounded emergency copy before testing recovery of a larger unsaved conversation.
  * @input Injected browser localStorage quota, real IndexedDB and an isolated Electron profile
  * @output Offline capacity recovery and durable conversation persistence smoke results
  * @pos Test Runner
@@ -30,7 +31,7 @@ const run = async () => {
       return browserDatabase.open(...args);
     }
   } });
-  const originalText = 'A'.repeat(512 * 1024);
+  const originalText = 'A'.repeat(128 * 1024);
   aiChatStorageService.setSessions([{ id: 'legacy-session', messages: [{ id: 'message', content: originalText }] }]);
   await aiChatStorageService.initialize();
   assert(!aiChatStorageService.isIndexedDbReady(), 'Expected the first database attempt to fail');

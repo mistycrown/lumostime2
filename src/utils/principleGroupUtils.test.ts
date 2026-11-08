@@ -1,5 +1,6 @@
 /**
  * @file principleGroupUtils.test.ts
+ * @updated 2026-11-08: Checks daily cache expiration and quota-safe rendering.
  * @updated 2026-10-18: Covers immutable batch movement, metadata, and relative ordering.
  * @input Legacy/grouped libraries, daily caches, and stale scene selections
  * @output Regression coverage for group isolation and daily random selection
@@ -22,8 +23,11 @@ const today = new Date(2026, 9, 18, 12);
 beforeEach(() => {
   const values = new Map<string, string>();
   vi.stubGlobal('localStorage', {
+    get length() { return values.size; },
+    key: (index: number) => [...values.keys()][index] ?? null,
     getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value)
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key)
   });
   localStorage.setItem(PRINCIPLE_GROUPS_STORAGE_KEY, JSON.stringify(groups));
   localStorage.setItem('lumostime_principles', JSON.stringify(principles));
@@ -31,6 +35,22 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('principle groups', () => {
+  it('expires historical random choices without clearing current choices or user records', () => {
+    localStorage.setItem('principle_random_old-card_2025-01-01_work', 'old');
+    localStorage.setItem('principle_random_card_2026-10-18', 'c');
+    const library = localStorage.getItem('lumostime_principles');
+    expect(resolvePrincipleCard(card, today).title).toBe('C');
+    expect(localStorage.getItem('principle_random_old-card_2025-01-01_work')).toBeNull();
+    expect(localStorage.getItem('principle_random_card_2026-10-18')).toBe('c');
+    expect(localStorage.getItem('lumostime_principles')).toBe(library);
+  });
+
+  it('still renders a random principle when its disposable cache cannot be saved', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(resolvePrincipleCard(card, today).title).toMatch(/[ABCD]/);
+  });
+
   it('moves selected principles as an ordered block without losing metadata or mutating the draft source', () => {
     const source = principles.map((item) => ({ ...item, descriptions: [{ text: 'keep' }] }));
     const moved = movePrinciplesToGroup(source, ['b', 'a'], 'life', 'c');

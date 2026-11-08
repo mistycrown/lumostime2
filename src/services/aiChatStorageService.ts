@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.ts
+ * @updated 2026-11-08: Bounds emergency localStorage growth, compacts existing debug copies without extra keys and retries failed initialization on later writes.
  * @updated 2026-11-04: Bounds optional debug data, retries failed persistence and exposes a durable flush before AI/sync.
  * @updated 2026-11-04: Recovers legacy records from empty stores and preserves writes during migration and notification failures.
  * @input AI chat sessions and assistant background history JSON snapshots
@@ -15,6 +16,8 @@ import { reportAIStorageFailure } from './aiErrorReporting';
 
 export const AI_CHAT_STORAGE_READY_EVENT = 'lumostime:ai-chat-storage-ready';
 export const AI_CHAT_STORAGE_SIGNAL_KEY = 'lumostime_ai_chat_storage_signal_v1';
+// Emergency copies must not consume the settings quota with entire chat archives.
+export const AI_CHAT_FALLBACK_BUDGET_BYTES = 512 * 1024;
 
 const DATABASE_NAME = 'lumostime_ai_storage_v1';
 const DATABASE_VERSION = 1;
@@ -157,9 +160,15 @@ const clearFallbackStore = (storeName: string): void => {
 const persistLegacy = (storeName: string, value: StorageRecord): void => {
   const key = storeName === SESSIONS_STORE ? SESSIONS_KEY : HISTORY_KEY;
   try {
+    const serialized = JSON.stringify(value);
+    const previous = localStorage.getItem(key);
+    // Preserve oversized legacy data until IDB commits, but never grow it further.
+    if ((key.length + serialized.length) * 2 > AI_CHAT_FALLBACK_BUDGET_BYTES
+      && (previous === null || serialized.length > previous.length)) {
+      throw new DOMException('AI chat emergency storage budget exceeded', 'QuotaExceededError');
+    }
     const stores = getFallbackStores();
     if (!stores.includes(storeName)) localStorage.setItem(FALLBACK_STORES_KEY, JSON.stringify([...stores, storeName]));
-    const serialized = JSON.stringify(value);
     localStorage.setItem(key, serialized);
     legacySnapshots.set(key, serialized);
     unsavedStores.delete(storeName);
@@ -278,21 +287,42 @@ const initialize = async (): Promise<void> => {
 };
 
 const compactLegacyDebugData = (): void => {
+  const compactExisting = (key: string, value: StorageRecord): void => {
+    const original = localStorage.getItem(key);
+    if (original === null) return;
+    const serialized = JSON.stringify(value);
+    if (serialized.length >= original.length) return;
+    try {
+      // This only removes optional diagnostics from an existing copy. Do not
+      // allocate a fallback marker before freeing space in an already full store.
+      localStorage.setItem(key, serialized);
+      legacySnapshots.set(key, serialized);
+    } catch (error) {
+      reportAIStorageFailure(error, 'compact_chat_legacy');
+    }
+  };
   const sessions = boundAIStorageDebugData(sessionsCache ?? [], 'sessions');
   const history = boundAIStorageDebugData(historyCache ?? [], 'history');
   if (sessions !== sessionsCache) {
     sessionsCache = sessions;
-    persistLegacy(SESSIONS_STORE, sessions);
+    compactExisting(SESSIONS_KEY, sessions);
   }
   if (history !== historyCache) {
     historyCache = history;
-    persistLegacy(HISTORY_STORE, history);
+    compactExisting(HISTORY_KEY, history);
   }
 };
 
 export const aiChatStorageService = {
   initialize(): Promise<void> {
     refreshCacheStorageReference();
+    if (initializationPromise && initializationCompleted && !indexedDbReady && canUseIndexedDb()
+      && Date.now() - lastRecoveryAt >= 30_000) {
+      lastRecoveryAt = Date.now();
+      initializationStarted = false;
+      initializationPromise = undefined;
+      databasePromise = undefined;
+    }
     if (!initializationPromise) {
       initializationPromise = initialize();
     }

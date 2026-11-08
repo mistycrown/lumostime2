@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.integration.test.ts
+ * @updated 2026-11-08: Verifies capacity diagnostics in manually submitted console reports.
  * @updated 2026-11-04: Verifies aggregate quota evidence remains free of storage contents and custom keys.
  * @updated 2026-11-04: Verifies normalized long-log contexts, attachments and AI content isolation.
  * @input Real Sentry SDK with isolated transport responses and local diagnostic identity
@@ -170,5 +171,11 @@ describe('real Sentry error report delivery', () => {
     } finally {
       localStorage.removeItem('private-capacity-canary-key');
     }
+  });
+
+  it('includes capacity evidence in manual console receipts even without a quota exception', async () => {
+    console.warn('storage migration warning');
+    await reportRecentConsoleErrors();
+    expect(transport.events[0].contexts?.local_storage_capacity?.available).toBe(true);
   });
 });

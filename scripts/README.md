@@ -1,5 +1,7 @@
 # 图片优化脚本使用说明
 
+2026-11-08：运行 `node scripts/test-storage-quota-recovery.mjs`，在隔离、隐藏的 Electron 和真实 IndexedDB/localStorage 中注入额度耗尽，验证核心数据副本与中断日志转存、冲突副本留存、场景加载/保存保护、两年每日缓存上限及重新加载后的持久化。`node scripts/test-ai-storage-recovery.mjs` 验证 AI 容量恢复。`node node_modules/vitest/vitest.mjs run --config vitest.storage.config.ts` 运行相关存储回归。
+
 ## AI 存储容量回归
 
 运行 `node scripts/test-ai-storage-recovery.mjs`，在隔离的 Electron 配置中使用可控配额故障注入和真实 IndexedDB，验证数据库恢复、最新聊天完整落盘、旧副本释放以及同步检查点恢复写入。不会访问用户实际数据或在线 AI 接口。

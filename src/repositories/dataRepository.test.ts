@@ -1,5 +1,6 @@
 /**
  * @file dataRepository.test.ts
+ * @updated 2026-11-08: Covers retrying initialization after a transient storage failure.
  * @updated 2026-10-07: Tests legacy category defaults and classification round-trips.
  * @input In-memory core repository snapshots
  * @output Persistence and hydration regressions
@@ -12,6 +13,7 @@ import {
 } from '../constants/achievementCollections';
 import { REVIEW_KEYS, USER_DATA_KEYS } from '../constants/storageKeys';
 import { DataRepository, REPOSITORY_KEYS } from './dataRepository';
+import { LOCAL_STORAGE_RECOVERY_META_KEY } from './storageRepository';
 
 type DataMap = Map<string, unknown>;
 
@@ -42,7 +44,7 @@ const createLegacyStorageAdapter = (initialValues: Map<string, unknown>) => {
   return {
     values,
     adapter: {
-      getJSON: vi.fn((key: string) => (values.get(key) as unknown) ?? null),
+      getJSON: <T,>(key: string): T | null => (values.get(key) as T | undefined) ?? null,
       remove: vi.fn((key: string) => {
         values.delete(key);
         return true;
@@ -52,6 +54,31 @@ const createLegacyStorageAdapter = (initialValues: Map<string, unknown>) => {
 };
 
 describe('DataRepository', () => {
+  it('releases leftover legacy copies even after the migration marker was committed, archiving conflicting content first', async () => {
+    const storage = new InMemoryStorageRepository();
+    storage.meta.set('core-data-migration-v2', true);
+    storage.data.set(REPOSITORY_KEYS.TODOS, [{ id: 'current' }]);
+    const legacy = createLegacyStorageAdapter(new Map([[USER_DATA_KEYS.TODOS, [{ id: 'alternate' }]]]));
+    await new DataRepository(storage, legacy.adapter).initialize();
+    expect(storage.data.get(REPOSITORY_KEYS.TODOS)).toEqual([{ id: 'current' }]);
+    expect(storage.meta.get(LOCAL_STORAGE_RECOVERY_META_KEY)).toEqual([
+      { namespace: 'data', key: 'todos', value: [{ id: 'alternate' }] }
+    ]);
+    expect(legacy.values.has(USER_DATA_KEYS.TODOS)).toBe(false);
+  });
+
+  it('retries initialization without removing legacy data after a transient storage failure', async () => {
+    const storage = new InMemoryStorageRepository();
+    vi.spyOn(storage, 'getMeta').mockRejectedValueOnce(new Error('temporary failure'));
+    const legacy = createLegacyStorageAdapter(new Map([[USER_DATA_KEYS.TODOS, []]]));
+    const repository = new DataRepository(storage, legacy.adapter);
+    await expect(repository.initialize()).rejects.toThrow('temporary failure');
+    expect(legacy.values.has(USER_DATA_KEYS.TODOS)).toBe(true);
+    await repository.initialize();
+    expect(storage.data.get(REPOSITORY_KEYS.TODOS)).toEqual([]);
+    expect(legacy.values.has(USER_DATA_KEYS.TODOS)).toBe(false);
+  });
+
   it('round-trips node aliases and descriptions, with an empty default for old snapshots', async () => {
     const storage = new InMemoryStorageRepository();
     const legacy = createLegacyStorageAdapter(new Map());
@@ -118,7 +145,7 @@ describe('DataRepository', () => {
       }
     ];
 
-    const { values, adapter } = createLegacyStorageAdapter(new Map([
+    const { values, adapter } = createLegacyStorageAdapter(new Map<string, unknown>([
       [USER_DATA_KEYS.LOGS, logs],
       [USER_DATA_KEYS.TODOS, todos],
       [USER_DATA_KEYS.TODO_CATEGORIES, todoCategories],

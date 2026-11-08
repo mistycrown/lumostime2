@@ -1,5 +1,6 @@
 /**
  * @file sceneGroupStorage.ts
+ * @updated 2026-11-08: Makes reads non-mutating and isolates optional legacy-mirror failures from authoritative saves.
  * @input localStorage sceneGroupState / sceneTimeSlots
  * @output SceneGroupState helpers for load/save/migrate
  * @description 场景组存储工具：统一读写场景组，并兼容旧版 sceneTimeSlots 数据。
@@ -210,9 +211,13 @@ export const saveSceneGroupStateToStorage = (state: SceneGroupState): SceneGroup
   const normalized = normalizeSceneGroupState(state);
   localStorage.setItem(SCENE_GROUP_STATE_KEY, JSON.stringify(normalized));
 
-  // 兼容旧版本：同步写入当前激活分组的 timeSlots
+  // 完整分组已经保存；旧版兼容副本失败不能撤销成功或触发数据回退。
   const activeGroup = getActiveSceneGroup(normalized);
-  localStorage.setItem(SCENE_TIME_SLOTS_LEGACY_KEY, JSON.stringify(activeGroup?.timeSlots || []));
+  try {
+    localStorage.setItem(SCENE_TIME_SLOTS_LEGACY_KEY, JSON.stringify(activeGroup?.timeSlots || []));
+  } catch (error) {
+    console.warn('[sceneGroupStorage] Saved scene groups but could not update legacy mirror:', error);
+  }
 
   return normalized;
 };
@@ -222,9 +227,7 @@ export const loadSceneGroupStateFromStorage = (): SceneGroupState => {
   if (sceneGroupStateStr) {
     try {
       const parsed = JSON.parse(sceneGroupStateStr) as Partial<SceneGroupState>;
-      const normalized = normalizeSceneGroupState(parsed);
-      saveSceneGroupStateToStorage(normalized);
-      return normalized;
+      return normalizeSceneGroupState(parsed);
     } catch (error) {
       console.error('[sceneGroupStorage] Failed to parse sceneGroupState:', error);
     }
@@ -234,15 +237,12 @@ export const loadSceneGroupStateFromStorage = (): SceneGroupState => {
   if (legacySlotsStr) {
     try {
       const parsedLegacySlots = JSON.parse(legacySlotsStr) as TimeSlot[];
-      const migrated = buildSceneGroupStateFromLegacySlots(Array.isArray(parsedLegacySlots) ? parsedLegacySlots : []);
-      saveSceneGroupStateToStorage(migrated);
-      return migrated;
+      return buildSceneGroupStateFromLegacySlots(Array.isArray(parsedLegacySlots) ? parsedLegacySlots : []);
     } catch (error) {
       console.error('[sceneGroupStorage] Failed to parse legacy sceneTimeSlots:', error);
     }
   }
 
-  const defaultState = buildSceneGroupStateFromLegacySlots(DEFAULT_SCENE_PRESETS);
-  saveSceneGroupStateToStorage(defaultState);
-  return defaultState;
+  // Loading, rendering and backup collection must never replace stored data.
+  return buildSceneGroupStateFromLegacySlots(DEFAULT_SCENE_PRESETS);
 };

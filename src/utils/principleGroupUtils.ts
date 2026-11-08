@@ -1,5 +1,6 @@
 /**
  * @file principleGroupUtils.ts
+ * @updated 2026-11-08: Expires historical random-choice caches and keeps quota failures out of rendering.
  * @updated 2026-10-18: Adds immutable batch grouping and relative ordering helpers.
  * @input Persisted principle groups, principles, and scene card selections
  * @output Group normalization, filtering, and daily random principle resolution
@@ -113,11 +114,27 @@ export const resolvePrincipleCard = (data: SceneCardData, date = new Date()): Sc
     };
   }
   const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  // Daily choices are disposable UI state; never accumulate a new set forever.
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      const cachedDate = key?.match(/^principle_random_.*_(\d{4}-\d{2}-\d{2})(?:_|$)/)?.[1];
+      if (key && cachedDate && cachedDate < today) localStorage.removeItem(key);
+    }
+  } catch (error) {
+    console.warn('[principleGroupUtils] Failed to expire daily choices:', error);
+  }
   // Preserve the existing all-library cache and isolate each group's daily selection.
   const cacheKey = `principle_random_${data.id}_${today}${data.principleGroupId ? `_${data.principleGroupId}` : ''}`;
   const cachedId = localStorage.getItem(cacheKey);
   const selected = candidates.find((item) => item.id === cachedId)
     || candidates[Math.floor(Math.random() * candidates.length)];
-  if (selected.id !== cachedId) localStorage.setItem(cacheKey, selected.id);
+  if (selected.id !== cachedId) {
+    try {
+      localStorage.setItem(cacheKey, selected.id);
+    } catch (error) {
+      console.warn('[principleGroupUtils] Could not cache the daily choice:', error);
+    }
+  }
   return { ...data, title: selected.title, frontText: selected.frontText, backText: selected.backText };
 };

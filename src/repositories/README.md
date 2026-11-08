@@ -1,5 +1,7 @@
 # Data repositories
 
+Update 2026-11-08: Runtime IndexedDB failures reject the operation and retry IndexedDB on the next call; they no longer redirect core datasets into localStorage for the rest of the session. Unsupported environments retain the localStorage backend. Serialized operations recover legacy `lumostime_repo:*` copies and interrupted journals directly into IndexedDB before cleanup, without needing spare localStorage quota. Matching/missing primary values migrate normally; conflicting unversioned copies are retained as `StorageWrite[]` in metadata under `LOCAL_STORAGE_RECOVERY_META_KEY`, preserving current primary data and keeping interrupted transactions together. Cleanup only follows a successful transaction and rechecks copies changed by another window. `DataRepository` retries failed initialization and rechecks legacy originals even after its migration flag was committed; conflicting originals are archived before removal.
+
 Update 2026-10-07: Core snapshots include optional `nodeCategories` with an empty legacy default. Log saves and node metadata saves can include categories in their batch transaction, preserving empty categories and assignments across reloads.
 
 Update 2026-10-06: `dataRepository.ts` hydrates optional `nodes` with an empty default for existing installations. `saveLogs(logs, nodes)` persists linked metadata atomically with logs and the Feishu outbox; metadata-only edits use `saveNodes`.

@@ -1,5 +1,6 @@
 /**
  * @file localStorageCapacity.test.ts
+ * @updated 2026-11-08: Tests privacy-safe identification of fallback duplicates, scenes and daily caches.
  * @input Browser storage inventories with private keys and values
  * @output Coverage for approximate size accounting and safe diagnostic categories
  * @pos Utility test
@@ -31,5 +32,19 @@ describe('localStorage capacity summary', () => {
   it('returns an unavailable summary when browser storage cannot be inspected', () => {
     vi.stubGlobal('localStorage', { get length() { throw new Error('denied'); } });
     expect(getLocalStorageCapacitySummary()).toEqual({ available: false });
+  });
+
+  it('distinguishes fallback duplicates, scene records and daily caches without reporting their names', () => {
+    const values = new Map([
+      ['lumostime_repo:data:todos', 'x'.repeat(1000)],
+      ['sceneGroupState', '{}'], ['sceneTimeSlots', '[]'],
+      ['principle_random_private-card_2026-11-08', 'private-value']
+    ]);
+    vi.stubGlobal('localStorage', { length: values.size, key: (index: number) => [...values.keys()][index],
+      getItem: (key: string) => values.get(key) ?? null });
+    const summary = getLocalStorageCapacitySummary();
+    expect(summary.groups).toMatchObject({ repository_fallback: { key_count: 1, largest_entry_estimated_bytes: 2050 },
+      scenes: { key_count: 2 }, runtime_caches: { key_count: 1 } });
+    expect(JSON.stringify(summary)).not.toMatch(/private|sceneGroupState|todos/);
   });
 });

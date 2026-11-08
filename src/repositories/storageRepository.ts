@@ -1,5 +1,6 @@
 /**
  * @file storageRepository.ts
+ * @updated 2026-11-08: Retries IndexedDB failures without spilling core data, atomically recovers legacy fallback copies and serializes recovery with edits.
  * @input IndexedDB availability, localStorage fallback
  * @output Unified async storage repository for structured application data
  * @pos Repository (Persistence Infrastructure)
@@ -8,6 +9,7 @@
  */
 export type StorageNamespace = 'data' | 'meta';
 export interface StorageWrite { namespace: StorageNamespace; key: string; value: unknown }
+export const LOCAL_STORAGE_RECOVERY_META_KEY = 'localStorageFallbackRecoveryV1';
 
 export interface AsyncStorageRepository {
   get<T>(namespace: StorageNamespace, key: string): Promise<T | null>;
@@ -38,7 +40,7 @@ export class IndexedDbStorageRepository implements AsyncStorageRepository {
       return this.dbPromise;
     }
 
-    this.dbPromise = new Promise((resolve, reject) => {
+    this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
 
       request.onupgradeneeded = () => {
@@ -54,12 +56,17 @@ export class IndexedDbStorageRepository implements AsyncStorageRepository {
       };
 
       request.onsuccess = () => {
+        request.result.onversionchange = () => { request.result.close(); this.dbPromise = null; };
+        request.result.onclose = () => { this.dbPromise = null; };
         resolve(request.result);
       };
 
       request.onerror = () => {
         reject(request.error || new Error('Failed to open IndexedDB'));
       };
+    }).catch((error) => {
+      this.dbPromise = null;
+      throw error;
     });
 
     return this.dbPromise;
@@ -210,9 +217,10 @@ export class LocalStorageFallbackRepository implements AsyncStorageRepository {
 
 export class StorageRepository {
   private backend: AsyncStorageRepository | null = null;
+  private operations: Promise<unknown> = Promise.resolve();
 
   private getBackend(): AsyncStorageRepository {
-    if (this.backend) {
+    if (this.backend && !(this.backend instanceof LocalStorageFallbackRepository && typeof indexedDB !== 'undefined')) {
       return this.backend;
     }
 
@@ -226,89 +234,101 @@ export class StorageRepository {
     return this.backend;
   }
 
-  private async runWithFallback<T>(operation: (backend: AsyncStorageRepository) => Promise<T>): Promise<T> {
-    const backend = this.getBackend();
-
-    try {
-      return await operation(backend);
-    } catch (error) {
-      if (backend instanceof LocalStorageFallbackRepository) {
-        throw error;
+  private async recoverFallback(backend: IndexedDbStorageRepository): Promise<void> {
+    if (typeof localStorage === 'undefined') return;
+    while (true) {
+      const originals = new Map<string, string>();
+      const writes = new Map<string, StorageWrite>();
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const storageKey = localStorage.key(index);
+        const match = storageKey?.match(/^lumostime_repo:(data|meta):(.+)$/);
+        if (!storageKey || !match) continue;
+        const raw = localStorage.getItem(storageKey);
+        if (raw === null) continue;
+        // Old fallback records have no revision. Retain conflicting copies in
+        // IDB instead of guessing which value is newer or leaving quota occupied.
+        const write: StorageWrite = { namespace: match[1] as StorageNamespace, key: match[2], value: JSON.parse(raw) };
+        originals.set(storageKey, raw);
+        writes.set(`${write.namespace}:${write.key}`, write);
       }
-
-      console.error('[storageRepository] IndexedDB backend failed, switching to localStorage fallback', error);
-      this.backend = new LocalStorageFallbackRepository();
-      return operation(this.backend);
+      const journal = localStorage.getItem(BATCH_JOURNAL_KEY);
+      let pending: StorageWrite[] = [];
+      if (journal !== null) {
+        pending = JSON.parse(journal);
+        if (!Array.isArray(pending) || pending.some((write) => !write || !['data', 'meta'].includes(write.namespace) || typeof write.key !== 'string')) {
+          throw new Error('Invalid persistence journal');
+        }
+        // Complete the journal in IDB directly; a full localStorage cannot replay it.
+        pending.forEach((write) => writes.set(`${write.namespace}:${write.key}`, write));
+      }
+      if (writes.size === 0 && journal === null) return;
+      const candidates = [...writes.values()];
+      const existing = await Promise.all(candidates.map((write) => backend.get(write.namespace, write.key)));
+      const conflicts = new Set(candidates.filter((write, index) => existing[index] !== null
+        && JSON.stringify(existing[index]) !== JSON.stringify(write.value)).map((write) => `${write.namespace}:${write.key}`));
+      // Preserve an interrupted transaction as a whole if its intent conflicts
+      // with current data; do not split logs from their outbox/checkpoint.
+      if (pending.some((write) => conflicts.has(`${write.namespace}:${write.key}`))) {
+        pending.forEach((write) => conflicts.add(`${write.namespace}:${write.key}`));
+      }
+      const commit = candidates.filter((write) => !conflicts.has(`${write.namespace}:${write.key}`));
+      if (conflicts.size > 0) {
+        const archived = await backend.get<StorageWrite[]>('meta', LOCAL_STORAGE_RECOVERY_META_KEY) ?? [];
+        if (!Array.isArray(archived)) throw new Error('Invalid local storage recovery archive');
+        const fingerprints = new Set(archived.map((write) => JSON.stringify(write)));
+        const additions = candidates.filter((write) => conflicts.has(`${write.namespace}:${write.key}`)
+          && !fingerprints.has(JSON.stringify(write)));
+        commit.push({ namespace: 'meta', key: LOCAL_STORAGE_RECOVERY_META_KEY, value: [...archived, ...additions] });
+      }
+      await backend.setBatch(commit);
+      // Keep copies changed by another window during the commit for the next pass.
+      if (localStorage.getItem(BATCH_JOURNAL_KEY) !== journal) continue;
+      originals.forEach((raw, storageKey) => {
+        if (localStorage.getItem(storageKey) === raw) localStorage.removeItem(storageKey);
+      });
+      if (journal !== null) localStorage.removeItem(BATCH_JOURNAL_KEY);
     }
   }
 
-  private readFallbackValue<T>(namespace: StorageNamespace, key: string): T | null {
-    const raw = localStorage.getItem(buildFallbackKey(namespace, key));
-    if (!raw) {
-      return null;
-    }
-
-    try {
-      return JSON.parse(raw) as T;
-    } catch (error) {
-      console.error(`[storageRepository] Failed to parse recoverable fallback key "${key}"`, error);
-      return null;
-    }
-  }
-
-  private clearFallbackValue(namespace: StorageNamespace, key: string): void {
-    localStorage.removeItem(buildFallbackKey(namespace, key));
-  }
-
-  private async getWithRecovery<T>(namespace: StorageNamespace, key: string): Promise<T | null> {
-    const value = await this.runWithFallback((backend) => backend.get<T>(namespace, key));
-    if (value !== null) {
-      return value;
-    }
-
-    if (this.backend instanceof LocalStorageFallbackRepository) {
-      return null;
-    }
-
-    const fallbackValue = this.readFallbackValue<T>(namespace, key);
-    if (fallbackValue === null) {
-      return null;
-    }
-
-    await this.runWithFallback((backend) => backend.set(namespace, key, fallbackValue));
-    if (!(this.backend instanceof LocalStorageFallbackRepository)) {
-      this.clearFallbackValue(namespace, key);
-    }
-    return fallbackValue;
+  private run<T>(operation: (backend: AsyncStorageRepository) => Promise<T>): Promise<T> {
+    const result = this.operations.then(async () => {
+      const backend = this.getBackend();
+      if (backend instanceof IndexedDbStorageRepository) await this.recoverFallback(backend);
+      // An available but temporarily failing IDB must not redirect entire user
+      // datasets into the small settings quota. Propagate failure and retry IDB.
+      return operation(backend);
+    });
+    this.operations = result.catch(() => {});
+    return result;
   }
 
   async getData<T>(key: string): Promise<T | null> {
-    return this.getWithRecovery('data', key);
+    return this.run((backend) => backend.get<T>('data', key));
   }
 
   async setData<T>(key: string, value: T): Promise<void> {
-    await this.runWithFallback((backend) => backend.set('data', key, value));
+    await this.run((backend) => backend.set('data', key, value));
   }
 
   async removeData(key: string): Promise<void> {
-    await this.runWithFallback((backend) => backend.remove('data', key));
+    await this.run((backend) => backend.remove('data', key));
   }
 
   async getMeta<T>(key: string): Promise<T | null> {
-    return this.getWithRecovery('meta', key);
+    return this.run((backend) => backend.get<T>('meta', key));
   }
 
   async setMeta<T>(key: string, value: T): Promise<void> {
-    await this.runWithFallback((backend) => backend.set('meta', key, value));
+    await this.run((backend) => backend.set('meta', key, value));
   }
 
   async removeMeta(key: string): Promise<void> {
-    await this.runWithFallback((backend) => backend.remove('meta', key));
+    await this.run((backend) => backend.remove('meta', key));
   }
 
   async setBatch(writes: StorageWrite[]): Promise<void> {
     // Never split an existing IndexedDB dataset across backends after a failed transaction.
-    await this.getBackend().setBatch(writes);
+    await this.run((backend) => backend.setBatch(writes));
   }
 }
 

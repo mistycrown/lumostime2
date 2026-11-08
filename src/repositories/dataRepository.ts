@@ -1,5 +1,6 @@
 ﻿/**
  * @file dataRepository.ts
+ * @updated 2026-11-08: Retries failed initialization and releases legacy copies after migration, retaining conflicting versions in IndexedDB.
  * @updated 2026-10-07: Persists node categories alongside node metadata and log transactions.
  * @updated 2026-10-06: Hydrates and persists lightweight wiki-link node metadata.
  * @updated 2026-10-03: Commits logs with the Feishu outbox, distinguishes first-install snapshots, and notifies after dependent datasets persist.
@@ -56,7 +57,7 @@ import {
 } from '../types';
 import { normalizeDailyReviews, normalizeMonthlyReviews, normalizeWeeklyReviews } from '../utils/checkItemNormalizer';
 import { normalizeAchievementRedemptionRecordFunding, normalizeAchievementStarValue } from '../utils/achievementUtils';
-import { storageRepository, StorageRepository } from './storageRepository';
+import { LOCAL_STORAGE_RECOVERY_META_KEY, storageRepository, StorageRepository, type StorageWrite } from './storageRepository';
 import { FeishuAutoSyncStore, publishFeishuEvent, FEISHU_DATA_SAVED_EVENT } from '../services/feishuAutoSyncStore';
 
 const CORE_DATA_MIGRATION_META_KEY = 'core-data-migration-v2';
@@ -272,30 +273,40 @@ export class DataRepository {
       return this.initPromise;
     }
 
-    this.initPromise = this.initializeInternal();
+    this.initPromise = this.initializeInternal().catch((error) => {
+      this.initPromise = null;
+      throw error;
+    });
     return this.initPromise;
   }
 
   private async initializeInternal(): Promise<void> {
     const alreadyMigrated = await this.repository.getMeta<boolean>(CORE_DATA_MIGRATION_META_KEY);
-    if (alreadyMigrated) {
-      return;
-    }
+    const conflicts: StorageWrite[] = [];
 
     for (const definition of MIGRATION_DEFINITIONS) {
-      const existingValue = await this.repository.getData(definition.repositoryKey);
-      if (existingValue !== null) {
-        continue;
-      }
-
       const legacyValue = this.legacyStorage.getJSON(definition.legacyStorageKey);
-      if (legacyValue !== null) {
+      if (legacyValue === null) continue;
+      const existingValue = await this.repository.getData(definition.repositoryKey);
+      if (existingValue === null) {
         await this.repository.setData(definition.repositoryKey, legacyValue);
+      } else if (JSON.stringify(existingValue) !== JSON.stringify(legacyValue)) {
+        conflicts.push({ namespace: 'data', key: definition.repositoryKey, value: legacyValue });
       }
     }
 
-    await this.repository.setMeta(CORE_DATA_MIGRATION_META_KEY, true);
+    if (conflicts.length > 0) {
+      const archived = await this.repository.getMeta<StorageWrite[]>(LOCAL_STORAGE_RECOVERY_META_KEY) ?? [];
+      if (!Array.isArray(archived)) throw new Error('Invalid local storage recovery archive');
+      const fingerprints = new Set(archived.map((write) => JSON.stringify(write)));
+      await this.repository.setMeta(LOCAL_STORAGE_RECOVERY_META_KEY, [
+        ...archived, ...conflicts.filter((write) => !fingerprints.has(JSON.stringify(write)))
+      ]);
+    }
+    if (!alreadyMigrated) await this.repository.setMeta(CORE_DATA_MIGRATION_META_KEY, true);
 
+    // A previous run may have committed the migration marker and stopped before
+    // cleanup. Recheck originals even when migration is already marked complete.
     for (const definition of MIGRATION_DEFINITIONS) {
       this.legacyStorage.remove(definition.legacyStorageKey);
     }

@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.ts
+ * @updated 2026-11-08: Includes privacy-safe capacity totals in manual receipts to diagnose storage pressure before a quota exception.
  * @updated 2026-11-04: Attaches aggregate storage-capacity evidence to quota events without exposing stored keys or values.
  * @updated 2026-11-04: Uses structured console summaries and complete UTF-8 attachments; isolates AI telemetry from user content.
  * @updated 2026-10-25: Shares delivery-checked receipts, console context and retry handling across automatic and manual reports.
@@ -150,7 +151,7 @@ export const initializeErrorReporting = (): boolean => {
       event.user = { id: userId, username: userId };
       event.tags = { ...event.tags, user_id: userId, user_type: event.tags?.[REPORT_TAG] === 'true' ? event.tags.user_type : identity.type };
       delete event.request;
-      if (event.contexts?.diagnostic?.category === 'storage_quota'
+      if (event.tags?.[REPORT_TAG] === 'true' || event.contexts?.diagnostic?.category === 'storage_quota'
         || event.exception?.values?.some((value) => value.type === 'QuotaExceededError')) {
         event.contexts = { ...event.contexts, local_storage_capacity: getLocalStorageCapacitySummary() };
       }

@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.test.ts
+ * @updated 2026-11-08: Covers emergency-copy budgets and compaction with zero localStorage headroom.
  * @updated 2026-11-04: Covers failed-backend recovery, latest dirty writes and awaited persistence failures.
  * @input Legacy storage and asynchronous IndexedDB transactions
  * @output Migration, concurrent-write and quota notification regression coverage
@@ -94,6 +95,44 @@ describe('AI chat storage recovery', () => {
     const { aiChatStorageService: service, AI_CHAT_STORAGE_SIGNAL_KEY: signalKey } = await import('./aiChatStorageService');
     return { database, service, signalKey };
   };
+
+  it('refuses an oversized emergency copy without deleting text, then persists the full cache when IndexedDB recovers', async () => {
+    const { aiChatStorageService: service, AI_CHAT_FALLBACK_BUDGET_BYTES } = await import('./aiChatStorageService');
+    service.setSessions([{ id: 'saved' }]);
+    await service.initialize();
+    const saved = new Map(values);
+    const content = 'user text'.repeat(AI_CHAT_FALLBACK_BUDGET_BYTES);
+    const sessions = [{ id: 'latest', messages: [{ content }] }];
+    service.setSessions(sessions);
+    await expect(service.flush()).rejects.toThrow('聊天记录尚未保存');
+    expect(values).toEqual(saved);
+    expect(service.getSessions()).toEqual(sessions);
+    const database = createDatabase();
+    vi.stubGlobal('indexedDB', database.indexedDB);
+    await service.flush();
+    expect(database.stores.get('chat_sessions')).toEqual(sessions);
+    expect(values.size).toBe(0);
+  });
+
+  it('compacts existing legacy diagnostics without allocating a marker in a completely full localStorage', async () => {
+    const { aiChatStorageService: seed, AI_CHAT_FALLBACK_BUDGET_BYTES } = await import('./aiChatStorageService');
+    seed.setSessions([{ id: 'seed' }]);
+    await seed.initialize();
+    const key = [...values.keys()].find((key) => values.get(key)?.includes('seed'))!;
+    const original = [{ messages: [{ content: 'keep all user text', debugSections: [{ body: 'x'.repeat(AI_CHAT_FALLBACK_BUDGET_BYTES) }] }] }];
+    values.clear();
+    values.set(key, JSON.stringify(original));
+    vi.mocked(localStorage.setItem).mockImplementation((storageKey, value) => {
+      if (!values.has(storageKey) || value.length > values.get(storageKey)!.length) throw new DOMException('full', 'QuotaExceededError');
+      values.set(storageKey, value);
+    });
+    vi.resetModules();
+    const { aiChatStorageService: service } = await import('./aiChatStorageService');
+    await service.initialize();
+    expect(service.getSessions()).toEqual([{ messages: [{ content: 'keep all user text' }] }]);
+    expect(JSON.parse(values.get(key)!)).toEqual(service.getSessions());
+    expect(values.size).toBe(1);
+  });
 
   it('migrates non-empty legacy records over empty stores and frees their localStorage copies', async () => {
     const { service, database } = await restartWithLegacy();
