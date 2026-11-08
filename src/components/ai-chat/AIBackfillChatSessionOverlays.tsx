@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSessionOverlays.tsx
+ * @updated 2026-11-08: Adds a settings-assistant template entry without explanatory menu copy.
  * @input Session list state, rename/delete UI state, theme tokens, and session-creation callbacks
  * @output History-session overlay and new-session dialog for AIBackfillChatModal
  * @pos Component Support (AI Integration)
@@ -60,6 +61,7 @@ interface AIBackfillChatNewSessionDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onCreateGenericSession: () => void;
+  onCreateSettingsAssistantSession: () => void;
   onOpenMonthlyReviewTemplateSelection: () => void;
   onOpenWeeklyReviewTemplateSelection: () => void;
   theme: AIChatSessionOverlayTheme;
@@ -302,6 +304,7 @@ export const AIBackfillChatNewSessionDialog: React.FC<AIBackfillChatNewSessionDi
   isOpen,
   onClose,
   onCreateGenericSession,
+  onCreateSettingsAssistantSession,
   onOpenMonthlyReviewTemplateSelection,
   onOpenWeeklyReviewTemplateSelection,
   theme
@@ -348,6 +351,13 @@ export const AIBackfillChatNewSessionDialog: React.FC<AIBackfillChatNewSessionDi
             }}
           >
             <div className="text-sm font-semibold">普通对话</div>
+          </button>
+          <button
+            onClick={onCreateSettingsAssistantSession}
+            className="w-full rounded-[0.95rem] border px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400"
+            style={{ borderColor: theme.panelBorder, backgroundColor: theme.panelBgStrong, color: theme.textPrimary }}
+          >
+            <div className="text-sm font-semibold">模板对话：设置助手</div>
           </button>
           <button
             onClick={onOpenWeeklyReviewTemplateSelection}

@@ -1,5 +1,7 @@
 # Constants Directory
 
+Update 2026-11-08: `settingsAssistantHelp.ts` defines the read-only settings-assistant profile, five context modules, twelve verified help topics and eight allowlisted navigation destinations. Goal guidance covers all six current metrics and explicitly identifies duration values as seconds.
+
 Update 2026-10-11: `timelineQuickActions.ts` includes the optional `settings` shortcut for the Timeline More menu and configurable pinned header buttons.
 
 Update 2026-10-09: `SETTINGS_KEYS.PERSONAL_DICTIONARY` names the persisted personal-word preference.

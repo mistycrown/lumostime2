@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-08: New chat offers the read-only `设置助手` template. It restores its template identity, routes before ordinary write commands, uses a dedicated cancellable turn adapter, and renders allowlisted help-page links. Its composer offers settings/goal/scene queries. `node scripts/test-settings-assistant-renderer.mjs` verifies the actual dialog/composer/Markdown/turn components in isolated desktop/mobile renderers with synthetic data and a mocked model gateway.
+
 Update 2026-11-08: `DesktopNavigation` provides the persistent wide-screen rail, honors module visibility/default index preferences and protects existing editor save/back flows. `MainLayout` switches to the desktop workspace at 1200px; `BottomNavigation` remains the narrow-screen navigation. `DesktopTodayPanel` displays actual daily records and provides existing add-record/timeline actions on screens from 1440px.
 
 Update 2026-11-04: `AddLogModal` and the active timer use icon-only completion actions beside a quick-create plus button. `TodoAssociation` opens `TodoQuickCreateModal`, reuses `AssociationOptionGrid` and `TagAssociation`, persists through the existing todo manager, and immediately selects the new task. Cancel/Escape/Android back dismiss only the creation dialog. Run `node scripts/test-todo-quick-create.mjs` after building for isolated desktop/mobile/narrow-screen creation and submission checks.

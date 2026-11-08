@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatInitialization.ts
+ * @updated 2026-11-08: Preserves the settings-assistant template across storage/backup hydration.
  * @input Persisted persona/session/profile payloads plus built-in persona prompt constants
  * @output AI chat storage keys, default personas, and normalization helpers for rehydrating modal state
  * @pos Component Support (AI Integration)
@@ -592,6 +593,9 @@ const normalizeTemplateMeta = (value: unknown): AIChatSession['templateMeta'] | 
   }
 
   const candidate = value as Record<string, unknown>;
+  if (candidate.templateType === 'settings_assistant') {
+    return { templateType: 'settings_assistant', stage: 'ready' };
+  }
   if (candidate.templateType === 'weekly_review') {
     const normalizedWeekStartDate = typeof candidate.weekStartDate === 'string'
       ? candidate.weekStartDate.trim()

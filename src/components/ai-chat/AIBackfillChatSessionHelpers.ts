@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSessionHelpers.ts
+ * @updated 2026-11-08: Keeps review-stage mutation scoped to weekly/monthly review templates.
  * @input Chat session payloads, storage snapshots, template metadata, and session-level message mutations
  * @output Reusable pure helpers for chat session initialization, normalization, template metadata resolution, and immutable session updates
  * @pos Component Support (AI Integration)
@@ -293,7 +294,7 @@ export const updateWeeklyReviewTemplateStageInSessions = (
 ): AIChatSession[] => (
   mutateChatSessions(sessions, sessionId, (session) => ({
     ...session,
-    ...(session.templateMeta
+    ...((session.templateMeta?.templateType === 'weekly_review' || session.templateMeta?.templateType === 'monthly_review')
       ? {
         templateMeta: {
           ...session.templateMeta,

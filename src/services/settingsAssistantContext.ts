@@ -1,0 +1,192 @@
+/**
+ * @file settingsAssistantContext.ts
+ * @input Validated read requests, live whitelisted snapshots and read-only storage
+ * @output Bounded help/configuration results with provenance and pagination
+ * @pos Service (AI Settings Assistant)
+ * @updated 2026-11-08: Adds on-demand projections without writing storage or reading credentials/logs.
+ */
+import { DEFAULT_SCENE_PRESETS } from '../constants/scenePresets';
+import { SETTINGS_ASSISTANT_HELP } from '../constants/settingsAssistantHelp';
+import type { SceneGroupState } from '../types';
+import type {
+  SettingsAssistantContextResult,
+  SettingsAssistantRequest,
+  SettingsAssistantSnapshot
+} from '../types/settingsAssistant';
+import { buildSceneGroupStateFromLegacySlots, findAutoSwitchTargetGroup } from '../utils/sceneGroupStorage';
+
+export const SETTINGS_ASSISTANT_FIELDS = {
+  'settings.preferences': [
+    { key: 'autocompleteEnabled', title: '自动补全' },
+    { key: 'autoFocusNote', title: '备注自动聚焦' },
+    { key: 'allowConcurrentTimers', title: '允许同时计时' },
+    { key: 'timelineGalleryMode', title: '时间线画廊模式' },
+    { key: 'timelineSortOrder', title: '时间线排序' },
+    { key: 'timelineLayout', title: '时间线布局' },
+    { key: 'collapseThreshold', title: '文本折叠字数' }
+  ],
+  'settings.appearance': [
+    { key: 'themeMode', title: '主题模式' },
+    { key: 'colorScheme', title: '配色方案' },
+    { key: 'fontScale', title: '字体缩放' }
+  ]
+} as const;
+
+const metricLabels = {
+  duration_raw: '投入时长', duration_weighted: '有效时长', duration_limit: '时长上限',
+  task_count: '任务数量', frequency_days: '活跃天数', record_count: '记录次数'
+} as const;
+
+const matches = (query: string | undefined, ...values: (string | undefined)[]) => (
+  !query || values.some((value) => value?.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()))
+);
+
+const revisionOf = (items: unknown[]): string => {
+  let hash = 2166136261;
+  for (const char of JSON.stringify(items)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 0).toString(16);
+};
+
+export const settingsAssistantResult = (
+  source: string,
+  items: unknown[],
+  options: Partial<Pick<SettingsAssistantContextResult, 'status' | 'error' | 'nextOffset' | 'totalCount' | 'truncated'>> = {}
+): SettingsAssistantContextResult => {
+  if (JSON.stringify(items).length > 24000) {
+    return {
+      source, schemaVersion: 1, dataRevision: revisionOf([]), loadedAt: new Date().toISOString(),
+      status: 'error', items: [], totalCount: options.totalCount ?? items.length, truncated: true,
+      error: '结果超过单次读取预算，请使用 id、关键词或较小的 limit 缩小范围。'
+    };
+  }
+  return {
+    source,
+    schemaVersion: 1,
+    dataRevision: revisionOf(items),
+    loadedAt: new Date().toISOString(),
+    status: items.length ? 'ok' : 'empty',
+    items,
+    totalCount: items.length,
+    truncated: false,
+    ...options
+  };
+};
+
+const pageItems = (source: string, items: unknown[], offset = 0, limit = 20) => {
+  const safeOffset = Math.max(0, Math.floor(offset));
+  const safeLimit = Math.max(1, Math.min(40, Math.floor(limit)));
+  const page = items.slice(safeOffset, safeOffset + safeLimit);
+  const truncated = safeOffset + page.length < items.length;
+  return settingsAssistantResult(source, page, {
+    totalCount: items.length,
+    truncated,
+    ...(truncated ? { nextOffset: safeOffset + page.length } : {})
+  });
+};
+
+const readScenes = (storage: Pick<Storage, 'getItem'>): SceneGroupState => {
+  const raw = storage.getItem('sceneGroupState');
+  if (raw !== null) {
+    const state = JSON.parse(raw) as SceneGroupState;
+    if (!state || !Array.isArray(state.groups) || !state.groups.every((group) => (
+      group && typeof group.id === 'string' && typeof group.name === 'string' && Array.isArray(group.timeSlots)
+    ))) throw new Error('Invalid scene state');
+    return state;
+  }
+  const legacy = storage.getItem('sceneTimeSlots');
+  const slots = legacy === null ? DEFAULT_SCENE_PRESETS : JSON.parse(legacy);
+  if (!Array.isArray(slots)) throw new Error('Invalid legacy scene state');
+  return buildSceneGroupStateFromLegacySlots(slots);
+};
+
+export function readSettingsAssistantContext(
+  request: SettingsAssistantRequest,
+  getSnapshot: () => SettingsAssistantSnapshot,
+  storage: Pick<Storage, 'getItem'> = localStorage
+): SettingsAssistantContextResult {
+  const source = request.tool === 'read_context' ? request.moduleId : request.tool;
+  try {
+    if (request.tool === 'search_help') {
+      const terms = request.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+      const ranked = SETTINGS_ASSISTANT_HELP.map((topic) => ({
+        topic,
+        score: terms.reduce((score, term) => score + (
+          [topic.title, ...topic.keywords].some((value) => value.toLocaleLowerCase().includes(term) || term.includes(value.toLocaleLowerCase())) ? 3
+            : topic.content.toLocaleLowerCase().includes(term) ? 1 : 0
+        ), 0)
+      })).filter((item) => item.score > 0).sort((a, b) => b.score - a.score);
+      return settingsAssistantResult(source, ranked.slice(0, 5).map(({ topic }) => ({
+        id: topic.id, title: topic.title, summary: topic.content, pageIds: topic.pageIds
+      })), { totalCount: ranked.length, truncated: ranked.length > 5 });
+    }
+    if (request.tool === 'get_help_topic') {
+      const topic = SETTINGS_ASSISTANT_HELP.find((item) => item.id === request.id);
+      return settingsAssistantResult(source, topic ? [{ ...topic, version: 1 }] : []);
+    }
+    if (request.moduleId === 'scenes.groups') {
+      const state = readScenes(storage);
+      const automaticGroup = state.switchMode === 'auto' ? findAutoSwitchTargetGroup(state) : null;
+      const groups = state.groups.filter((group) => (
+        (!request.id || group.id === request.id) && matches(request.query, group.name, ...group.timeSlots.map((slot) => slot.name))
+      )).map((group) => ({
+        id: group.id, name: group.name,
+        switchMode: state.switchMode || 'manual',
+        isStoredActiveGroup: group.id === state.activeGroupId,
+        isMatchedAutomaticGroup: group.id === automaticGroup?.id,
+        autoSwitch: group.autoSwitch ? {
+          mode: group.autoSwitch.mode, startDate: group.autoSwitch.startDate,
+          endDate: group.autoSwitch.endDate, weekdays: group.autoSwitch.weekdays
+        } : undefined,
+        timeSlotCount: group.timeSlots.length,
+        timeSlotsTruncated: group.timeSlots.length > 12,
+        timeSlots: group.timeSlots.slice(0, 12).map((slot) => ({
+          id: slot.id, name: slot.name, startTime: slot.startTime, endTime: slot.endTime,
+          disableAutoSwitch: slot.disableAutoSwitch === true,
+          cardCount: slot.cards.length, cardsTruncated: slot.cards.length > 8,
+          cards: slot.cards.slice(0, 8).map((card) => ({ id: card.id, type: card.type, title: card.title }))
+        }))
+      }));
+      return pageItems(source, groups, request.offset, request.limit);
+    }
+    const snapshot = getSnapshot();
+    if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成，请稍后再试。' });
+    if (request.moduleId === 'settings.preferences' || request.moduleId === 'settings.appearance') {
+      const definitions = SETTINGS_ASSISTANT_FIELDS[request.moduleId];
+      if (request.keys?.some((key) => !definitions.some((field) => field.key === key))) {
+        return settingsAssistantResult(source, [], { status: 'error', error: '请求了未开放的设置字段，请使用目录中的 key。' });
+      }
+      const items = definitions.filter((field) => !request.keys || request.keys.includes(field.key)).map((field) => {
+        const value = snapshot.settings[field.key];
+        return {
+          key: field.key, title: field.title,
+          available: ['boolean', 'string', 'number'].includes(typeof value),
+          value: ['boolean', 'string', 'number'].includes(typeof value) ? value : null
+        };
+      });
+      return settingsAssistantResult(source, items);
+    }
+    if (request.moduleId === 'scopes.catalog') {
+      return pageItems(source, snapshot.scopes.filter((scope) => (
+        (!request.id || scope.id === request.id) && matches(request.query, scope.name)
+      )).map((scope) => ({ id: scope.id, name: scope.name })), request.offset, request.limit);
+    }
+    if (request.moduleId === 'goals.items') {
+      const scopeNames = new Map(snapshot.scopes.map((scope) => [scope.id, scope.name]));
+      return pageItems(source, snapshot.goals.filter((goal) => (
+        (!request.id || goal.id === request.id) && matches(request.query, goal.title, scopeNames.get(goal.scopeId))
+      )).map((goal) => ({
+        id: goal.id, title: goal.title, scopeId: goal.scopeId, scopeName: scopeNames.get(goal.scopeId),
+        metric: goal.metric, metricLabel: metricLabels[goal.metric], targetValue: goal.targetValue,
+        targetUnit: ['duration_raw', 'duration_weighted', 'duration_limit'].includes(goal.metric) ? 'seconds'
+          : goal.metric === 'frequency_days' ? 'days' : 'count',
+        startDate: goal.startDate, endDate: goal.endDate, status: goal.status,
+        majorGoalId: goal.majorGoalId, filterActivityIds: goal.filterActivityIds,
+        filterTodoCategories: goal.filterTodoCategories, filterTodoCategorySource: goal.filterTodoCategorySource,
+        filterExpression: goal.filterExpression
+      })), request.offset, request.limit);
+    }
+    return settingsAssistantResult(source, [], { status: 'error', error: '未开放此数据模块。' });
+  } catch {
+    return settingsAssistantResult(source, [], { status: 'error', error: '读取失败，当前配置无法确认；请打开对应设置页面检查。' });
+  }
+}

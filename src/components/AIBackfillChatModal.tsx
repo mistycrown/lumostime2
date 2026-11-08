@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-08: Wires isolated read-only settings-template turns and whitelisted page navigation.
  * @updated 2026-11-04: Supplies cross-date Plan candidates and connects full/Plan-only reply rollback.
  * @updated 2026-11-04: Explicit AI shortcuts enter the conversation and focus its composer after window activation.
  * @updated 2026-11-03: Keeps persistence refresh callbacks stable so typing does not restart reminder polling.
@@ -84,6 +85,9 @@ import { useToast } from '../contexts/ToastContext';
 import { useSettings } from '../contexts/SettingsContext';
 import type { AIChatUnreadTarget } from '../contexts/AIChatWindowContext';
 import { AppView } from '../types';
+import { readSettingsAssistantContext } from '../services/settingsAssistantContext';
+import { createSettingsAssistantMarkdown } from './ai-chat/SettingsAssistantMarkdown';
+import { runSettingsAssistantChatTurn } from './ai-chat/AIBackfillChatSettingsAssistantTurn';
 import type { DailyReview, Log, MonthlyReview, TodoItem, TodoRecurrenceRule, WeeklyReview } from '../types';
 import type {
   AssistantAgentConfig,
@@ -474,7 +478,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     isReady: isReviewReady
   } = useReview();
   const { activeSessions } = useSession();
-  const { categories, scopes, isReady: isCategoryScopeReady } = useCategoryScope();
+  const { categories, scopes, goals, isReady: isCategoryScopeReady } = useCategoryScope();
   const { todoUpdateContext, subtaskParentContext, logEditContext } = useAIBackfillChatContextData({
     categories,
     logs,
@@ -489,6 +493,10 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   );
   const {
     setCurrentView,
+    setIsSettingsOpen,
+    setSettingsSubmenu,
+    setSettingsSubmenuBackCloses,
+    setSelectedScopeId,
     setEditingLog,
     setInitialLogTimes,
     setIsAddModalOpen,
@@ -517,7 +525,10 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     setIsMonthlyReviewOpen
   } = useNavigation();
   const { addToast } = useToast();
-  const { autoLinkRules, autoApplyAutoLinkRules, colorScheme, themeMode } = useSettings();
+  const settings = useSettings();
+  const { autoLinkRules, autoApplyAutoLinkRules, colorScheme, themeMode } = settings;
+  const settingsAssistantSnapshotRef = useRef({ settings, goals, scopes, ready: isDataReady && isCategoryScopeReady });
+  settingsAssistantSnapshotRef.current = { settings, goals, scopes, ready: isDataReady && isCategoryScopeReady };
   const isDarkAIChatTheme = !forceLightTheme && themeMode === 'dark';
   const AI_CHAT_THEME = useMemo(
     () => getAIChatTheme(colorScheme === 'default', isDarkAIChatTheme),
@@ -571,6 +582,24 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
 
     return sessions.find((session) => session.id === activeSessionId) || sortedSessions[0] || null;
   }, [activeSessionId, desktopWidgetPreferredSession, isDesktopWidgetMode, sessions, sortedSessions]);
+  const settingsAssistantMarkdown = useMemo(() => createSettingsAssistantMarkdown((page) => {
+    if (isDesktopWidgetMode) {
+      onOpenMainApp?.();
+      addToast('info', '请在主窗口打开相应设置页面。');
+      return;
+    }
+    onRequestReturnToAI?.();
+    if ('submenu' in page) {
+      setSettingsSubmenu(page.submenu);
+      setSettingsSubmenuBackCloses(true);
+      setIsSettingsOpen(true);
+    } else {
+      setIsSettingsOpen(false);
+      setSelectedScopeId(null);
+      setCurrentView(AppView.SCOPE);
+    }
+    onClose();
+  }), [addToast, isDesktopWidgetMode, onClose, onOpenMainApp, onRequestReturnToAI, setCurrentView, setIsSettingsOpen, setSelectedScopeId, setSettingsSubmenu, setSettingsSubmenuBackCloses]);
   const {
     clearAssistantPartRevealTimeouts,
     resetAssistantPartRevealState,
@@ -1709,6 +1738,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleCloseNewSessionDialog,
     handleCommitRenameSession,
     handleCreateGenericSession,
+    handleCreateSettingsAssistantSession,
     handleCreateSessionWithPersona,
     handleDeleteSession,
     handleFillDailyNarrativeCommand,
@@ -2434,6 +2464,17 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleDailyReviewNarrativeCommand,
     handleDailyReviewNarrativeOverwriteConfirmation,
     handleDebugCommand,
+    handleSettingsAssistantTurn: (session: AIChatSession, text: string, retryOptions?: ForegroundSendOptions) => runSettingsAssistantChatTurn({
+      session, text, retryOptions, activeRequestRef, conversationHistoryCache,
+      buildRetryConversationHistory, mutateSession, replacePendingWithResult,
+      readContext: (request) => readSettingsAssistantContext(request, () => ({
+        ...settingsAssistantSnapshotRef.current,
+        settings: { ...settingsAssistantSnapshotRef.current.settings }
+      })),
+      platform: isDesktopWidgetMode ? 'electron-widget' : window.desktopWidget ? 'electron' : Capacitor.getPlatform(),
+      debugMode, setActiveRequestId, setInputText, setIsLoading, setIsHistoryPanelOpen,
+      setIsPersonaPanelOpen, getRetryableAIErrorMessage
+    }),
     handleMonthlyNewspaperCommand,
     handleMonthlyNewspaperOverwriteConfirmation,
     handleMonthlyReviewNarrativeWritebackCommand,
@@ -2710,6 +2751,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
         <AIBackfillChatHeader
           AI_CHAT_THEME={AI_CHAT_THEME}
           activePersona={activePersona}
+          assistantTitle={!isHomeView && activeSession?.templateMeta?.templateType === 'settings_assistant' ? '设置助手' : undefined}
           debugMode={debugMode}
           isDesktopWidgetMode={isDesktopWidgetMode}
           isHomeView={isHomeView}
@@ -2725,7 +2767,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
 
         <AIBackfillChatMainView
           AI_CHAT_THEME={AI_CHAT_THEME}
-          CHAT_MARKDOWN_COMPONENTS={CHAT_MARKDOWN_COMPONENTS}
+          CHAT_MARKDOWN_COMPONENTS={activeSession?.templateMeta?.templateType === 'settings_assistant' ? settingsAssistantMarkdown : CHAT_MARKDOWN_COMPONENTS}
           QUICK_ADD_BACKFILL_PREFIX={QUICK_ADD_BACKFILL_PREFIX}
           QUICK_ADD_NOTE_PREFIX={QUICK_ADD_NOTE_PREFIX}
           QUICK_ADD_TODO_PREFIX={QUICK_ADD_TODO_PREFIX}
@@ -2861,6 +2903,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
               isOpen={isNewSessionDialogOpen}
               onClose={handleCloseNewSessionDialog}
               onCreateGenericSession={handleCreateGenericSession}
+              onCreateSettingsAssistantSession={handleCreateSettingsAssistantSession}
               onOpenMonthlyReviewTemplateSelection={handleOpenMonthlyReviewTemplateSelection}
               onOpenWeeklyReviewTemplateSelection={handleOpenWeeklyReviewTemplateSelection}
               theme={AI_CHAT_THEME}

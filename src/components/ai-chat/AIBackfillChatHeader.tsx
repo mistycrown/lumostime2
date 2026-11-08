@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatHeader.tsx
+ * @updated 2026-11-08: Displays the settings-assistant identity for its template session.
  * @input AI chat theme, current persona, and navigation callbacks
  * @output AI chat header toolbar
  * @pos Component Support (AI Integration)
@@ -11,7 +12,7 @@ import { ArrowLeft, ChevronRight, ExternalLink, History, Settings, X } from 'luc
 import { PersonaAvatar } from './AIBackfillChatShared';
 
 export function AIBackfillChatHeader(props: Record<string, any>) {
-  const { AI_CHAT_THEME, activePersona, debugMode, isDesktopWidgetMode, isHomeView, isLoading, onClose, onHideToEdge, onOpenMainApp, setIsHistoryPanelOpen, setIsPersonaPanelOpen, setIsHomeView } = props;
+  const { AI_CHAT_THEME, activePersona, assistantTitle, debugMode, isDesktopWidgetMode, isHomeView, isLoading, onClose, onHideToEdge, onOpenMainApp, setIsHistoryPanelOpen, setIsPersonaPanelOpen, setIsHomeView } = props;
   return (
           <div
             className="relative flex h-[3.25rem] items-center justify-between gap-3 px-4 backdrop-blur-md"
@@ -41,7 +42,7 @@ export function AIBackfillChatHeader(props: Record<string, any>) {
               <div className="min-w-0 self-center">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="truncate font-serif text-[1.05rem] font-bold leading-none" style={{ color: AI_CHAT_THEME.textPrimary }}>
-                    {activePersona.name || 'AI 助手'}
+                    {assistantTitle || activePersona.name || 'AI 助手'}
                   </h2>
                   {isDesktopWidgetMode && (
                     <span

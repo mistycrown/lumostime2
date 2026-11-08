@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatSessionCommandHandlers.ts
+ * @updated 2026-11-08: Adds creation of a persistent settings-assistant template session.
  * @input Session state, session persistence callbacks, and composer controls
  * @output New-session, history, rename/delete, and review-command fill handlers
  * @pos Component Support (AI Integration)
@@ -13,6 +14,7 @@ import {
   createWeeklyReviewTemplateSession
 } from './AIBackfillChatTemplateFlow';
 import { createDefaultSession } from './AIBackfillChatInitialization';
+import { createDefaultChatSession } from './AIBackfillChatSessionHelpers';
 
 export interface AIBackfillChatSessionCommandHandlerOptions {
   activeRequestRef: MutableRefObject<{ sessionId: string } | null>;
@@ -131,6 +133,24 @@ export const useAIBackfillChatSessionCommandHandlers = ({
       setInputText('');
       setIsHomeView(false);
     };
+
+    const handleCreateSettingsAssistantSession = () => {
+      if (!activeSession || isLoading) return;
+      const session = createDefaultChatSession(activeSession.personaId, {
+        title: '设置助手',
+        templateMeta: { templateType: 'settings_assistant', stage: 'ready' },
+        messages: [{
+          id: crypto.randomUUID(), role: 'assistant', createdAt: Date.now(),
+          content: '你好，我是 LumosTime 设置助手。你可以问我功能怎么用，或让我查看当前设置、目标和场景。当前阶段支持查询和操作指引。'
+        }]
+      });
+      setSessions((prev) => [session, ...prev]);
+      setActiveSessionId(session.id);
+      handleCloseNewSessionDialog();
+      setIsHistoryPanelOpen(false);
+      setInputText('');
+      setIsHomeView(false);
+    };
   
     const handleFillWriteWeeklyNarrativeCommand = () => {
       setInputText('写入 AI 叙事');
@@ -229,6 +249,7 @@ export const useAIBackfillChatSessionCommandHandlers = ({
     handleCloseNewSessionDialog,
     handleCommitRenameSession,
     handleCreateGenericSession,
+    handleCreateSettingsAssistantSession,
     handleCreateSessionWithPersona,
     handleDeleteSession,
     handleFillDailyNarrativeCommand,

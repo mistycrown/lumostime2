@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatShared.tsx
+ * @updated 2026-11-08: Adds the read-only settings-assistant template discriminant.
  * @updated 2026-11-03: Renders message bubbles without replaying blur animations or retaining per-message GPU layers.
  * @input Shared AI chat domain types, draft helpers, assistant scheduling drafts, and lightweight presentation props
  * @output Reusable AI chat model definitions, validation helpers, and small presentational components
@@ -17,6 +18,7 @@
  * @updated 2026-05-14: Extracted shared chat types, reminder/scheduled-task validators, and avatar/revealing bubble helpers out of AIBackfillChatModal for a safer first-pass refactor.
  */
 import React, { useEffect, useState } from 'react';
+import type { SettingsAssistantTemplateMeta } from '../../types/settingsAssistant';
 import { User } from 'lucide-react';
 import type { AIDebugExchange, AIConversationTurn } from '../../services/aiService';
 import { imageService } from '../../services/imageService';
@@ -266,7 +268,7 @@ export interface AIChatSession {
   personaId: string;
   contextCacheEnabled: boolean;
   messages: AIChatMessage[];
-  templateMeta?: WeeklyReviewTemplateSessionMeta | MonthlyReviewTemplateSessionMeta;
+  templateMeta?: WeeklyReviewTemplateSessionMeta | MonthlyReviewTemplateSessionMeta | SettingsAssistantTemplateMeta;
 }
 
 export interface AssistantBackgroundTurnRequestOptions {
