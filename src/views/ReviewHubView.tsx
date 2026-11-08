@@ -1,5 +1,6 @@
 /**
  * @file ReviewHubView.tsx
+ * @updated 2026-11-08: Expands desktop archive headers and review shelves with responsive measures.
  * @input Daily/Weekly/Monthly Review Lists
  * @output Navigation to Specific Review
  * @pos View (Main Tab)
@@ -289,7 +290,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
         style={{ backgroundColor: `rgba(250, 249, 246, ${panelOverlayOpacity})` }}
       />
       <header
-        className={`sticky top-0 z-40 transition-all duration-300 pt-[var(--app-safe-area-top)] ${isTransparentNavigation
+        className={`desktop-archive-header sticky top-0 z-40 transition-all duration-300 pt-[var(--app-safe-area-top)] ${isTransparentNavigation
           ? 'border-transparent bg-transparent h-[calc(3rem+var(--app-safe-area-top))]'
           : isScrolled
             ? `bg-[#faf9f6]/90 ${useReducedEffects ? '' : 'backdrop-blur-md'} shadow-sm h-[calc(3rem+var(--app-safe-area-top))]`
@@ -308,7 +309,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
         className="flex-1 overflow-y-auto overflow-x-hidden pb-safe scrollbar-hide"
         id="chronicle-content"
       >
-        <div className="md:max-w-xl md:mx-auto w-full px-5 pt-2 pb-20">
+        <div className="desktop-archive-content md:max-w-xl md:mx-auto w-full px-5 pt-2 pb-20">
           <SectionTitle title="月度回顾" onAdd={handleAddCurrentMonthly} className="mt-1" />
 
           {sortedMonthlyReviews.length === 0 ? (

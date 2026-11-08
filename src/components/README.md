@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-08: `DesktopNavigation` provides the persistent wide-screen rail, honors module visibility/default index preferences and protects existing editor save/back flows. `MainLayout` switches to the desktop workspace at 1200px; `BottomNavigation` remains the narrow-screen navigation. `DesktopTodayPanel` displays actual daily records and provides existing add-record/timeline actions on screens from 1440px.
+
 Update 2026-11-04: `AddLogModal` and the active timer use icon-only completion actions beside a quick-create plus button. `TodoAssociation` opens `TodoQuickCreateModal`, reuses `AssociationOptionGrid` and `TagAssociation`, persists through the existing todo manager, and immediately selects the new task. Cancel/Escape/Android back dismiss only the creation dialog. Run `node scripts/test-todo-quick-create.mjs` after building for isolated desktop/mobile/narrow-screen creation and submission checks.
 
 Update 2026-11-04: AI chat application results offer separate `全部撤回` and `撤回计划` controls. Full undo reverses all still-applied local tool actions in that reply, including todos and Plans; Plan-only undo retains todos and appears only for applied actions whose Plan blocks still exist, excluding deleted/converted actual records. Foreground candidate assembly includes nearby cross-date Plans; Plan keyword/date queries survive foreground routing; rescheduled cards retain their task titles.

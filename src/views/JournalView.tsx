@@ -1,5 +1,6 @@
 /**
  * @file JournalView.tsx
+ * @updated 2026-11-08: Aligns the desktop journal header with the shared workspace chrome.
  * @input Daily Reviews, Logs
  * @output Journal Entry Navigation
  * @pos View (Main Tab)
@@ -759,7 +760,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
             />
 
             {/* Sticky Header - 标题栏随滚动缩小 */}
-            <header className={`sticky top-0 z-40 transition-all duration-300 pt-[var(--app-safe-area-top)] ${customAppearanceEnabled && isTransparentNavigation
+            <header className={`desktop-journal-header sticky top-0 z-40 transition-all duration-300 pt-[var(--app-safe-area-top)] ${customAppearanceEnabled && isTransparentNavigation
                 ? 'border-transparent bg-transparent h-[calc(3rem+var(--app-safe-area-top))]'
                 : isScrolled
                     ? `bg-[#faf9f6]/90 ${useReducedEffects ? '' : 'backdrop-blur-md'} shadow-sm h-[calc(3rem+var(--app-safe-area-top))]`

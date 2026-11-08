@@ -1,5 +1,6 @@
 ﻿/**
  * @file RecordView.tsx
+ * @updated 2026-11-08: Adds desktop category/grid layout markers and keyboard-accessible activity buttons.
  * @input Categories, Activities
  * @output Measurement Start Event
  * @pos View (Main Tab)
@@ -31,6 +32,7 @@ import { ChevronLeft, ChevronRight, X, Check, ArrowRight } from 'lucide-react';
 import { IconRenderer } from '../components/IconRenderer';
 import { getColorHexForCharts, getSoftColorCircleStyle } from '../utils/colorAdapterUtils';
 import { useBackgroundDisplay } from '../hooks/useBackgroundDisplay';
+import { useResponsiveSidebar } from '../hooks/useResponsiveSidebar';
 import { getActiveActivities } from '../utils/archiveUtils';
 import { parseRoutineChecklist } from '../utils/routineChecklist';
 
@@ -61,7 +63,7 @@ export const RecordView: React.FC<RecordViewProps> = ({
   onExitRoutine
 }) => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useResponsiveSidebar();
   const { backgroundUrl, hasBackground, panelOverlayOpacity, useReducedEffects } = useBackgroundDisplay();
   const pageOverlayOpacity = hasBackground
     ? Math.min(0.64, Math.max(0.46, panelOverlayOpacity + 0.06))
@@ -172,7 +174,8 @@ export const RecordView: React.FC<RecordViewProps> = ({
       
       {/* Left Sidebar - Categories */}
       <div
-        className={`flex-shrink-0 flex flex-col overflow-y-auto pt-6 pb-20 pl-0 pr-2 no-scrollbar z-0 transition-all duration-300 relative ${isSidebarOpen ? 'w-auto md:min-w-[12rem]' : 'w-16 items-center'}`}
+        data-expanded={isSidebarOpen}
+        className={`desktop-category-rail flex-shrink-0 flex flex-col overflow-y-auto pt-6 pb-20 pl-0 pr-2 no-scrollbar z-0 transition-all duration-300 relative ${isSidebarOpen ? 'w-auto md:min-w-[12rem]' : 'w-16 items-center'}`}
       >
         <div className="relative z-10 flex-1 w-full">
           {activeCategories.map((category) => {
@@ -310,9 +313,10 @@ export const RecordView: React.FC<RecordViewProps> = ({
 
         {/* Grid */}
         <div className="flex-1 overflow-y-auto pb-24 no-scrollbar">
-          <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4 md:gap-x-6 content-start">
+          <div className="desktop-activity-grid grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4 md:gap-x-6 content-start">
             {selectedCategory?.activities.map((activity) => (
-              <div
+              <button
+                type="button"
                 key={activity.id}
                 onClick={() => onStartActivity(activity, selectedCategory.id)}
                 className="flex flex-col items-center gap-3 cursor-pointer active:scale-95 transition-transform"
@@ -331,7 +335,7 @@ export const RecordView: React.FC<RecordViewProps> = ({
                 <span className="text-xs md:text-sm text-stone-600 font-medium text-center max-w-[80px] leading-tight">
                   {activity.name}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
 

@@ -1,5 +1,6 @@
 /**
  * @file StatsView.tsx
+ * @updated 2026-11-08: Lets desktop charts use the wider workspace canvas.
  * @updated 2026-10-17: Enables hierarchical log drilldown for category/activity pie rows in every date range.
  * @updated 2026-10-17: Supplies independent todo/scope sources so tag exclusions cannot alter their detail totals.
  * @input Logs, Categories, Todos, Scopes, Current Date
@@ -648,7 +649,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ logs, categories, currentD
 
       {/* Main Content */}
       <div className={`flex-1 overflow-y-auto custom-scrollbar ${isFullScreen ? 'pt-0' : viewType === 'schedule' ? 'pt-0' : 'pt-2'}`}>
-        <div className={`${isFullScreen ? 'h-full flex flex-col' : viewType === 'schedule' ? 'h-full flex flex-col' : 'px-5 pb-24 space-y-6 max-w-2xl mx-auto'}`}>
+        <div className={`${isFullScreen ? 'h-full flex flex-col' : viewType === 'schedule' ? 'h-full flex flex-col' : 'desktop-stats-content px-5 pb-24 space-y-6 max-w-2xl mx-auto'}`}>
 
           {/* Control Bar: Time Range (Left) + Date Navigation + View Switcher (Right) - Hidden in FullScreen */}
           {/* Control Bar: Time Range (Left) + Date Navigation + View Switcher (Right) - Hidden in FullScreen */}

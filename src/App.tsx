@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-08: Connects desktop primary navigation and scopes settings overlays to the desktop workspace.
  * @updated 2026-11-04: Persists quick-created tasks from log and active-session association pickers.
  * @updated 2026-11-04: AI shortcut entry explicitly requests composer focus instead of stopping at the AI homepage.
  * @updated 2026-11-03: Routes the floating-menu open-timer shortcut to the record page without changing active sessions.
@@ -1054,6 +1055,7 @@ const AppContent: React.FC = () => {
 
   return (
     <MainLayout
+      onPrimaryViewChange={handlePrimaryViewChange}
       isHeaderScrolled={isHeaderScrolled}
       isSyncing={syncManager.isSyncing}
       onQuickSync={syncManager.handleQuickSync}
@@ -1371,6 +1373,7 @@ const AppContent: React.FC = () => {
 
       {/* Full Screen Settings Overlay */}
       {isSettingsOpen && (
+        <div className="desktop-settings-host">
         <React.Suspense fallback={<OverlayFallback label="正在加载设置..." />}>
           <SettingsView
             onClose={() => setIsSettingsOpen(false)}
@@ -1577,6 +1580,7 @@ const AppContent: React.FC = () => {
             onEditLog={logManager.openEditModal}
           />
         </React.Suspense>
+        </div>
       )}
 
       {/* Auto Link Rules Overlay */}

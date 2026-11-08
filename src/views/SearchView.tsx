@@ -1,5 +1,6 @@
 /**
  * @file SearchView.tsx
+ * @updated 2026-11-08: Keeps desktop search inside the persistent workspace with a readable result width.
  * @input All App Data (Logs, Todos, Reviews, etc.)
  * @output Navigation Event (Select Item)
  * @pos View (Global Overlay)
@@ -115,7 +116,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const totalResults = countSearchAllResults(searchResults);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#fdfbf7] flex flex-col pt-[var(--app-safe-area-top)] animate-in slide-in-from-right duration-300">
+    <div className="desktop-search-page fixed inset-0 z-50 bg-[#fdfbf7] flex flex-col pt-[var(--app-safe-area-top)] animate-in slide-in-from-right duration-300">
       <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-stone-100 bg-[#fdfbf7]/80 backdrop-blur-md sticky top-0">
         <button
           onClick={onClose}

@@ -1,5 +1,6 @@
 /**
  * @file ScopeView.tsx
+ * @updated 2026-11-08: Presents desktop scopes in a responsive two-column index.
  * @updated 2026-08-06: Added archived domain index section.
  * @input Scope List, Log Statistics
  * @output Navigation to Scope Detail
@@ -196,7 +197,7 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
             id="scopes-content"
         >
             {/* Scope Cards */}
-            <div className="p-6 space-y-3">
+            <div className="desktop-scope-grid p-6 space-y-3">
                 {activeScopes.length === 0 ? (
                     <div className="col-span-full text-center py-16">
                         <Settings2 size={48} className="mx-auto text-stone-300 mb-4" />

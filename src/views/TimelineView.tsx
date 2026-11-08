@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-08: Gives the desktop calendar header a controlled workspace measure.
  * @updated 2026-11-05: Renders node links in daily, weekly and monthly inline review answers.
  * @updated 2026-10-11: Adds Settings home to configurable header shortcuts and the More menu.
  * @updated 2026-10-06: Adds post-save node suggestions beside rendered notes.
@@ -1466,7 +1467,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
 
 
             {/* Header & Calendar Container */}
-            <div className="flex flex-col shrink-0">
+            <div className="desktop-timeline-header flex flex-col shrink-0">
 
                 <CalendarWidget
                     currentDate={currentDate}

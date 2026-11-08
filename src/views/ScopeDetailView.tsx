@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Save scope drafts on exit/backgrounding instead of on each keystroke.
  * @file ScopeDetailView.tsx
+ * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Adds independently persisted record-duration/note statistic cards.
  * @updated 2026-08-06: Added archive and restore control for domains.
  * @updated 2026-08-26: Displays explicit archive status text beside the domain archive/restore action.
@@ -914,7 +915,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
             }}
         />
     ) : (
-        <div className="h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-7 pt-4">
+        <div className="desktop-reading-page h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-7 pt-4">
             {/* Header */}
             <div className="mb-6">
                 <h1 className="text-2xl font-bold text-stone-900 flex items-center gap-3">

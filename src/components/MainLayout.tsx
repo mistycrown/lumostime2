@@ -1,5 +1,6 @@
 /**
  * @file MainLayout.tsx
+ * @updated 2026-11-08: Adds the responsive desktop rail and workspace stage while preserving mobile layout.
  * @input children, navigation state, handlers
  * @output Main Application Layout
  * @updated 2026-06-07: Added weekly/monthly newspaper overlays to the shared header title and back-navigation handling alongside the existing daily newspaper path.
@@ -32,8 +33,11 @@ import { FloatingButton } from './FloatingButton';
 import { navigationBackgroundService, NAVIGATION_TRANSPARENCY_CHANGE_EVENT } from '../services/navigationBackgroundService';
 import { useBackgroundDisplay } from '../hooks/useBackgroundDisplay';
 import { useCustomAppearanceEnabled } from '../hooks/useCustomAppearanceEnabled';
+import { DesktopNavigation } from './DesktopNavigation';
+import '../styles/desktop.css';
 
 interface MainLayoutProps {
+    onPrimaryViewChange: (view: AppView) => void;
     children: React.ReactNode;
     isHeaderScrolled: boolean;
     isSyncing: boolean;
@@ -56,6 +60,7 @@ interface MainLayoutProps {
 }
 
 export const MainLayout: React.FC<MainLayoutProps> = ({
+    onPrimaryViewChange,
     children,
     isHeaderScrolled,
     isSyncing,
@@ -173,7 +178,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         && (currentView === AppView.TAGS || currentView === AppView.SCOPE);
 
     return (
-        <div className={`h-screen w-screen flex flex-col text-stone-800 overflow-hidden select-none font-serif relative pb-[env(safe-area-inset-bottom)] ${shouldUseTransparentTitleBar ? 'transparent-title-bar-active' : ''} ${shouldUseTransparentIndexSurface ? 'transparent-index-surface' : ''}`}>
+        <div data-view={currentView} className={`app-workspace h-screen w-screen flex flex-col text-stone-800 overflow-hidden select-none font-serif relative pb-[env(safe-area-inset-bottom)] ${shouldUseTransparentTitleBar ? 'transparent-title-bar-active' : ''} ${shouldUseTransparentIndexSurface ? 'transparent-index-surface' : ''}`}>
+
+            <DesktopNavigation onViewChange={onPrimaryViewChange} isSyncing={isSyncing} onQuickSync={onQuickSync} />
+            <div className="app-workspace-stage flex min-h-0 flex-1 flex-col">
 
             {shouldUseTransparentTitleBar && hasBackground && (
                 <div
@@ -362,7 +370,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 )}
 
             {/* Main Content Area */}
-            <main className="flex-1 min-h-0 overflow-hidden relative">
+            <main className="app-workspace-main flex-1 min-h-0 overflow-hidden relative">
                 {children}
 
                 {/* Global Floating Action Button for Tags/Scope Toggle */}
@@ -396,6 +404,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
                 {/* Full Screen Settings Overlay - Moved to App.tsx */}
             </main>
+            </div>
         </div>
     );
 };

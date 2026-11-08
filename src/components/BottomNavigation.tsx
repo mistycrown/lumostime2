@@ -1,5 +1,6 @@
 /**
  * @file BottomNavigation.tsx
+ * @updated 2026-11-08: Uses the mobile-navigation marker to yield to the desktop rail on wide screens.
  * @input currentView, isVisible
  * @output Navigation View Changes, Decoration Display
  * @pos Component (Navigation)
@@ -242,7 +243,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
 
     return (
         <>
-            <div className="fixed bottom-0 left-0 w-full z-30">
+            <div className="mobile-navigation fixed bottom-0 left-0 w-full z-30">
                 {/* 装饰层 - 仅在非默认时显示 */}
                 {customAppearanceEnabled && !isNewNavigation && currentDecoration !== 'default' && decorationUrl && (
                     <div

@@ -1,5 +1,6 @@
 /**
  * @file SceneView.tsx
+ * @updated 2026-11-08: Adds desktop category and adaptive scene-column layout markers.
  * @updated 2026-10-16: Opens weekly/monthly reviews through the shared manager to use local dates and template snapshots.
  * @updated 2026-08-06: Made the scene time-slot sidebar explicitly prefer configured UI icons over stored emoji fallbacks.
  * @updated 2026-09-30: Defers its local wallpaper to MainLayout while transparent title bars are active so the title and content share one continuous image.
@@ -1001,7 +1002,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
       
       <div className="page-background-overlay absolute inset-0 -z-10" style={{ backgroundColor: pageSurfaceColor }}></div>
 
-      <div className="flex-shrink-0 flex h-full min-h-0 flex-col overflow-y-auto pt-6 pb-20 pl-0 pr-2 no-scrollbar z-0 transition-all duration-300 relative w-16 items-center">
+      <div className="desktop-category-rail flex-shrink-0 flex h-full min-h-0 flex-col overflow-y-auto pt-6 pb-20 pl-0 pr-2 no-scrollbar z-0 transition-all duration-300 relative w-16 items-center">
         <div className="flex-1 w-full">
             {timeSlots.map((slot, index) => {
             const isSelected = selectedSlotIndex === index;
@@ -1101,7 +1102,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
           )}
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto pb-24 no-scrollbar">
+        <div className="desktop-scene-grid flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto pb-24 no-scrollbar">
           {currentCards.length === 0 ? (
             <div className="flex items-center justify-center py-12">
               <div className="text-center text-stone-400">

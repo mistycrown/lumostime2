@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-08: Primary views expose explicit layout markers for `styles/desktop.css`: desktop category rails, activity/scene grids, timeline reading measure, wider archive/journal layouts and two-column tag/scope indexes. Category/tag/scope details and statistics use desktop reading/canvas widths. Search and settings retain the desktop rail; settings groups use two columns and nested settings retain their own back flow. Narrow-screen layouts remain in the views.
+
 Update 2026-11-04: `FocusDetailView` replaces the completion-mode text pill with an accessible icon button and supports creating/associating a task through the shared todo picker while retaining the running session and note.
 
 Update 2026-11-04: `JournalView` always displays its mood calendar and monthly review introduction, including months with no entries or no filter matches, and omits the empty timeline placeholder.

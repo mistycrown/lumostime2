@@ -1,5 +1,6 @@
 /**
  * @file CategoryDetailView.tsx
+ * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Distinguishes unset statistic cards from intentionally empty saved lists.
  * @input Category ID, Logs, Associated Todos/Scopes
  * @output Detailed Category Analysis
@@ -507,7 +508,7 @@ export const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({ category
     };
 
     return (
-        <div className="h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-7 pt-4">
+        <div className="desktop-reading-page h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-7 pt-4">
             {/* Header */}
             <div className="mb-6">
                 <h1 className="text-3xl font-bold text-stone-900 flex items-center gap-3">

@@ -1,5 +1,6 @@
 /**
  * @file TagsView.tsx
+ * @updated 2026-11-08: Arranges desktop category groups in two independent columns.
  * @updated 2026-08-06: Added archived tag index section and active-tag filtering.
  * @input Categories, Logs
  * @output Selection Events, Category Updates
@@ -123,7 +124,7 @@ export const TagsView: React.FC<TagsViewProps> = ({ logs, onSelectTag, onSelectC
             </div>
          </div>
 
-         <div className="space-y-1">
+         <div className="desktop-index-grid space-y-1">
             {activeCategories.map(category => {
                const isExpanded = expandedCategories.has(category.id);
                const totalCount = counts.catCounts.get(category.id) || 0;

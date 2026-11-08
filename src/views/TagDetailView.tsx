@@ -1,5 +1,6 @@
 /**
  * @file TagDetailView.tsx
+ * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-26: Saves statistic-card preferences immediately so quick navigation cannot cancel calendar mode changes.
  * @updated 2026-10-03: Requires verified sponsorship for the keyword palette action and modal, including tags with sticker sets.
  * @updated 2026-10-02: Adds linked tag sticker settings, per-keyword selection, and calendar appearance.
@@ -902,7 +903,7 @@ export const TagDetailView: React.FC<TagDetailViewProps> = ({ tagId, logs, todos
    };
 
    return (
-      <div className="h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-7 pt-4">
+      <div className="desktop-reading-page h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-7 pt-4">
          {/* Header */}
          <div className="mb-6">
             <h1 className="text-2xl font-bold text-stone-900 flex items-center gap-3">

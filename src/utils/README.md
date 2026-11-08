@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-08: `desktopTodayUtils` derives the desktop daily ledger from actual records, excludes planned blocks, clips recorded duration proportionally across local midnight, and orders recent entries without mutating source logs. Covered by `desktopTodayUtils.test.ts`.
+
 Update 2026-11-08: `sceneGroupStorage` reads never persist defaults, normalized data or legacy migrations, so quota/parse errors cannot replace full scene groups. Explicit saves commit complete groups first; the optional `sceneTimeSlots` mirror may fail independently. `principleGroupUtils` expires earlier daily random-choice cache keys and treats cache-write failures as nonfatal. Capacity diagnostics distinguish scenes, repository fallback copies and disposable caches, including largest-entry sizes within fixed categories without keys or values.
 
 Update 2026-11-06: `groupTodosByExecutionCategories` hides the reserved `custom` fallback when it has neither library labels nor task groups, while retaining user-created categories and custom task associations.

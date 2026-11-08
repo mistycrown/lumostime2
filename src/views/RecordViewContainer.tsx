@@ -1,5 +1,6 @@
 /**
  * @file RecordViewContainer.tsx
+ * @updated 2026-11-08: Adds a real-data daily ledger alongside the desktop recording canvas.
  * @description 计时页面容器 - 包含标签视图和场景视图的切换
  * @updated 2026-04-25: Let the floating record-view switcher inherit button theme colors when falling back to Lucide icons under the default UI theme.
  * @updated 2026-04-25: Added a flex min-height guard so Scene mode inherits a scrollable viewport height on mobile.
@@ -16,6 +17,7 @@ import { Grid3x3, Clock } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { AppView } from '../types';
+import { DesktopTodayPanel } from '../components/DesktopTodayPanel';
 
 export type RecordViewMode = 'tags' | 'scenes';
 
@@ -93,7 +95,8 @@ export const RecordViewContainer: React.FC<RecordViewContainerProps> = ({
   };
 
   return (
-    <div className="h-full min-h-0 relative">
+    <div className="desktop-record-workspace h-full min-h-0 relative">
+      <div className="desktop-record-main h-full min-h-0 min-w-0 flex-1">
       {/* 主内容区域 */}
       {viewMode === 'tags' ? (
         <RecordView 
@@ -118,6 +121,9 @@ export const RecordViewContainer: React.FC<RecordViewContainerProps> = ({
           todos={todos}
         />
       )}
+
+      </div>
+      <DesktopTodayPanel onAddLog={onAddLog} />
 
       {/* 悬浮切换按钮 */}
       <FloatingButton

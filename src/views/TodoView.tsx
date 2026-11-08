@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-08: Adds desktop layout markers for the category rail, list canvas and schedule.
  * @updated 2026-11-04: Wires subtask promotion into the shared quick-actions sheet.
  * @updated 2026-10-29: Uses an icon-only mode switch and single-row scrollable execution categories.
  * @updated 2026-10-29: Uses schedule-style execution category tabs with label subgroups.
@@ -73,6 +74,7 @@ import {
   useCalendarNumberStyle
 } from '../services/calendarNumberStyleService';
 import { useTodoQuickActions } from '../hooks/useTodoQuickActions';
+import { useResponsiveSidebar } from '../hooks/useResponsiveSidebar';
 import { canCompleteTodoOccurrence, getTodoForOccurrence } from '../utils/todoOccurrenceUtils';
 import { getTodoRowGestureIntent, getTodoRowReleaseAction, TodoRowGestureIntent } from '../utils/todoRowInteraction';
 import { buildTodoTreeItems, getCompletedDirectChildCount, getDirectChildCount, getDirectChildTodosForDisplay, getParentTodo, isIncompleteSubtaskHiddenByCompletedParent } from '../utils/todoHierarchyUtils';
@@ -1111,7 +1113,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
   useEffect(() => {
     localStorage.setItem('todoScheduleListMode', scheduleListMode);
   }, [scheduleListMode]);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useResponsiveSidebar();
   const [isDisplaySettingsOpen, setIsDisplaySettingsOpen] = useState(false);
   const [expandedParentIds, setExpandedParentIds] = useState<Record<string, boolean>>({});
   const { backgroundUrl, hasBackground, panelOverlayOpacity, useReducedEffects } = useBackgroundDisplay();
@@ -2449,7 +2451,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
         <div className="page-background-overlay absolute inset-0 -z-10" style={{ backgroundColor: `rgba(250, 249, 246, ${scheduleOverlayOpacity})` }}></div>
 
-        <div className={`relative z-10 flex h-full min-h-0 min-w-0 flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[var(--app-safe-area-top)] ${isWeekScheduleView ? 'px-4 md:px-8' : ''}`}>
+        <div className={`desktop-todo-schedule relative z-10 flex h-full min-h-0 min-w-0 flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[var(--app-safe-area-top)] ${isWeekScheduleView ? 'px-4 md:px-8' : ''}`}>
           {isWeekScheduleView ? (
             <>
               <div className="shrink-0 border-b border-stone-300/70">
@@ -2738,7 +2740,8 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       
       {/* Left Sidebar - Todo Categories */}
       <div
-        className={`flex-shrink-0 flex flex-col overflow-y-auto pt-6 pb-4 pl-0 pr-2 no-scrollbar z-0 transition-all duration-300 relative md:pb-6 ${isSidebarOpen ? 'w-auto md:min-w-[12rem]' : 'w-16 items-center'}`}
+        data-expanded={isSidebarOpen}
+        className={`desktop-category-rail flex-shrink-0 flex flex-col overflow-y-auto pt-6 pb-4 pl-0 pr-2 no-scrollbar z-0 transition-all duration-300 relative md:pb-6 ${isSidebarOpen ? 'w-auto md:min-w-[12rem]' : 'w-16 items-center'}`}
       >
         <div className="relative z-10 flex-1 w-full">
           <button
@@ -2886,7 +2889,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
       {/* Right Content - Task List */}
       <div 
-        className="flex min-h-0 min-w-0 flex-1 overflow-hidden flex-col p-5 md:p-10 rounded-tl-[2rem] shadow-[-5px_0_20px_rgba(0,0,0,0.08)] z-10 ml-[-10px] relative"
+        className="desktop-todo-content flex min-h-0 min-w-0 flex-1 overflow-hidden flex-col p-5 md:p-10 rounded-tl-[2rem] shadow-[-5px_0_20px_rgba(0,0,0,0.08)] z-10 ml-[-10px] relative"
         id="todo-content"
       >
         {/* 闁告锕埀顒€绻戝Σ鎴︽儌閸婄喎顥忛梺顒夊枤閸嶇數浠?- 闂侇偄绻戝Σ鎴炴償閿旂晫澹岄柟璇″枤閺併倝骞嬮悿顖ｅ晭缂傚喚鍠栨慨鈺呭箑娴ｇ晫娈堕柡?*/}
@@ -2975,7 +2978,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
           </div>
         </div>
 
-        <div className="min-h-0 min-w-0 flex-1 touch-pan-y overscroll-contain overflow-y-auto pb-[calc(6.5rem+env(safe-area-inset-bottom))] no-scrollbar">
+        <div className="desktop-todo-entries min-h-0 min-w-0 flex-1 touch-pan-y overscroll-contain overflow-y-auto pb-[calc(6.5rem+env(safe-area-inset-bottom))] no-scrollbar">
           {isVirtualQuickCategory && isQuickAddInputVisible && (
             <div className="mb-4 px-1">
               <div className="mb-2 flex items-center justify-between gap-3">
