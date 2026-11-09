@@ -168,6 +168,9 @@
   .app-workspace .desktop-category-rail button {
     border-radius: 6px;
   }
+  .app-workspace .desktop-category-rail .desktop-category-label {
+    font-size: 13px;
+  }
   .app-workspace #record-content,
   .app-workspace #scene-content,
   .app-workspace .desktop-todo-content {

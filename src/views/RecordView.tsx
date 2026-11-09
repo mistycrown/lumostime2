@@ -1,5 +1,6 @@
 ﻿/**
  * @file RecordView.tsx
+ * @updated 2026-11-09: Reduces desktop category rail labels to match primary navigation text.
  * @updated 2026-11-08: Adds desktop category/grid layout markers and keyboard-accessible activity buttons.
  * @input Categories, Activities
  * @output Measurement Start Event
@@ -205,7 +206,7 @@ export const RecordView: React.FC<RecordViewProps> = ({
                 />
                 {/* whitespace-nowrap ensures text never wraps */}
                 {isSidebarOpen && (
-                  <span className={`text-sm md:text-base whitespace-nowrap transition-all ${isSelected ? 'font-bold' : 'font-medium'}`}>
+                  <span className={`desktop-category-label text-sm whitespace-nowrap transition-all ${isSelected ? 'font-bold' : 'font-medium'}`}>
                     {category.name}
                   </span>
                 )}

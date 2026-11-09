@@ -2785,7 +2785,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
             )}
             <IconRenderer icon="📅" uiIcon="ui:calendar" size={20} className="flex-shrink-0" />
             {isSidebarOpen && (
-              <div className={`min-w-0 text-sm md:text-base whitespace-nowrap transition-all ${isScheduleCategory ? 'font-bold' : 'font-medium'}`}>
+              <div className={`desktop-category-label min-w-0 text-sm whitespace-nowrap transition-all ${isScheduleCategory ? 'font-bold' : 'font-medium'}`}>
                 {VIRTUAL_SCHEDULE_CATEGORY_NAME}
               </div>
             )}
@@ -2819,7 +2819,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                   className={`text-xl flex-shrink-0 ${isSelected ? 'opacity-100' : 'opacity-100'}`} 
                 />
                 {isSidebarOpen && (
-                  <span className={`text-sm md:text-base whitespace-nowrap transition-all ${isSelected ? 'font-bold' : 'font-medium'}`}>
+                  <span className={`desktop-category-label text-sm whitespace-nowrap transition-all ${isSelected ? 'font-bold' : 'font-medium'}`}>
                     {category.name}
                   </span>
                 )}
@@ -2851,7 +2851,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
               className="flex-shrink-0"
             />
             {isSidebarOpen && (
-              <div className={`min-w-0 text-sm md:text-base whitespace-nowrap transition-all ${selectedCategoryId === FUTURE_TODO_CATEGORY_ID ? 'font-bold' : 'font-medium'}`}>
+              <div className={`desktop-category-label min-w-0 text-sm whitespace-nowrap transition-all ${selectedCategoryId === FUTURE_TODO_CATEGORY_ID ? 'font-bold' : 'font-medium'}`}>
                 {FUTURE_TODO_CATEGORY_NAME}
               </div>
             )}
@@ -2874,7 +2874,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
             )}
             <IconRenderer icon="🧾" uiIcon="ui:bill" size={20} className="flex-shrink-0" />
             {isSidebarOpen && (
-              <div className={`min-w-0 text-sm md:text-base whitespace-nowrap transition-all ${isVirtualQuickCategory ? 'font-bold' : 'font-medium'}`}>
+              <div className={`desktop-category-label min-w-0 text-sm whitespace-nowrap transition-all ${isVirtualQuickCategory ? 'font-bold' : 'font-medium'}`}>
                 {QUICK_TODO_CATEGORY_NAME}
               </div>
             )}
