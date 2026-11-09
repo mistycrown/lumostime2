@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.ts
+ * @updated 2026-11-09: Allows manual reports without console errors and includes content-free AI storage health.
  * @updated 2026-11-08: Includes privacy-safe capacity totals in manual receipts to diagnose storage pressure before a quota exception.
  * @updated 2026-11-04: Attaches aggregate storage-capacity evidence to quota events without exposing stored keys or values.
  * @updated 2026-11-04: Uses structured console summaries and complete UTF-8 attachments; isolates AI telemetry from user content.
@@ -20,7 +21,7 @@ type DiagnosticLevel = 'fatal' | 'error' | 'warning' | 'log' | 'info' | 'debug';
 
 export type RecentConsoleReportResult =
   | { status: 'sent'; eventId: string; userId: string }
-  | { status: 'disabled' | 'empty' | 'failed' };
+  | { status: 'disabled' | 'failed' };
 
 export interface RecentConsoleEntry {
   timestamp: string;
@@ -338,10 +339,16 @@ export const getRecentConsoleEntries = (): RecentConsoleEntry[] => recentConsole
 
 export const reportRecentConsoleErrors = async (): Promise<RecentConsoleReportResult> => {
   if (!reportingEnabled) return { status: 'disabled' };
-  if (recentConsoleEntries.length === 0) return { status: 'empty' };
   try {
     await new RedemptionService().isVerified();
-    const eventId = captureReport(() => Sentry.captureMessage('User submitted recent console errors'), {}, 'error');
+    // Resolve lazily: AI storage itself reports failures through this module.
+    // A silent overwrite or a restart may leave no console errors to submit.
+    const { aiChatStorageService } = await import('./aiChatStorageService');
+    const hasErrors = recentConsoleEntries.length > 0;
+    const eventId = captureReport(() => Sentry.captureMessage('User submitted diagnostics'), {
+      operation: 'manual_diagnostics',
+      ai_storage: aiChatStorageService.getDiagnostics()
+    }, hasErrors ? 'error' : 'info');
     return await waitForErrorReport(eventId);
   } catch {
     return { status: 'failed' };

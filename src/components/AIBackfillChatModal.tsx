@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-09: Does not persist placeholder sessions after an unread chat database fails to initialize.
  * @updated 2026-11-09: Supplies hydrated rule/review dependencies to protect historical statistics during setup edits.
  * @updated 2026-11-09: Connects live time-block scene commands in the main app.
  * @updated 2026-11-08: Connects activity-system proposals, current icon catalogs and explicit confirmed commands.
@@ -992,10 +993,22 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    let storageRetryTimer: number | undefined;
     const handleChatStorageReady = () => {
       if (cancelled) {
         return;
       }
+      if (!aiChatStorageService.isReady()) {
+        if (storageRetryTimer === undefined) {
+          storageRetryTimer = window.setTimeout(() => {
+            storageRetryTimer = undefined;
+            void aiChatStorageService.initialize().then(handleChatStorageReady);
+          }, 30_000);
+        }
+        return;
+      }
+      window.clearTimeout(storageRetryTimer);
+      storageRetryTimer = undefined;
       isChatStorageHydratingRef.current = true;
       reloadPersistedChatSessions();
       refreshAssistantBackgroundCallHistory();
@@ -1006,6 +1019,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     void aiChatStorageService.initialize().then(handleChatStorageReady);
     return () => {
       cancelled = true;
+      window.clearTimeout(storageRetryTimer);
       window.removeEventListener(AI_CHAT_STORAGE_READY_EVENT, handleChatStorageReady);
     };
   }, [personas]);

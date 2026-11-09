@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.integration.test.ts
+ * @updated 2026-11-09: Covers manual receipts with an empty console buffer and content-free AI storage state.
  * @updated 2026-11-08: Verifies capacity diagnostics in manually submitted console reports.
  * @updated 2026-11-04: Verifies aggregate quota evidence remains free of storage contents and custom keys.
  * @updated 2026-11-04: Verifies normalized long-log contexts, attachments and AI content isolation.
@@ -38,7 +39,7 @@ vi.mock('@sentry/react', async (importOriginal) => {
 
 vi.mock('./redemptionService', () => ({ RedemptionService: class { async isVerified() { return false; } } }));
 
-import { initializeErrorReporting, reportDiagnostic, reportException, reportRecentConsoleErrors, retryErrorReport, waitForErrorReport } from './errorReporting';
+import { getRecentConsoleEntries, initializeErrorReporting, reportDiagnostic, reportException, reportRecentConsoleErrors, retryErrorReport, waitForErrorReport } from './errorReporting';
 
 const backupError = () => {
   const error = new SyntaxError('Unterminated string in JSON at position 70357 (line 2158 column 36)');
@@ -69,6 +70,19 @@ describe('real Sentry error report delivery', () => {
   });
 
   afterEach(async () => { await Sentry.close(1000); });
+
+  it('sends a storage diagnostic receipt even when no console error was captured', async () => {
+    expect(getRecentConsoleEntries()).toEqual([]);
+    const result = await reportRecentConsoleErrors();
+    expect(result).toMatchObject({ status: 'sent', userId: '1234567890123456' });
+    expect(transport.events).toHaveLength(1);
+    expect(transport.events[0].level).toBe('info');
+    expect(transport.events[0].contexts?.recent_console_errors).toMatchObject({ count: 0, entries: [] });
+    expect(transport.events[0].contexts?.local_storage_capacity?.available).toBe(true);
+    expect(transport.events[0].contexts?.diagnostic?.ai_storage).toMatchObject({
+      cached_session_count: 0, cached_background_history_count: 0, indexed_db_ready: false
+    });
+  });
 
   it('delivers both repeated import IDs with user identity and console context', async () => {
     const firstId = reportException(backupError(), { operation: 'import_json_backup' })!;

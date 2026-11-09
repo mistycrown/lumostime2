@@ -1,5 +1,6 @@
 /**
  * @file test-ai-storage-recovery.mjs
+ * @updated 2026-11-09: Checks migrated-cache failures and unread startup protection across a real page reload.
  * @updated 2026-11-08: Seeds a bounded emergency copy before testing recovery of a larger unsaved conversation.
  * @input Injected browser localStorage quota, real IndexedDB and an isolated Electron profile
  * @output Offline capacity recovery and durable conversation persistence smoke results
@@ -20,7 +21,7 @@ await build({
   stdin: {
     sourcefile: 'ai-storage-smoke.ts', loader: 'ts', resolveDir: process.cwd(),
     contents: `
-import { aiChatStorageService } from './src/services/aiChatStorageService';
+import { aiChatStorageService, AI_CHAT_STORAGE_READY_EVENT } from './src/services/aiChatStorageService';
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
 const run = async () => {
   const browserDatabase = window.indexedDB;
@@ -31,6 +32,19 @@ const run = async () => {
       return browserDatabase.open(...args);
     }
   } });
+  if (sessionStorage.getItem('ai-storage-smoke-restart') === 'true') {
+    let readyEvents = 0;
+    window.addEventListener(AI_CHAT_STORAGE_READY_EVENT, () => { readyEvents += 1; });
+    await aiChatStorageService.initialize();
+    assert(!aiChatStorageService.isReady(), 'An unread startup archive must not be announced as empty/ready');
+    assert(readyEvents === 0, 'Failed startup must not trigger placeholder-session persistence');
+    await aiChatStorageService.flush();
+    const sessions = aiChatStorageService.getSessions() as any[];
+    assert(sessions[0]?.id === 'legacy-session', 'Restart must recover the original conversation');
+    assert(sessions[0].messages[0].content === 'A'.repeat(128 * 1024) + 'tail'.repeat(128 * 1024), 'Restart lost message text');
+    return { passed: ['Unread startup database stays unready after an injected open failure',
+      'Retry after page reload restores the entire durable conversation'] };
+  }
   const originalText = 'A'.repeat(128 * 1024);
   aiChatStorageService.setSessions([{ id: 'legacy-session', messages: [{ id: 'message', content: originalText }] }]);
   await aiChatStorageService.initialize();
@@ -78,9 +92,29 @@ const run = async () => {
   localStorage.setItem('sync-capacity-test', 'checkpoint');
   assert(localStorage.getItem('sync-capacity-test') === 'checkpoint', 'Expected capacity for critical small writes');
   assert(localStorage.getItem('capacity-test-padding-0') !== null, 'Recovery must not clear unrelated data');
+  const browserTransaction = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function(names: any, mode?: any, options?: any) {
+    if (names === 'background_history' && mode === 'readwrite') throw new Error('Injected history transaction failure');
+    return browserTransaction.call(this, names, mode, options);
+  };
+  aiChatStorageService.setBackgroundHistory([{ id: 'new-background-history' }]);
+  for (let attempt = 0; attempt < 100 && aiChatStorageService.isIndexedDbReady(); attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert(!aiChatStorageService.isIndexedDbReady(), 'Expected fallback after the history write failed');
+  assert((aiChatStorageService.getSessions() as any[])[0]?.messages[0].content === latestText,
+    'Own legacy cleanup was mistaken for conversation deletion');
+  IDBDatabase.prototype.transaction = browserTransaction;
+  const browserNow = Date.now;
+  Date.now = () => browserNow() + 31_000;
+  try { await aiChatStorageService.flush(); } finally { Date.now = browserNow; }
+  assert((aiChatStorageService.getSessions() as any[])[0]?.messages[0].content === latestText,
+    'Recovery replaced the migrated conversation');
+  sessionStorage.setItem('ai-storage-smoke-restart', 'true');
   return { passed: ['Quota pressure injected against real browser storage', 'Transient IndexedDB failure recovered',
     'Latest unsaved conversation persisted without text loss', 'Committed legacy copy released',
-    'Small checkpoint writes resume without clearing unrelated data'] };
+    'Small checkpoint writes resume without clearing unrelated data',
+    'History transaction failure preserves migrated conversation through recovery'], reload: true };
 };
 void run().then(result => { (window as any).__storageResult = result; })
   .catch(error => { (window as any).__storageResult = { error: String(error?.stack || error) }; });
@@ -110,12 +144,19 @@ app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, backgroundThrottling: false } });
   await window.loadURL(${JSON.stringify(testUrl)});
   let result;
-  for (let attempt = 0; attempt < 800; attempt += 1) {
-    result = await window.webContents.executeJavaScript('window.__storageResult');
-    if (result) break;
-    await new Promise(resolve => setTimeout(resolve, 50));
+  const passed = [];
+  for (let phase = 0; phase < 2; phase += 1) {
+    result = undefined;
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      result = await window.webContents.executeJavaScript('window.__storageResult');
+      if (result) break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    passed.push(...(result?.passed || []));
+    if (!result?.reload || result.error) break;
+    await window.loadURL(${JSON.stringify(testUrl)});
   }
-  console.log(JSON.stringify(result || { error: 'Renderer timeout' }, null, 2));
+  console.log(JSON.stringify(result ? { ...result, passed } : { error: 'Renderer timeout' }, null, 2));
   app.exit(result && !result.error ? 0 : 1);
 }).catch(error => { console.error(error); app.exit(1); });
 `, 'utf8');

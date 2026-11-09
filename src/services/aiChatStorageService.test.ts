@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.test.ts
+ * @updated 2026-11-09: Covers migrated-cache loss after backend failures and unread startup databases.
  * @updated 2026-11-08: Covers emergency-copy budgets and compaction with zero localStorage headroom.
  * @updated 2026-11-04: Covers failed-backend recovery, latest dirty writes and awaited persistence failures.
  * @input Legacy storage and asynchronous IndexedDB transactions
@@ -15,6 +16,7 @@ const createDatabase = () => {
   let openFailures = 0;
   let beforeCommit: (() => void) | undefined;
   let beforeOpen: (() => void) | undefined;
+  const readFailures = new Set<string>();
   const database = {
     transaction: (names: string | string[], mode: string) => {
       const writes = new Map<string, unknown>();
@@ -25,8 +27,12 @@ const createDatabase = () => {
         onabort: undefined as (() => void) | undefined,
         objectStore: (name: string) => ({
           get: () => {
-            const request = { result: undefined as unknown, onsuccess: undefined as (() => void) | undefined };
-            queueMicrotask(() => { request.result = stores.get(name); request.onsuccess?.(); });
+            const request = { result: undefined as unknown, error: new Error('read failed'),
+              onsuccess: undefined as (() => void) | undefined, onerror: undefined as (() => void) | undefined };
+            queueMicrotask(() => {
+              if (readFailures.delete(name)) request.onerror?.();
+              else { request.result = stores.get(name); request.onsuccess?.(); }
+            });
             return request;
           },
           put: (value: unknown) => { writes.set(name, structuredClone(value)); }
@@ -50,6 +56,7 @@ const createDatabase = () => {
     failWrites: () => { failWrites = true; },
     allowWrites: () => { failWrites = false; },
     failNextOpen: () => { openFailures += 1; },
+    failNextRead: (name: string) => { readFailures.add(name); },
     beforeCommit: (callback: () => void) => { beforeCommit = callback; },
     beforeOpen: (callback: () => void) => { beforeOpen = callback; },
     indexedDB: { open: () => {
@@ -247,5 +254,78 @@ describe('AI chat storage recovery', () => {
     expect(restarted.getBackgroundHistory()).toEqual([{ id: 'newest-background' }]);
     expect(database.stores.get('chat_sessions')).toEqual([]);
     expect(values.size).toBe(0);
+  });
+
+  it('does not mistake its own migrated-copy cleanup for deletion when the other store fails', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    database.failWrites();
+    service.setBackgroundHistory([{ id: 'latest-history' }]);
+    await vi.waitFor(() => expect(service.isIndexedDbReady()).toBe(false));
+    expect(service.getSessions()).toEqual(legacySessions);
+    database.allowWrites();
+    await service.flush();
+    expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
+    expect(database.stores.get('background_history')).toEqual([{ id: 'latest-history' }]);
+  });
+
+  it('does not mistake migrated history cleanup for deletion after a session write failure', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    database.failWrites();
+    service.setSessions([{ id: 'latest-session' }]);
+    await vi.waitFor(() => expect(service.isIndexedDbReady()).toBe(false));
+    expect(service.getBackgroundHistory()).toEqual(legacyHistory);
+    database.allowWrites();
+    await service.flush();
+    expect(database.stores.get('background_history')).toEqual(legacyHistory);
+  });
+
+  it('does not announce empty startup caches as ready when the existing database could not be read', async () => {
+    const database = createDatabase();
+    database.stores.set('chat_sessions', legacySessions);
+    database.stores.set('background_history', legacyHistory);
+    database.failNextOpen();
+    vi.stubGlobal('indexedDB', database.indexedDB);
+    const { aiChatStorageService: service } = await import('./aiChatStorageService');
+    await service.initialize();
+    expect(service.isReady()).toBe(false);
+    expect(window.dispatchEvent).not.toHaveBeenCalled();
+    await service.flush();
+    expect(service.isReady()).toBe(true);
+    expect(service.getSessions()).toEqual(legacySessions);
+    expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
+  });
+
+  it('blocks AI and backup flushes while an unread database remains unavailable', async () => {
+    const database = createDatabase();
+    database.stores.set('chat_sessions', legacySessions);
+    database.failNextOpen();
+    database.failNextOpen();
+    vi.stubGlobal('indexedDB', database.indexedDB);
+    const { aiChatStorageService: service } = await import('./aiChatStorageService');
+    await expect(service.flush()).rejects.toThrow('聊天记录尚未读取');
+    expect(service.isReady()).toBe(false);
+    expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
+    expect(service.getDiagnostics()).toMatchObject({ hydrated: false, indexed_db_ready: false });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
+    await service.flush();
+    expect(service.getSessions()).toEqual(legacySessions);
+  });
+
+  it('does not announce partial hydration or overwrite chats when the history read fails', async () => {
+    const database = createDatabase();
+    database.stores.set('chat_sessions', legacySessions);
+    database.stores.set('background_history', legacyHistory);
+    database.failNextRead('background_history');
+    vi.stubGlobal('indexedDB', database.indexedDB);
+    const { aiChatStorageService: service } = await import('./aiChatStorageService');
+    await service.initialize();
+    expect(service.isReady()).toBe(false);
+    expect(window.dispatchEvent).not.toHaveBeenCalled();
+    expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
+    await service.flush();
+    expect(service.getSessions()).toEqual(legacySessions);
+    expect(service.getBackgroundHistory()).toEqual(legacyHistory);
   });
 });

@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.test.ts
+ * @updated 2026-11-09: Waits for the current report transport after asynchronous storage-health collection.
  * @updated 2026-11-04: Covers parseable structured logs, complete attachments and AI content isolation.
  * @input Sentry transport, console entries and local sponsorship state
  * @output Diagnostics sanitization, delivery and searchable identity regression coverage
@@ -140,6 +141,7 @@ describe('errorReporting recent console diagnostics', () => {
   });
 
   it('waits for the transport to finish before returning the feedback receipt', async () => {
+    vi.mocked(Sentry.flush).mockClear();
     let finish!: (result: boolean) => void;
     vi.mocked(Sentry.flush).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     const done = vi.fn();

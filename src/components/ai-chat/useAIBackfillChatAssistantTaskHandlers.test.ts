@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatAssistantTaskHandlers.test.ts
+ * @updated 2026-11-09: Models durable flush success/failure rather than treating an initialization attempt as hydration.
  * @input Manual memory edits and storage initialization/persistence outcomes
  * @output Regression coverage for retained drafts and honest save notifications
  * @pos Component support test
@@ -25,7 +26,7 @@ describe('manual assistant memory persistence', () => {
   };
 
   it('keeps the draft and composer open when saving fails', async () => {
-    vi.spyOn(aiChatStorageService, 'initialize').mockResolvedValue();
+    vi.spyOn(aiChatStorageService, 'flush').mockResolvedValue();
     vi.spyOn(assistantMemoryService, 'appendEditableListEntry').mockImplementation(() => { throw new Error('本地存储空间不足'); });
     const { handlers, options } = createHandlers();
     await handlers.handleSaveAssistantEditableMemoryEntry('profileMemory');
@@ -37,7 +38,7 @@ describe('manual assistant memory persistence', () => {
 
   it('waits for migration to free storage before saving and closing the composer', async () => {
     let finish!: () => void;
-    vi.spyOn(aiChatStorageService, 'initialize').mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    vi.spyOn(aiChatStorageService, 'flush').mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     const save = vi.spyOn(assistantMemoryService, 'appendEditableListEntry').mockReturnValue({} as never);
     const { handlers, options } = createHandlers();
     const pending = handlers.handleSaveAssistantEditableMemoryEntry('profileMemory');
@@ -47,5 +48,15 @@ describe('manual assistant memory persistence', () => {
     expect(save).toHaveBeenCalledWith('profileMemory', 'unsaved draft');
     expect(options.setAssistantEditableMemoryDrafts).toHaveBeenCalledOnce();
     expect(options.addToast).toHaveBeenCalledWith('success', expect.any(String));
+  });
+
+  it('retains the draft when unread chat storage blocks the durable flush', async () => {
+    vi.spyOn(aiChatStorageService, 'flush').mockRejectedValue(new Error('聊天记录尚未读取'));
+    const save = vi.spyOn(assistantMemoryService, 'appendEditableListEntry');
+    const { handlers, options } = createHandlers();
+    await handlers.handleSaveAssistantEditableMemoryEntry('profileMemory');
+    expect(save).not.toHaveBeenCalled();
+    expect(options.addToast).toHaveBeenCalledWith('error', '聊天记录尚未读取');
+    expect(options.setAssistantEditableMemoryDrafts).not.toHaveBeenCalled();
   });
 });

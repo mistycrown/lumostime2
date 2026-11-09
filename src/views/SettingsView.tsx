@@ -1,5 +1,6 @@
 /**
  * @file SettingsView.tsx
+ * @updated 2026-11-09: Sends manual storage diagnostics even when this launch has no console errors.
  * @updated 2026-11-08: Adds a desktop two-column settings directory and a shared subpage host.
  * @updated 2026-11-03: Applies missing-image reference removal through the existing local data refresh/persistence path.
  * @updated 2026-11-03: Rebuilds complete image references before local-authoritative cloud repair.
@@ -313,8 +314,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
             const result = await reportRecentConsoleErrors();
             if (result.status === 'sent') {
                 setFeedbackReceipt({ eventId: result.eventId, userId: result.userId });
-            } else if (result.status === 'empty') {
-                onToast('info', '暂无可发送的错误日志');
             } else if (result.status === 'disabled') {
                 onToast('info', '诊断服务未启用');
             } else {

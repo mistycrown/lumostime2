@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.ts
+ * @updated 2026-11-09: Keeps migrated-cache provenance current and distinguishes failed initialization from successful hydration.
  * @updated 2026-11-08: Bounds emergency localStorage growth, compacts existing debug copies without extra keys and retries failed initialization on later writes.
  * @updated 2026-11-04: Bounds optional debug data, retries failed persistence and exposes a durable flush before AI/sync.
  * @updated 2026-11-04: Recovers legacy records from empty stores and preserves writes during migration and notification failures.
@@ -34,6 +35,7 @@ let historyCache: StorageRecord | undefined;
 let indexedDbReady = false;
 let initializationStarted = false;
 let initializationCompleted = false;
+let storageHydrated = false;
 let initializationPromise: Promise<void> | undefined;
 let databasePromise: Promise<IDBDatabase> | undefined;
 let fallbackWarningShown = false;
@@ -57,6 +59,7 @@ const refreshCacheStorageReference = (): void => {
   indexedDbReady = false;
   initializationStarted = false;
   initializationCompleted = !canUseIndexedDb();
+  storageHydrated = !canUseIndexedDb();
   initializationPromise = undefined;
   databasePromise = undefined;
   pendingWrites = Promise.resolve();
@@ -157,6 +160,13 @@ const clearFallbackStore = (storeName: string): void => {
   else localStorage.setItem(FALLBACK_STORES_KEY, JSON.stringify(stores));
 };
 
+const removeLegacyCopy = (key: string): void => {
+  localStorage.removeItem(key);
+  // A later backend failure must not interpret our own cleanup as an external
+  // deletion and replace the hydrated cache with an empty legacy snapshot.
+  legacySnapshots.set(key, null);
+};
+
 const persistLegacy = (storeName: string, value: StorageRecord): void => {
   const key = storeName === SESSIONS_STORE ? SESSIONS_KEY : HISTORY_KEY;
   try {
@@ -200,7 +210,7 @@ const persistIndexedDb = (storeName: string, value: StorageRecord): void => {
       dirtyStores.delete(storeName);
       unsavedStores.delete(storeName);
       try {
-        localStorage.removeItem(storeName === SESSIONS_STORE ? SESSIONS_KEY : HISTORY_KEY);
+        removeLegacyCopy(storeName === SESSIONS_STORE ? SESSIONS_KEY : HISTORY_KEY);
         clearFallbackStore(storeName);
       } catch (error) {
         reportAIStorageFailure(error, 'cleanup_chat_legacy');
@@ -233,6 +243,7 @@ const initialize = async (): Promise<void> => {
   if (!canUseIndexedDb()) {
     compactLegacyDebugData();
     initializationCompleted = true;
+    storageHydrated = true;
     notifyReady();
     return;
   }
@@ -252,6 +263,9 @@ const initialize = async (): Promise<void> => {
     if (historyCache === initialHistory && !dirtyStores.has(HISTORY_STORE) && !hasFallbackHistory) {
       historyCache = storedHistory?.length ? storedHistory : historyCache?.length ? historyCache : storedHistory ?? [];
     }
+    // Reading both stores is the readiness boundary. A failed open/read cannot
+    // prove that the archive is empty; consumers must not save placeholder chats.
+    storageHydrated = true;
 
     let persistedSessions: StorageRecord;
     let persistedHistory: StorageRecord;
@@ -266,8 +280,8 @@ const initialize = async (): Promise<void> => {
     dirtyStores.clear();
     unsavedStores.clear();
     try {
-      localStorage.removeItem(SESSIONS_KEY);
-      localStorage.removeItem(HISTORY_KEY);
+      removeLegacyCopy(SESSIONS_KEY);
+      removeLegacyCopy(HISTORY_KEY);
       localStorage.removeItem(FALLBACK_STORES_KEY);
     } catch (error) {
       reportAIStorageFailure(error, 'cleanup_chat_legacy');
@@ -283,7 +297,7 @@ const initialize = async (): Promise<void> => {
   }
 
   initializationCompleted = true;
-  notifyReady();
+  if (storageHydrated) notifyReady();
 };
 
 const compactLegacyDebugData = (): void => {
@@ -341,8 +355,10 @@ export const aiChatStorageService = {
     }
     await recoveryPromise;
     await pendingWrites;
-    if (unsavedStores.size > 0) {
-      const error = new Error('聊天记录尚未保存，本地存储空间不足或暂时不可用。请先备份并释放空间后重试。');
+    if (!storageHydrated || unsavedStores.size > 0) {
+      const error = new Error(!storageHydrated
+        ? '聊天记录尚未读取，本地数据库暂时不可用。请稍后重试。'
+        : '聊天记录尚未保存，本地存储空间不足或暂时不可用。请先备份并释放空间后重试。');
       error.name = 'AIChatStorageError';
       throw error;
     }
@@ -403,6 +419,18 @@ export const aiChatStorageService = {
   },
 
   isReady(): boolean {
-    return initializationCompleted;
+    return storageHydrated;
+  },
+
+  getDiagnostics(): Record<string, unknown> {
+    return {
+      initialization_completed: initializationCompleted,
+      hydrated: storageHydrated,
+      indexed_db_ready: indexedDbReady,
+      dirty_store_count: dirtyStores.size,
+      unsaved_store_count: unsavedStores.size,
+      cached_session_count: sessionsCache?.length ?? 0,
+      cached_background_history_count: historyCache?.length ?? 0
+    };
   }
 };
