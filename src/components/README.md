@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: The isolated settings renderer now checks a synthetic system with 6 categories, 70 activities, 4 scopes and later task records. One requested context read reaches all 85 records over 3 pages before the mocked model replies; normal proposal/confirmation/scene regressions remain in the same smoke flow.
+
 Update 2026-11-09: The settings assistant now offers `规划时间块场景`. Main-app conversations render persisted scene proposals with explicit confirmation, cancel, retry and conflict-aware undo. Existing activity-system proposals retain their route. The isolated renderer verifies actual plan controls, overnight persistence, scene events, session remount and native widget payload references using synthetic data and a mocked model.
 
 Update 2026-11-09: `MainLayout` persists desktop navigation collapse state; `DesktopNavigation` supports a 72px icon-only rail with accessible names and native hover titles. `DesktopViewMenu` portals the active page's existing view-switch callbacks into that rail. `CalendarWidget` exposes desktop toolbar/week-strip markers so the timeline header fills both split panes. Desktop timeline actions are inline, and mobile floating controls retain their narrow-screen behavior.

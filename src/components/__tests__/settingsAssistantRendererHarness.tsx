@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-09: Reproduces a 70-activity structure and verifies later tasks reach the model in the same turn.
  * @updated 2026-11-09: Adds actual time-block preview/confirm/reload/undo and native scene payload verification.
  * @updated 2026-11-09: Adds actual plan preview, confirm/reload/undo/cancel and IndexedDB atomicity checks.
  * @input Real template/dialog/composer/Markdown components with synthetic app data
@@ -29,6 +30,7 @@ import { ActivitySetupPlanCard } from '../ai-chat/ActivitySetupPlanCard';
 import { SceneSetupPlanCard } from '../ai-chat/SceneSetupPlanCard';
 import { createSceneSetupCommands, readSceneSetupState } from '../../services/sceneSetupCommands';
 import { sceneSetupState } from '../../services/__tests__/sceneSetupFixtures';
+import { settingsAssistantPaginationFixture } from '../../services/__tests__/settingsAssistantPaginationFixtures';
 import { buildSceneWidgetPayload } from '../../services/widgetSceneService';
 import type { AIChatSession } from '../ai-chat/AIBackfillChatShared';
 import type { SettingsAssistantSnapshot } from '../../types/settingsAssistant';
@@ -176,6 +178,12 @@ void (async () => {
   await until(() => document.body.textContent?.includes('阅读目标是 5 小时'), 'Goal unit conversion failed');
   check(!modelCalls.some((body) => body.includes('PRIVATE_API_KEY') || body.includes('PRIVATE_GOAL_NOTE')), 'Private field reached gateway');
   passed.push('Goal unit conversion and private-field projection');
+  const beforePaging = { ...snapshot };
+  Object.assign(snapshot, settingsAssistantPaginationFixture(), { settings: beforePaging.settings, goals: beforePaging.goals });
+  await send('完整读取活动体系');
+  await until(() => document.body.textContent?.includes('完整读取：6 个分类、70 项活动、4 个领域、3 个待办分类和 2 项待办，续读 3 页'), 'Full activity structure did not reach the model');
+  Object.assign(snapshot, beforePaging);
+  passed.push('One requested read automatically covers 70 activities and later tasks with exact per-kind counts');
   await send('+待办 买书');
   await until(() => document.body.textContent?.includes('尚未执行修改'), 'Read-only boundary reply missing');
   check(!state.messages.some((message) => message.appliedActions?.length), 'Read-only reply contains actions');

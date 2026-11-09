@@ -1,5 +1,7 @@
 # Assistant type contracts
 
+2026-11-09：活动体系请求增加仅限 `setup.structure` 的 `kinds`；结果增加全体系 `countsByKind`、集合版本、起始 offset、本次 `retrievedCount`、`readPages` 和分页中止原因。`truncated` 只描述所选视图的剩余数据，不能把混合实体 `totalCount` 当成活动数。
+
 2026-11-09：`sceneSetup.ts` 定义时间块场景的增量提案、变更、预览摘要与跨存储保存意图；`saving`/`reverting` 可在重启后继续。`settingsAssistant.ts` 新增 `time_blocks`、`scenes.structure` 和 `scene_proposal`，没有模型可调用的执行接口。时间输入使用四位数字，保存为既有场景格式。
 
 2026-11-09：`activitySetup.ts` 定义活动体系提案、稳定预览、逐项变更、本机执行状态和撤销结果。`settingsAssistant.ts` 允许按需加载技能及只提交 proposal 的模型输出；确认/执行仍只在业务服务。`TodoItem` 增加可选 `icon`/`uiIcon`，兼容旧数据，不需要迁移。

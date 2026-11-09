@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-09: Verifies real automatic activity paging before returning a completeness claim.
  * @updated 2026-11-09: Supplies a multi-round time-block proposal using only ids returned by real context readers.
  * @updated 2026-11-09: Adds proposal-only onboarding responses for the real renderer flow.
  * @input Synthetic settings-assistant gateway requests
@@ -20,7 +21,14 @@ export const aiService = {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     }
     let output: unknown;
-    if (input.message.includes('设置时间块')) {
+    if (input.message === '完整读取活动体系') {
+      if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_context', moduleId: 'setup.structure' }] };
+      else {
+        const result = input.results[0].result;
+        if (result.truncated || result.retrievedCount !== 85 || !result.items.some((item: any) => item.id === 'todo-1')) throw new Error('Activity paging did not complete');
+        output = { kind: 'reply', reply: `完整读取：${result.countsByKind.category} 个分类、${result.countsByKind.activity} 项活动、${result.countsByKind.scope} 个领域、${result.countsByKind.todoCategory} 个待办分类和 ${result.countsByKind.todo} 项待办，续读 ${result.readPages} 页。` };
+      }
+    } else if (input.message.includes('设置时间块')) {
       if (!input.results.length) output = { kind: 'read', requests: [
         { tool: 'read_skill', id: 'time_blocks' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'scenes.structure' }
       ] };

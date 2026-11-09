@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-09: Requires real structure coverage and independent task reads before diagnosing gaps.
  * @updated 2026-11-09: Enables the confirmed time-block scene planning skill.
  * @input Approved onboarding workflow and canonical activity-system proposal contract
  * @output Discoverable skill manifest and on-demand guidance
@@ -17,7 +18,8 @@ export const ACTIVITY_SYSTEM_SKILL = {
   id: 'activity_system', version: 1, title: '活动与关联体系',
   workflow: [
     '先了解用户的生活角色、常见活动、长期关注方向、近期项目；每次只问最必要的问题，和用户共同讨论。',
-    '按需读取 setup.structure 和 icons.catalog。复用合适的已有对象，不默认清空、重建或重复创建。',
+    '先读取setup.structure核对已有分类、活动、领域、待办分类和待办。应用自动续页；truncated=false才表示所选视图已读完。按countsByKind区分各类数量，不能把totalCount称为活动数。',
+    '如大集合仍有截断，使用kinds分别读取，例如["category","activity"]、["scope"]、["todoCategory","todo"]；读取本身无需再次征得同意，不要停在第一页后说无法读全或让用户授权下一轮再查。按需读取icons.catalog。复用已有对象，不默认清空、重建或重复创建。',
     '区分标签分类 Category、具体活动 Activity、长期方向 Scope、待办分类 TodoCategory 和具体待办 TodoItem。',
     '整理有用、不过度细分的体系，允许用户调整。待办的活动和默认领域、活动到领域的自动关联都要落到真实字段。',
     '每个对象都提供 icon（emoji）和 uiIcon（ui:类型），从已读取的图标目录选择；图像编号是目录信息，不是可直接存储的 uiIcon。',

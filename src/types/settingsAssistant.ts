@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-09: Describes typed structure filters and explicit pagination coverage.
  * @updated 2026-11-09: Adds time-block skill reads and scene-only proposals.
  * @updated 2026-11-08: Adds on-demand onboarding skills and proposal-only activity-system output.
  * @input Settings-assistant requests, runtime snapshots and help metadata
@@ -35,6 +36,7 @@ export type SettingsAssistantModuleId =
   | 'scenes.groups';
 // Onboarding modules are read only; confirmed writes use the separate command service.
 export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog' | 'scenes.structure';
+export type SettingsAssistantStructureKind = 'category' | 'activity' | 'scope' | 'todoCategory' | 'todo' | 'autoLink';
 
 export type SettingsAssistantRequest =
   | { tool: 'search_help'; query: string }
@@ -46,6 +48,7 @@ export type SettingsAssistantRequest =
     query?: string;
     id?: string;
     keys?: string[];
+    kinds?: SettingsAssistantStructureKind[];
     offset?: number;
     limit?: number;
   };
@@ -60,6 +63,12 @@ export interface SettingsAssistantContextResult {
   totalCount: number;
   truncated: boolean;
   nextOffset?: number;
+  offset?: number;
+  collectionRevision?: string;
+  countsByKind?: Record<SettingsAssistantStructureKind, number>;
+  retrievedCount?: number;
+  readPages?: number;
+  paginationStopReason?: 'page_limit' | 'size_limit' | 'read_error' | 'invalid_page' | 'changed';
   error?: string;
 }
 

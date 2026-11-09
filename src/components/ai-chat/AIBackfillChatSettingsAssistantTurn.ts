@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-09: Includes paging coverage and kind counts in optional context diagnostics.
  * @updated 2026-11-09: Prepares scene plans and supplies recent local scene operation status for follow-up discussion.
  * @updated 2026-11-08: Attaches prepared plan references while keeping user confirmation out of model execution.
  * @input Settings-template session, shared chat lifecycle callbacks and live context reader
@@ -109,7 +110,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
         onExchange: (exchange) => debugSections.push({ label: '设置助手 · 模型调用', exchange }),
         onContext: (request, result) => debugSections.push({
           label: '设置助手 · 上下文读取',
-          blocks: [{ label: result.source, content: JSON.stringify({ request, status: result.status, totalCount: result.totalCount, truncated: result.truncated }) }]
+          blocks: [{ label: result.source, content: JSON.stringify({ request, status: result.status, totalCount: result.totalCount, truncated: result.truncated, countsByKind: result.countsByKind, retrievedCount: result.retrievedCount, readPages: result.readPages, paginationStopReason: result.paginationStopReason }) }]
         })
       } : {})
     });

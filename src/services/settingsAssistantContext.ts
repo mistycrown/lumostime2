@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-09: Exposes independent kind counts, filters and a consistent collection revision for paging.
  * @updated 2026-11-09: Reads time-block guidance and paginated scene/card references without private review content.
  * @updated 2026-11-08: Adds skill loading and bounded activity-system structure projections.
  * @input Validated read requests, live whitelisted snapshots and read-only storage
@@ -8,7 +9,7 @@
  * @updated 2026-11-08: Adds on-demand projections without writing storage or reading credentials/logs.
  */
 import { DEFAULT_SCENE_PRESETS } from '../constants/scenePresets';
-import { SETTINGS_ASSISTANT_HELP } from '../constants/settingsAssistantHelp';
+import { SETTINGS_ASSISTANT_HELP, SETTINGS_ASSISTANT_STRUCTURE_KINDS } from '../constants/settingsAssistantHelp';
 import { ACTIVITY_SYSTEM_SKILL, TIME_BLOCKS_SKILL } from '../constants/settingsAssistantSkills';
 import { readSceneSetupState } from './sceneSetupCommands';
 import type { SceneGroupState } from '../types';
@@ -180,8 +181,10 @@ export function readSettingsAssistantContext(
         ...snapshot.todoCategories.map((category) => ({ kind: 'todoCategory', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon, isArchived: category.isArchived === true })),
         ...snapshot.todos.map((todo) => ({ kind: 'todo', id: todo.id, name: todo.title, icon: todo.icon, uiIcon: todo.uiIcon, categoryId: todo.categoryId, activityId: todo.linkedActivityId, scopeIds: todo.defaultScopeIds, isCompleted: todo.isCompleted, abandonedAt: todo.abandonedAt, parentTodoId: todo.parentTodoId })),
         ...snapshot.autoLinkRules.map((rule) => ({ kind: 'autoLink', id: rule.id, name: '自动关联', activityId: rule.activityId, scopeId: rule.scopeId }))
-      ].filter((item) => (!request.id || item.id === request.id) && matches(request.query, item.name, item.id));
-      return pageItems(source, items, request.offset, request.limit);
+      ];
+      const countsByKind = Object.fromEntries(SETTINGS_ASSISTANT_STRUCTURE_KINDS.map((kind) => [kind, items.filter((item) => item.kind === kind).length])) as SettingsAssistantContextResult['countsByKind'];
+      const selected = items.filter((item) => (!request.kinds || request.kinds.some((kind) => kind === item.kind)) && (!request.id || item.id === request.id) && matches(request.query, item.name, item.id));
+      return { ...pageItems(source, selected, request.offset, request.limit ?? 40), offset: request.offset ?? 0, countsByKind, collectionRevision: revisionOf(items) };
     }
     if (request.moduleId === 'settings.preferences' || request.moduleId === 'settings.appearance') {
       const definitions = SETTINGS_ASSISTANT_FIELDS[request.moduleId];
