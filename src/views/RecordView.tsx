@@ -242,7 +242,7 @@ export const RecordView: React.FC<RecordViewProps> = ({
 
         {/* Header (Category Title) */}
         <div className="mb-8 md:mb-10 flex items-center gap-4 mt-2 md:mt-0">
-          <h1 className="text-2xl md:text-2xl font-bold text-stone-900 tracking-tight whitespace-nowrap">
+          <h1 className="text-2xl md:text-base font-bold text-stone-900 tracking-tight whitespace-nowrap">
             {selectedCategory?.name || 'Select Category'}
           </h1>
           <div className="h-px flex-1 bg-stone-100"></div>

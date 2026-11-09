@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.tsx
+ * @updated 2026-11-09: Replaces desktop navigation visibility controls while preserving legacy mobile settings.
  * @updated 2026-11-05: Adds the global text autocomplete switch under record preferences.
  * @updated 2026-11-03: Adds the Android-only, default-off floating quick menu development opt-in.
  * @updated 2026-11-01: Adds the default-enabled simultaneous timing switch.
@@ -20,7 +21,7 @@ import { Capacitor } from '@capacitor/core';
 import { FloatingWindowPreferences } from '../../components/FloatingWindowPreferences';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, X } from 'lucide-react';
 import { ToastType } from '../../components/Toast';
-import { useSettings, NavigationModuleKey, NavigationModuleVisibility } from '../../contexts/SettingsContext';
+import { useSettings, NavigationModuleKey, NavigationModuleVisibility, type DesktopSecondaryNavigationKey, type DesktopShortcutKey } from '../../contexts/SettingsContext';
 import { AutoStartTimerJumpMode, DefaultArchiveView, DefaultIndexView, DefaultRecordView, ImmersiveTimerOrientation, SceneCardTimerMode, TimelineQuickActionKey, TimelineSortOrder } from '../../contexts/SettingsContext';
 import { TIMELINE_QUICK_ACTION_MAX, TIMELINE_QUICK_ACTION_OPTIONS } from '../../constants/timelineQuickActions';
 import {
@@ -151,7 +152,9 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
         dailyBackupEnabled,
         setDailyBackupEnabled,
         dailyBackupTime,
-        setDailyBackupTime
+        setDailyBackupTime,
+        desktopNavigationVisibility,
+        setDesktopNavigationVisibility
     } = useSettings();
     const [dailyBackupTimeInput, setDailyBackupTimeInput] = useState(() => dailyBackupTime.replace(':', ''));
     useEffect(() => {
@@ -176,6 +179,26 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
         { key: 'review', label: '档案' },
         { key: 'index', label: '索引' }
     ];
+
+    const desktopSecondaryOptions: Array<{ key: DesktopSecondaryNavigationKey; label: string }> = [
+        { key: 'record:tags', label: '活动' }, { key: 'record:scenes', label: '场景' },
+        { key: 'todo:list', label: '列表' }, { key: 'todo:week', label: '周视图' }, { key: 'todo:bento', label: '八宫格' }, { key: 'todo:month', label: '月视图' },
+        { key: 'timeline:timeline', label: '时间轴' }, { key: 'timeline:schedule', label: '日程' }, { key: 'timeline:todo', label: '待办栏' }, { key: 'timeline:color', label: '快速着色' }, { key: 'timeline:todo-list', label: '待办列表' },
+        { key: 'index:tags', label: '标签' }, { key: 'index:scopes', label: '领域' },
+        { key: 'review:chronicle', label: '档案' }, { key: 'review:memoir', label: '日记' }
+    ];
+    const desktopShortcutOptions: Array<{ key: DesktopShortcutKey; label: string }> = [
+        { key: 'scope', label: '领域' }, { key: 'stats', label: '统计' }, { key: 'search', label: '搜索' }
+    ];
+    const setDesktopPrimaryVisibility = (key: NavigationModuleKey, visible: boolean) => {
+        setDesktopNavigationVisibility((previous) => ({ ...previous, primary: { ...previous.primary, [key]: visible } }));
+    };
+    const setDesktopSecondaryVisibility = (key: DesktopSecondaryNavigationKey, visible: boolean) => {
+        setDesktopNavigationVisibility((previous) => ({ ...previous, secondary: { ...previous.secondary, [key]: visible } }));
+    };
+    const setDesktopShortcutVisibility = (key: DesktopShortcutKey, visible: boolean) => {
+        setDesktopNavigationVisibility((previous) => ({ ...previous, shortcuts: { ...previous.shortcuts, [key]: visible } }));
+    };
 
     const moveQuickAction = (index: number, direction: -1 | 1) => {
         const nextIndex = index + direction;
@@ -272,26 +295,27 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
                                 />
                             </div>
                         </div>
-                        <div className="hidden flex-col gap-3 p-4 border-b border-stone-100 hover:bg-stone-50 transition-colors">
-                            <h4 className="font-bold text-stone-700">导航模块开关</h4>
-                            <div className="grid grid-cols-5 gap-2">
-                                {navigationOptions.map((option) => {
-                                    const checked = navigationModuleVisibility?.[option.key] ?? true;
-                                    return (
-                                        <label key={option.key} className="flex min-w-0 cursor-pointer items-center justify-center gap-1.5 text-xs font-bold text-stone-600">
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() => onSetNavigationModuleVisibility?.({
-                                                    ...(navigationModuleVisibility || { record: true, todo: true, timeline: true, review: true, index: true }),
-                                                    [option.key]: !checked
-                                                })}
-                                                className="h-4 w-4 shrink-0 accent-stone-800"
-                                            />
-                                            <span className="truncate">{option.label}</span>
-                                        </label>
-                                    );
-                                })}
+                        <div className="desktop-only-control flex-col gap-4 p-4 border-b border-stone-100">
+                            <h4 className="font-bold text-stone-700">桌面导航显示</h4>
+                            <div className="grid gap-4 md:grid-cols-3">
+                                <fieldset className="min-w-0">
+                                    <legend className="mb-2 text-xs font-medium text-stone-500">一级导航</legend>
+                                    <div className="grid gap-2">
+                                        {navigationOptions.map((option) => <label key={option.key} className="flex min-w-0 cursor-pointer items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={desktopNavigationVisibility.primary[option.key]} onChange={(event) => setDesktopPrimaryVisibility(option.key, event.target.checked)} className="h-4 w-4 accent-stone-800" /><span className="truncate">{option.label}</span></label>)}
+                                    </div>
+                                </fieldset>
+                                <fieldset className="min-w-0">
+                                    <legend className="mb-2 text-xs font-medium text-stone-500">二级导航</legend>
+                                    <div className="grid gap-2 sm:grid-cols-2">
+                                        {desktopSecondaryOptions.map((option) => <label key={option.key} className="flex min-w-0 cursor-pointer items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={desktopNavigationVisibility.secondary[option.key]} onChange={(event) => setDesktopSecondaryVisibility(option.key, event.target.checked)} className="h-4 w-4 accent-stone-800" /><span className="truncate">{option.label}</span></label>)}
+                                    </div>
+                                </fieldset>
+                                <fieldset className="min-w-0">
+                                    <legend className="mb-2 text-xs font-medium text-stone-500">快捷方式</legend>
+                                    <div className="grid gap-2">
+                                        {desktopShortcutOptions.map((option) => <label key={option.key} className="flex min-w-0 cursor-pointer items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={desktopNavigationVisibility.shortcuts[option.key]} onChange={(event) => setDesktopShortcutVisibility(option.key, event.target.checked)} className="h-4 w-4 accent-stone-800" /><span className="truncate">{option.label}</span></label>)}
+                                    </div>
+                                </fieldset>
                             </div>
                         </div>
                         {/* Privacy Mode Toggle */}
@@ -785,7 +809,7 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
                             </div>
                         </div>
 
-                        <div className="flex flex-col gap-3 p-4 border-b border-stone-100 hover:bg-stone-50 transition-colors">
+                        <div className="mobile-only-control flex flex-col gap-3 p-4 border-b border-stone-100 hover:bg-stone-50 transition-colors">
                             <h4 className="font-bold text-stone-700">导航模块开关</h4>
                             <div className="grid grid-cols-5 gap-2">
                                 {navigationOptions.map((option) => {

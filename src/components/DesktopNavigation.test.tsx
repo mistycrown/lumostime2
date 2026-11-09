@@ -1,5 +1,6 @@
 /**
  * @file DesktopNavigation.test.tsx
+ * @updated 2026-11-09: Covers independent desktop primary and shortcut visibility preferences.
  * @updated 2026-11-09: Covers compact-rail labels and an accessible expand/collapse control.
  * @input Navigation state and user module visibility/default index preferences
  * @output Desktop navigation selection, visibility and editing-guard regressions
@@ -14,7 +15,14 @@ import { DesktopNavigation } from './DesktopNavigation';
 
 const state = vi.hoisted(() => ({
   navigation: {} as Record<string, unknown>,
-  settings: { defaultIndexView: 'TAGS', navigationModuleVisibility: { record: true, todo: true, timeline: true, review: true, index: true } }
+  settings: {
+    defaultIndexView: 'TAGS',
+    desktopNavigationVisibility: {
+      primary: { record: true, todo: true, timeline: true, review: true, index: true },
+      secondary: {},
+      shortcuts: { scope: true, stats: true, search: true }
+    }
+  }
 }));
 vi.mock('../contexts/NavigationContext', () => ({ useNavigation: () => state.navigation }));
 vi.mock('../contexts/SettingsContext', () => ({ useSettings: () => state.settings }));
@@ -24,7 +32,11 @@ describe('desktop navigation', () => {
   beforeEach(() => {
     state.navigation = { currentView: AppView.RECORD, isSettingsOpen: false, settingsSubmenu: 'main' };
     state.settings.defaultIndexView = 'TAGS';
-    state.settings.navigationModuleVisibility = { record: true, todo: true, timeline: true, review: true, index: true };
+    state.settings.desktopNavigationVisibility = {
+      primary: { record: true, todo: true, timeline: true, review: true, index: true },
+      secondary: {},
+      shortcuts: { scope: true, stats: true, search: true }
+    };
   });
 
   it.each([false, true])('keeps all icon controls named when collapsed=%s', collapsed => {
@@ -36,8 +48,10 @@ describe('desktop navigation', () => {
   });
 
   it('honors hidden modules and their secondary shortcuts', () => {
-    state.settings.navigationModuleVisibility.timeline = false;
-    state.settings.navigationModuleVisibility.index = false;
+    state.settings.desktopNavigationVisibility.primary.timeline = false;
+    state.settings.desktopNavigationVisibility.primary.index = false;
+    state.settings.desktopNavigationVisibility.shortcuts.stats = false;
+    state.settings.desktopNavigationVisibility.shortcuts.scope = false;
     const html = render();
     expect(html).not.toContain('Timeline');
     expect(html).not.toContain('Index');

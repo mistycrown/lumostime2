@@ -1,6 +1,7 @@
 /**
  * @file desktop.css
- * @updated 2026-11-09: Keeps desktop cards in two columns with taller surfaces and original image filling.
+ * @updated 2026-11-09: Sets record and todo category rail labels to compact 13px desktop text.
+ * @updated 2026-11-09: Keeps desktop cards in two columns with their original height and image filling.
  * @updated 2026-11-09: Positions workspace timers and lays out the active focus editor in two columns.
  * @updated 2026-11-09: Adds the embedded desktop month calendar and planning/day-detail sidebar.
  * @updated 2026-11-09: Adds compact navigation, in-menu view choices and edge-aligned timeline controls.
@@ -13,6 +14,9 @@
 .desktop-today-panel,
 .desktop-timeline-date,
 .desktop-timeline-actions {
+  display: none;
+}
+.app-workspace .desktop-only-control {
   display: none;
 }
 .focus-detail-desktop-title { display: none; }
@@ -138,6 +142,9 @@
   }
   .app-workspace .mobile-navigation {
     display: none;
+  }
+  .app-workspace .desktop-only-control {
+    display: flex;
   }
   .app-workspace .app-workspace-stage {
     position: relative;

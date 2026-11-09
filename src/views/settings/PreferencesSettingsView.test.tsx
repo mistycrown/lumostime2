@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.test.tsx
+ * @updated 2026-11-09: Covers separate desktop navigation settings alongside the retained mobile controls.
  * @updated 2026-11-05: Covers the default-enabled text autocomplete switch.
  * @updated 2026-11-03: Verifies that the floating menu development opt-in is Android-only and off by default.
  * @updated 2026-11-01: Covers the simultaneous timing switch accessibility and enabled state.
@@ -13,6 +14,18 @@ import React from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Capacitor } from '@capacitor/core';
+
+vi.hoisted(() => {
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key)
+    }
+  });
+});
 
 vi.mock('../../contexts/SettingsContext', () => ({
   useSettings: () => ({
@@ -31,7 +44,13 @@ vi.mock('../../contexts/SettingsContext', () => ({
     dailyBackupEnabled: true,
     setDailyBackupEnabled: vi.fn(),
     dailyBackupTime: '21:30',
-    setDailyBackupTime: vi.fn()
+    setDailyBackupTime: vi.fn(),
+    desktopNavigationVisibility: {
+      primary: { record: true, todo: true, timeline: true, review: true, index: true },
+      secondary: {},
+      shortcuts: { scope: true, stats: true, search: true }
+    },
+    setDesktopNavigationVisibility: vi.fn()
   })
 }));
 
@@ -59,6 +78,15 @@ test('shows simultaneous timing enabled by default', () => {
 test('shows text autocomplete enabled by default', () => {
   const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);
   expect(html).toContain('role="switch" aria-label="自动补全" aria-checked="true"');
+});
+
+test('provides separate desktop navigation groups and keeps the legacy mobile controls', () => {
+  const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);
+  expect(html).toContain('桌面导航显示');
+  expect(html).toContain('一级导航');
+  expect(html).toContain('二级导航');
+  expect(html).toContain('快捷方式');
+  expect(html).toContain('导航模块开关');
 });
 
 describe('PreferencesSettingsView daily backup', () => {

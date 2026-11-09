@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-09: Adds a dedicated persisted key for desktop navigation visibility.
  * @file storageKeys.ts
  * @updated 2026-10-29: Adds the reusable execution label/category library key.
  * @updated 2026-10-18: Adds the device-local app-awareness master switch.
@@ -154,6 +155,7 @@ export const SETTINGS_KEYS = {
     APP_AWARENESS_BINDINGS: 'lumostime_app_awareness_bindings',
     APP_AWARENESS_ACTIVE_RUN: 'lumostime_app_awareness_active_run',
     NAVIGATION_MODULE_VISIBILITY: 'lumostime_navigation_module_visibility',
+    DESKTOP_NAVIGATION_VISIBILITY: 'lumostime_desktop_navigation_visibility',
 } as const;
 
 /**

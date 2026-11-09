@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-09: Stores desktop navigation visibility separately from legacy mobile navigation preferences.
  * @file SettingsContext.tsx
  * @updated 2026-11-05: Persists and restores the default-enabled text autocomplete preference.
  * @updated 2026-11-01: Persists and restores the default-enabled simultaneous timing preference.
@@ -124,6 +125,30 @@ export type DefaultSelectorPage = 'emoji' | string; // 'emoji' 或 sticker set I
 export type SceneCardTimerMode = 'realtime' | 'backfill'; // 'realtime' 正计时, 'backfill' 补记
 export type NavigationModuleKey = 'record' | 'todo' | 'timeline' | 'review' | 'index';
 export type NavigationModuleVisibility = Record<NavigationModuleKey, boolean>;
+export type DesktopSecondaryNavigationKey =
+    | 'record:tags' | 'record:scenes'
+    | 'todo:list' | 'todo:week' | 'todo:bento' | 'todo:month'
+    | 'timeline:timeline' | 'timeline:schedule' | 'timeline:todo' | 'timeline:color' | 'timeline:todo-list'
+    | 'index:tags' | 'index:scopes'
+    | 'review:chronicle' | 'review:memoir';
+export type DesktopShortcutKey = 'scope' | 'stats' | 'search';
+export interface DesktopNavigationVisibility {
+    primary: NavigationModuleVisibility;
+    secondary: Record<DesktopSecondaryNavigationKey, boolean>;
+    shortcuts: Record<DesktopShortcutKey, boolean>;
+}
+const DEFAULT_DESKTOP_SECONDARY_NAVIGATION: Record<DesktopSecondaryNavigationKey, boolean> = {
+    'record:tags': true, 'record:scenes': true,
+    'todo:list': true, 'todo:week': true, 'todo:bento': true, 'todo:month': true,
+    'timeline:timeline': true, 'timeline:schedule': true, 'timeline:todo': true, 'timeline:color': true, 'timeline:todo-list': true,
+    'index:tags': true, 'index:scopes': true,
+    'review:chronicle': true, 'review:memoir': true
+};
+export const DEFAULT_DESKTOP_NAVIGATION_VISIBILITY: DesktopNavigationVisibility = {
+    primary: { record: true, todo: true, timeline: true, review: true, index: true },
+    secondary: DEFAULT_DESKTOP_SECONDARY_NAVIGATION,
+    shortcuts: { scope: true, stats: true, search: true }
+};
 export const DEFAULT_NAVIGATION_MODULE_VISIBILITY: NavigationModuleVisibility = {
     record: true,
     todo: true,
@@ -168,6 +193,8 @@ interface SettingsContextType {
 
     defaultRecordView: DefaultRecordView;
     setDefaultRecordView: React.Dispatch<React.SetStateAction<DefaultRecordView>>;
+    desktopNavigationVisibility: DesktopNavigationVisibility;
+    setDesktopNavigationVisibility: React.Dispatch<React.SetStateAction<DesktopNavigationVisibility>>;
     navigationModuleVisibility: NavigationModuleVisibility;
     setNavigationModuleVisibility: React.Dispatch<React.SetStateAction<NavigationModuleVisibility>>;
     immersiveTimerDefaultOrientation: ImmersiveTimerOrientation;
@@ -385,6 +412,20 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
             return DEFAULT_NAVIGATION_MODULE_VISIBILITY;
         }
     });
+    const [desktopNavigationVisibility, setDesktopNavigationVisibility] = useState<DesktopNavigationVisibility>(() => {
+        const stored = localStorage.getItem(SETTINGS_KEYS.DESKTOP_NAVIGATION_VISIBILITY);
+        if (!stored) return DEFAULT_DESKTOP_NAVIGATION_VISIBILITY;
+        try {
+            const parsed = JSON.parse(stored) as Partial<DesktopNavigationVisibility>;
+            return {
+                primary: { ...DEFAULT_DESKTOP_NAVIGATION_VISIBILITY.primary, ...parsed.primary },
+                secondary: { ...DEFAULT_DESKTOP_SECONDARY_NAVIGATION, ...parsed.secondary },
+                shortcuts: { ...DEFAULT_DESKTOP_NAVIGATION_VISIBILITY.shortcuts, ...parsed.shortcuts }
+            };
+        } catch {
+            return DEFAULT_DESKTOP_NAVIGATION_VISIBILITY;
+        }
+    });
     const [immersiveTimerDefaultOrientation, setImmersiveTimerDefaultOrientation] = useState<ImmersiveTimerOrientation>(() => {
         const stored = localStorage.getItem('lumostime_immersive_timer_default_orientation');
         return normalizeImmersiveTimerOrientation(stored);
@@ -531,6 +572,9 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     useEffect(() => {
         localStorage.setItem(SETTINGS_KEYS.NAVIGATION_MODULE_VISIBILITY, JSON.stringify(navigationModuleVisibility));
     }, [navigationModuleVisibility]);
+    useEffect(() => {
+        localStorage.setItem(SETTINGS_KEYS.DESKTOP_NAVIGATION_VISIBILITY, JSON.stringify(desktopNavigationVisibility));
+    }, [desktopNavigationVisibility]);
 
     useEffect(() => {
         localStorage.setItem('lumostime_immersive_timer_default_orientation', immersiveTimerDefaultOrientation);
@@ -852,6 +896,12 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
                 ...DEFAULT_NAVIGATION_MODULE_VISIBILITY,
                 ...parse<Partial<NavigationModuleVisibility>>('lumostime_navigation_module_visibility', {})
             });
+            const desktopNavigation = parse<Partial<DesktopNavigationVisibility>>(SETTINGS_KEYS.DESKTOP_NAVIGATION_VISIBILITY, {});
+            setDesktopNavigationVisibility({
+                primary: { ...DEFAULT_DESKTOP_NAVIGATION_VISIBILITY.primary, ...desktopNavigation.primary },
+                secondary: { ...DEFAULT_DESKTOP_SECONDARY_NAVIGATION, ...desktopNavigation.secondary },
+                shortcuts: { ...DEFAULT_DESKTOP_NAVIGATION_VISIBILITY.shortcuts, ...desktopNavigation.shortcuts }
+            });
             setImmersiveTimerDefaultOrientation(normalizeImmersiveTimerOrientation(get('lumostime_immersive_timer_default_orientation')));
             setAutoApplyAutoLinkRules(get('lumostime_autoApplyAutoLinkRules') !== 'false');
             setAutoApplyTodoLink(get('lumostime_autoApplyTodoLink') !== 'false');
@@ -1149,6 +1199,8 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
             setDefaultRecordView,
             navigationModuleVisibility,
             setNavigationModuleVisibility,
+        desktopNavigationVisibility,
+        setDesktopNavigationVisibility,
             immersiveTimerDefaultOrientation,
             setImmersiveTimerDefaultOrientation,
             autoLinkRules,

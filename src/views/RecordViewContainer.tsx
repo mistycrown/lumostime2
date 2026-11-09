@@ -1,5 +1,6 @@
 /**
  * @file RecordViewContainer.tsx
+ * @updated 2026-11-09: Adds individual visibility preference keys to desktop record view switches.
  * @updated 2026-11-09: Exposes both recording modes in the desktop navigation menu.
  * @updated 2026-11-08: Adds a real-data daily ledger alongside the desktop recording canvas.
  * @description 计时页面容器 - 包含标签视图和场景视图的切换
@@ -99,8 +100,8 @@ export const RecordViewContainer: React.FC<RecordViewContainerProps> = ({
   return (
     <div className="desktop-record-workspace h-full min-h-0 relative">
       <DesktopViewMenu label="记录视图" items={[
-        { id: 'tags', label: '活动', icon: Grid3x3, active: viewMode === 'tags', onClick: () => setViewMode('tags') },
-        { id: 'scenes', label: '场景', icon: Clock, active: viewMode === 'scenes', onClick: () => setViewMode('scenes') }
+        { id: 'tags', visibilityKey: 'record:tags', label: '活动', icon: Grid3x3, active: viewMode === 'tags', onClick: () => setViewMode('tags') },
+        { id: 'scenes', visibilityKey: 'record:scenes', label: '场景', icon: Clock, active: viewMode === 'scenes', onClick: () => setViewMode('scenes') }
       ]} />
       <div className="desktop-record-main h-full min-h-0 min-w-0 flex-1">
       {/* 主内容区域 */}

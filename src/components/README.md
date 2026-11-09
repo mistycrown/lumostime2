@@ -1,5 +1,9 @@
 # Components Directory
 
+Update 2026-11-09: Activity setup previews now show complete systems through four section tabs and visible category/task hierarchy. The isolated renderer checks unchanged activities/scopes/tasks, exact change markers, optional adjacent emoji/uiicon, subtask depth, associations, keyboard switching and legacy full-preview hydration before conditional confirm/undo. Desktop/mobile screenshots cover each section.
+
+Update 2026-11-09: `ImmersiveTimer` marks its desktop lifetime on the document root. `DesktopTitleBar` observes this state alongside the resolved app theme, keeping both the drag strip and native caption controls black during immersive timing and restoring the current theme on exit or submission.
+
 Update 2026-11-09: `AppIcon` replaces the letter placeholder in desktop navigation and the native caption with the existing selected application icon. It refreshes after icon selection, appearance restore and cross-window storage events, with the packaged icon as a fallback. Background-enabled Memoir review cards expose a desktop sizing marker while preserving timeline flow.
 
 Update 2026-11-09: The isolated settings renderer also seeds actual shipped default categories, scopes and tasks. The real preview/confirm/undo buttons handle shared `study`/`dev` IDs across entity types, preserve task/activity associations and leave historical logs and original IDs unchanged.

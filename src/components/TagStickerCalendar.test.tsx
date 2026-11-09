@@ -1,5 +1,6 @@
 /**
  * @file TagStickerCalendar.test.tsx
+ * @updated 2026-11-09: Verifies the desktop month calendar and history use side-by-side columns.
  * @input Tag sticker settings, linked groups, and same-day attribute records.
  * @output Component rendering coverage for availability, calendar stickers, and color fallback.
  * @pos Component test
@@ -45,6 +46,12 @@ beforeEach(() => {
 });
 
 describe('tag sticker component rendering', () => {
+  it('places the month calendar left of the record timeline on wide screens', () => {
+    const html = renderCalendar([makeLog('one', ['chest'])]);
+    expect(html).toContain('xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.1fr)]');
+    expect(html).toContain('xl:col-start-2 xl:row-start-1');
+  });
+
   it('shows only the first same-day sticker while keeping the complete legend', () => {
     const html = renderCalendar([makeLog('one', ['chest', 'back']), makeLog('two', ['chest'])]);
     expect(html).toContain('aria-label="标签贴纸"');

@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-09: Adds individual visibility preference keys to desktop timeline switches.
  * @updated 2026-11-09: Adds desktop layout/sidebar menus and inline add/mark/AI actions above the full-width calendar.
  * @updated 2026-11-08: Gives the desktop calendar header a controlled workspace measure.
  * @updated 2026-11-05: Renders node links in daily, weekly and monthly inline review answers.
@@ -1472,12 +1473,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
             {/* Header & Calendar Container */}
             <div className="desktop-timeline-header flex flex-col shrink-0">
                 <DesktopViewMenu label="脉络视图" items={[
-                    { id: 'timeline', label: '时间轴', icon: Clock, active: timelineLayout === 'timeline', onClick: () => onLayoutChange?.('timeline') },
-                    { id: 'schedule', label: '日程', icon: CalendarDays, active: timelineLayout === 'timeline-todo', onClick: () => onLayoutChange?.('timeline-todo') },
+                    { id: 'timeline', visibilityKey: 'timeline:timeline', label: '时间轴', icon: Clock, active: timelineLayout === 'timeline', onClick: () => onLayoutChange?.('timeline') },
+                    { id: 'schedule', visibilityKey: 'timeline:schedule', label: '日程', icon: CalendarDays, active: timelineLayout === 'timeline-todo', onClick: () => onLayoutChange?.('timeline-todo') },
                     ...(timelineLayout === 'timeline-todo' ? [
-                        { id: 'todo', label: '待办栏', icon: PanelRightOpen, active: isTimelineTodoSidebarOpen, onClick: handleToggleTimelineTodoSidebar },
-                        { id: 'color', label: '快速着色', icon: Paintbrush, active: isQuickColorSidebarOpen, onClick: handleToggleQuickColorSidebar },
-                        { id: 'todo-list', label: '待办列表', icon: ListFilter, onClick: () => setIsSidebarTodoListPickerOpen(true) }
+                        { id: 'todo', visibilityKey: 'timeline:todo', label: '待办栏', icon: PanelRightOpen, active: isTimelineTodoSidebarOpen, onClick: handleToggleTimelineTodoSidebar },
+                        { id: 'color', visibilityKey: 'timeline:color', label: '快速着色', icon: Paintbrush, active: isQuickColorSidebarOpen, onClick: handleToggleQuickColorSidebar },
+                        { id: 'todo-list', visibilityKey: 'timeline:todo-list', label: '待办列表', icon: ListFilter, onClick: () => setIsSidebarTodoListPickerOpen(true) }
                     ] : [])
                 ]} />
 

@@ -1,5 +1,6 @@
 /**
  * @file DesktopNavigation.tsx
+ * @updated 2026-11-09: Applies independent desktop primary and shortcut visibility preferences.
  * @updated 2026-11-09: Uses the selected application icon for workspace branding.
  * @updated 2026-11-09: Adds icon-only collapse controls, accessible labels and an active-page menu host.
  * @input Primary navigation callback, navigation/settings contexts, cloud sync state
@@ -24,7 +25,7 @@ interface DesktopNavigationProps {
 
 export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed = false, onToggleCollapsed, onViewChange, isSyncing, onQuickSync }) => {
   const navigation = useNavigation();
-  const { navigationModuleVisibility, defaultIndexView } = useSettings();
+  const { desktopNavigationVisibility, defaultIndexView } = useSettings();
   const { currentView, isSettingsOpen, settingsSubmenu } = navigation;
   // Editors keep their own save/back flow. The rail remains visible for orientation.
   const isEditing = navigation.isTodoModalOpen || navigation.isTodoManaging
@@ -38,7 +39,7 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
     { key: 'timeline' as const, view: AppView.TIMELINE, label: '脉络', english: 'Timeline', icon: Waypoints },
     { key: 'review' as const, view: AppView.REVIEW, label: '档案', english: 'Archive', icon: BookOpen },
     { key: 'index' as const, view: defaultIndexView === 'SCOPE' ? AppView.SCOPE : AppView.TAGS, label: '索引', english: 'Index', icon: Tags }
-  ].filter(item => navigationModuleVisibility[item.key]);
+  ].filter(item => desktopNavigationVisibility.primary[item.key]);
 
   const openView = (view: AppView) => {
     navigation.setIsSearchOpen(false);
@@ -88,19 +89,19 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
       </nav>
       <div id="desktop-view-menu" hidden={Boolean(isEditing || isSettingsOpen || navigation.isSearchOpen)} />
       <div className="desktop-nav-tools">
-        {navigationModuleVisibility.index && (
+        {desktopNavigationVisibility.shortcuts.scope && (
           <button type="button" className="desktop-nav-tool" title={currentView === AppView.SCOPE ? '标签索引' : '领域'} aria-label={currentView === AppView.SCOPE ? '标签索引' : '领域'} disabled={Boolean(isEditing)} onClick={() => openView(currentView === AppView.SCOPE ? AppView.TAGS : AppView.SCOPE)}>
             <Target size={17} strokeWidth={1.5} /><span>{currentView === AppView.SCOPE ? '标签索引' : '领域'}</span>
           </button>
         )}
-        {navigationModuleVisibility.timeline && (
+        {desktopNavigationVisibility.shortcuts.stats && (
           <button type="button" className="desktop-nav-tool" title="统计" aria-label="统计" disabled={Boolean(isEditing)} aria-current={!isSettingsOpen && !navigation.isSearchOpen && currentView === AppView.STATS ? 'page' : undefined} onClick={() => openView(AppView.STATS)}>
             <ChartNoAxesCombined size={17} strokeWidth={1.5} /><span>统计</span>
           </button>
         )}
-        <button type="button" className="desktop-nav-tool" title="搜索" aria-label="搜索" disabled={Boolean(isEditing)} aria-current={navigation.isSearchOpen ? 'page' : undefined} onClick={() => navigation.setIsSearchOpen(true)}>
+        {desktopNavigationVisibility.shortcuts.search && <button type="button" className="desktop-nav-tool" title="搜索" aria-label="搜索" disabled={Boolean(isEditing)} aria-current={navigation.isSearchOpen ? 'page' : undefined} onClick={() => navigation.setIsSearchOpen(true)}>
           <Search size={17} strokeWidth={1.5} /><span>搜索</span>
-        </button>
+        </button>}
       </div>
       <div className="desktop-nav-footer">
         <button type="button" className="desktop-nav-tool" title="设置" aria-label="设置" disabled={Boolean(isEditing)} aria-current={isSettingsOpen && !navigation.isSearchOpen ? 'page' : undefined}

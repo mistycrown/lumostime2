@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-09: Adds individual visibility preference keys to desktop todo view switches.
  * @updated 2026-11-09: Marks loose desktop cards and parent groups for a taller two-column layout.
  * @updated 2026-11-09: Embeds the desktop calendar at wide widths and supports new Maybe drops from its planning sidebar.
  * @updated 2026-11-09: Moves desktop list/week/bento/month switches into the navigation menu.
@@ -2393,9 +2394,10 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
   const desktopViewMenu = (
     <DesktopViewMenu label="待办视图" items={[
-      { id: 'list', label: '列表', icon: ListTodo, active: screenMode === 'list', onClick: () => setScreenMode('list') },
+      { id: 'list', visibilityKey: 'todo:list', label: '列表', icon: ListTodo, active: screenMode === 'list', onClick: () => setScreenMode('list') },
       ...(['week', 'bento', 'month'] as const).map(mode => ({
         id: mode,
+        visibilityKey: `todo:${mode}` as 'todo:week' | 'todo:bento' | 'todo:month',
         label: { week: '周视图', bento: '八宫格', month: '月视图' }[mode],
         icon: mode === 'bento' ? LayoutGrid : mode === 'week' ? CalendarRange : CalendarDays,
         active: screenMode === 'week' && scheduleViewMode === mode,

@@ -1,5 +1,6 @@
 /**
  * @file DetailTimelineCard.tsx
+ * @updated 2026-11-09: Places the detail month calendar and summaries left of the record timeline on wide screens.
  * @updated 2026-11-01: Uses white dates on keyword-colored cells while keeping uncolored and sticker dates gray.
  * @updated 2026-11-01: Softens keyword calendar segments and legend swatches with a shared 35% white overlay.
  * @updated 2026-10-11: Adds collapsible linked reviews with ten-card batches and resets pagination when the entity or period changes.
@@ -586,11 +587,11 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
     };
 
     return (
-        <div className="relative">
+        <div className={`relative ${viewMode === 'month' ? 'xl:grid xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.1fr)] xl:items-start xl:gap-x-10' : ''}`}>
             {viewMode === 'month' ? (
-                <div className="mb-8">
+                <div className="mb-8 xl:col-start-1 xl:row-start-1">
                     {/* 简洁的日历头部 - 左边月份切换，右边视图切换 */}
-                    <div className="flex items-center justify-between mb-4 px-2">
+                    <div className="flex items-center justify-between mb-4 px-2 xl:max-w-[560px]">
                         {/* 左侧：月份切换 */}
                         <div className="flex items-center gap-2">
                             <button
@@ -663,7 +664,7 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                     </div>
 
                     {/* 日历主体 - 统一的网格布局 */}
-                    <div className="mb-6">
+                    <div className="mb-6 xl:mb-0 xl:max-w-[560px]">
                         {/* 星期标题 */}
                         <div className="grid grid-cols-7 gap-2 mb-2 px-2">
                             {CALENDAR_WEEK_DAYS_MONDAY_FIRST.map(day => (
@@ -824,7 +825,7 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                     </div>
 
                     {/* 统计信息 - 简洁版本 */}
-                    <div className="space-y-3">
+                    <div className="mt-6 min-w-0 space-y-3 xl:mt-6 xl:max-w-[560px]">
                         {/* Total Time */}
                         <div className="flex items-baseline gap-2">
                             <span className="text-xs font-medium text-stone-400 uppercase tracking-wider">Total</span>
@@ -1068,7 +1069,7 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                     
                     {/* 关键字图例 - 仅在关键字视图时显示 */}
                     {calendarViewMode === 'keywords' && timelineKeywords.length > 0 && (
-                        <div className="mt-4 pt-3 border-t border-stone-100">
+                        <div className="mt-4 pt-3 border-t border-stone-100 xl:max-w-[560px]">
                             <div className="flex flex-wrap gap-2 justify-center">
                                 <div className="flex items-center gap-1.5">
                                     <div className="w-2.5 h-2.5 rounded bg-stone-50"></div>
@@ -1296,7 +1297,7 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
             )}
 
             {/* History List */}
-            <div className="space-y-8">
+            <div className={`space-y-8 ${viewMode === 'month' ? 'xl:col-start-2 xl:row-start-1' : ''}`}>
                 <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                         <Clock size={14} className="text-stone-400" />

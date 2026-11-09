@@ -420,14 +420,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             </main>
             {(currentView === AppView.TAGS || currentView === AppView.SCOPE) && !selectedTagId && !selectedCategoryId && !selectedScopeId && (
                 <DesktopViewMenu label="索引视图" items={[
-                    { id: 'tags', label: '标签', icon: Tag, active: currentView === AppView.TAGS, onClick: () => setCurrentView(AppView.TAGS) },
-                    { id: 'scopes', label: '领域', icon: Target, active: currentView === AppView.SCOPE, onClick: () => setCurrentView(AppView.SCOPE) }
+                    { id: 'tags', visibilityKey: 'index:tags', label: '标签', icon: Tag, active: currentView === AppView.TAGS, onClick: () => setCurrentView(AppView.TAGS) },
+                    { id: 'scopes', visibilityKey: 'index:scopes', label: '领域', icon: Target, active: currentView === AppView.SCOPE, onClick: () => setCurrentView(AppView.SCOPE) }
                 ]} />
             )}
             {currentView === AppView.REVIEW && !hasReviewSubpage && (
                 <DesktopViewMenu label="档案视图" items={[
-                    { id: 'chronicle', label: '档案', icon: BookHeart, active: !isJournalMode, onClick: () => setIsJournalMode(false) },
-                    { id: 'memoir', label: '日记', icon: AudioWaveform, active: isJournalMode, onClick: () => setIsJournalMode(true) }
+                    { id: 'chronicle', visibilityKey: 'review:chronicle', label: '档案', icon: BookHeart, active: !isJournalMode, onClick: () => setIsJournalMode(false) },
+                    { id: 'memoir', visibilityKey: 'review:memoir', label: '日记', icon: AudioWaveform, active: isJournalMode, onClick: () => setIsJournalMode(true) }
                 ]} />
             )}
             </div>
