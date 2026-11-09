@@ -1,5 +1,7 @@
 # Constants Directory
 
+Update 2026-11-09: The activity-system skill explicitly preserves IDs, parent categories and historical attribute/option metadata. Deletion, merging and cross-category moves require the existing tag-management workflow. Name-rule safety failures must be explained without bypassing checks or claiming a migration happened.
+
 Update 2026-11-09: Settings profile v4 declares bounded automatic structure paging and six allowlisted `kinds`. The activity-system skill distinguishes global counts from view coverage, reads tasks independently when needed, and never asks for separate permission to continue a read-only query.
 
 Update 2026-11-09: The v3 settings profile enables `time_blocks` alongside `activity_system`. Its on-demand workflow discusses fixed commitments, workday/weekend differences, rest and buffer blocks, typed real card references, explicit switching changes and user confirmation. `scenes.structure` provides paginated group/slot/card ids; goal and achievement write skills remain unavailable.

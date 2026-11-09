@@ -1,13 +1,15 @@
 /**
  * @file useActivitySetupCommands.ts
+ * @updated 2026-11-09: Includes widget, TimePal and month-filter references without invoking migrations.
  * @input Live core state, dependency snapshots and existing application state setters
  * @output Stable confirmed-change commands backed by current React state
  * @pos Hook (Settings Assistant Skills)
  * @updated 2026-11-08: Bridges durable setup commands into existing category/timer/todo persistence flows.
  */
 import { useMemo, useRef } from 'react';
-import { USER_DATA_KEYS } from '../../constants/storageKeys';
+import { TIMEPAL_KEYS, USER_DATA_KEYS } from '../../constants/storageKeys';
 import { createActivitySetupCommands } from '../../services/activitySetupCommands';
+import { readWidgetReferenceDependenciesFromStorage } from '../../services/widgetService';
 import type { ActivitySetupState } from '../../types/activitySetup';
 
 interface Options {
@@ -28,7 +30,10 @@ export function useActivitySetupCommands(options: Options) {
     applyState: (state) => ref.current.applyState(state),
     getDependencies: () => [
       ...ref.current.dependencies,
-      ...['sceneGroupState', 'sceneTimeSlots', USER_DATA_KEYS.ROUTINES, USER_DATA_KEYS.ACTIVE_ROUTINE_RUN].map((name) => JSON.parse(localStorage.getItem(name) || 'null'))
+      ...['sceneGroupState', 'sceneTimeSlots', USER_DATA_KEYS.ROUTINES, USER_DATA_KEYS.ACTIVE_ROUTINE_RUN,
+        TIMEPAL_KEYS.FILTER_ACTIVITIES, 'todoMonthViewDisplayFilterPresets'].map((name) => JSON.parse(localStorage.getItem(name) || 'null')),
+      { filterExpression: localStorage.getItem('todoMonthViewHiddenFilterExpression') || '' },
+      ...readWidgetReferenceDependenciesFromStorage()
     ]
   }), []);
 }

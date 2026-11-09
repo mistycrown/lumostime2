@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: `AIBackfillChatModal` waits for review/achievement hydration before activity setup and supplies local filter, goal, achievement, app-rule and review dependencies. The isolated renderer verifies that a name rule added after setup blocks the actual undo button and leaves data and plan status unchanged; removing the dependency allows ordinary undo.
+
 Update 2026-11-09: `ResponsiveTodoMonthView` selects `DesktopTodoMonthView` at 1200px and keeps `TodoMonthView` on narrow screens. The desktop workspace reuses the native month-widget calendar and sidebar models with main-app save and quick-action callbacks. It supports week paging, type-specific drag moves, persisted week/sidebar settings, schedule locking, category coloring and complete day details including overflow entries.
 
 Update 2026-11-09: The isolated settings renderer now checks a synthetic system with 6 categories, 70 activities, 4 scopes and later task records. One requested context read reaches all 85 records over 3 pages before the mocked model replies; normal proposal/confirmation/scene regressions remain in the same smoke flow.

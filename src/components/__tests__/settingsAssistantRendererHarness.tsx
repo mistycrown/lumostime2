@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-09: Verifies the actual undo button rejects a new name-filter dependency without changing data.
  * @updated 2026-11-09: Reproduces a 70-activity structure and verifies later tasks reach the model in the same turn.
  * @updated 2026-11-09: Adds actual time-block preview/confirm/reload/undo and native scene payload verification.
  * @updated 2026-11-09: Adds actual plan preview, confirm/reload/undo/cancel and IndexedDB atomicity checks.
@@ -49,11 +50,12 @@ const persona = { ...DEFAULT_AI_PERSONAS[0], avatarImage: undefined };
 const noop = () => undefined;
 const repository = new IndexedDbStorageRepository();
 let setupState = emptyActivitySetupState();
+let setupDependencies: unknown[] = [];
 const sceneCommands = createSceneSetupCommands({ getStructure: () => setupState });
 const activityCommands = createActivitySetupCommands({
   getState: () => setupState,
   applyState: (next) => { setupState = structuredClone(next); Object.assign(snapshot, setupState); },
-  getDependencies: () => [],
+  getDependencies: () => setupDependencies,
   persistence: {
     initialize: async () => undefined,
     getData: (key) => repository.get('data', key), getMeta: (key) => repository.get('meta', key),
@@ -220,6 +222,13 @@ void (async () => {
   check(state.messages.at(-1)?.activitySetupPlanId === planId, 'Plan id lost on JSON restore');
   check((await activityCommands.load(planId!)).status === 'applied', 'Plan result was not persisted');
   await capture('settings-assistant-setup-applied-mobile');
+  const beforeBlockedUndo = JSON.stringify(setupState);
+  setupDependencies = [{ targetType: 'filterDuration', filterExpression: '#阅读' }];
+  clickText('撤销本方案');
+  await until(() => document.querySelector('[role="alert"]')?.textContent?.includes('历史统计'), 'Undo did not report the name-filter conflict');
+  check(JSON.stringify(setupState) === beforeBlockedUndo && (await activityCommands.load(planId!)).status === 'applied', 'Blocked undo changed the activity system');
+  passed.push('Actual undo button blocks a later name-rule dependency and preserves the applied data');
+  setupDependencies = [];
   clickText('撤销本方案');
   await until(() => document.body.textContent?.includes('已撤销'), 'Undo did not finish');
   check(setupState.todos.length === 0 && setupState.autoLinkRules.length === 0, 'Undo left created objects or links');

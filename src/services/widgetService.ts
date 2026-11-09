@@ -1,5 +1,6 @@
 /**
  * @file widgetService.ts
+ * @updated 2026-11-09: Exposes a strictly read-only dependency snapshot for assistant undo safety.
  * @updated 2026-11-01: Preserves app session fields and deterministic day-split identities on native timer switches.
  * @updated 2026-11-01: Carries local timer photos into native widget completion logs.
  * @updated 2026-10-29: Includes manual/automatic daily-check types in the shared native payload.
@@ -1017,6 +1018,12 @@ const migrateLegacySlotsToTemplates = (): WidgetTemplate[] => {
   saveWidgetTemplatesToStorage(templates);
   return templates;
 };
+
+// Safety checks must not use the normal loader: it can migrate and save legacy slots.
+export const readWidgetReferenceDependenciesFromStorage = (): unknown[] => [
+  JSON.parse(localStorage.getItem(WIDGET_TEMPLATE_STORAGE_KEY) || 'null'),
+  JSON.parse(localStorage.getItem(LEGACY_WIDGET_TIMER_STORAGE_KEY) || 'null')
+];
 
 export const loadWidgetTemplatesFromStorage = (): WidgetTemplate[] => {
   const raw = localStorage.getItem(WIDGET_TEMPLATE_STORAGE_KEY);

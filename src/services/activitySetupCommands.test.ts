@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.test.ts
+ * @updated 2026-11-09: Covers name-rule races, immutable history and saved-plan migration rejection.
  * @input Synthetic proposals, conflicts and interrupted persistence
  * @output Confirmation, recovery, idempotency and safe undo regression coverage
  * @pos Test (Settings Assistant Skills)
@@ -88,6 +89,66 @@ describe('activity-system proposals', () => {
 });
 
 describe('confirmed activity-system commands', () => {
+  const existing = async () => materializeActivitySetupChanges(emptyActivitySetupState(), await buildActivitySetupPlan(emptyActivitySetupState(), activitySetupExample()));
+  const rename = (state: ActivitySetupState, name = '写作') => {
+    const category = state.categories[0]; const activity = category.activities[0];
+    return { title: '修改活动', categories: [{ id: category.id, ref: 'c', name: category.name, icon: category.icon, uiIcon: category.uiIcon,
+      activities: [{ id: activity.id, ref: 'a', name, icon: '📚', uiIcon: 'ui:book' }] }] };
+  };
+
+  it('rejects a rule-dependent rename before saving even the preview', async () => {
+    const h = setup(await existing()); h.setDependencies([{ filterExpression: '#阅读' }]);
+    await expect(h.commands.prepare(rename(h.state))).rejects.toThrow('历史统计');
+    expect([...h.records.keys()].some((key) => key.startsWith('meta:'))).toBe(false);
+    expect(h.applyState).not.toHaveBeenCalled();
+  });
+
+  it('rechecks name rules added after preview before confirming', async () => {
+    const h = setup(await existing()); const original = structuredClone(h.state);
+    const plan = await h.commands.prepare(rename(h.state));
+    h.setDependencies([{ targetType: 'filterDuration', filterExpression: '#阅读' }]);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('历史统计');
+    expect(h.state).toEqual(original); expect(h.applyState).not.toHaveBeenCalled();
+    expect((await h.commands.load(plan.id)).status).toBe('pending');
+  });
+
+  it('rechecks dependencies after asynchronous storage reads and before the transaction', async () => {
+    const h = setup(await existing()); const plan = await h.commands.prepare(rename(h.state));
+    h.repository.initialize = async () => { h.setDependencies([{ autoConfig: { filterExpression: '#阅读' } }]); };
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('历史统计');
+    expect(h.repository.compareAndSetBatch).not.toHaveBeenCalled();
+  });
+
+  it('blocks undo when a later name rule uses the updated name', async () => {
+    const h = setup(await existing()); const plan = await h.commands.prepare(rename(h.state));
+    await h.commands.confirm(plan.id); h.setDependencies([{ filterExpression: '#写作' }]);
+    await expect(h.commands.undo(plan.id)).rejects.toThrow('历史统计');
+    expect(h.state.categories[0].activities[0].name).toBe('写作');
+    expect((await h.commands.load(plan.id)).status).toBe('applied');
+  });
+
+  it('keeps historical logs, timing, notes, attachments and attribute values untouched', async () => {
+    const h = setup(await existing()); const category = h.state.categories[0]; const activity = category.activities[0];
+    const history = [{ id: 'historical-log', activityId: activity.id, categoryId: category.id, duration: 3600, startTime: 1, endTime: 3600001,
+      note: '历史备注', images: ['photo.webp'], attributeValues: [{ attributeId: 'attribute', optionId: 'option' }] }];
+    h.setDependencies(history); h.records.set(`data:${REPOSITORY_KEYS.LOGS}`, structuredClone(history));
+    const original = JSON.stringify(history);
+    const plan = await h.commands.prepare(rename(h.state)); await h.commands.confirm(plan.id);
+    expect(h.state.categories[0].activities[0].id).toBe(activity.id);
+    expect(h.records.get(`data:${REPOSITORY_KEYS.LOGS}`)).toEqual(history);
+    expect(JSON.stringify(history)).toBe(original);
+    await h.commands.undo(plan.id);
+    expect(h.records.get(`data:${REPOSITORY_KEYS.LOGS}`)).toEqual(history);
+  });
+
+  it('rejects a damaged persisted plan that removes a historical activity', async () => {
+    const h = setup(await existing()); const plan = await h.commands.prepare(rename(h.state));
+    (plan.changes[0].after as ActivitySetupState['categories'][number]).activities = [];
+    await h.repository.setMeta(`assistant-activity-setup:${plan.id}`, plan);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('迁移');
+    expect(h.applyState).not.toHaveBeenCalled();
+  });
+
   it('preparation and cancellation never write core user data', async () => {
     const h = setup();
     const original = [...h.records].filter(([key]) => key.startsWith('data:'));

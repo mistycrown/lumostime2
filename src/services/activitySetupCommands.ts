@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.ts
+ * @updated 2026-11-09: Rechecks history/filter dependencies at preview, commit and undo boundaries.
  * @input Confirmed plan ids, live state and persistence/UI adapters
  * @output Durable conditional changes, resumable partial results and conflict-aware undo
  * @pos Service (Settings Assistant Business Commands)
@@ -10,6 +11,7 @@ import { storageRepository, type StorageWrite } from '../repositories/storageRep
 import type { AutoLinkRule } from '../types';
 import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupState } from '../types/activitySetup';
 import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges } from './activitySetupProposal';
+import { assertActivitySetupHistorySafe } from './activitySetupSafety';
 
 const key = (id: string) => `assistant-activity-setup:${id}`;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -70,7 +72,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     localStorage.setItem('lumostime_autoLinkRules', JSON.stringify(next));
   });
   const load = (id: string) => loadActivitySetupPlan(id, repository);
-  const persistCore = async (plan: ActivitySetupPlan, before: ActivitySetupState, after: ActivitySetupState, undo: boolean) => {
+  const persistCore = async (plan: ActivitySetupPlan, before: ActivitySetupState, after: ActivitySetupState, undo: boolean, checkSafety: () => void) => {
     await repository.initialize();
     const expected: StorageWrite[] = [{ namespace: 'meta', key: key(plan.id), value: plan }];
     for (const [collection, storageKey] of Object.entries(dataKeys)) {
@@ -84,6 +86,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     const changedCollections = new Set(plan.changes.map((change) => change.collection));
     const writes: StorageWrite[] = [...changedCollections].map((collection) => ({ namespace: 'data', key: dataKeys[collection], value: after[collection] }));
     writes.push({ namespace: 'meta', key: key(plan.id), value: saved });
+    checkSafety();
     if (!await repository.compareAndSetBatch(expected, writes)) throw new Error('方案或数据已变化，本次没有覆盖写入，请重新核对。');
     return saved;
   };
@@ -124,16 +127,21 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     }
     let next = needsCore ? materializeActivitySetupChanges(state, plan, undo) : state;
     next.autoLinkRules = expectedRules;
-    if (undo && needsCore) {
-      const remaining = allIds(next);
-      const removed = new Set([...allIds(state)].filter((entry) => !remaining.has(entry)));
-      if (options.getDependencies().some((dependency) => containsAny(dependency, removed)) || containsAny([next.todos, next.categories, targetRules], removed)) {
-        throw new Error('本方案创建的对象已被其他记录、目标、计时或配置使用，不能直接撤销。');
-      }
-    }
-    if (needsCore) {
+    const checkSafety = () => {
       if (!same(state, options.getState())) throw new Error('应用数据正在变化，请稍后重新核对方案。');
-      plan = await persistCore(plan, state, next, undo);
+      const dependencies = options.getDependencies();
+      assertActivitySetupHistorySafe(state, next, dependencies, undo);
+      if (undo && needsCore) {
+        const remaining = allIds(next);
+        const removed = new Set([...allIds(state)].filter((entry) => !remaining.has(entry)));
+        if (dependencies.some((dependency) => containsAny(dependency, removed)) || containsAny([next.todos, next.categories, targetRules], removed)) {
+          throw new Error('本方案创建的对象已被其他记录、目标、计时或配置使用，不能直接撤销。');
+        }
+      }
+    };
+    if (needsCore) {
+      checkSafety();
+      plan = await persistCore(plan, state, next, undo, checkSafety);
     }
     try {
       if (!same(state, options.getState())) throw new Error('界面数据已变化，请重新打开应用核对已保存的方案。');
@@ -156,7 +164,9 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
   return {
     load,
     prepare: async (raw: unknown) => {
-      const plan = await buildActivitySetupPlan(structuredClone(options.getState()), raw);
+      const state = structuredClone(options.getState());
+      const plan = await buildActivitySetupPlan(state, raw);
+      assertActivitySetupHistorySafe(state, materializeActivitySetupChanges(state, plan), options.getDependencies());
       await repository.setMeta(key(plan.id), plan);
       return plan;
     },

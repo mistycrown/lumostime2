@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-09: Supplies hydrated rule/review dependencies to protect historical statistics during setup edits.
  * @updated 2026-11-09: Connects live time-block scene commands in the main app.
  * @updated 2026-11-08: Connects activity-system proposals, current icon catalogs and explicit confirmed commands.
  * @updated 2026-11-08: Wires isolated read-only settings-template turns and whitelisted page navigation.
@@ -80,6 +81,7 @@ import {
 } from '../services/aiService';
 import { useData } from '../contexts/DataContext';
 import { useCategoryScope } from '../contexts/CategoryScopeContext';
+import { useAchievement } from '../contexts/AchievementContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useReview } from '../contexts/ReviewContext';
 import { useSession } from '../contexts/SessionContext';
@@ -484,6 +486,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     isReady: isReviewReady
   } = useReview();
   const { activeSessions } = useSession();
+  const { rules: achievementRules, isReady: isAchievementReady } = useAchievement();
   const { categories, scopes, goals, majorGoals, handleUpdateCategories, handleUpdateScopes, isReady: isCategoryScopeReady } = useCategoryScope();
   const { todoUpdateContext, subtaskParentContext, logEditContext } = useAIBackfillChatContextData({
     categories,
@@ -537,8 +540,11 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const sceneSetupCommands = useSceneSetupCommands({ categories, scopes, todos, todoCategories, autoLinkRules }, isDataReady && isCategoryScopeReady);
   settingsAssistantSnapshotRef.current = { settings, goals, scopes, categories, todos, todoCategories, autoLinkRules, ready: isDataReady && isCategoryScopeReady };
   const activitySetupCommands = useActivitySetupCommands({
-    state: { categories, scopes, todos, todoCategories, autoLinkRules }, ready: isDataReady && isCategoryScopeReady,
-    dependencies: [logs, goals, majorGoals, activeSessions, collectionEntries],
+    state: { categories, scopes, todos, todoCategories, autoLinkRules },
+    ready: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady,
+    dependencies: [logs, goals, majorGoals, activeSessions, collectionEntries, achievementRules,
+      settings.filters, settings.appRules, settings.appAwarenessTemplates, settings.appAwarenessActiveRun,
+      settings.memoirFilterConfig, dailyReviews, weeklyReviews, monthlyReviews, reviewTemplates, checkTemplates],
     applyState: (next) => {
       const current = settingsAssistantSnapshotRef.current;
       if (JSON.stringify(current.categories) !== JSON.stringify(next.categories)) handleUpdateCategories(next.categories);
