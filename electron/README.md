@@ -1,5 +1,7 @@
 # Electron Layer
 
+Update 2026-11-09: The caption bridge also accepts the fixed `immersive` palette: pure black background and light native button symbols. The main-frame sender restrictions remain in place; exiting or submitting the timer restores the renderer's current resolved light/dark theme.
+
 Update 2026-11-09: `mainWindowTitleBar.ts` gives the Windows main app a 36px themed caption overlay while retaining native minimize/maximize/close, snapping, resizing and existing close-to-tray handling. The preload exposes only the main-caption capability and resolved light/dark theme action. Native theme updates require the main window's top frame at the app URL. Widgets and other platforms keep their original frames.
 
 Update 2026-11-09: `mainWindowBounds.ts` replaces the 600×900 main window with a centered 1440×960 desktop default, shrinking to the primary display work area with 24px margins. Native bounds correction also handles Windows fractional scaling. The desktop test suite covers large, laptop, small and offset work areas.

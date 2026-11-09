@@ -1,5 +1,6 @@
 /**
  * @file ImmersiveTimer.tsx
+ * @updated 2026-11-09: Marks the desktop caption as immersive for the lifetime of this timer.
  * @input elapsed time, onExit callback, onSubmit callback
  * @output Immersive fullscreen timer display and session submit trigger
  * @pos Component (View)
@@ -11,7 +12,7 @@
  * @updated 2026-05-04: Realigned the immersive top control bar so both portrait and landscape modes avoid inheriting the managed status-bar fallback and drifting downward.
  * @updated 2026-05-03: Switched Android EdgeToEdge access to the plugin's ESM entry so Capacitor WebView builds no longer execute browser-undefined `require()` calls.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, MonitorSmartphone, Volume2, VolumeX, X } from 'lucide-react';
 import { EdgeToEdge } from '@capawesome/capacitor-android-edge-to-edge-support';
 import { Capacitor } from '@capacitor/core';
@@ -100,6 +101,13 @@ interface ImmersiveTimerProps {
 }
 
 export const ImmersiveTimer: React.FC<ImmersiveTimerProps> = ({ elapsed, onExit, onSubmit }) => {
+  useLayoutEffect(() => {
+    if (!window.desktopTitleBar?.enabled) return;
+    const root = document.documentElement;
+    root.setAttribute('data-immersive-timer', 'true');
+    return () => root.removeAttribute('data-immersive-timer');
+  }, []);
+
   const { immersiveTimerDefaultOrientation } = useSettings();
   const [showControls, setShowControls] = useState(false);
   const [showNoiseModal, setShowNoiseModal] = useState(false);
@@ -613,7 +621,7 @@ export const ImmersiveTimer: React.FC<ImmersiveTimerProps> = ({ elapsed, onExit,
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden"
+      className="immersive-timer fixed inset-0 z-[200] flex items-center justify-center overflow-hidden"
       onClick={() => setShowControls((current) => !current)}
       style={{
         backgroundColor: IMMERSIVE_TIMER_COLORS.background,

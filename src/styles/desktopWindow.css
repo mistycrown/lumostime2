@@ -1,5 +1,6 @@
 /**
  * @file desktopWindow.css
+ * @updated 2026-11-09: Hides the immersive caption until top-edge hover without reserving content space.
  * @updated 2026-11-09: Sizes the selected application icon inside the native caption drag strip.
  * @input Windows main-window caption capability and application theme
  * @output A themed drag strip and an independent content viewport below native caption buttons
@@ -7,6 +8,7 @@
  */
 html[data-desktop-titlebar='true'] {
   --desktop-titlebar-height: 36px;
+  --desktop-content-inset: 36px;
   --desktop-caption-paper: #faf9f6;
   --desktop-caption-ink: #57534e;
   --desktop-caption-rule: #e7e5e4;
@@ -16,16 +18,39 @@ html[data-desktop-titlebar='true'][data-theme-mode='dark'] {
   --desktop-caption-ink: #d6d3d1;
   --desktop-caption-rule: #44403c;
 }
+html[data-desktop-titlebar='true'][data-immersive-timer='true'] {
+  --desktop-content-inset: 0px;
+  --desktop-caption-paper: #000000;
+  --desktop-caption-ink: #e7e5e4;
+  --desktop-caption-rule: #000000;
+}
 html[data-desktop-titlebar='true'] #root {
   position: fixed;
-  inset: var(--desktop-titlebar-height) 0 0;
+  inset: var(--desktop-content-inset) 0 0;
   transform: translateZ(0);
   overflow: hidden;
   isolation: isolate;
 }
 html[data-desktop-titlebar='true'] #root .app-workspace { height: 100%; }
 html[data-desktop-titlebar='true'] #root .min-h-screen { min-height: 100%; }
-html[data-desktop-titlebar='true'] body > .fixed.inset-0 { top: var(--desktop-titlebar-height); }
+html[data-desktop-titlebar='true'] body > .fixed.inset-0 { top: var(--desktop-content-inset); }
+html[data-desktop-titlebar='true'] .desktop-window-titlebar { border-bottom-color: var(--desktop-caption-rule); }
+html[data-desktop-titlebar='true'][data-immersive-timer='true'] .immersive-timer { background-color: #000000 !important; }
+.desktop-window-reveal-zone { display: none; }
+html[data-desktop-titlebar='true'][data-immersive-timer='true'][data-desktop-caption-visible='false'] .desktop-window-titlebar {
+  transform: translateY(-100%);
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-desktop-titlebar='true'][data-immersive-timer='true'][data-desktop-caption-visible='false'] .desktop-window-reveal-zone {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 8px;
+  z-index: 2147483001;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
 .desktop-window-titlebar {
   position: fixed;
   inset: 0 0 auto;

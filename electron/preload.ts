@@ -1,5 +1,6 @@
 /**
  * @file preload.ts
+ * @updated 2026-11-09: Allows fixed immersive and collapsed caption themes through the restricted bridge.
  * @updated 2026-11-09: Exposes the main caption capability and an allowlisted theme action.
  * @updated 2026-10-30: Exposes the restricted compatible-S3 native request bridge.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -24,8 +25,8 @@ import { MAIN_TITLE_BAR_ARGUMENT, MAIN_TITLE_BAR_THEME_CHANNEL } from './mainWin
 const hasMainTitleBar = process.platform === 'win32' && process.argv.includes(MAIN_TITLE_BAR_ARGUMENT);
 contextBridge.exposeInMainWorld('desktopTitleBar', {
   enabled: hasMainTitleBar,
-  setTheme: (theme: 'light' | 'dark') => {
-    if (hasMainTitleBar && (theme === 'light' || theme === 'dark')) ipcRenderer.send(MAIN_TITLE_BAR_THEME_CHANNEL, theme);
+  setTheme: (theme: 'light' | 'dark' | 'immersive' | 'immersive-hidden') => {
+    if (hasMainTitleBar && (theme === 'light' || theme === 'dark' || theme === 'immersive' || theme === 'immersive-hidden')) ipcRenderer.send(MAIN_TITLE_BAR_THEME_CHANNEL, theme);
   }
 });
 

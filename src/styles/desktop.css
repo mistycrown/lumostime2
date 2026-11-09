@@ -209,10 +209,6 @@
     gap: 20px;
     padding-bottom: 88px;
   }
-  .app-workspace .desktop-scene-grid .scene-card-face > div {
-    min-height: clamp(180px, 15vw, 240px);
-    padding: 24px;
-  }
   .app-workspace .desktop-todo-entries {
     padding-right: 8px;
   }
@@ -232,11 +228,6 @@
   .app-workspace .desktop-todo-item[data-view-mode='loose'] { margin-bottom: 0; min-width: 0; }
   .app-workspace .desktop-todo-tree[data-view-mode='loose'] { margin-bottom: 0; min-width: 0; }
   .app-workspace .desktop-todo-tree > div > .desktop-todo-item[data-view-mode='loose'] + .desktop-todo-item { margin-top: 12px; }
-  .app-workspace .desktop-todo-item[data-view-mode='loose'] > .relative.z-10 {
-    min-height: clamp(180px, 15vw, 240px);
-    align-content: start;
-    padding: 24px;
-  }
   .app-workspace .desktop-todo-schedule {
     padding: 20px 36px 72px;
   }
@@ -322,14 +313,6 @@
   }
   .app-workspace .desktop-archive-grid > * { width: auto; min-width: 0; }
   .app-workspace .desktop-archive-grid > [data-archive-loader] { grid-column: 1 / -1; }
-  .app-workspace .desktop-archive-card {
-    min-height: clamp(180px, 15vw, 240px);
-    height: auto;
-    padding: 24px;
-  }
-  .app-workspace .memoir-timeline [data-card-background='true'] {
-    min-height: 180px;
-  }
   .app-workspace #memoir-content {
     display: grid;
     grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);

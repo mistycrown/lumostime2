@@ -1,5 +1,6 @@
 /**
  * @file mainWindowTitleBar.test.ts
+ * @updated 2026-11-09: Covers immersive caption collapse, reveal and both light/dark exit palettes.
  * @input Caption themes and main/foreign frame IPC requests
  * @output Coverage for native caption options and trusted theme updates
  * @pos Test (Electron)
@@ -42,6 +43,18 @@ describe('main caption', () => {
     send({}, 'system');
     send({}, { color: 'red' });
     expect(target.setTitleBarOverlay).not.toHaveBeenCalled();
+  });
+
+  it.each(['light', 'dark'] as const)('restores %s after the pure black immersive caption', theme => {
+    const { target, send } = setup();
+    send({}, 'immersive-hidden');
+    expect(target.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: '#000000', symbolColor: '#000000', height: 1 });
+    send({}, 'immersive');
+    expect(target.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: '#000000', symbolColor: '#e7e5e4', height: 36 });
+    expect(target.setBackgroundColor).toHaveBeenLastCalledWith('#000000');
+    send({}, theme);
+    expect(target.setTitleBarOverlay).toHaveBeenLastCalledWith(getTitleBarOverlay(theme));
+    expect(target.setBackgroundColor).toHaveBeenLastCalledWith(getTitleBarOverlay(theme).color);
   });
 
   it.each(['https://example.com/', 'http://localhost:3002/other', 'http://localhost:3002/?window=desktop-month', 'invalid'])('rejects navigation away from the app: %s', url => {
