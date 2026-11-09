@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-09: Lets the model select emoji independently of the uiicon reference catalog.
  * @updated 2026-11-09: Explains typed existing IDs versus globally unique proposal refs.
  * @updated 2026-11-09: Explicitly routes history-changing migrations outside the activity onboarding skill.
  * @updated 2026-11-09: Requires real structure coverage and independent task reads before diagnosing gaps.
@@ -24,7 +25,7 @@ export const ACTIVITY_SYSTEM_SKILL = {
     '如大集合仍有截断，使用kinds分别读取，例如["category","activity"]、["scope"]、["todoCategory","todo"]；读取本身无需再次征得同意，不要停在第一页后说无法读全或让用户授权下一轮再查。按需读取icons.catalog。复用已有对象，不默认清空、重建或重复创建。',
     '区分标签分类 Category、具体活动 Activity、长期方向 Scope、待办分类 TodoCategory 和具体待办 TodoItem。',
     '整理有用、不过度细分的体系，允许用户调整。待办的活动和默认领域、活动到领域的自动关联都要落到真实字段。',
-    '每个对象都提供 icon（emoji）和 uiIcon（ui:类型），从已读取的图标目录选择；图像编号是目录信息，不是可直接存储的 uiIcon。',
+    '每个对象都提供 icon（emoji，自行选择，无需emoji参考目录）和 uiIcon（ui:类型，从已读取的图标目录选择）；图像编号是目录信息，不是可直接存储的 uiIcon。',
     '保留未要求改动的原有信息和关系；修改现有对象必须提供其真实 id，ref 是本方案唯一的简短临时引用。',
     '真实ID按对象类型区分：标签分类study与待办分类study、活动dev与待办分类dev可以同时存在。不要改写旧ID消除这种合法重用；每个对象使用本方案唯一ref，关联字段按其目标类型解析。',
     '现有活动必须保留ID和所属分类，保留活动属性定义、选项ID、归档状态等历史依赖。不能用新建同名标签替代旧标签，也不能通过改名实现合并。删除、合并、跨分类移动涉及迁移，告知用户到标签管理中操作。',

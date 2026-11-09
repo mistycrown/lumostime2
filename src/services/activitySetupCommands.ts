@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.ts
+ * @updated 2026-11-09: Reconstructs missing legacy previews on read without changing stored transaction metadata.
  * @updated 2026-11-09: Tracks undo removals by typed identity while preserving conservative reference checks.
  * @updated 2026-11-09: Rechecks history/filter dependencies at preview, commit and undo boundaries.
  * @input Confirmed plan ids, live state and persistence/UI adapters
@@ -12,6 +13,7 @@ import { storageRepository, type StorageWrite } from '../repositories/storageRep
 import type { AutoLinkRule } from '../types';
 import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupState } from '../types/activitySetup';
 import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges } from './activitySetupProposal';
+import { buildActivitySetupPreview } from './activitySetupPreview';
 import { activitySetupIdentityGroups, activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
 
 const key = (id: string) => `assistant-activity-setup:${id}`;
@@ -163,7 +165,10 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
   });
 
   return {
-    load,
+    load: async (id: string) => {
+      const plan = await load(id);
+      return plan.preview ? plan : { ...plan, preview: buildActivitySetupPreview(options.getState(), plan) };
+    },
     prepare: async (raw: unknown) => {
       const state = structuredClone(options.getState());
       const plan = await buildActivitySetupPlan(state, raw);

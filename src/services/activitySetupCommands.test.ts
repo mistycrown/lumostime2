@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.test.ts
+ * @updated 2026-11-09: Confirms legacy preview hydration stays read-only and preserves conditional command execution.
  * @updated 2026-11-09: Verifies confirmation/undo against shipped cross-type IDs and typed removal tracking.
  * @updated 2026-11-09: Covers name-rule races, immutable history and saved-plan migration rejection.
  * @input Synthetic proposals, conflicts and interrupted persistence
@@ -90,6 +91,18 @@ describe('activity-system proposals', () => {
 });
 
 describe('confirmed activity-system commands', () => {
+  it('loads a complete legacy preview without writing metadata, then confirms and undoes the original plan', async () => {
+    const original = defaultActivitySetupState(); const h = setup(original);
+    const plan = await h.commands.prepare(sharedIdActivitySetupExample()); delete plan.preview;
+    await h.repository.setMeta(`assistant-activity-setup:${plan.id}`, plan);
+    const stored = JSON.stringify([...h.records]);
+    const loaded = await h.commands.load(plan.id);
+    expect(loaded.preview?.categories).toHaveLength(original.categories.length);
+    expect(JSON.stringify([...h.records])).toBe(stored);
+    expect((await h.commands.confirm(plan.id)).status).toBe('applied');
+    expect((await h.commands.undo(plan.id)).status).toBe('undone');
+    expect(h.state).toEqual(original);
+  });
   it('previews, confirms and undoes the shipped cross-type study/dev IDs without changing history', async () => {
     const original = defaultActivitySetupState(); const h = setup(original);
     const history = [{ id: 'past', categoryId: 'self', activityId: 'dev', duration: 3600, note: '保留历史内容' }];

@@ -1,5 +1,7 @@
 # Constants Directory
 
+Update 2026-11-09: Settings-assistant icon guidance now requests uiicon semantics and unlocked image numbers only. The model chooses emoji independently; the catalog no longer includes emoji suggestions.
+
 Update 2026-11-09: The activity skill distinguishes existing IDs scoped by object type from globally unique temporary refs in a single proposal. Legitimate `study`/`dev` ID reuse must not be repaired by rewriting IDs or migrating history.
 
 Update 2026-11-09: Settings profile v5 adds a separate two-attempt output-format repair budget. Protocol guidance gives exact reply/clarify/read/proposal envelopes and keeps questions/statistics inside the reply string; correction feedback never grants additional tools or execution permission.

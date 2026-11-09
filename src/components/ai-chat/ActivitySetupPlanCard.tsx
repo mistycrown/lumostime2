@@ -1,5 +1,6 @@
 /**
  * @file ActivitySetupPlanCard.tsx
+ * @updated 2026-11-09: Renders the complete system in four sections while retaining snapshots across action results.
  * @input A locally persisted plan id and confirmed business commands
  * @output Editorial change preview with explicit confirm/cancel/retry/undo controls
  * @pos Component (Settings Assistant Skills)
@@ -8,8 +9,7 @@
 import { useEffect, useState } from 'react';
 import type { createActivitySetupCommands } from '../../services/activitySetupCommands';
 import type { ActivitySetupPlan } from '../../types/activitySetup';
-import { IconRenderer } from '../IconRenderer';
-import { ICON_LABELS, type UIIconType } from '../../services/uiIconService';
+import { ActivitySetupSystemPreview } from './ActivitySetupSystemPreview';
 
 export function ActivitySetupPlanCard({ planId, commands }: { planId: string; commands: ReturnType<typeof createActivitySetupCommands> }) {
   const [plan, setPlan] = useState<ActivitySetupPlan | null>(null);
@@ -28,10 +28,11 @@ export function ActivitySetupPlanCard({ planId, commands }: { planId: string; co
     setBusy(true); setError(''); setNotice('');
     try {
       if (type === 'cancel') {
-        setPlan(await commands.cancel(plan.id)); setNotice('已取消，未修改应用数据。');
+        const cancelled = await commands.cancel(plan.id);
+        setPlan({ ...cancelled, preview: cancelled.preview ?? plan.preview }); setNotice('已取消，未修改应用数据。');
       } else {
         const result = await commands[type](plan.id);
-        setPlan(result.plan); setNotice(result.message);
+        setPlan({ ...result.plan, preview: result.plan.preview ?? plan.preview }); setNotice(result.message);
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '设置失败，请重试。');
@@ -44,13 +45,7 @@ export function ActivitySetupPlanCard({ planId, commands }: { planId: string; co
     <div className="mb-3 flex items-baseline justify-between gap-3">
       <h3 className="text-sm font-semibold">{plan.title}</h3><span role="status" className="shrink-0 text-xs text-stone-500">{status}</span>
     </div>
-    <div className="max-h-[50vh] overflow-y-auto divide-y divide-stone-200">
-      {plan.summary.map((item, index) => <div key={`${item.label}-${index}`} className="flex items-start gap-2 break-words py-2.5 text-sm">
-        <IconRenderer icon={item.icon} uiIcon={item.uiIcon} size={18} className="shrink-0" />
-        <div className="min-w-0 flex-1"><span>{item.label}</span><span className="ml-2 text-xs text-stone-500">{item.icon} · {ICON_LABELS[item.uiIcon.slice(3) as UIIconType]}</span>{item.detail && <div className="mt-1 break-words text-xs text-stone-500">{item.detail}</div>}</div>
-        <span className="shrink-0 text-xs text-stone-500">{item.action === 'create' ? '新增' : '修改'}</span>
-      </div>)}
-    </div>
+    {plan.preview && <ActivitySetupSystemPreview preview={plan.preview} />}
     {(error || notice) && <p role={error ? 'alert' : 'status'} className="my-3 text-sm">{error || notice}</p>}
     <div className="mt-3 flex flex-wrap gap-2">
       {plan.status === 'pending' && <><button type="button" disabled={busy} className={buttonClass} onClick={() => void act('confirm')}>{busy ? '正在设置' : '确认并设置'}</button><button type="button" disabled={busy} className={buttonClass} onClick={() => void act('cancel')}>取消方案</button></>}

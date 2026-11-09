@@ -1,5 +1,6 @@
 /**
  * @file test-settings-assistant-renderer.mjs
+ * @updated 2026-11-09: Accepts an isolated production CSS directory for complete-system preview verification.
  * @updated 2026-11-09: Captures confirmed scene plans and verifies native payload compatibility offline.
  * @updated 2026-11-09: Verifies confirmed activity setup and conditional IndexedDB transactions.
  * @input Real settings-assistant UI harness, production CSS and verified Chinese font
@@ -8,7 +9,7 @@
  * @updated 2026-11-08: Adds desktop/mobile smoke verification without real accounts or model requests.
  */
 import { build } from 'esbuild';
-import { access, copyFile, mkdtemp, readdir, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -27,9 +28,11 @@ await build({
     builder.onResolve({ filter: /(^|\/)SettingsContext$/ }, () => ({ path: mocks }));
   } }]
 });
-const css = (await readdir('dist/assets')).find((file) => file.startsWith('index-') && file.endsWith('.css'));
+const assetsDirectory = process.env.SETTINGS_ASSISTANT_ASSETS_DIR || 'dist/assets';
+const productionHtml = await readFile(path.join(assetsDirectory, '..', 'index.html'), 'utf8');
+const css = productionHtml.match(/href=["'][^"']*\/(index-[^"'/]+\.css)["']/)?.[1];
 if (!css) throw new Error('Run npm run build first');
-await copyFile(path.join('dist/assets', css), path.join(directory, 'test.css'));
+await copyFile(path.join(assetsDirectory, css), path.join(directory, 'test.css'));
 await copyFile('C:/Windows/Fonts/msyh.ttc', path.join(directory, 'chinese.ttc'));
 await writeFile(path.join(directory, 'index.html'), '<!doctype html><html><meta charset="utf-8"><link rel="stylesheet" href="test.css"><style>@font-face{font-family:VerifiedChinese;src:url(chinese.ttc)}body,.font-serif{font-family:VerifiedChinese,"Microsoft YaHei",serif}body{margin:0;background:#faf9f6}</style><body><div id="root"></div><script src="test.js"></script></body></html>', 'utf8');
 await writeFile(path.join(directory, 'main.cjs'), `
@@ -45,10 +48,12 @@ app.whenReady().then(async () => {
     const capture = await win.webContents.executeJavaScript('window.__settingsAssistantCapture');
     if (capture) {
       win.setSize(capture.endsWith('-mobile') ? 390 : 1000, capture.endsWith('-mobile') ? 844 : 850);
+      await win.webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       await win.webContents.executeJavaScript('document.fonts.ready.then(() => true)');
       await win.webContents.executeJavaScript('(() => { const messages = document.querySelector("[data-messages]"); if (messages) messages.scrollTop = messages.scrollHeight; })()');
       win.webContents.invalidate();
       await new Promise(resolve => setTimeout(resolve, 100));
+      await win.webContents.executeJavaScript('(() => { const messages = document.querySelector("[data-messages]"); if (messages) messages.scrollTop = messages.scrollHeight; })()');
       const imagePath = path.join(__dirname, capture + '.png');
       await fs.writeFile(imagePath, (await win.webContents.capturePage()).toPNG());
       console.log('SETTINGS_ASSISTANT_SCREENSHOT=' + imagePath);

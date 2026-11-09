@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-09: Describes uiicon-only references; emoji are selected independently by the model.
  * @updated 2026-11-09: Separately bounds strict output-format repairs without consuming context rounds.
  * @updated 2026-11-09: Documents automatic structure pagination and per-kind filtering/counts.
  * @updated 2026-11-09: Advertises confirmed time-block scene plans and paginated scene structure reads.
@@ -50,7 +51,7 @@ export const resolveSettingsAssistantPage = (href: string) => (
 export const SETTINGS_ASSISTANT_MODULES = [
   { id: 'scenes.structure', description: '场景完整结构的分页摘要：分组规则/模式、时间段及卡片动作真实ID与双图标。支持id、query、offset、limit。' },
   { id: 'setup.structure', description: '活动体系的分类/活动、领域、待办分类/待办、自动关联。应用自动续页；countsByKind是全体系各类总数（不受筛选影响），totalCount是所选视图的条目总数，retrievedCount是本次实际读取数，不可混用。返回readPages/truncated。支持query、id、kinds（category/activity/scope/todoCategory/todo/autoLink）、offset、limit（每页1–40）。大集合按kinds或query读取。' },
-  { id: 'icons.catalog', description: '合法uiicon、emoji建议、词语含义；主题解锁时包含当前主题和图片编号。按需读取。' },
+  { id: 'icons.catalog', description: '合法uiicon及词语含义；主题解锁时包含当前主题和图片编号。emoji由你自行选择，本目录不提供emoji参考。按需读取。' },
   { id: 'settings.preferences', description: '交互偏好：自动补全、自动聚焦、同时计时、时间线、折叠字数。支持 keys 精确读取。' },
   { id: 'settings.appearance', description: '主题、配色、字体缩放。支持 keys 精确读取。' },
   { id: 'goals.items', description: '目标的领域、指标、目标值、日期、筛选与系列关系。支持 id、query、offset、limit。时长单位为秒。' },

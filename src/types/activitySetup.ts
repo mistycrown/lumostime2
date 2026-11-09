@@ -1,5 +1,6 @@
 /**
  * @file activitySetup.ts
+ * @updated 2026-11-09: Adds optional display-only snapshots of the complete proposed system and exact change markers.
  * @input Activity-system skill proposals and existing domain state
  * @output Typed preview, confirmation, persistence and undo contracts
  * @pos Type Definitions (Settings Assistant Skills)
@@ -37,6 +38,26 @@ export interface ActivitySetupChange {
   before: unknown | null;
   after: unknown | null;
 }
+export interface ActivitySetupPreviewEntity {
+  id: string;
+  name: string;
+  icon: string;
+  uiIcon?: string;
+  change?: 'create' | 'update';
+  previousName?: string;
+  isArchived?: boolean;
+}
+export interface ActivitySetupPreview {
+  categories: (ActivitySetupPreviewEntity & { activities: ActivitySetupPreviewEntity[] })[];
+  scopes: ActivitySetupPreviewEntity[];
+  todoCategories: (ActivitySetupPreviewEntity & { todos: (ActivitySetupPreviewEntity & {
+    depth: number;
+    isCompleted?: boolean;
+    activity?: ActivitySetupPreviewEntity;
+    scopes: ActivitySetupPreviewEntity[];
+  })[] })[];
+  links: { activity: ActivitySetupPreviewEntity; scopes: (ActivitySetupPreviewEntity & { ruleId: string; change?: 'create' | 'update' })[] }[];
+}
 export interface ActivitySetupPlan {
   id: string;
   version: 1;
@@ -49,6 +70,7 @@ export interface ActivitySetupPlan {
   rulesBefore: AutoLinkRule[];
   rulesAfter: AutoLinkRule[];
   summary: { label: string; icon: string; uiIcon: string; action: 'create' | 'update'; detail?: string }[];
+  preview?: ActivitySetupPreview;
 }
 export interface ActivitySetupExecution {
   plan: ActivitySetupPlan;

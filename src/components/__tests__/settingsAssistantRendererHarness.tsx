@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-09: Verifies complete hierarchies, unchanged objects, exact markers, dual icons and legacy snapshot hydration.
  * @updated 2026-11-09: Previews/confirms/undoes shipped cross-type IDs while keeping old logs and IDs unchanged.
  * @updated 2026-11-09: Verifies malformed follow-up replies self-correct and retain failed-output diagnostics.
  * @updated 2026-11-09: Verifies the actual undo button rejects a new name-filter dependency without changing data.
@@ -301,6 +302,8 @@ void (async () => {
   check(readSceneSetupState().groups.length === 1, 'Cancelled scene proposal modified configuration');
   passed.push('Scene cancellation leaves scene configuration unchanged');
   setupState = defaultActivitySetupState(); Object.assign(snapshot, setupState);
+  setupState.todos.push({ id: 'preview-child', title: '拆分实验步骤', categoryId: setupState.todos[0].categoryId,
+    parentTodoId: setupState.todos[0].id, icon: '📑', isCompleted: false });
   localStorage.setItem('lumostime_autoLinkRules', '[]');
   for (const [collection, key] of Object.entries({ categories: REPOSITORY_KEYS.CATEGORIES, scopes: REPOSITORY_KEYS.SCOPES,
     todos: REPOSITORY_KEYS.TODOS, todoCategories: REPOSITORY_KEYS.TODO_CATEGORIES })) {
@@ -311,15 +314,54 @@ void (async () => {
   setupDependencies = pastLog; await repository.set('data', REPOSITORY_KEYS.LOGS, pastLog);
   await send('测试默认体系同ID');
   await until(() => document.body.textContent?.includes('调整学习与开发入口'), 'Shipped default IDs did not produce a preview');
+  const lastActivityCard = () => [...document.querySelectorAll('section[aria-label="活动与关联方案"]')].reverse()
+    .find((card) => card.querySelector('h3')?.textContent === '调整学习与开发入口')!;
+  const currentPanel = () => lastActivityCard().querySelector('[role="tabpanel"]')!;
+  const pickPart = async (name: string) => {
+    const tab = [...lastActivityCard().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((item) => item.textContent?.startsWith(name))!;
+    tab.click(); await until(() => tab.getAttribute('aria-selected') === 'true', `Section ${name} did not activate`);
+  };
+  check(lastActivityCard().querySelectorAll('[role="tab"]').length === 4, 'The system sections are not explicit');
+  check(currentPanel().textContent?.includes('通勤'), 'Unchanged activities are missing');
+  check(!currentPanel().querySelector('[data-setup-group="life"] [data-setup-change]'), 'Unchanged category or activities received change markers');
+  check(currentPanel().querySelector('[data-setup-group="study"] summary [data-setup-icons]')?.children.length === 2, 'Emoji and uiicon were not rendered side by side');
+  check(!currentPanel().textContent?.includes(' · 学习'), 'Icon-name microcopy remains visible');
+  await capture('settings-assistant-full-system-desktop');
+  await capture('settings-assistant-full-system-mobile');
+  await pickPart('领域');
+  check(currentPanel().textContent?.includes('博士课题') && !currentPanel().querySelector('[data-setup-change]'), 'Unchanged scopes are missing or marked as changed');
+  await pickPart('待办');
+  check(currentPanel().textContent?.includes(defaultBefore.todos[0].title), 'Unchanged tasks are missing from the complete system');
+  check(currentPanel().querySelector('[data-setup-todo][data-depth="1"]')?.textContent?.includes('拆分实验步骤'), 'Task hierarchy is not visible');
+  check(!currentPanel().querySelector('[data-setup-entity="preview-child"] [data-setup-icon="uiicon"]'), 'A uiicon was invented for an emoji-only task');
+  check(currentPanel().textContent?.includes('整理设计作品集') && Boolean(currentPanel().querySelector('[data-setup-change="create"]')), 'New task markers are missing');
+  await capture('settings-assistant-full-todos-mobile');
+  await pickPart('自动关联');
+  check(currentPanel().textContent?.includes('工具开发') && currentPanel().textContent?.includes('专业输入'), 'Automatic associations are not readable');
+  await capture('settings-assistant-full-links-mobile');
+  await pickPart('活动标签');
+  const tab = lastActivityCard().querySelector<HTMLButtonElement>('[role="tab"]')!;
+  tab.focus(); tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await until(() => lastActivityCard().querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected') === 'true', 'Keyboard section navigation failed');
+  await pickPart('活动标签');
+  const legacyId = state.messages.at(-1)!.activitySetupPlanId!;
+  const legacy = await repository.get<any>('meta', `assistant-activity-setup:${legacyId}`); delete legacy.preview;
+  await repository.set('meta', `assistant-activity-setup:${legacyId}`, legacy);
+  const beforeLegacyReload = lastActivityCard(); restore();
+  await until(() => lastActivityCard() !== beforeLegacyReload && Boolean(lastActivityCard()?.querySelector('[data-setup-system]')), 'Legacy full-system preview did not restore');
+  check(currentPanel().textContent?.includes('通勤'), 'Legacy preview omitted unchanged activities');
+  check(!(await repository.get<any>('meta', `assistant-activity-setup:${legacyId}`)).preview, 'Reading a legacy preview wrote transaction metadata');
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'Full-system preview overflows mobile viewport');
+  passed.push('Complete four-part hierarchy → unchanged objects/precise markers/dual icons → tasks and associations → keyboard navigation → read-only legacy hydration');
   check(JSON.stringify(setupState) === JSON.stringify(defaultBefore), 'Default preview changed core data');
   await capture('settings-assistant-default-ids-preview-mobile');
   clickText('确认并设置');
-  const lastActivityCard = () => [...document.querySelectorAll('section[aria-label="活动与关联方案"]')].at(-1);
   await until(() => lastActivityCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Default-ID confirmation failed');
   check(setupState.todos.at(-1)?.categoryId === 'study' && setupState.todos.at(-1)?.linkedActivityId === 'dev' && setupState.todos.at(-1)?.linkedCategoryId === 'self', 'Cross-type ID references resolved incorrectly');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Default-ID confirmation changed history');
   clickText('撤销本方案');
   await until(() => lastActivityCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'Default-ID undo failed');
+  check(Boolean(lastActivityCard().querySelector('[data-setup-system]')), 'Legacy action result lost its full-system snapshot');
   check(JSON.stringify(setupState) === JSON.stringify(defaultBefore), 'Default-ID undo changed existing IDs or data');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Default-ID undo changed history');
   passed.push('Shipped cross-type study/dev IDs → preview → confirmation with correct associations → undo without rewriting IDs or history');

@@ -1,5 +1,6 @@
 /**
  * @file activitySetupIcons.ts
+ * @updated 2026-11-09: Supplies uiicon semantics only; emoji selection belongs to the model.
  * @input Canonical UI icon slots and the current verified theme state
  * @output Compact semantic icon entries without credentials or inaccessible theme assets
  * @pos Service (Settings Assistant Skills)
@@ -12,7 +13,7 @@ export function validateActivitySetupIcons(icon: unknown, uiIcon: unknown): void
   if (typeof icon !== 'string' || icon.length > 20 || !/[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(icon)
     || /[a-zA-Z<>]/.test(icon) || typeof uiIcon !== 'string' || !uiIcon.startsWith('ui:')
     || !Object.prototype.hasOwnProperty.call(ICON_LABELS, uiIcon.slice(3))) {
-    throw new Error('每个对象都需要有效的 emoji 和 uiicon，请从图标目录中选择。');
+    throw new Error('每个对象都需要有效的 emoji 和 uiicon；emoji 自行选择，uiicon 从图标目录中选择。');
   }
 }
 
@@ -25,8 +26,7 @@ export async function getActivitySetupIconCatalog() {
     entries: (Object.keys(ICON_LABELS) as UIIconType[]).map((type) => ({
       uiIcon: `ui:${type}`,
       word: ICON_LABELS[type],
-      ...(unlocked && theme !== 'default' ? { number: getUIIconNumber(type) } : {}),
-      emojiSuggestion: uiIconService.convertUIIconToEmoji(`ui:${type}`) === '❓' ? null : uiIconService.convertUIIconToEmoji(`ui:${type}`)
+      ...(unlocked && theme !== 'default' ? { number: getUIIconNumber(type) } : {})
     }))
   };
 }

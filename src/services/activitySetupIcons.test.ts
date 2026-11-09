@@ -1,5 +1,6 @@
 /**
  * @file activitySetupIcons.test.ts
+ * @updated 2026-11-09: Requires a uiicon-only catalog without emoji suggestions or conversions.
  * @input Verified unlock states and canonical theme slot metadata
  * @output Semantic number/word catalog and dual-icon validation coverage
  * @pos Test (Settings Assistant Skills)
@@ -23,14 +24,18 @@ describe('activity-system icon catalog', () => {
     expect(new Set(catalog.entries.map((entry) => entry.number)).size).toBe(96);
     expect(catalog.entries.find((entry) => entry.uiIcon === 'ui:book')).toMatchObject({ word: '书籍', number: '36' });
     expect(JSON.stringify(catalog)).not.toContain('PRIVATE');
+    expect(catalog.entries.every((entry) => !('emojiSuggestion' in entry))).toBe(true);
   });
 
-  it('uses the emoji catalog when themes are locked', async () => {
+  it('keeps semantic uiicon choices but omits image numbers and emoji advice when themes are locked', async () => {
     verified.mockResolvedValue({ isVerified: false });
     vi.spyOn(uiIconService, 'getCurrentTheme').mockReturnValue('purple');
+    const convert = vi.spyOn(uiIconService, 'convertUIIconToEmoji');
     const catalog = await getActivitySetupIconCatalog();
     expect(catalog.theme).toBe('default');
     expect(catalog.entries.every((entry) => !('number' in entry))).toBe(true);
+    expect(catalog.entries.every((entry) => !('emojiSuggestion' in entry))).toBe(true);
+    expect(convert).not.toHaveBeenCalled();
   });
 
   it('validates semantic ids rather than accepting guessed image paths', () => {

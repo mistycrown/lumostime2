@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProposal.ts
+ * @updated 2026-11-09: Persists a full display-only system snapshot alongside each new proposal.
  * @updated 2026-11-09: Separates edited identities and reference lookup by entity type without rewriting old IDs.
  * @updated 2026-11-09: Checks forward and restored plans for stable IDs, parents and historical attribute metadata.
  * @input Model proposals and the user's current activity-system structure
@@ -11,6 +12,7 @@ import type { Activity, Category, Scope, TodoCategory, TodoItem } from '../types
 import type { ActivitySetupEntity, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
 import { validateActivitySetupIcons } from './activitySetupIcons';
 import { activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
+import { buildActivitySetupPreview } from './activitySetupPreview';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const only = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every((key) => keys.includes(key));
@@ -152,11 +154,12 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
   }
   if (!changes.length && JSON.stringify(state.autoLinkRules) === JSON.stringify(next.autoLinkRules)) throw new Error('方案与当前配置相同，无需重复设置。');
   assertActivitySetupHistorySafe(state, next, []);
-  return {
+  const plan: ActivitySetupPlan = {
     id: crypto.randomUUID(), version: 1, skillId: 'activity_system', title: proposal.title, createdAt: Date.now(),
     baseRevision: await activitySetupRevision(state), status: 'pending', changes,
     rulesBefore: state.autoLinkRules, rulesAfter: next.autoLinkRules, summary
   };
+  return { ...plan, preview: buildActivitySetupPreview(next, plan) };
 }
 
 export function materializeActivitySetupChanges(state: ActivitySetupState, plan: ActivitySetupPlan, undo = false): ActivitySetupState {
