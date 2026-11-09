@@ -1,6 +1,6 @@
 /**
  * @file desktop.css
- * @updated 2026-11-09: Removes desktop root titles, compacts the scrollbar-free rail and embeds the rolling calendar.
+ * @updated 2026-11-09: Uses desktop week-paged calendar and compact masonry content layouts.
  * @updated 2026-11-09: Sets record and todo category rail labels to compact 13px desktop text.
  * @updated 2026-11-09: Keeps desktop cards in two columns with their original height and image filling.
  * @updated 2026-11-09: Positions workspace timers and lays out the active focus editor in two columns.
@@ -58,18 +58,26 @@
   }
   .app-workspace .desktop-brand {
     display: flex;
+    min-width: 0;
     align-items: center;
-    gap: 8px;
-    padding: 0 6px 20px;
+    gap: 6px;
+    padding: 0 0 20px;
+    white-space: nowrap;
   }
   .app-workspace .desktop-brand-mark {
-    width: 32px;
-    height: 32px;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
     object-fit: contain;
   }
   .app-workspace .desktop-brand-name {
-    font-size: 17px;
-    letter-spacing: -.5px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 0 auto;
+    font-size: 14px;
+    letter-spacing: 0;
+    white-space: nowrap;
   }
   .app-workspace .desktop-nav-caption {
     padding: 0 12px 8px;
@@ -222,31 +230,28 @@
     outline-offset: 4px;
   }
   .app-workspace .desktop-scene-grid {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    align-content: start;
-    align-items: start;
-    gap: 20px;
+    display: block;
+    columns: 2;
+    column-gap: 20px;
     padding-bottom: 88px;
   }
+  .app-workspace .desktop-scene-grid > * { break-inside: avoid; margin: 0 0 20px; }
   .app-workspace .desktop-todo-entries {
     padding-right: 8px;
   }
   .app-workspace .desktop-todo-entries:has(> .desktop-todo-item[data-view-mode='loose']),
   .app-workspace .desktop-todo-entries:has(> .desktop-todo-tree[data-view-mode='loose']),
   .app-workspace .desktop-todo-entries section:not(.desktop-todo-tree):has(> .desktop-todo-item[data-view-mode='loose']) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    align-content: start;
-    gap: 20px;
+    display: block;
+    columns: 2;
+    column-gap: 20px;
   }
   .app-workspace .desktop-todo-entries:has(> [data-view-mode='loose']) > :not(.desktop-todo-item):not(.desktop-todo-tree),
   .app-workspace .desktop-todo-entries section:not(.desktop-todo-tree):has(> .desktop-todo-item[data-view-mode='loose']) > :not(.desktop-todo-item) {
-    grid-column: 1 / -1;
+    column-span: all;
   }
-  .app-workspace .desktop-todo-item[data-view-mode='loose'] { margin-bottom: 0; min-width: 0; }
-  .app-workspace .desktop-todo-tree[data-view-mode='loose'] { margin-bottom: 0; min-width: 0; }
+  .app-workspace .desktop-todo-item[data-view-mode='loose'] { margin: 0 0 20px; min-width: 0; break-inside: avoid; }
+  .app-workspace .desktop-todo-tree[data-view-mode='loose'] { margin: 0 0 20px; min-width: 0; break-inside: avoid; }
   .app-workspace .desktop-todo-tree > div > .desktop-todo-item[data-view-mode='loose'] + .desktop-todo-item { margin-top: 12px; }
   .app-workspace .desktop-todo-schedule {
     padding: 20px 36px 72px;
@@ -324,15 +329,15 @@
     padding: 30px 40px 88px;
   }
   .app-workspace .desktop-archive-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    display: block;
+    columns: 2;
+    column-gap: 20px;
     margin-right: 0;
     padding-right: 0;
     overflow: visible;
   }
-  .app-workspace .desktop-archive-grid > * { width: auto; min-width: 0; }
-  .app-workspace .desktop-archive-grid > [data-archive-loader] { grid-column: 1 / -1; }
+  .app-workspace .desktop-archive-grid > * { width: auto; min-width: 0; break-inside: avoid; margin: 0 0 20px; }
+  .app-workspace .desktop-archive-grid > [data-archive-loader] { column-span: all; }
   .app-workspace #memoir-content {
     display: grid;
     grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
@@ -353,16 +358,16 @@
   }
   .app-workspace .desktop-index-grid,
   .app-workspace .desktop-scope-grid {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    align-items: start;
-    gap: 24px 32px;
+    display: block;
+    columns: 2;
+    column-gap: 32px;
     max-width: 1200px;
     margin-inline: auto;
   }
   .app-workspace .desktop-index-grid>*,
   .app-workspace .desktop-scope-grid>* {
     margin-top: 0;
+    break-inside: avoid;
   }
   .app-workspace .desktop-index-grid>* {
     border-bottom: 1px solid var(--desktop-rule);
@@ -393,16 +398,15 @@
     padding-inline: 32px;
   }
   .app-workspace .desktop-settings-groups {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    gap: 28px 40px;
-    align-content: start;
-    align-items: start;
+    display: block;
+    columns: 2;
+    column-gap: 40px;
     padding: 36px max(40px,calc((100% - 1120px)/2)) 80px;
   }
   .app-workspace .desktop-settings-groups>* {
-    margin-top: 0;
+    margin: 0 0 28px;
     min-width: 0;
+    break-inside: avoid;
   }
   .app-workspace .desktop-settings-groups > :not([hidden]) ~ :not([hidden]),
   .app-workspace .desktop-index-grid > :not([hidden]) ~ :not([hidden]),
@@ -410,7 +414,7 @@
     margin-top: 0;
   }
   .app-workspace .desktop-settings-groups>:last-child {
-    grid-column: 1 / -1;
+    column-span: all;
   }
   .app-workspace .desktop-settings-subpage>.fixed>.overflow-y-auto,
   .app-workspace .desktop-settings-subpage>.fixed>.flex-1 {
@@ -713,7 +717,8 @@
   .app-workspace .desktop-month-page-navigation,
   .app-workspace .desktop-month-tools { display: flex; align-items: center; gap: 8px; }
   .app-workspace .desktop-month-page-navigation h2 { padding-inline: 4px; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .app-workspace .desktop-month-tools > div { width: 7rem; }
+  .app-workspace .desktop-month-page-label { padding-inline: 4px !important; font-size: 18px !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .app-workspace .desktop-month-tools > div:not(.desktop-month-display-settings) { width: 7rem; }
   .app-workspace .desktop-month-toolbar button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; gap: 6px; border-radius: 6px; padding: 6px; font-size: 12px; }
   .app-workspace .desktop-month-page-navigation > button:last-child { padding-inline: 10px; margin-left: 8px; }
   .app-workspace .desktop-month-toolbar button:hover,
@@ -724,6 +729,22 @@
   .app-workspace .desktop-month-grid .month-view-header > div:first-child { min-height: 64px; padding-inline: 20px; border-color: var(--desktop-rule); }
   .app-workspace .desktop-month-grid .month-view-weekday-header { padding-block: 10px; border-color: var(--desktop-rule); }
   .app-workspace .desktop-month-sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; color: var(--desktop-muted); }
+  .app-workspace .desktop-month-today { min-height: 28px !important; padding-inline: 10px !important; color: var(--desktop-muted); }
+  .app-workspace .desktop-month-tools { position: relative; flex-shrink: 0; }
+  .app-workspace .desktop-month-display-settings { position: absolute; z-index: 50; top: calc(100% + 8px); right: 0; display: grid; width: min(360px, calc(100vw - var(--desktop-rail-width) - 32px)); max-height: min(70vh, 620px); gap: 12px; overflow: auto; padding: 16px; border: 1px solid var(--desktop-rule); border-radius: 6px; background: var(--desktop-paper); box-shadow: 0 16px 40px rgba(28, 25, 23, .12); }
+  .app-workspace .desktop-month-display-settings > textarea { width: 100%; resize: vertical; border: 1px solid var(--desktop-rule); border-radius: 5px; padding: 8px; color: var(--desktop-ink); background: transparent; font-size: 12px; }
+  .app-workspace .desktop-month-setting-row { display: flex; gap: 4px; }
+  .app-workspace .desktop-month-setting-row button { flex: 1; min-height: 30px; border: 1px solid transparent; border-radius: 4px; color: var(--desktop-muted); font-size: 11px; }
+  .app-workspace .desktop-month-setting-row button[aria-pressed='true'] { border-color: var(--desktop-rule); color: var(--desktop-ink); background: var(--desktop-selected); }
+  .app-workspace .desktop-month-setting-switch { display: flex; align-items: center; gap: 8px; color: var(--desktop-muted); font-size: 12px; }
+  .app-workspace .desktop-month-filter-preset-row { display: flex; min-width: 0; align-items: center; gap: 4px; }
+  .app-workspace .desktop-month-filter-preset-row > button { display: inline-flex; width: 30px; min-width: 30px; min-height: 30px; align-items: center; justify-content: center; border: 1px solid var(--desktop-rule); border-radius: 4px; color: var(--desktop-muted); }
+  .app-workspace .desktop-month-filter-preset-editor { display: grid; gap: 8px; }
+  .app-workspace .desktop-month-filter-preset-editor input,
+  .app-workspace .desktop-month-filter-preset-editor textarea { width: 100%; resize: vertical; border: 1px solid var(--desktop-rule); border-radius: 5px; padding: 8px; color: var(--desktop-ink); background: transparent; font-size: 12px; }
+  .app-workspace .desktop-month-filter-preset-editor > div { display: flex; justify-content: flex-end; gap: 8px; }
+  .app-workspace .desktop-month-filter-preset-editor > div button { min-height: 30px; padding-inline: 10px; border: 1px solid var(--desktop-rule); border-radius: 4px; color: var(--desktop-muted); font-size: 11px; }
+  .app-workspace .desktop-month-filter-preset-editor > div button:disabled { opacity: .45; }
   .app-workspace .desktop-month-sidebar { display: flex; width: clamp(240px, 23vw, 300px); flex-shrink: 0; flex-direction: column; min-height: 0; border-left: 1px solid var(--desktop-rule); background: var(--desktop-paper); }
   .app-workspace .desktop-month-sidebar-tabs { display: flex; flex-shrink: 0; gap: 4px; padding: 16px; border-bottom: 1px solid var(--desktop-rule); }
   .app-workspace .desktop-month-sidebar-tabs button { flex: 1; min-height: 32px; border-radius: 5px; font-size: 12px; color: var(--desktop-muted); }
@@ -760,4 +781,8 @@
   .app-workspace .desktop-nav-tools .desktop-nav-tool { gap: 4px; padding-inline: 4px; font-size: 11px; }
   .app-workspace .desktop-colophon { display: none; }
   .app-workspace[data-nav-collapsed='true'] .desktop-nav-tools { grid-template-columns: 1fr; }
+}
+
+@media (min-width:1200px) and (max-width:1399px) {
+  .app-workspace .desktop-settings-groups { columns: 1; }
 }

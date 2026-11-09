@@ -77,8 +77,10 @@ interface DesktopMonthCalendarProps {
   markerColorMode?: 'schedule' | 'category';
   todoCategories?: TodoCategory[];
   entryBackgroundOpacity?: number;
+  hideTraceTypes?: boolean;
   selectedDateKey?: string | null;
   onSelectDay?: (dateKey: string) => void;
+  onSelectedDayEntriesChange?: (entries: TodoDateEntry[]) => void;
   onOpenDay?: (dateKey: string) => void;
 }
 
@@ -123,9 +125,11 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
   markerColorMode = 'schedule',
   todoCategories = [],
   entryBackgroundOpacity = 0.08,
+  hideTraceTypes = false,
   onWheelPageChange,
   selectedDateKey,
   onSelectDay,
+  onSelectedDayEntriesChange,
   onOpenDay
 }) => {
   const showCalendarLunar = useCalendarLunarDisplay();
@@ -245,10 +249,18 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
     [calendarDays]
   );
 
-  const entriesByDate = useMemo(
-    () => buildTodoDateEntryMap(todos, logs, dateKeys),
-    [dateKeys, logs, todos]
-  );
+  const entriesByDate = useMemo(() => {
+    const entries = buildTodoDateEntryMap(todos, logs, dateKeys);
+    if (!hideTraceTypes) return entries;
+    return Object.fromEntries(Object.entries(entries).map(([dateKey, dayEntries]) => [
+      dateKey,
+      dayEntries.filter(entry => entry.primaryKind !== 'inProgress')
+    ]));
+  }, [dateKeys, hideTraceTypes, logs, todos]);
+
+  useEffect(() => {
+    onSelectedDayEntriesChange?.(selectedDateKey ? entriesByDate[selectedDateKey] || [] : []);
+  }, [entriesByDate, onSelectedDayEntriesChange, selectedDateKey]);
   const calendarWeeks = useMemo(
     () => Array.from({ length: weeksPerPage }, (_, index) => (
       calendarDays.slice(index * 7, (index + 1) * 7)
@@ -265,9 +277,9 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
       days.map((day) => formatDateKey(day)),
       entriesByDate,
       visibleEntryCount,
-      { includeTraceSegments: true }
+      { includeTraceSegments: !hideTraceTypes }
     )),
-    [calendarWeeks, entriesByDate, visibleEntryCount]
+    [calendarWeeks, entriesByDate, hideTraceTypes, visibleEntryCount]
   );
 
   const stopDragging = () => {

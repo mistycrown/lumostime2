@@ -3,7 +3,7 @@
  * @input Real responsive month workspace and disposable schedule fixtures
  * @output Browser regression results for month jumps, filters, dragging and mobile isolation
  * @pos Test harness
- * @updated 2026-11-09: Verifies the rolling desktop calendar and the original phone calendar.
+ * @updated 2026-11-09: Verifies desktop week paging, display settings and the original phone calendar.
  */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -78,9 +78,11 @@ const Fixture = () => {
 async function run() {
   await document.fonts.load('16px VerifiedChinese', '准备研究资料待安排任务');
   check(document.fonts.check('16px VerifiedChinese', '准备研究资料待安排任务'), 'Verified Chinese font missing');
+  localStorage.setItem('todoMonthViewDisplayFilterPresets', JSON.stringify([{ id: 'keep', name: '保留事项', filterExpression: '保留' }]));
+  localStorage.setItem('todoMonthViewActiveDisplayFilterPreset', 'keep');
   createRoot(document.getElementById('root')!).render(<Fixture />);
   await until(() => document.querySelector(`[data-month-drop-date="${dayKey}"]`), 'Calendar rendered');
-  await until(todayIsVisible, 'Current month settles into view');
+  await until(todayIsVisible, 'Current desktop page settles into view');
   await wait(800);
   check(document.querySelector('.desktop-month-sidebar-tabs')?.textContent === 'maybearrangedue', 'Desktop planning labels');
   await click(`[data-month-drop-date="${dayKey}"]`);
@@ -88,29 +90,27 @@ async function run() {
   check(document.querySelector('.desktop-month-sidebar')?.textContent?.includes('准备研究资料'), 'Day details contain the actual task');
   await click('[aria-label="返回待排期列表"]');
   await capture('desktop-month');
-  passed.push('Desktop planning/day-detail sidebars share the continuous calendar');
+  passed.push('Desktop planning/day-detail sidebars share the week-paged calendar');
 
-  await click('.month-view-header button[title="跳到某个月"]');
+  await click('.desktop-month-page-label');
   check(document.body.textContent?.includes('Select Month'), 'Existing month-only picker opened');
   await click('button[title="下一年"]');
   await click('button[title="下一年"]');
   await clickText('7月');
   const targetYear = today.getFullYear() + 2;
-  await until(() => document.querySelector('.month-view-header')?.textContent?.includes(`${targetYear}.7`), 'Far month jump');
+  await until(() => document.querySelector('.desktop-month-page-label')?.textContent?.includes(`${targetYear}.7`), 'Far month jump');
   const targetCell = document.querySelector<HTMLElement>(`[data-month-drop-date="${targetYear}-07-01"]`)!;
   check(targetCell && targetCell.getBoundingClientRect().top > 0 && targetCell.getBoundingClientRect().top < innerHeight, 'Requested month is actually visible');
   check(mobilePickerOpens === 0, 'Desktop uses the existing month picker independently');
-  const scroll = document.querySelector<HTMLElement>('.desktop-month-grid .overflow-y-auto')!;
-  const beforeScroll = scroll.scrollTop;
-  scroll.scrollBy({ top: 420, behavior: 'smooth' });
-  await wait(650);
-  check(scroll.scrollTop > beforeScroll + 300, 'Calendar scrolls continuously by pixels');
-  scroll.scrollTop = scroll.scrollHeight;
-  scroll.dispatchEvent(new Event('scroll'));
-  await wait(350);
-  check(document.querySelector(`[data-month-drop-date="${targetYear}-09-01"]`), 'Scrolling loads following months');
-  await clickText('本月'); await wait(650);
-  passed.push('Month-only picker jumps outside the loaded range and scrolling loads subsequent months');
+  const pageBeforeWheel = document.querySelector('.desktop-month-page-label')!.textContent;
+  const firstDateBeforeWheel = document.querySelector<HTMLElement>('[data-month-drop-date]')!.dataset.monthDropDate!;
+  document.querySelector<HTMLElement>('.desktop-month-grid .overflow-hidden')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+  await wait(250);
+  check(document.querySelector('.desktop-month-page-label')!.textContent !== pageBeforeWheel, 'Wheel advances the desktop calendar by one week page');
+  const firstDateAfterWheel = document.querySelector<HTMLElement>('[data-month-drop-date]')!.dataset.monthDropDate!;
+  check((new Date(firstDateAfterWheel).getTime() - new Date(firstDateBeforeWheel).getTime()) === 7 * 86400000, 'Wheel shifts exactly one week');
+  await clickText('本页');
+  passed.push('Month-only picker jumps to the selected month and wheel navigation advances one week');
 
   const row = document.querySelector<HTMLElement>('[data-todo-id="unscheduled"]')!;
   check(row, 'Unscheduled task is present in Arrange');
@@ -121,38 +121,40 @@ async function run() {
   cell.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer })); await wait();
   check(currentTodos.find(todo => todo.id === 'unscheduled')?.scheduledDate === dayKey, 'Sidebar drop schedules task');
   check(lastMove?.entry.badges.scheduled && !lastMove.entry.badges.deadline && !lastMove.entry.badges.maybe, 'Only the dragged schedule type changes');
-  await click('.month-view-header button[title="锁定拖拽，防止误移动"]');
+  await click('.desktop-month-toolbar button[title="锁定拖拽，防止误移动"]');
   check(document.querySelector('[data-todo-id="arrange"]')?.getAttribute('draggable') === 'false', 'Lock disables sidebar dragging');
-  await click('.month-view-header button[title="已锁定拖拽，点击恢复移动"]');
+  await click('.desktop-month-toolbar button[title="已锁定拖拽，点击恢复移动"]');
   passed.push('Sidebar drag schedules only its selected type and respects the shared lock');
 
-  await click('[aria-label="月视图设置"]');
-  await clickText('按分类');
+  await click('[aria-label="显示设置"]');
+  await clickText('按分类着色');
   await clickText('隐藏筛选');
   const textarea = document.querySelector<HTMLTextAreaElement>('textarea')!;
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, '隐藏');
   textarea.dispatchEvent(new Event('input', { bubbles: true })); await wait();
-  await clickText('关闭');
+  await click('[aria-label="显示设置"]');
   check(localStorage.getItem('todoMonthViewMarkerColorMode') === 'category', 'Shared color mode is persisted');
   check(!document.querySelector(`[data-month-drop-date="${dayKey}"]`)?.textContent?.includes('隐藏事项'), 'Hidden filter applies to calendar entries');
   await click(`[data-month-drop-date="${dayKey}"]`);
   check(!document.querySelector('.desktop-month-sidebar')?.textContent?.includes('隐藏事项'), 'Day details use the same filter');
-  await click('[aria-label="月视图设置"]');
+  await click('[aria-label="显示设置"]');
   await clickText('显示筛选');
+  check(document.querySelector('.desktop-month-display-settings')?.textContent?.includes('保留事项'), 'Existing display-filter presets are available on desktop');
   await click('[aria-label="新建显示预设"]');
-  const presetName = document.querySelector<HTMLInputElement>('input[placeholder="预设名称"]')!;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(presetName, '保留事项');
+  const presetName = document.querySelector<HTMLInputElement>('input[aria-label="预设名称"]')!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(presetName, '新预设');
   presetName.dispatchEvent(new Event('input', { bubbles: true })); await wait();
-  const expression = document.querySelector<HTMLTextAreaElement>('textarea')!;
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(expression, '保留');
-  expression.dispatchEvent(new Event('input', { bubbles: true })); await wait();
+  const presetExpression = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="显示筛选式"]')!;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(presetExpression, '保留');
+  presetExpression.dispatchEvent(new Event('input', { bubbles: true })); await wait();
   await clickText('保存');
-  check(localStorage.getItem('todoMonthViewDisplayFilterPresets')?.includes('保留事项'), 'Display preset is saved');
+  check(localStorage.getItem('todoMonthViewDisplayFilterPresets')?.includes('新预设'), 'Desktop can create and persist a display-filter preset');
   await capture('desktop-month-settings');
-  await clickText('关闭');
+  await click('[aria-label="显示设置"]');
   check(!document.querySelector(`[data-month-drop-date="${dayKey}"]`)?.textContent?.includes('隐藏事项'), 'Display filter applies to calendar');
-  await click('[aria-label="月视图设置"]');
-  await clickText('不筛选'); await clickText('关闭');
+  await click('[aria-label="显示设置"]');
+  await clickText('不筛选');
+  await click('[aria-label="显示设置"]');
   passed.push('Desktop shares mobile color settings and both filter modes; day details honor filters');
 
   await resize(390);

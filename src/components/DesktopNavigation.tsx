@@ -74,9 +74,9 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
 
   const openSettingsPage = (submenu: SettingsSubmenu) => {
     navigation.setIsSearchOpen(false);
+    navigation.setIsSettingsOpen(true);
     navigation.setSettingsSubmenu(submenu);
     navigation.setSettingsSubmenuBackCloses(true);
-    navigation.setIsSettingsOpen(true);
   };
   const shortcuts = [
     { key: 'stats' as const, label: '统计', icon: ChartNoAxesCombined, active: isActive(AppView.STATS), onClick: () => openView(AppView.STATS) },

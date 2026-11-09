@@ -56,6 +56,7 @@ html[data-desktop-titlebar='true'][data-immersive-timer='true'][data-desktop-cap
   inset: 0 0 auto;
   z-index: 2147483000;
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 9px;
   height: var(--desktop-titlebar-height);
@@ -66,8 +67,10 @@ html[data-desktop-titlebar='true'][data-immersive-timer='true'][data-desktop-cap
   font: 12px/1 Georgia, 'Times New Roman', serif;
   letter-spacing: .025em;
   user-select: none;
+  white-space: nowrap;
   -webkit-app-region: drag;
   app-region: drag;
 }
+.desktop-window-titlebar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desktop-window-titlebar[data-focused='false'] > * { opacity: .55; }
 .desktop-window-app-icon { width: 20px; height: 20px; flex: 0 0 20px; object-fit: contain; }

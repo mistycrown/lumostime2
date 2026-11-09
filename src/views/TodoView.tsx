@@ -2406,7 +2406,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
         active: screenMode === 'week' && scheduleViewMode === mode,
         onClick: () => { selectScheduleViewMode(mode); setScreenMode('week'); }
       })),
-      ...(onManageCategories ? [{ id: 'manage', label: '批量管理标签', icon: Settings2, onClick: onManageCategories }] : [])
+      ...(screenMode === 'list' && onManageCategories ? [{ id: 'manage', label: '批量管理标签', icon: Settings2, onClick: onManageCategories }] : [])
     ]} />
   );
 

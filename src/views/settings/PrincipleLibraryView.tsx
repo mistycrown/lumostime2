@@ -517,7 +517,9 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
             {/* Header */}
             <div className="flex items-center gap-3 px-4 h-14 border-b border-stone-100 bg-white/80 backdrop-blur-md sticky top-0">
                 <button
+                    type="button"
                     onClick={onBack}
+                    aria-label="返回设置"
                     className="text-stone-400 hover:text-stone-600 p-1"
                 >
                     <ChevronLeft size={24} />

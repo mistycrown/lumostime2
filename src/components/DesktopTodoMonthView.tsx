@@ -1,41 +1,89 @@
 /**
  * @file DesktopTodoMonthView.tsx
  * @input Live month-view data, shared settings, date navigation and scheduling callbacks
- * @output Continuous month calendar with desktop planning/day-detail sidebars
+ * @output Week-paged desktop calendar with planning/day-detail sidebars
  * @pos Component (Todo scheduling)
- * @updated 2026-11-09: Reuses DesktopMonthCalendar and its sidebar models in the main application.
- * @updated 2026-11-09: Reuses the rolling app calendar for shared filters, colors, month jumps and smooth scrolling.
+ * @updated 2026-11-09: Restores one-week wheel paging and desktop color/filter display controls.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { format } from 'date-fns';
-import { ChevronDown, GripVertical, PanelRightClose, PanelRightOpen, Plus, X } from 'lucide-react';
-import { TodoMonthView, type TodoMonthViewProps } from './TodoMonthView';
+import { addWeeks, format, startOfWeek, subWeeks } from 'date-fns';
+import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, Lock, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHorizontal, Trash2, Unlock, X } from 'lucide-react';
+import { DesktopMonthCalendar } from '../views/desktop/DesktopMonthCalendar';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
 import { parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
 import { TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
 import { TodoDatePickerModal } from './TodoDatePickerModal';
+import { TodoMonthViewProps } from './TodoMonthView';
+import { TodoScheduleTypeColorSettings as TodoScheduleTypeColorSettingsPanel } from './TodoScheduleTypeColorSettings';
+import { CustomSelect } from './CustomSelect';
+import { matchesTodoFilterExpression } from '../utils/filterUtils';
+import { getTodoMonthFilterExpression, normalizeTodoMonthFilterMode, normalizeTodoMonthFilterPresets, TodoMonthFilterMode, TodoMonthFilterPreset } from '../utils/todoMonthFilterUtils';
+import { todoScheduleColorService, TODO_SCHEDULE_TYPE_COLOR_SETTINGS_UPDATED_EVENT, type TodoScheduleTypeColorSettings } from '../services/todoScheduleColorService';
 
 const tabs: { value: DesktopMonthSidebarTab; label: string }[] = [
   { value: 'maybe', label: 'maybe' }, { value: 'scheduled', label: 'arrange' }, { value: 'deadline', label: 'due' }
 ];
+const FILTER_MODE_KEY = 'todoMonthViewFilterMode';
+const HIDDEN_FILTER_KEY = 'todoMonthViewHiddenFilterExpression';
+const DISPLAY_PRESETS_KEY = 'todoMonthViewDisplayFilterPresets';
+const ACTIVE_PRESET_KEY = 'todoMonthViewActiveDisplayFilterPreset';
+const COLOR_MODE_KEY = 'todoMonthViewMarkerColorMode';
 
 export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
-  const { todos, todoCategories, referenceDate, entryJumpSignal, onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false } = props;
+  const { todos, logs, todoCategories, activityCategories, scopes, referenceDate, entryJumpSignal, onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false } = props;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('todoDesktopMonthSidebarCollapsed') === 'true');
   const [activeTab, setActiveTab] = useState<DesktopMonthSidebarTab>('scheduled');
-  const [collapsedParents, setCollapsedParents] = useState<Set<string>>(() => new Set());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingType, setDraggingType] = useState<DesktopMonthSidebarTab | null>(null);
   const [dayEntries, setDayEntries] = useState<TodoDateEntry[]>([]);
   const [pickerMonth, setPickerMonth] = useState<Date | null>(null);
-  const [monthJumpDate, setMonthJumpDate] = useState<Date>();
+  const [showDisplaySettings, setShowDisplaySettings] = useState(false);
+  const [pageStartDate, setPageStartDate] = useState(() => startOfWeek(referenceDate, { weekStartsOn: 1 }));
+  const [markerColorMode, setMarkerColorMode] = useState<'schedule' | 'category'>(() => localStorage.getItem(COLOR_MODE_KEY) === 'category' ? 'category' : 'schedule');
+  const [colorSettings, setColorSettings] = useState<TodoScheduleTypeColorSettings>(() => todoScheduleColorService.getSettings());
+  const [filterMode, setFilterMode] = useState<TodoMonthFilterMode>(() => {
+    const savedMode = localStorage.getItem(FILTER_MODE_KEY);
+    return savedMode === null ? (localStorage.getItem(HIDDEN_FILTER_KEY)?.trim() ? 'hidden' : 'none') : normalizeTodoMonthFilterMode(savedMode);
+  });
+  const [hiddenFilterExpression, setHiddenFilterExpression] = useState(() => localStorage.getItem(HIDDEN_FILTER_KEY) || '');
+  const [displayFilterPresets, setDisplayFilterPresets] = useState<TodoMonthFilterPreset[]>(() => {
+    try { return normalizeTodoMonthFilterPresets(JSON.parse(localStorage.getItem(DISPLAY_PRESETS_KEY) || '[]')); }
+    catch { return []; }
+  });
+  const [activeDisplayFilterPresetId, setActiveDisplayFilterPresetId] = useState(() => localStorage.getItem(ACTIVE_PRESET_KEY) || '');
+  const [isPresetEditorOpen, setIsPresetEditorOpen] = useState(false);
+  const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
+  const [presetDraft, setPresetDraft] = useState({ name: '', filterExpression: '' });
+  const [hideTraceTypes, setHideTraceTypes] = useState(() => localStorage.getItem('todoMonthViewHideTraceTypes') === 'true');
+  const [rowsPerPage, setRowsPerPage] = useState<2 | 3 | 4>(() => {
+    const saved = Number(localStorage.getItem('todoMonthViewRowsPerScreen'));
+    return saved === 2 || saved === 3 ? saved : 4;
+  });
+  const [collapsedParentsState, setCollapsedParentsState] = useState<Set<string>>(() => new Set());
   const referenceTime = referenceDate.getTime();
-  useEffect(() => {
-    setSelectedDay(null);
-  }, [referenceTime, entryJumpSignal]);
+
+  useEffect(() => { setSelectedDay(null); }, [referenceTime, entryJumpSignal]);
   useEffect(() => { localStorage.setItem('todoDesktopMonthSidebarCollapsed', String(sidebarCollapsed)); }, [sidebarCollapsed]);
   useEffect(() => { if (isScheduleLocked) { setDraggingId(null); setDraggingType(null); } }, [isScheduleLocked]);
+  useEffect(() => { setPageStartDate(startOfWeek(referenceDate, { weekStartsOn: 1 })); }, [referenceTime]);
+  useEffect(() => {
+    const handleColorSettings = (event: Event) => {
+      const detail = (event as CustomEvent<TodoScheduleTypeColorSettings>).detail;
+      setColorSettings(detail || todoScheduleColorService.getSettings());
+    };
+    window.addEventListener(TODO_SCHEDULE_TYPE_COLOR_SETTINGS_UPDATED_EVENT, handleColorSettings as EventListener);
+    return () => window.removeEventListener(TODO_SCHEDULE_TYPE_COLOR_SETTINGS_UPDATED_EVENT, handleColorSettings as EventListener);
+  }, []);
+
+  const filterExpression = getTodoMonthFilterExpression({ mode: filterMode, hiddenFilterExpression, presets: displayFilterPresets, activePresetId: activeDisplayFilterPresetId });
+  const filteredTodos = useMemo(() => {
+    if (!filterExpression) return todos;
+    return todos.filter(todo => {
+      const matches = matchesTodoFilterExpression(todo, filterExpression, { categories: activityCategories, scopes, todoCategories });
+      return filterMode === 'visible' ? matches : !matches;
+    });
+  }, [activityCategories, filterExpression, filterMode, scopes, todoCategories, todos]);
   const sections = useMemo(() => buildDesktopMonthSidebarSections(todos, todoCategories, activeTab), [todos, todoCategories, activeTab]);
   const showDay = (dateKey: string | null) => { setSelectedDay(dateKey); if (dateKey) setSidebarCollapsed(false); };
   const stopDrag = () => { setDraggingId(null); setDraggingType(null); };
@@ -49,77 +97,153 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
   }, [todos, draggingId, draggingType]);
   const moveEntry = (entry: TodoDateEntry, target: string) => {
     if (isScheduleLocked) return;
-    // Match widget semantics: only the dragged planning type changes, even when dates coincide.
     onMoveScheduleEntry?.({ ...entry, badges: { ...entry.badges,
       scheduled: entry.primaryKind === 'scheduled', deadline: entry.primaryKind === 'deadline', maybe: entry.primaryKind === 'maybe'
     } }, target);
     stopDrag();
   };
+  const pageEndDate = new Date(pageStartDate.getTime() + (rowsPerPage * 7 - 1) * 86400000);
+  const pageLabel = format(pageStartDate, 'yyyy.M') === format(pageEndDate, 'yyyy.M')
+    ? format(pageStartDate, 'yyyy.M') : `${format(pageStartDate, 'yyyy.M')} - ${format(pageEndDate, 'yyyy.M')}`;
+  const currentPageStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+  const setColorMode = (mode: 'schedule' | 'category') => {
+    setMarkerColorMode(mode);
+    localStorage.setItem(COLOR_MODE_KEY, mode);
+  };
+  const setFilterModeAndPersist = (mode: TodoMonthFilterMode) => {
+    setFilterMode(mode);
+    localStorage.setItem(FILTER_MODE_KEY, mode);
+  };
+  const setHiddenFilterAndPersist = (value: string) => {
+    setHiddenFilterExpression(value);
+    localStorage.setItem(HIDDEN_FILTER_KEY, value);
+  };
+  const setActivePresetAndPersist = (id: string) => {
+    setActiveDisplayFilterPresetId(id);
+    localStorage.setItem(ACTIVE_PRESET_KEY, id);
+  };
+  const persistPresets = (nextPresets: TodoMonthFilterPreset[]) => {
+    setDisplayFilterPresets(nextPresets);
+    localStorage.setItem(DISPLAY_PRESETS_KEY, JSON.stringify(nextPresets));
+  };
+  const openPresetEditor = (preset?: TodoMonthFilterPreset) => {
+    setEditingPresetId(preset?.id || null);
+    setPresetDraft({ name: preset?.name || '', filterExpression: preset?.filterExpression || '' });
+    setIsPresetEditorOpen(true);
+  };
+  const savePreset = () => {
+    const name = presetDraft.name.trim();
+    const expression = presetDraft.filterExpression.trim();
+    if (!name || !expression) return;
+    const nextPresets = editingPresetId
+      ? displayFilterPresets.map(preset => preset.id === editingPresetId ? { ...preset, name, filterExpression: expression } : preset)
+      : [...displayFilterPresets, { id: `month-filter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name, filterExpression: expression }];
+    persistPresets(nextPresets);
+    if (!editingPresetId) setActivePresetAndPersist(nextPresets[nextPresets.length - 1].id);
+    setIsPresetEditorOpen(false);
+  };
+  const deletePreset = () => {
+    if (!activeDisplayFilterPresetId) return;
+    const nextPresets = displayFilterPresets.filter(preset => preset.id !== activeDisplayFilterPresetId);
+    persistPresets(nextPresets);
+    setActivePresetAndPersist(nextPresets[0]?.id || '');
+  };
+  const setHideTraceAndPersist = (value: boolean) => {
+    setHideTraceTypes(value);
+    localStorage.setItem('todoMonthViewHideTraceTypes', String(value));
+  };
 
   return (
     <section className="desktop-month-workspace" aria-label="桌面月历排期">
+      <header className="desktop-month-toolbar">
+        <div className="desktop-month-page-navigation">
+          <button type="button" aria-label="上一页" onClick={() => setPageStartDate(value => subWeeks(value, rowsPerPage))}><ChevronLeft size={17} /></button>
+          <button type="button" className="desktop-month-page-label" onClick={() => setPickerMonth(pageStartDate)} title="跳到某个月">{pageLabel}</button>
+          <button type="button" aria-label="下一页" onClick={() => setPageStartDate(value => addWeeks(value, rowsPerPage))}><ChevronRight size={17} /></button>
+          <button type="button" className="desktop-month-today" onClick={() => setPageStartDate(currentPageStart)}>本页</button>
+        </div>
+        <div className="desktop-month-tools">
+          <button type="button" className="desktop-month-sidebar-toggle" aria-label={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} title={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => { stopDrag(); setSidebarCollapsed(value => !value); }}>
+            {sidebarCollapsed ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}
+          </button>
+          <button type="button" aria-label={isScheduleLocked ? '已锁定拖拽，点击恢复移动' : '锁定拖拽，防止误移动'} title={isScheduleLocked ? '已锁定拖拽，点击恢复移动' : '锁定拖拽，防止误移动'} aria-pressed={isScheduleLocked} onClick={props.onToggleScheduleLock}>
+            {isScheduleLocked ? <Lock size={15} /> : <Unlock size={15} />}
+          </button>
+          <button type="button" aria-label="显示设置" aria-expanded={showDisplaySettings} onClick={() => setShowDisplaySettings(value => !value)}><SlidersHorizontal size={15} /></button>
+          {showDisplaySettings && <div className="desktop-month-display-settings">
+            <div className="desktop-month-setting-row" role="group" aria-label="条目颜色">
+              <button type="button" aria-pressed={markerColorMode === 'schedule'} onClick={() => setColorMode('schedule')}>按排期着色</button>
+              <button type="button" aria-pressed={markerColorMode === 'category'} onClick={() => setColorMode('category')}>按分类着色</button>
+            </div>
+            {markerColorMode === 'schedule' && <TodoScheduleTypeColorSettingsPanel settings={colorSettings} onChange={next => { setColorSettings(next); todoScheduleColorService.saveSettings(next); }} />}
+            <div className="desktop-month-setting-row" role="group" aria-label="月历筛选">
+              {(['none', 'hidden', 'visible'] as const).map(mode => <button type="button" key={mode} aria-pressed={filterMode === mode} onClick={() => setFilterModeAndPersist(mode)}>{({ none: '不筛选', hidden: '隐藏筛选', visible: '显示筛选' })[mode]}</button>)}
+            </div>
+            {filterMode === 'hidden' && <textarea value={hiddenFilterExpression} onChange={event => setHiddenFilterAndPersist(event.target.value)} rows={2} placeholder="@写作 #阅读 %健康" aria-label="隐藏筛选式" />}
+            {filterMode === 'visible' && <>
+              <div className="desktop-month-filter-preset-row">
+                <CustomSelect value={activeDisplayFilterPresetId} onChange={setActivePresetAndPersist} options={displayFilterPresets.map(preset => ({ value: preset.id, label: preset.name }))} placeholder="选择显示预设" className="min-w-0 flex-1" renderDropdownInPortal />
+                <button type="button" aria-label="新建显示预设" title="新建显示预设" onClick={() => openPresetEditor()}><Plus size={15} /></button>
+                {displayFilterPresets.some(preset => preset.id === activeDisplayFilterPresetId) && <>
+                  <button type="button" aria-label="编辑显示预设" title="编辑显示预设" onClick={() => openPresetEditor(displayFilterPresets.find(preset => preset.id === activeDisplayFilterPresetId))}><Pencil size={14} /></button>
+                  <button type="button" aria-label="删除显示预设" title="删除显示预设" onClick={deletePreset}><Trash2 size={14} /></button>
+                </>}
+              </div>
+              {isPresetEditorOpen && <div className="desktop-month-filter-preset-editor">
+                <input value={presetDraft.name} onChange={event => setPresetDraft(value => ({ ...value, name: event.target.value }))} placeholder="预设名称" aria-label="预设名称" />
+                <textarea value={presetDraft.filterExpression} onChange={event => setPresetDraft(value => ({ ...value, filterExpression: event.target.value }))} rows={2} placeholder="@写作 #阅读 %健康" aria-label="显示筛选式" />
+                <div><button type="button" onClick={() => setIsPresetEditorOpen(false)}>取消</button><button type="button" disabled={!presetDraft.name.trim() || !presetDraft.filterExpression.trim()} onClick={savePreset}>保存</button></div>
+              </div>}
+            </>}
+            <label className="desktop-month-setting-switch"><input type="checkbox" checked={hideTraceTypes} onChange={event => setHideTraceAndPersist(event.target.checked)} />隐藏 Trace 类型</label>
+            <div className="desktop-month-setting-row" role="group" aria-label="每页周数">
+              {([2, 3, 4] as const).map(rows => <button type="button" key={rows} aria-pressed={rowsPerPage === rows} onClick={() => { setRowsPerPage(rows); localStorage.setItem('todoMonthViewRowsPerScreen', String(rows)); }}>{rows}周</button>)}
+            </div>
+          </div>}
+        </div>
+      </header>
       <div className="desktop-month-body">
         <div className="desktop-month-grid">
-          <TodoMonthView {...props} onMoveScheduleEntry={moveEntry} externalDraggingEntry={externalDraggingEntry}
-            onOpenDatePicker={month => setPickerMonth(month || referenceDate)} monthJumpDate={monthJumpDate}
-            selectedDateKey={selectedDay} onSelectDay={showDay} onSelectedDayEntriesChange={setDayEntries}
-            viewMenuNode={
-              <button type="button" className="desktop-month-sidebar-toggle" aria-label={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} title={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => { stopDrag(); setSidebarCollapsed(value => !value); }}>
-                {sidebarCollapsed ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}
-              </button>
-            } />
+          <DesktopMonthCalendar todos={filteredTodos} logs={logs} pageStartDate={pageStartDate} weeksPerPage={rowsPerPage}
+            onMoveScheduleEntry={moveEntry} externalDraggingTodoId={draggingId} externalDraggingType={draggingType}
+            onOpenTodo={(todo, _anchor, occurrenceDateKey) => onOpenTodo?.(todo, occurrenceDateKey)}
+            isScheduleLocked={isScheduleLocked} markerColorMode={markerColorMode} todoCategories={todoCategories} hideTraceTypes={hideTraceTypes}
+            selectedDateKey={selectedDay} onSelectDay={showDay} onOpenDay={onOpenDay}
+            onSelectedDayEntriesChange={setDayEntries}
+            onWheelPageChange={direction => setPageStartDate(value => direction === 'next' ? addWeeks(value, 1) : subWeeks(value, 1))} />
         </div>
-        {!sidebarCollapsed && (
-          <aside className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
-            {selectedDay ? (
-              <>
-                <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button></div>
-                <div className="desktop-month-sidebar-scroll">
-                  {dayEntries.length ? dayEntries.map(entry => (
-                    <button type="button" key={`${entry.todo.id}-${entry.primaryKind}`} className="desktop-month-day-entry" onClick={() => onOpenTodo?.(entry.todo, selectedDay)}>
-                      <span>{entry.todo.title}</span><small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small>
-                    </button>
-                  )) : <p className="desktop-month-empty">当天暂无排期</p>}
-                </div>
-                <button type="button" className="desktop-month-add-day" onClick={() => onOpenDay?.(selectedDay)}><Plus size={15} />添加排期</button>
-              </>
-            ) : (
-              <>
-                <div className="desktop-month-sidebar-tabs" role="group" aria-label="排期类型">
-                  {tabs.map(tab => <button type="button" key={tab.value} aria-pressed={activeTab === tab.value} onClick={() => { stopDrag(); setActiveTab(tab.value); }}>{tab.label}</button>)}
-                </div>
-                <div className="desktop-month-sidebar-scroll">
-                  {sections.length ? sections.map(section => (
-                    <section key={section.categoryId} className="desktop-month-task-group"><h3>{section.title}</h3>
-                      {section.rows.filter(row => row.level !== 1 || !row.todo.parentTodoId || !collapsedParents.has(row.todo.parentTodoId)).map(row => {
-                        const hasChildren = section.rows.some(child => child.level === 1 && child.todo.parentTodoId === row.todo.id);
-                        return (
-                          <div key={row.todo.id} className="desktop-month-sidebar-row" data-child={row.level === 1} data-todo-id={row.todo.id}
-                            draggable={!isScheduleLocked} onDragStart={event => {
-                              if (isScheduleLocked) { event.preventDefault(); return; }
-                              event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', row.todo.id);
-                              setDraggingId(row.todo.id); setDraggingType(activeTab);
-                            }} onDragEnd={stopDrag}>
-                            <GripVertical size={12} aria-hidden="true" />
-                            <button type="button" className="desktop-month-sidebar-task" onClick={() => onOpenTodo?.(row.todo)} title={row.displayTitle}>{row.displayTitle}</button>
-                            {row.trailingDateText && <time>{row.trailingDateText}</time>}
-                            {hasChildren && <button type="button" aria-label={`展开或收起${row.todo.title}的子任务`} aria-expanded={!collapsedParents.has(row.todo.id)} onClick={() => setCollapsedParents(previous => { const next = new Set(previous); next.has(row.todo.id) ? next.delete(row.todo.id) : next.add(row.todo.id); return next; })}><ChevronDown size={13} className={collapsedParents.has(row.todo.id) ? '-rotate-90' : ''} /></button>}
-                          </div>
-                        );
-                      })}
-                    </section>
-                  )) : <p className="desktop-month-empty">无待排期事项</p>}
-                </div>
-              </>
-            )}
-          </aside>
-        )}
+        {!sidebarCollapsed && <aside className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
+          {selectedDay ? <>
+            <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button></div>
+            <div className="desktop-month-sidebar-scroll">
+              {dayEntries.length ? dayEntries.map(entry => <button type="button" key={`${entry.todo.id}-${entry.primaryKind}`} className="desktop-month-day-entry" onClick={() => onOpenTodo?.(entry.todo, selectedDay)}><span>{entry.todo.title}</span><small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small></button>) : <p className="desktop-month-empty">当天暂无排期</p>}
+            </div>
+            <button type="button" className="desktop-month-add-day" onClick={() => onOpenDay?.(selectedDay)}><Plus size={15} />添加排期</button>
+          </> : <>
+            <div className="desktop-month-sidebar-tabs" role="group" aria-label="排期类型">{tabs.map(tab => <button type="button" key={tab.value} aria-pressed={activeTab === tab.value} onClick={() => { stopDrag(); setActiveTab(tab.value); }}>{tab.label}</button>)}</div>
+            <div className="desktop-month-sidebar-scroll">
+              {sections.length ? sections.map(section => <section key={section.categoryId} className="desktop-month-task-group"><h3>{section.title}</h3>
+                {section.rows.filter(row => row.level !== 1 || !row.todo.parentTodoId || !collapsedParentsState.has(row.todo.parentTodoId)).map(row => {
+                  const hasChildren = section.rows.some(child => child.level === 1 && child.todo.parentTodoId === row.todo.id);
+                  return <div key={row.todo.id} className="desktop-month-sidebar-row" data-todo-id={row.todo.id} data-child={row.level === 1} draggable={!isScheduleLocked} onDragStart={event => {
+                    if (isScheduleLocked) { event.preventDefault(); return; }
+                    event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', row.todo.id);
+                    setDraggingId(row.todo.id); setDraggingType(activeTab);
+                  }} onDragEnd={stopDrag}>
+                    <GripVertical size={12} aria-hidden="true" /><button type="button" className="desktop-month-sidebar-task" onClick={() => onOpenTodo?.(row.todo)} title={row.displayTitle}>{row.displayTitle}</button>
+                    {row.trailingDateText && <time>{row.trailingDateText}</time>}
+                    {hasChildren && <button type="button" aria-label={`展开或收起${row.todo.title}的子任务`} aria-expanded={!collapsedParentsState.has(row.todo.id)} onClick={() => setCollapsedParentsState(previous => { const next = new Set(previous); next.has(row.todo.id) ? next.delete(row.todo.id) : next.add(row.todo.id); return next; })}><ChevronDown size={13} className={collapsedParentsState.has(row.todo.id) ? '-rotate-90' : ''} /></button>}
+                  </div>;
+                })}
+              </section>) : <p className="desktop-month-empty">无待排期事项</p>}
+            </div>
+          </>}
+        </aside>}
       </div>
-      <TodoDatePickerModal isOpen={pickerMonth !== null} mode="month" title="跳到某个月"
-        value={format(pickerMonth || referenceDate, 'yyyy-MM')} onSelect={value => {
-          const date = parseDateKey(`${value}-01`);
-          if (date) { setMonthJumpDate(date); setSelectedDay(null); }
-        }} onClose={() => setPickerMonth(null)} />
+      <TodoDatePickerModal isOpen={pickerMonth !== null} mode="month" title="跳到某个月" value={format(pickerMonth || referenceDate, 'yyyy-MM')} onSelect={value => {
+        const date = parseDateKey(`${value}-01`);
+        if (date) { setPageStartDate(startOfWeek(date, { weekStartsOn: 1 })); setSelectedDay(null); }
+      }} onClose={() => setPickerMonth(null)} />
     </section>
   );
 };
