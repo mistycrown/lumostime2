@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.test.ts
+ * @updated 2026-11-09: Verifies confirmation/undo against shipped cross-type IDs and typed removal tracking.
  * @updated 2026-11-09: Covers name-rule races, immutable history and saved-plan migration rejection.
  * @input Synthetic proposals, conflicts and interrupted persistence
  * @output Confirmation, recovery, idempotency and safe undo regression coverage
@@ -10,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('./imageService', () => ({ imageService: { getImageUrl: vi.fn() } }));
 import { createActivitySetupCommands, type ActivitySetupPersistence } from './activitySetupCommands';
 import { buildActivitySetupPlan, materializeActivitySetupChanges, parseActivitySetupProposal } from './activitySetupProposal';
-import { activitySetupExample, emptyActivitySetupState } from './__tests__/activitySetupFixtures';
+import { activitySetupExample, defaultActivitySetupState, emptyActivitySetupState, sharedIdActivitySetupExample } from './__tests__/activitySetupFixtures';
 import { REPOSITORY_KEYS } from '../repositories/dataRepository';
 import type { ActivitySetupState } from '../types/activitySetup';
 
@@ -89,6 +90,30 @@ describe('activity-system proposals', () => {
 });
 
 describe('confirmed activity-system commands', () => {
+  it('previews, confirms and undoes the shipped cross-type study/dev IDs without changing history', async () => {
+    const original = defaultActivitySetupState(); const h = setup(original);
+    const history = [{ id: 'past', categoryId: 'self', activityId: 'dev', duration: 3600, note: '保留历史内容' }];
+    h.setDependencies(history); h.records.set(`data:${REPOSITORY_KEYS.LOGS}`, structuredClone(history));
+    const plan = await h.commands.prepare(sharedIdActivitySetupExample());
+    expect(h.state).toEqual(original); expect(h.applyState).not.toHaveBeenCalled();
+    expect((await h.commands.confirm(plan.id)).status).toBe('applied');
+    expect(h.state.todos.at(-1)).toMatchObject({ categoryId: 'study', linkedCategoryId: 'self', linkedActivityId: 'dev' });
+    expect(h.records.get(`data:${REPOSITORY_KEYS.LOGS}`)).toEqual(history);
+    expect((await createActivitySetupCommands(h.options).undo(plan.id)).status).toBe('undone');
+    expect(h.state).toEqual(original); expect(h.records.get(`data:${REPOSITORY_KEYS.LOGS}`)).toEqual(history);
+  });
+
+  it('does not hide a removed category behind another type with the same ID when undoing', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample()); await h.commands.confirm(plan.id);
+    const categoryId = h.state.categories[0].id;
+    h.state.scopes.push({ id: categoryId, name: '后来新增的领域', icon: '🌱', themeColor: '#78716c', order: 1, isArchived: false });
+    h.persist(); h.setDependencies([{ categoryId, activityId: h.state.categories[0].activities[0].id }]);
+    await expect(h.commands.undo(plan.id)).rejects.toThrow('使用');
+    h.setDependencies([]);
+    expect((await h.commands.undo(plan.id)).status).toBe('undone');
+    expect(h.state.scopes.map((item) => item.id)).toEqual([categoryId]);
+  });
+
   const existing = async () => materializeActivitySetupChanges(emptyActivitySetupState(), await buildActivitySetupPlan(emptyActivitySetupState(), activitySetupExample()));
   const rename = (state: ActivitySetupState, name = '写作') => {
     const category = state.categories[0]; const activity = category.activities[0];

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-09: Exercises shipped study/dev IDs shared across category/activity/task-category types.
  * @updated 2026-11-09: Simulates a malformed follow-up reply and preserves its failed exchange during correction.
  * @updated 2026-11-09: Verifies real automatic activity paging before returning a completeness claim.
  * @updated 2026-11-09: Supplies a multi-round time-block proposal using only ids returned by real context readers.
@@ -9,7 +10,7 @@
  * @pos Renderer Test Support
  * @updated 2026-11-08: Exercises the real read loop without network access or credentials.
  */
-import { activitySetupExample } from '../../services/__tests__/activitySetupFixtures';
+import { activitySetupExample, sharedIdActivitySetupExample } from '../../services/__tests__/activitySetupFixtures';
 import { sceneSetupExample } from '../../services/__tests__/sceneSetupFixtures';
 export const modelCalls: string[] = [];
 export const useSettings = () => ({ emojiStyle: 'native' });
@@ -45,6 +46,10 @@ export const aiService = {
         const items = input.results.find((entry: any) => entry.result.source === 'setup.structure').result.items;
         output = { kind: 'scene_proposal', proposal: sceneSetupExample(items.find((item: any) => item.kind === 'activity').id, items.find((item: any) => item.kind === 'todo').id) };
       }
+    } else if (input.message === '测试默认体系同ID') {
+      output = !input.results.length ? { kind: 'read', requests: [
+        { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
+      ] } : { kind: 'proposal', proposal: sharedIdActivitySetupExample() };
     } else if (input.message.includes('设置阅读体系')) {
       output = !input.results.length ? { kind: 'read', requests: [
         { tool: 'read_skill', id: 'activity_system' },

@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.ts
+ * @updated 2026-11-09: Tracks undo removals by typed identity while preserving conservative reference checks.
  * @updated 2026-11-09: Rechecks history/filter dependencies at preview, commit and undo boundaries.
  * @input Confirmed plan ids, live state and persistence/UI adapters
  * @output Durable conditional changes, resumable partial results and conflict-aware undo
@@ -11,7 +12,7 @@ import { storageRepository, type StorageWrite } from '../repositories/storageRep
 import type { AutoLinkRule } from '../types';
 import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupState } from '../types/activitySetup';
 import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges } from './activitySetupProposal';
-import { assertActivitySetupHistorySafe } from './activitySetupSafety';
+import { activitySetupIdentityGroups, activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
 
 const key = (id: string) => `assistant-activity-setup:${id}`;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -55,9 +56,9 @@ export async function loadActivitySetupPlan(id: string, repository: Pick<Activit
   return plan;
 }
 
-const allIds = (state: ActivitySetupState) => new Set([
-  ...state.categories, ...state.categories.flatMap((item) => item.activities), ...state.scopes, ...state.todoCategories, ...state.todos
-].map((item) => item.id));
+const allIds = (state: ActivitySetupState) => new Map(activitySetupIdentityGroups(state).flatMap((group) => (
+  group.items.map((item): [string, string] => [activitySetupIdentityKey(group.kind, item.id), item.id])
+)));
 const containsAny = (value: unknown, ids: Set<string>): boolean => {
   if (typeof value === 'string') return ids.has(value);
   if (Array.isArray(value)) return value.some((entry) => containsAny(entry, ids));
@@ -133,7 +134,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
       assertActivitySetupHistorySafe(state, next, dependencies, undo);
       if (undo && needsCore) {
         const remaining = allIds(next);
-        const removed = new Set([...allIds(state)].filter((entry) => !remaining.has(entry)));
+        const removed = new Set([...allIds(state)].filter(([identity]) => !remaining.has(identity)).map(([, id]) => id));
         if (dependencies.some((dependency) => containsAny(dependency, removed)) || containsAny([next.todos, next.categories, targetRules], removed)) {
           throw new Error('本方案创建的对象已被其他记录、目标、计时或配置使用，不能直接撤销。');
         }

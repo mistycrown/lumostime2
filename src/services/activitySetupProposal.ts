@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProposal.ts
+ * @updated 2026-11-09: Separates edited identities and reference lookup by entity type without rewriting old IDs.
  * @updated 2026-11-09: Checks forward and restored plans for stable IDs, parents and historical attribute metadata.
  * @input Model proposals and the user's current activity-system structure
  * @output Validated references and deterministic, non-destructive previews
@@ -9,7 +10,7 @@
 import type { Activity, Category, Scope, TodoCategory, TodoItem } from '../types';
 import type { ActivitySetupEntity, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
 import { validateActivitySetupIcons } from './activitySetupIcons';
-import { assertActivitySetupHistorySafe } from './activitySetupSafety';
+import { activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const only = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every((key) => keys.includes(key));
@@ -64,8 +65,9 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
     if (existing.some((entry) => entry.id !== item.id && (entry.name || entry.title)?.trim() === item.name)) throw new Error(`已有同名对象“${item.name}”，请指定其 ID 或改名。`);
     if (existingIds.has(item.ref) && item.id !== item.ref) throw new Error('临时引用与现有对象 ID 冲突，请重新生成。');
     const id = item.id || `setup-${crypto.randomUUID()}`;
-    if (editedIds.has(id)) throw new Error('同一对象不能在方案中重复修改，请合并后重新生成。');
-    editedIds.add(id);
+    const identity = activitySetupIdentityKey(kind, id);
+    if (editedIds.has(identity)) throw new Error('同一对象不能在方案中重复修改，请合并后重新生成。');
+    editedIds.add(identity);
     refs.set(item.ref, { id, kind, ...(categoryId ? { categoryId } : {}) });
     return id;
   };
@@ -106,15 +108,15 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
   }
   const resolve = (ref: string, kind: string) => {
     const pending = refs.get(ref);
-    if (pending) {
-      if (pending.kind !== kind) throw new Error(`关联对象类型不正确：${ref}`);
-      return pending;
-    }
+    if (pending?.kind === kind) return pending;
+    // A category ref such as "study" can also be an existing task-category ID.
+    // Resolve within the expected type before treating another type's ref as an error.
     if (kind === 'activity') {
       for (const category of next.categories) if (category.activities.some((item) => item.id === ref)) return { id: ref, kind, categoryId: category.id };
     }
     const entries = kind === 'scope' ? next.scopes : kind === 'todoCategory' ? next.todoCategories : [];
     if (entries.some((item) => item.id === ref)) return { id: ref, kind };
+    if (pending) throw new Error(`关联对象类型不正确：${ref}`);
     throw new Error(`关联对象不存在：${ref}`);
   };
   for (const item of proposal.todos) {

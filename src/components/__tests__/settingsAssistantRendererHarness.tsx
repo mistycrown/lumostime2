@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-09: Previews/confirms/undoes shipped cross-type IDs while keeping old logs and IDs unchanged.
  * @updated 2026-11-09: Verifies malformed follow-up replies self-correct and retain failed-output diagnostics.
  * @updated 2026-11-09: Verifies the actual undo button rejects a new name-filter dependency without changing data.
  * @updated 2026-11-09: Reproduces a 70-activity structure and verifies later tasks reach the model in the same turn.
@@ -27,7 +28,7 @@ import { getActivitySetupIconCatalog } from '../../services/activitySetupIcons';
 import { createActivitySetupCommands } from '../../services/activitySetupCommands';
 import { IndexedDbStorageRepository } from '../../repositories/storageRepository';
 import { REPOSITORY_KEYS } from '../../repositories/dataRepository';
-import { emptyActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
+import { defaultActivitySetupState, emptyActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
 import { ActivitySetupPlanCard } from '../ai-chat/ActivitySetupPlanCard';
 import { SceneSetupPlanCard } from '../ai-chat/SceneSetupPlanCard';
 import { createSceneSetupCommands, readSceneSetupState } from '../../services/sceneSetupCommands';
@@ -299,5 +300,28 @@ void (async () => {
   await until(() => document.body.textContent?.includes('已取消，场景未改变'), 'Scene cancellation missing');
   check(readSceneSetupState().groups.length === 1, 'Cancelled scene proposal modified configuration');
   passed.push('Scene cancellation leaves scene configuration unchanged');
+  setupState = defaultActivitySetupState(); Object.assign(snapshot, setupState);
+  localStorage.setItem('lumostime_autoLinkRules', '[]');
+  for (const [collection, key] of Object.entries({ categories: REPOSITORY_KEYS.CATEGORIES, scopes: REPOSITORY_KEYS.SCOPES,
+    todos: REPOSITORY_KEYS.TODOS, todoCategories: REPOSITORY_KEYS.TODO_CATEGORIES })) {
+    await repository.set('data', key, setupState[collection as keyof typeof setupState]);
+  }
+  const defaultBefore = structuredClone(setupState);
+  const pastLog = [{ id: 'past', categoryId: 'self', activityId: 'dev', duration: 3600, note: '保留历史内容' }];
+  setupDependencies = pastLog; await repository.set('data', REPOSITORY_KEYS.LOGS, pastLog);
+  await send('测试默认体系同ID');
+  await until(() => document.body.textContent?.includes('调整学习与开发入口'), 'Shipped default IDs did not produce a preview');
+  check(JSON.stringify(setupState) === JSON.stringify(defaultBefore), 'Default preview changed core data');
+  await capture('settings-assistant-default-ids-preview-mobile');
+  clickText('确认并设置');
+  const lastActivityCard = () => [...document.querySelectorAll('section[aria-label="活动与关联方案"]')].at(-1);
+  await until(() => lastActivityCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Default-ID confirmation failed');
+  check(setupState.todos.at(-1)?.categoryId === 'study' && setupState.todos.at(-1)?.linkedActivityId === 'dev' && setupState.todos.at(-1)?.linkedCategoryId === 'self', 'Cross-type ID references resolved incorrectly');
+  check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Default-ID confirmation changed history');
+  clickText('撤销本方案');
+  await until(() => lastActivityCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'Default-ID undo failed');
+  check(JSON.stringify(setupState) === JSON.stringify(defaultBefore), 'Default-ID undo changed existing IDs or data');
+  check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Default-ID undo changed history');
+  passed.push('Shipped cross-type study/dev IDs → preview → confirmation with correct associations → undo without rewriting IDs or history');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

@@ -1,5 +1,6 @@
 /**
  * @file activitySetupSafety.ts
+ * @updated 2026-11-09: Validates IDs within each entity type, matching the shipped study/dev defaults.
  * @input Before/after setup state and local rule dependencies
  * @output Fail-closed checks for stable references, metadata and name-based statistics
  * @pos Service (Settings Assistant Safety)
@@ -13,13 +14,21 @@ const metadata = (item: object, editable: string[]) => Object.fromEntries(
   Object.entries(item).filter(([key]) => !editable.includes(key)).sort(([a], [b]) => a.localeCompare(b))
 );
 
+export const activitySetupIdentityKey = (kind: string, id: string) => JSON.stringify([kind, id]);
+export const activitySetupIdentityGroups = (state: ActivitySetupState) => [
+  { kind: 'category', label: '标签分类', items: state.categories },
+  { kind: 'activity', label: '活动标签', items: state.categories.flatMap((category) => category.activities) },
+  { kind: 'scope', label: '领域', items: state.scopes },
+  { kind: 'todoCategory', label: '待办分类', items: state.todoCategories },
+  { kind: 'todo', label: '待办', items: state.todos }
+] as const;
+
 /** Only additions and the proposal's whitelisted fields may change in a forward plan. */
 function assertStableStructure(before: ActivitySetupState, after: ActivitySetupState) {
-  const ids = [
-    ...after.categories, ...after.categories.flatMap((category) => category.activities),
-    ...after.scopes, ...after.todoCategories, ...after.todos
-  ].map((item) => item.id);
-  if (new Set(ids).size !== ids.length) throw new Error('方案含有重复对象 ID，不能保存。');
+  for (const group of activitySetupIdentityGroups(after)) {
+    const ids = group.items.map((item) => item.id);
+    if (new Set(ids).size !== ids.length) throw new Error(`${group.label}中存在重复对象 ID，不能保存。`);
+  }
   const preserve = (old: { id: string }, next: { id: string } | undefined, editable: string[]) => {
     if (!next) throw new Error('此设置助手不能删除或迁移已有对象，请到标签管理中处理。');
     if (!same(metadata(old, editable), metadata(next, editable))) {
