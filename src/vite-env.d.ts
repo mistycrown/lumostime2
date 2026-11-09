@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/** @updated 2026-11-09: Adds the restricted main-window caption theme capability. */
 /** @updated 2026-10-16: Adds occurrence dates to desktop todo action contracts. */
 /** @updated 2026-10-30: Adds typed compatible-S3 desktop transport. */
 
@@ -28,6 +29,10 @@ type DesktopAIWidgetBridgeState = {
 };
 
 interface Window {
+  desktopTitleBar?: {
+    enabled: boolean;
+    setTheme: (theme: 'light' | 'dark') => void;
+  };
   compatibleS3Connection?: import('./utils/compatibleS3Transport').DesktopS3Bridge;
   feishuConnection?: {
     request: (action: 'status' | 'connect' | 'calendar' | 'test' | 'import' | 'disconnect', body?: unknown) => Promise<{ status: number; data: any }>;

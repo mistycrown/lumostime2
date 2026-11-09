@@ -1,5 +1,7 @@
 # Electron Layer
 
+Update 2026-11-09: `mainWindowTitleBar.ts` gives the Windows main app a 36px themed caption overlay while retaining native minimize/maximize/close, snapping, resizing and existing close-to-tray handling. The preload exposes only the main-caption capability and resolved light/dark theme action. Native theme updates require the main window's top frame at the app URL. Widgets and other platforms keep their original frames.
+
 Update 2026-11-09: `mainWindowBounds.ts` replaces the 600×900 main window with a centered 1440×960 desktop default, shrinking to the primary display work area with 24px margins. Native bounds correction also handles Windows fractional scaling. The desktop test suite covers large, laptop, small and offset work areas.
 
 Update 2026-10-30: The S3 bridge preserves `amz-sdk-invocation-id` and `amz-sdk-request`, which the AWS SDK includes in SigV4 `SignedHeaders`. Filtering these out caused 401 even when the configured User-Agent was correct. The Electron smoke server now verifies the complete SigV4 signature rather than only checking authorization presence.

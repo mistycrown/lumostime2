@@ -1,0 +1,48 @@
+/**
+ * @file desktopWindow.css
+ * @input Windows main-window caption capability and application theme
+ * @output A themed drag strip and an independent content viewport below native caption buttons
+ * @updated 2026-11-09: Contains fixed overlays inside the content viewport without changing browser or widget layouts.
+ */
+html[data-desktop-titlebar='true'] {
+  --desktop-titlebar-height: 36px;
+  --desktop-caption-paper: #faf9f6;
+  --desktop-caption-ink: #57534e;
+  --desktop-caption-rule: #e7e5e4;
+}
+html[data-desktop-titlebar='true'][data-theme-mode='dark'] {
+  --desktop-caption-paper: #1c1917;
+  --desktop-caption-ink: #d6d3d1;
+  --desktop-caption-rule: #44403c;
+}
+html[data-desktop-titlebar='true'] #root {
+  position: fixed;
+  inset: var(--desktop-titlebar-height) 0 0;
+  transform: translateZ(0);
+  overflow: hidden;
+  isolation: isolate;
+}
+html[data-desktop-titlebar='true'] #root .app-workspace { height: 100%; }
+html[data-desktop-titlebar='true'] #root .min-h-screen { min-height: 100%; }
+html[data-desktop-titlebar='true'] body > .fixed.inset-0 { top: var(--desktop-titlebar-height); }
+.desktop-window-titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: var(--desktop-titlebar-height);
+  padding: 0 148px 0 16px;
+  border-bottom: 1px solid var(--desktop-caption-rule);
+  background: var(--desktop-caption-paper);
+  color: var(--desktop-caption-ink);
+  font: 12px/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: .025em;
+  user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop-window-titlebar[data-focused='false'] > span { opacity: .55; }
+.desktop-window-wordmark { font-size: 20px; letter-spacing: -2px; }
+.desktop-window-wordmark > span { color: var(--accent-color, #7c8b73); }

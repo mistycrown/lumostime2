@@ -1,5 +1,6 @@
 /**
  * @file index.tsx
+ * @updated 2026-11-09: Mounts the native main-window caption independently of app/provider hydration.
  * @input App Component, DOM Element (#root)
  * @output Mounted React Application
  * @pos Entry Point (Bootstrapping)
@@ -31,6 +32,7 @@ import { startStartupDiagnostics } from './services/startupDiagnostics';
 import { Capacitor } from '@capacitor/core';
 import { shouldUseNativeAndroidTopInset } from './utils/topSafeArea';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { DesktopTitleBar } from './components/DesktopTitleBar';
 
 const APP_READY_EVENT = 'lumostime:app-ready';
 const getRendererBootTimingNow = (): number => (
@@ -94,6 +96,7 @@ if (isDesktopWidgetRenderer) {
 
 root.render(
   <React.StrictMode>
+    <DesktopTitleBar />
     <AppErrorBoundary>
       {isDesktopWidgetRenderer ? (
         getDesktopWidgetType() === 'month' ? (

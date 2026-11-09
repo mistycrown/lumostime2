@@ -1,5 +1,6 @@
 /**
  * @file preload.ts
+ * @updated 2026-11-09: Exposes the main caption capability and an allowlisted theme action.
  * @updated 2026-10-30: Exposes the restricted compatible-S3 native request bridge.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Window Object
@@ -18,6 +19,15 @@
  */
 import { ipcRenderer, contextBridge } from 'electron'
 import type { DesktopS3Request } from '../src/utils/compatibleS3Transport';
+import { MAIN_TITLE_BAR_ARGUMENT, MAIN_TITLE_BAR_THEME_CHANNEL } from './mainWindowTitleBar';
+
+const hasMainTitleBar = process.platform === 'win32' && process.argv.includes(MAIN_TITLE_BAR_ARGUMENT);
+contextBridge.exposeInMainWorld('desktopTitleBar', {
+  enabled: hasMainTitleBar,
+  setTheme: (theme: 'light' | 'dark') => {
+    if (hasMainTitleBar && (theme === 'light' || theme === 'dark')) ipcRenderer.send(MAIN_TITLE_BAR_THEME_CHANNEL, theme);
+  }
+});
 
 contextBridge.exposeInMainWorld('compatibleS3Connection', {
     request: (request: DesktopS3Request) => ipcRenderer.invoke('compatible-s3:request', request)

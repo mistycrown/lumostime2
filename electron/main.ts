@@ -1,5 +1,6 @@
 /**
  * @file main.ts
+ * @updated 2026-11-09: Uses a theme-aware Windows caption overlay with native resize, snap and tray behavior.
  * @updated 2026-11-09: Starts the main application at a centered, screen-clamped desktop size.
  * @updated 2026-10-30: Registers trusted main-frame S3 requests with custom client identity.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -27,7 +28,7 @@
  * @updated 2026-10-03: Runs personal Feishu app creation and calendar authorization in the main process with OS-protected local persistence.
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
-import { app, BrowserWindow, Menu, Tray, ipcMain, screen, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, Menu, Tray, ipcMain, nativeTheme, screen, shell, type MenuItemConstructorOptions } from 'electron';
 import fs from 'fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -40,6 +41,7 @@ import { DesktopWidgetStateStore, type DesktopWidgetStartupType, type PersistedW
 import { buildLoginItemSettings, isLoginItemEnabled } from './loginItemSettings';
 import { restoreWidgetBounds } from './widgetWindowBounds';
 import { getMainWindowBounds } from './mainWindowBounds';
+import { getMainWindowTitleBarOptions, MAIN_TITLE_BAR_ARGUMENT, registerMainWindowTitleBar } from './mainWindowTitleBar';
 
 // Personal Feishu connections execute in the main process with encrypted local persistence.
 
@@ -851,9 +853,11 @@ async function createMainWindow() {
     title: 'LumosTime',
     icon: iconPath,
     ...initialBounds,
+    ...getMainWindowTitleBarOptions(process.platform, nativeTheme.shouldUseDarkColors),
     resizable: true,
     webPreferences: {
       preload,
+      additionalArguments: process.platform === 'win32' ? [MAIN_TITLE_BAR_ARGUMENT] : [],
       webSecurity: false
     }
   });
@@ -1495,6 +1499,7 @@ async function createTodoQuickEditorWindow() {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32') registerMainWindowTitleBar(ipcMain, () => mainWindow, buildRendererUrl());
   registerCompatibleS3Request(() => mainWindow, buildRendererUrl(), () => aiWidgetWindow);
   registerFeishuConnection(() => mainWindow, process.env.LUMOS_FEISHU_SERVICE_URL || VITE_DEV_SERVER_URL || '',
     buildRendererUrl(), createPersonalFeishuExecutor);
