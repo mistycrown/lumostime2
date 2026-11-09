@@ -1,7 +1,19 @@
+/**
+ * @file FocusDetailView.test.tsx
+ * @input Normal and immersive active-session renders
+ * @output Regression checks for the responsive focus shell and immersive separation
+ * @pos Test (Focus)
+ * @updated 2026-11-09: Isolates settings and verifies desktop editor structure without a browser.
+ */
 import React from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FocusDetailView } from './FocusDetailView';
+
+vi.mock('../contexts/SettingsContext', () => ({
+  useOptionalSettings: () => undefined,
+  useSettings: () => ({ uiIconTheme: 'default', customEmojiUrls: {}, customEmojiNames: {} }),
+}));
 
 vi.mock('../components/TodoAssociation', () => ({
   TodoAssociation: () => null,
@@ -87,6 +99,9 @@ describe('FocusDetailView immersive shell', () => {
     );
 
     expect(html).toContain('bg-white');
+    expect(html).toContain('focus-detail-overview');
+    expect(html).toContain('focus-detail-editor');
+    expect(html).toContain('aria-label="收起计时详情"');
   });
 
   test('does not render the white detail shell when immersive mode starts immediately', () => {
@@ -105,6 +120,6 @@ describe('FocusDetailView immersive shell', () => {
     );
 
     expect(html).toContain('immersive-timer');
-    expect(html).not.toContain('class="fixed inset-0 z-[100] bg-white');
+    expect(html).not.toContain('focus-detail-page');
   });
 });

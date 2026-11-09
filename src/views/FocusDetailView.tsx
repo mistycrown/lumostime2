@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Save focus-note drafts on blur/exit/background and discard after completion or cancellation.
  * @file FocusDetailView.tsx
+ * @updated 2026-11-09: Adds a desktop split workspace with a stationary timer overview and a bounded editor.
  * @updated 2026-11-04: Uses an icon-only completion toggle and creates/links tasks without leaving the timer.
  * @updated 2026-11-01: Adds persistent local gallery/camera attachments and waits for photo saves before submission.
  * @updated 2026-10-16: Completes the recurring occurrence on the session start date.
@@ -21,6 +22,7 @@
  */
 import { formatDateKey } from '../utils/todoScheduleUtils';
 import { useBufferedRecord } from '../hooks/useBufferedRecord';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ActiveSession, TodoItem, Category, Activity, TodoCategory, Scope, AutoLinkRule, Log } from '../types';
 import { X, Check, ChevronDown, TrendingUp, Plus, Minus, Lightbulb, CheckCircle2, Maximize2 } from 'lucide-react';
@@ -88,6 +90,7 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
     // Progress Increment State
     const [progressAmount, setProgressAmount] = useState(0);
     const noteRef = useRef<HTMLTextAreaElement>(null);
+    const isDesktop = useMediaQuery('(min-width: 1200px)');
     
     // Reactions State
     const [reactions, setReactions] = useState<string[]>(session.reactions || []);
@@ -143,15 +146,15 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
         // Delay focus allowing for animation
         const timer = setTimeout(() => {
             if (noteRef.current && autoFocusNote) {
-                noteRef.current.focus({ preventScroll: false });
+                noteRef.current.focus({ preventScroll: isDesktop });
                 // Smooth scroll to ensure it's visible even with keyboard
-                setTimeout(() => {
+                if (!isDesktop) setTimeout(() => {
                     noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }, 300);
             }
         }, 400);
         return () => clearTimeout(timer);
-    }, [autoFocusNote]);
+    }, [autoFocusNote, isDesktop]);
 
     // Unified Suggestion State
     const [suggestions, setSuggestions] = useState<{
@@ -454,13 +457,14 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
             )}
             
             {!isImmersiveMode && (
-            <div className="fixed inset-0 z-[100] bg-white flex flex-col animate-in slide-in-from-bottom-[100%] duration-500 ease-out pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]">
+            <div className="focus-detail-page fixed inset-0 z-[100] bg-white flex flex-col animate-in slide-in-from-bottom-[100%] duration-500 ease-out pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]" role="dialog" aria-label="正在计时">
 
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-6 shrink-0">
-                    <button onClick={onClose} className="p-2 -ml-2 rounded-full hover:bg-stone-100 transition-colors text-stone-500">
+                <div className="focus-detail-header flex items-center justify-between px-6 py-6 shrink-0">
+                    <button onClick={onClose} aria-label="收起计时详情" className="p-2 -ml-2 rounded-full hover:bg-stone-100 transition-colors text-stone-500">
                         <X size={28} />
                     </button>
+                    <h1 className="focus-detail-desktop-title">正在计时</h1>
                     
                     {/* Immersive Mode Button */}
                     <button
@@ -483,17 +487,19 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                 </div>
 
                 {/* Main Content */}
-                <div className="flex-1 flex flex-col items-center overflow-y-auto no-scrollbar pt-4 pb-[50vh]">{/* Timer Display */}
-                <div className="flex flex-col items-center mb-10">
-                    <div className="text-[90px] mb-4 animate-bounce-slow cursor-pointer hover:scale-105 transition-transform" onClick={() => setIsActivitySelectorOpen(true)}>
+                <div className="focus-detail-content flex-1 flex flex-col items-center overflow-y-auto no-scrollbar pt-4 pb-[50vh]">
+                <div className="focus-detail-overview w-full">
+                {/* Timer Display */}
+                <div className="focus-detail-clock flex flex-col items-center mb-10">
+                    <button type="button" aria-label="切换计时活动" className="focus-detail-activity-icon text-[90px] mb-4 animate-bounce-slow cursor-pointer hover:scale-105 transition-transform" onClick={() => setIsActivitySelectorOpen(true)}>
                         <IconRenderer 
                             icon={session.activityIcon} 
                             uiIcon={session.activityUiIcon}
                             size={80} 
                         />
-                    </div>
+                    </button>
                     <div 
-                        className="text-6xl font-medium tracking-wider" 
+                        className="focus-detail-elapsed text-6xl font-medium tracking-wider"
                         style={{ 
                             color: 'var(--text-deep)',
                             fontFamily: 'Georgia, "Times New Roman", serif',
@@ -506,9 +512,11 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                 </div>
 
                 {/* Activity Selector (Dropdown/Modal) */}
-                <div className="w-full px-8 mb-8">
+                <div className="focus-detail-activity w-full px-8 mb-8">
                     <button
                         onClick={() => setIsActivitySelectorOpen(!isActivitySelectorOpen)}
+                        aria-label="选择计时活动"
+                        aria-expanded={isActivitySelectorOpen}
                         className="w-full flex items-center justify-between bg-stone-50 border border-stone-200 rounded-2xl p-4 active:scale-[0.99] transition-all"
                     >
                         <div className="flex items-center gap-3">
@@ -543,7 +551,9 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                         </div>
                     )}
                 </div>
+                </div>
 
+                <div className="focus-detail-editor w-full">
                 {/* Todo Association */}
                 <div className="w-full px-8 mb-4">
                     <TodoAssociation
@@ -767,7 +777,7 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                 )}
 
                 {/* Note Input */}
-                <div className="w-full px-8 mb-8">
+                <div className="focus-detail-note w-full px-8 mb-8">
                     <span className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-2 block px-1">Note</span>
                     <NoteAutocompleteTextarea
                         ref={noteRef}
@@ -824,7 +834,7 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                 </div>
 
                 {/* Cancel Timer Button */}
-                <div className="w-full px-8 mb-8">
+                <div className="focus-detail-cancel w-full px-8 mb-8">
                     <button
                         onClick={handleCancel}
                         disabled={isSavingImages}
@@ -832,6 +842,7 @@ export const FocusDetailView: React.FC<FocusDetailViewProps> = ({ session, todos
                     >
                         取消计时
                     </button>
+                </div>
                 </div>
 
             </div>

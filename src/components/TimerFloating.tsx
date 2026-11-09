@@ -1,5 +1,6 @@
 /**
  * @file TimerFloating.tsx
+ * @updated 2026-11-09: Anchors desktop timers inside the workspace with bounded widths and keyboard actions.
  * @input props: activeSessions, todos, scopes
  * @output Floating UI Elements
  * @pos Component (Global UI)
@@ -14,6 +15,7 @@ import { ActiveSession, Scope, TodoItem, AppView } from '../types';
 import { X, CheckCircle2, Trash2 } from 'lucide-react';
 import { useNavigation } from '../contexts/NavigationContext';
 import { IconRenderer } from './IconRenderer';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 
 interface TimerFloatingProps {
   sessions: ActiveSession[];
@@ -58,12 +60,13 @@ const SingleTimer: React.FC<{
     hideTodoTag: false
   });
   const containerRef = useRef<HTMLDivElement>(null);
-  const textBlockRef = useRef<HTMLDivElement>(null);
-  const titleRowRef = useRef<HTMLDivElement>(null);
+  const textBlockRef = useRef<HTMLButtonElement>(null);
+  const titleRowRef = useRef<HTMLSpanElement>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressStartPointRef = useRef<{ x: number; y: number } | null>(null);
   const didTriggerLongPressRef = useRef(false);
   const { currentView } = useNavigation();
+  const isDesktop = useMediaQuery('(min-width: 1200px)');
   const linkedScopes = (session.scopeIds || [])
     .map(scopeId => scopes.find(scope => scope.id === scopeId))
     .filter((scope): scope is Scope => Boolean(scope));
@@ -77,14 +80,14 @@ const SingleTimer: React.FC<{
   }, [session.startTime]);
 
   useEffect(() => {
-    if (currentView !== AppView.RECORD && !isCollapsed && !isManuallyExpanded) {
+    if (!isDesktop && currentView !== AppView.RECORD && !isCollapsed && !isManuallyExpanded) {
       setIsCollapsed(true);
     }
 
     if (currentView === AppView.RECORD) {
       setIsManuallyExpanded(false);
     }
-  }, [currentView, isCollapsed, isManuallyExpanded]);
+  }, [currentView, isCollapsed, isManuallyExpanded, isDesktop]);
 
   useEffect(() => {
     setIsLongPressMenuOpen(false);
@@ -107,9 +110,9 @@ const SingleTimer: React.FC<{
     currentView === AppView.REVIEW ||
     currentView === AppView.SCOPE ||
     currentView === AppView.TAGS;
-  const isGroupTwo = currentView === AppView.TIMELINE;
+  const isGroupTwo = currentView === AppView.TIMELINE && !isDesktop;
   const isGroupThree = currentView === AppView.TODO;
-  const shouldUseResponsiveVisibility = isGroupOne || isGroupThree;
+  const shouldUseResponsiveVisibility = !isDesktop && (isGroupOne || isGroupThree);
 
   const updateResponsiveVisibility = useCallback(() => {
     if (!shouldUseResponsiveVisibility || isCollapsed) {
@@ -276,7 +279,9 @@ const SingleTimer: React.FC<{
   const shouldHideTodoTag = shouldUseResponsiveVisibility && responsiveVisibility.hideTodoTag;
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) {
+    const target = event.target as HTMLElement;
+    const isActionButton = target.closest('button') && !target.closest('.timer-floating-icon, [data-timer-detail]');
+    if (event.button !== 0 || isActionButton) {
       return;
     }
 
@@ -325,6 +330,7 @@ const SingleTimer: React.FC<{
   return (
     <div
       ref={containerRef}
+      data-collapsed={isCollapsed}
       onClick={handlePanelClick}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -368,7 +374,9 @@ const SingleTimer: React.FC<{
       }}
     >
       {isCollapsed ? (
-        <div
+        <button
+          type="button"
+          aria-label={`展开${session.activityName}计时`}
           onClick={toggleCollapse}
           className={`timer-floating-icon flex items-center justify-center hover:scale-110 transition-all cursor-pointer ${
             isBorderAnimating
@@ -399,12 +407,14 @@ const SingleTimer: React.FC<{
             size={20}
             className={isBorderAnimating ? 'text-2xl' : 'text-xl'}
           />
-        </div>
+        </button>
       ) : (
         <>
           {isGroupTwo ? (
             <div className="flex items-center gap-3 relative">
-              <div
+              <button
+                type="button"
+                aria-label={`收起${session.activityName}计时`}
                 onClick={toggleCollapse}
                 className="timer-floating-icon w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-inner shrink-0 transition-colors cursor-pointer absolute left-0"
                 style={{
@@ -425,7 +435,7 @@ const SingleTimer: React.FC<{
                   size={20}
                   className="text-xl"
                 />
-              </div>
+              </button>
               <div className="flex flex-col min-w-0 ml-14">
                 <span className="font-semibold text-sm text-stone-700 truncate">
                   {session.activityName}
@@ -449,7 +459,9 @@ const SingleTimer: React.FC<{
                       : 'gap-3 relative'
                 }`}
               >
-                <div
+                <button
+                  type="button"
+                  aria-label={`收起${session.activityName}计时`}
                   onClick={toggleCollapse}
                   className={`timer-floating-icon w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-inner shrink-0 transition-colors cursor-pointer ${
                     !isGroupThree ? 'absolute left-0' : ''
@@ -472,14 +484,17 @@ const SingleTimer: React.FC<{
                     size={20}
                     className="text-xl"
                   />
-                </div>
-                <div
+                </button>
+                <button
+                  type="button"
+                  data-timer-detail="true"
+                  aria-label={`打开${session.activityName}计时详情`}
                   ref={textBlockRef}
-                  className={`flex flex-1 flex-col min-w-0 transition-all duration-500 ease-out ${
+                  className={`flex flex-1 flex-col min-w-0 text-left transition-all duration-500 ease-out ${
                     !isGroupThree ? (isGroupOne ? 'ml-14' : 'ml-[3.25rem]') : ''
                   }`}
                 >
-                  <div ref={titleRowRef} className="flex min-w-0 items-center gap-2">
+                  <span ref={titleRowRef} className="flex min-w-0 items-center gap-2 overflow-hidden">
                     <span className="font-semibold text-sm text-stone-700 truncate">
                       {session.activityName}
                     </span>
@@ -493,14 +508,14 @@ const SingleTimer: React.FC<{
                         %{scope.name}
                       </span>
                     ))}
-                  </div>
+                  </span>
                   <span
                     className="text-xl font-mono font-medium tabular-nums tracking-tight leading-none mt-0.5"
                     style={{ color: 'var(--accent-color)' }}
                   >
                     {formatTime(elapsed)}
                   </span>
-                </div>
+                </button>
               </div>
 
               <div
@@ -517,6 +532,8 @@ const SingleTimer: React.FC<{
               >
                 {!shouldHideCancelButton && (
                   <button
+                    type="button"
+                    aria-label={`取消${session.activityName}计时`}
                     onClick={onCancel}
                     className="shrink-0 p-2 text-stone-300 hover:text-stone-500 hover:bg-stone-100 rounded-full transition-colors"
                   >
@@ -524,6 +541,8 @@ const SingleTimer: React.FC<{
                   </button>
                 )}
                 <button
+                  type="button"
+                  aria-label={`结束${session.activityName}计时`}
                   onClick={onStop}
                   className="timer-floating-confirm shrink-0 p-2 rounded-full transition-colors"
                   style={{
@@ -575,16 +594,14 @@ export const TimerFloating: React.FC<TimerFloatingProps> = ({
   onCancel,
   onClick
 }) => {
-  if (sessions.length === 0) return null;
-
   const { currentView, isAchievementOpen } = useNavigation();
-  if (isAchievementOpen) return null;
+  if (sessions.length === 0 || isAchievementOpen) return null;
   const containerZIndex =
     currentView === AppView.TIMELINE || currentView === AppView.REVIEW ? 50 : 10;
 
   return (
     <div
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 md:left-4 md:right-4 flex flex-col-reverse gap-6 animate-in slide-in-from-bottom-5"
+      className="timer-floating-stack fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 md:left-4 md:right-4 flex flex-col-reverse gap-6 animate-in slide-in-from-bottom-5"
       style={{
         zIndex: containerZIndex,
         pointerEvents: 'none'

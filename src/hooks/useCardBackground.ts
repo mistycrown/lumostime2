@@ -1,5 +1,6 @@
 /**
  * @file useCardBackground.ts
+ * @updated 2026-11-09: Fits the complete artwork on desktop cards without reloading images when resizing.
  * @input Card order index and card-background settings
  * @output Resolved background image style for a card
  * @pos Hook (UI Customization)
@@ -18,6 +19,7 @@ import {
 import { imageService } from '../services/imageService';
 import { APPEARANCE_RESTORED_EVENT } from '../services/appearanceBackupService';
 import { useCustomAppearanceEnabled } from './useCustomAppearanceEnabled';
+import { useMediaQuery } from './useMediaQuery';
 
 interface CardBackgroundState {
   style: CSSProperties;
@@ -35,6 +37,7 @@ const preloadImage = (url: string): Promise<boolean> => new Promise((resolve) =>
 
 export const useCardBackground = (index: number, enabled = true): CardBackgroundState => {
   const customAppearanceEnabled = useCustomAppearanceEnabled();
+  const isDesktop = useMediaQuery('(min-width: 1200px)');
   const [background, setBackground] = useState<CardBackgroundState>({ style: {}, active: false });
 
   useEffect(() => {
@@ -114,5 +117,7 @@ export const useCardBackground = (index: number, enabled = true): CardBackground
     };
   }, [index, enabled, customAppearanceEnabled]);
 
-  return background;
+  return isDesktop && background.active
+    ? { ...background, style: { ...background.style, backgroundSize: 'cover, contain' } }
+    : background;
 };

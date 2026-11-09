@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-09: `useCardBackground` fits complete illustrations with `contain` from 1200px for scene, loose-todo, archive and Memoir review cards. Resizing changes the returned style without reloading images; mobile alignment and dark-mode fallback retain their existing behavior. The editor test adapters also provide current optional note preferences.
+
 Update 2026-11-09: `useMediaQuery` subscribes to live breakpoint and preferred-theme changes with `useSyncExternalStore`. The responsive month planner uses it to mount one calendar at a time across 1200px.
 
 Update 2026-11-08: `useResponsiveSidebar` keeps independent desktop/mobile category-rail states. It defaults to expanded from 1200px and collapsed below the breakpoint, follows window resizing and preserves each mode's manual toggle state.

@@ -1,5 +1,6 @@
 /**
  * @file JournalView.tsx
+ * @updated 2026-11-09: Splits desktop Memoir into a compact sticky calendar and a readable timeline.
  * @updated 2026-11-08: Aligns the desktop journal header with the shared workspace chrome.
  * @input Daily Reviews, Logs
  * @output Journal Entry Navigation
@@ -785,9 +786,9 @@ export const JournalView: React.FC<JournalViewProps> = ({
                 >
 
                     {/* Intro / Stats Area / Month Selector */}
-                    <div className="mb-12 pl-2 pr-0 relative">
+                    <div className="memoir-overview mb-12 pl-2 pr-0 relative">
                         {/* Memoir month picker trigger */}
-                        <div className="flex items-end gap-4 mb-6 pt-0 px-1 select-none">
+                        <div className="memoir-month-navigation flex items-end gap-4 mb-6 pt-0 px-1 select-none">
                             <button
                                 type="button"
                                 onClick={() => setIsMonthPickerOpen(true)}
@@ -883,7 +884,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
                     </div>
 
                     {/* Timeline Section */}
-                    <div className="relative">
+                    <div className="memoir-timeline relative">
                         {displayedEntries.length > 0 && (
                             <div className="flex flex-col">
                                 {displayedEntries.map((dayGroup, groupIndex) => {

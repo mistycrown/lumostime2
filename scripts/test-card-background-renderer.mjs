@@ -1,5 +1,6 @@
 /**
  * @file test-card-background-renderer.mjs
+ * @updated 2026-11-09: Uses a wide viewport to verify complete desktop artwork fitting.
  * @input Real card-background React harness and optional --smoke-url local preview
  * @output Isolated Electron regression results and screenshots in a temporary folder
  * @pos Test Runner
@@ -45,7 +46,7 @@ const path = require('node:path');
 app.setPath('userData', path.join(__dirname, 'profile'));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 app.whenReady().then(async () => {
-  const window = new BrowserWindow({ show: false, width: 1200, height: 850, webPreferences: { contextIsolation: true, backgroundThrottling: false, offscreen: true } });
+  const window = new BrowserWindow({ show: false, width: 1440, height: 850, webPreferences: { contextIsolation: true, backgroundThrottling: false, offscreen: true } });
   await window.loadFile(path.join(__dirname, 'index.html'));
   let result;
   for (let i = 0; i < 600; i++) {

@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: `TimerFloating` anchors bounded desktop timers inside the workspace and keeps actions visible across views; icon/detail/cancel/finish controls have keyboard-accessible labels. Tag-duration and cross-day year calendars use the same month columns in color and value modes, preserving day widths while allowing extra label height. The detail renderer checks actual cell widths before and after both toggles.
+
 Update 2026-11-09: `AIBackfillChatModal` waits for review/achievement hydration before activity setup and supplies local filter, goal, achievement, app-rule and review dependencies. The isolated renderer verifies that a name rule added after setup blocks the actual undo button and leaves data and plan status unchanged; removing the dependency allows ordinary undo.
 
 Update 2026-11-09: `ResponsiveTodoMonthView` selects `DesktopTodoMonthView` at 1200px and keeps `TodoMonthView` on narrow screens. The desktop workspace reuses the native month-widget calendar and sidebar models with main-app save and quick-action callbacks. It supports week paging, type-specific drag moves, persisted week/sidebar settings, schedule locking, category coloring and complete day details including overflow entries.

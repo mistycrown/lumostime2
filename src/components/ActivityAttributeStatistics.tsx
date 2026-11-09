@@ -1,5 +1,6 @@
 /**
  * @file ActivityAttributeStatistics.tsx
+ * @updated 2026-11-09: Keeps year-calendar month and day widths stable when toggling duration values.
  * @updated 2026-10-25: Shares five contrasting heat levels scaled to recorded calendar values.
  * @updated 2026-10-25: Shares bounded calendar value labels and a title-row display icon across duration sources.
  * @updated 2026-10-25: Offers an independent cross-day overview table with all three metrics.
@@ -421,9 +422,7 @@ const LegacyActivityAttributeStatistics: React.FC<ActivityAttributeStatisticsPro
                 const calendarMax = recordedCalendarValues.length ? Math.max(...recordedCalendarValues) : 0;
                 const calendarMonths = [...new Set(calendarDays.map((day) => day.slice(0, 7)))];
                 const showDurationLabels = showCalendarValues && isDurationNumber;
-                const monthColumns = range === 'month' ? 'grid-cols-1'
-                  : showDurationLabels ? 'grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
-                    : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
+                const monthColumns = range === 'month' ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
                 const calendarValuesAction = isDurationNumber && onCalendarValuesChange && range !== '7d' ? (
                   <CalendarDisplayToggle showValues={showCalendarValues} onChange={onCalendarValuesChange} />
                 ) : undefined;
@@ -449,7 +448,7 @@ const LegacyActivityAttributeStatistics: React.FC<ActivityAttributeStatisticsPro
                 return (
                   <AttributeSection key={attribute.id} hideTopBorder={hideSectionBorder} title={attribute.name} typeLabel={`NUMBER / ${attribute.unit || '全年日历'}`} rangeLabel={rangeLabel || getRangeLabel(range)} count={`${numbers.length} 条已填写`} titleAction={calendarValuesAction}>
                     <div className="mt-5 py-1">
-                      <div className={`grid gap-x-3 gap-y-3 ${monthColumns}`} style={showDurationLabels && range !== 'month' ? { gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))' } : undefined}>
+                      <div className={`grid gap-x-3 gap-y-3 ${monthColumns}`} data-number-calendar-months="">
                         {calendarMonths.map((monthKey) => {
                           const [year, month] = monthKey.split('-').map(Number);
                           const leadingBlanks = new Date(year, month - 1, 1).getDay();

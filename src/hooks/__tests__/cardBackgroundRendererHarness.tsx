@@ -1,5 +1,6 @@
 /**
  * @file cardBackgroundRendererHarness.tsx
+ * @updated 2026-11-09: Checks desktop artwork fitting on the real decoded background.
  * @input Real card hook, selector, service, and deferred image reads in Electron
  * @output Rendering assertions for opacity, async races, decode failure, and editor lifecycle
  * @pos Test (Card Background Renderer)
@@ -66,6 +67,7 @@ async function run() {
   await until(() => background?.active, 'initial image');
   check(cardBackgroundService.getOpacity() === 0.4, 'unset opacity should default to 40%');
   check(background.style.backgroundImage?.includes('0.6'), 'default image must not be hidden by an opaque white layer');
+  check(background.style.backgroundSize === (matchMedia('(min-width: 1200px)').matches ? 'cover, contain' : 'cover, cover'), 'Card artwork fitting does not match the current viewport');
   passed.push('unset opacity shows a decoded background at 40%');
 
   cardBackgroundService.setCurrentGroup('b');

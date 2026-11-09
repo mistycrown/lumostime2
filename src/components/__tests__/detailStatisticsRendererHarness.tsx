@@ -1,5 +1,6 @@
 /**
  * @file detailStatisticsRendererHarness.tsx
+ * @updated 2026-11-09: Checks stable month/day widths across both year-calendar display toggles.
  * @updated 2026-10-26: Exercises calendar preferences through real tag/category detail pages and immediate reentry.
  * @updated 2026-10-09: Exercises independent word rules, ordered selection, persistence, notes, and conditional clouds.
  * @input Real filter/scope detail views, cards, selection controls, and isolated settings.
@@ -179,7 +180,12 @@ async function run() {
       await render(null); await render(<TagProbe />); await click('统计');
       const toggles = host.querySelectorAll<HTMLButtonElement>('[aria-label="切换日历数值显示"]');
       check(toggles.length === 2, 'Real tag detail did not render both calendar types');
-      toggles[index].click(); await delay(20); await render(null);
+      const calendarBefore = toggles[index].closest('section')!.querySelector('[data-calendar-date]')!;
+      const widthBefore = calendarBefore.getBoundingClientRect().width;
+      toggles[index].click(); await delay(20);
+      const calendarAfter = host.querySelectorAll<HTMLButtonElement>('[aria-label="切换日历数值显示"]')[index].closest('section')!.querySelector('[data-calendar-date]')!;
+      check(Math.abs(calendarAfter.getBoundingClientRect().width - widthBefore) < 1, 'Year calendar shrank when toggling numeric labels');
+      await render(null);
       check(savedTag.statisticCards?.[index].showCalendarValues === showValues,
         'Leaving tag details before the debounce lost the calendar preference');
       savedTag = JSON.parse(localStorage.getItem('detail-calendar-tag')!);
@@ -192,7 +198,7 @@ async function run() {
       if (index === 0 && showValues) await capture('tag-calendar-preferences');
     }
   }
-  passed.push('Real tag details save both calendar modes immediately, restore on reentry and keep cards independent');
+  passed.push('Real tag details keep both year-calendar widths stable, save modes immediately, restore on reentry and keep cards independent');
   await render(null);
   await checkWordClouds();
   await render(<FiltersProbe />); await openFilter();

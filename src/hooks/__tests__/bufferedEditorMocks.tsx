@@ -1,5 +1,6 @@
 /**
  * @file bufferedEditorMocks.tsx
+ * @updated 2026-11-09: Supplies optional editor preferences for the current note autocomplete component.
  * @updated 2026-11-01: Isolates timer attachments from note/review lifecycle regressions.
  * @updated 2026-10-16: Adds review state adapters for real manager save/reopen regressions.
  * @input Isolated editor test renders
@@ -27,6 +28,7 @@ export const App = { addListener: async (_event: string, callback: typeof native
 } };
 export const useNavigation = () => new Proxy({}, { get: () => () => undefined });
 export const useSettings = () => ({ uiIconTheme: 'default', customEmojiUrls: {}, customEmojiNames: {} });
+export const useOptionalSettings = () => undefined;
 export const useAIChatWindow = () => ({ openAIChat: () => undefined });
 export const useToast = () => ({ addToast: () => undefined });
 export const TodoAssociation = () => null;

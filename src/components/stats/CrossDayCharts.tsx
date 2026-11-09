@@ -1,5 +1,6 @@
 /**
  * @file CrossDayCharts.tsx
+ * @updated 2026-11-09: Preserves year-calendar geometry across heatmap/value display modes.
  * @updated 2026-10-25: Uses five contrasting heat levels and a matching legend without dimming date markers.
  * @updated 2026-10-25: Shares explicitly bounded numeric labels with tag/category calendars instead of CSS font sizing.
  * @updated 2026-10-25: Applies period color sequences, adapts daily value text and zooms to occupied clock bounds.
@@ -61,9 +62,9 @@ export const CrossDayCalendar: React.FC<ChartProps & {
       <CalendarValueLabel value={value === null ? '—' : compact(value)} empty={value === null} />
     </div>;
   })}</div>;
-  const columns = singleMonth ? 'grid-cols-1' : showValues ? 'grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
+  const columns = singleMonth ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
   return <div data-cross-day-calendar="compact">
-    <div className={`grid gap-x-3 gap-y-3 ${columns}`} data-cross-day-months="" style={showValues && !singleMonth ? { gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))' } : undefined}>{months.map(month => {
+    <div className={`grid gap-x-3 gap-y-3 ${columns}`} data-cross-day-months="">{months.map(month => {
       const [year, monthNumber] = month.split('-').map(Number);
       const leading = new Date(year, monthNumber - 1, 1).getDay();
       const dayCount = new Date(year, monthNumber, 0).getDate();

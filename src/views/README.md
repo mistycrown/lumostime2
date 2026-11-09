@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-09: `FocusDetailView` uses a desktop timer/activity overview beside the session editor, follows expanded/compact navigation, and avoids mobile keyboard scrolling on desktop autofocus. Normal/immersive rendering and attachment lifecycle remain covered. `JournalView` marks a compact sticky calendar column beside its timeline at desktop widths; mobile keeps the original vertical flow.
+
 Update 2026-11-09: `TodoView` mounts the responsive month workspace and accepts new Maybe dates dragged from its desktop sidebar. Desktop drag operations preserve other schedule types; recurring task clicks retain the selected occurrence date through the existing quick-actions flow.
 
 Update 2026-11-09: `SceneSettingsView` reloads `sceneGroupsUpdated`, `sceneTimeSlotsUpdated` and matching cross-window storage events, so confirmed assistant scene changes appear in an already mounted editor. Existing SceneView and native widget listeners reuse the same events.
