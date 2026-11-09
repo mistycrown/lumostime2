@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-09: Keeps desktop cards in two columns with taller surfaces and original image filling.
  * @updated 2026-11-09: Positions workspace timers and lays out the active focus editor in two columns.
  * @updated 2026-11-09: Adds the embedded desktop month calendar and planning/day-detail sidebar.
  * @updated 2026-11-09: Adds compact navigation, in-menu view choices and edge-aligned timeline controls.
@@ -58,13 +59,9 @@
     padding: 0 12px 28px;
   }
   .app-workspace .desktop-brand-mark {
-    font-family: Georgia,Times New Roman,serif;
-    font-size: 44px;
-    line-height: 1;
-    letter-spacing: -5px;
-  }
-  .app-workspace .desktop-brand-mark>span {
-    color: var(--accent-color, #78716c);
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
   }
   .app-workspace .desktop-brand-name {
     font-size: 17px;
@@ -209,13 +206,33 @@
     gap: 20px;
     padding-bottom: 88px;
   }
-  .app-workspace .desktop-scene-grid>:only-child {
-    grid-column: 1 / -1;
-    max-width: 720px;
-    width: 100%;
+  .app-workspace .desktop-scene-grid .scene-card-face > div {
+    min-height: clamp(180px, 15vw, 240px);
+    padding: 24px;
   }
   .app-workspace .desktop-todo-entries {
     padding-right: 8px;
+  }
+  .app-workspace .desktop-todo-entries:has(> .desktop-todo-item[data-view-mode='loose']),
+  .app-workspace .desktop-todo-entries:has(> .desktop-todo-tree[data-view-mode='loose']),
+  .app-workspace .desktop-todo-entries section:not(.desktop-todo-tree):has(> .desktop-todo-item[data-view-mode='loose']) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    align-content: start;
+    gap: 20px;
+  }
+  .app-workspace .desktop-todo-entries:has(> [data-view-mode='loose']) > :not(.desktop-todo-item):not(.desktop-todo-tree),
+  .app-workspace .desktop-todo-entries section:not(.desktop-todo-tree):has(> .desktop-todo-item[data-view-mode='loose']) > :not(.desktop-todo-item) {
+    grid-column: 1 / -1;
+  }
+  .app-workspace .desktop-todo-item[data-view-mode='loose'] { margin-bottom: 0; min-width: 0; }
+  .app-workspace .desktop-todo-tree[data-view-mode='loose'] { margin-bottom: 0; min-width: 0; }
+  .app-workspace .desktop-todo-tree > div > .desktop-todo-item[data-view-mode='loose'] + .desktop-todo-item { margin-top: 12px; }
+  .app-workspace .desktop-todo-item[data-view-mode='loose'] > .relative.z-10 {
+    min-height: clamp(180px, 15vw, 240px);
+    align-content: start;
+    padding: 24px;
   }
   .app-workspace .desktop-todo-schedule {
     padding: 20px 36px 72px;
@@ -292,8 +309,23 @@
     max-width: 1180px;
     padding: 30px 40px 88px;
   }
-  .app-workspace .desktop-archive-content article {
-    width: calc((100% - 16px)/2);
+  .app-workspace .desktop-archive-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin-right: 0;
+    padding-right: 0;
+    overflow: visible;
+  }
+  .app-workspace .desktop-archive-grid > * { width: auto; min-width: 0; }
+  .app-workspace .desktop-archive-grid > [data-archive-loader] { grid-column: 1 / -1; }
+  .app-workspace .desktop-archive-card {
+    min-height: clamp(180px, 15vw, 240px);
+    height: auto;
+    padding: 24px;
+  }
+  .app-workspace .memoir-timeline [data-card-background='true'] {
+    min-height: 180px;
   }
   .app-workspace #memoir-content {
     display: grid;
@@ -394,9 +426,6 @@
   .app-workspace .desktop-category-rail[data-expanded=true] {
     width: 200px;
     min-width: 200px;
-  }
-  .app-workspace .desktop-scene-grid {
-    grid-template-columns: repeat(3,minmax(0,1fr));
   }
 }
 @media(min-width:1440px) {

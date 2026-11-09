@@ -4,6 +4,7 @@
  * @output App icon updates (desktop/mobile)
  * @pos Service (App Customization)
  * @description 应用图标管理服务 - 支持电脑端和手机端图标切换
+ * @updated 2026-11-09: Notifies desktop branding when the selected application icon changes.
  * 
  * 核心功能：
  * - 预设图标选项管理
@@ -294,6 +295,8 @@ export const ICON_OPTIONS: IconOption[] = [
     }
 ];
 
+export const APP_ICON_CHANGED_EVENT = 'lumostime:app-icon-changed';
+
 class IconService {
     private readonly STORAGE_KEY = 'lumos_selected_icon';
 
@@ -322,6 +325,7 @@ class IconService {
         try {
             // 保存选择到本地存储
             localStorage.setItem(this.STORAGE_KEY, iconId);
+            window.dispatchEvent(new Event(APP_ICON_CHANGED_EVENT));
             console.log('[iconService] ✓ 已保存到localStorage:', iconId);
 
             // 根据平台设置图标

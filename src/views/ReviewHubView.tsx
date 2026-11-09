@@ -1,5 +1,6 @@
 /**
  * @file ReviewHubView.tsx
+ * @updated 2026-11-09: Arranges desktop review shelves in two columns with taller original-fill backgrounds.
  * @updated 2026-11-08: Expands desktop archive headers and review shelves with responsive measures.
  * @input Daily/Weekly/Monthly Review Lists
  * @output Navigation to Specific Review
@@ -34,7 +35,7 @@ interface CardBackgroundSurfaceProps {
 const CardBackgroundSurface: React.FC<CardBackgroundSurfaceProps> = ({ index, as = 'div', className, style, onClick, children }) => {
   const background = useCardBackground(index);
   const Surface = as;
-  return <Surface onClick={onClick} className={className} style={{ ...style, ...(background.active ? background.style : {}) }}>{children}</Surface>;
+  return <Surface onClick={onClick} className={`desktop-archive-card ${className}`} style={{ ...style, ...(background.active ? background.style : {}) }}>{children}</Surface>;
 };
 
 interface ReviewHubViewProps {
@@ -317,7 +318,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
               暂无月度回顾。
             </div>
           ) : (
-            <div className="flex overflow-x-auto gap-4 pb-5 pt-2 -mr-5 pr-5 snap-x snap-mandatory scrollbar-hide">
+            <div className="desktop-archive-grid flex overflow-x-auto gap-4 pb-5 pt-2 -mr-5 pr-5 snap-x snap-mandatory scrollbar-hide">
               {sortedMonthlyReviews.map((review, index) => {
                 const reviewDate = new Date(review.monthStartDate);
                 const monthName = reviewDate.toLocaleDateString('en-US', { month: 'long' }).toUpperCase();
@@ -383,7 +384,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
               暂无每周回顾。
             </div>
           ) : (
-            <div className="flex overflow-x-auto gap-3 -mr-5 pr-5 pb-5 pt-2 snap-x snap-mandatory scrollbar-hide">
+            <div className="desktop-archive-grid flex overflow-x-auto gap-3 -mr-5 pr-5 pb-5 pt-2 snap-x snap-mandatory scrollbar-hide">
               {sortedWeeklyReviews.map((review, index) => {
                 const startDate = new Date(review.weekStartDate);
                 const endDate = new Date(review.weekEndDate);
@@ -442,7 +443,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
               暂无每日回顾，今天就开始回顾吧！
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="desktop-archive-grid flex flex-col gap-4">
               {visibleDailyReviews.map((review, index) => {
                 const dateObj = new Date(review.date);
                 const dayStr = dateObj.getDate().toString();
@@ -496,7 +497,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
                 );
               })}
               {visibleCount < sortedDailyReviews.length && (
-                <div ref={observerTarget} className="h-10 w-full flex items-center justify-center">
+                <div ref={observerTarget} data-archive-loader className="h-10 w-full flex items-center justify-center">
                   <span className="loading loading-spinner text-stone-300">加载中...</span>
                 </div>
               )}

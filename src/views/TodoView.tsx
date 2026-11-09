@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-09: Marks loose desktop cards and parent groups for a taller two-column layout.
  * @updated 2026-11-09: Embeds the desktop calendar at wide widths and supports new Maybe drops from its planning sidebar.
  * @updated 2026-11-09: Moves desktop list/week/bento/month switches into the navigation menu.
  * @updated 2026-11-09: Displays each todo's optional dual icon from confirmed setup proposals.
@@ -451,7 +452,7 @@ const SwipeableTodoItem: React.FC<{
   );
 
   return (
-    <div className={`relative overflow-hidden select-none touch-pan-y group ${viewMode === 'compact' ? `mb-0 ${getRoundedClass()}` : 'mb-3 rounded-2xl'}`}>
+    <div data-view-mode={viewMode} className={`desktop-todo-item relative overflow-hidden select-none touch-pan-y group ${viewMode === 'compact' ? `mb-0 ${getRoundedClass()}` : 'mb-3 rounded-2xl'}`}>
       {/* Background Actions (Right Swipe -> Detail / Duplicate) */}
       <div
         className={`absolute inset-0 flex items-center justify-start pl-6 text-white font-bold tracking-wider z-0 transition-[opacity,background-color,transform] duration-200 ${rightSwipeBackgroundClass} ${viewMode === 'compact' ? getRoundedClass() : 'rounded-2xl'}`}
@@ -3270,7 +3271,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                 const isExpanded = Boolean(expandedParentIds[group.parentEntry.todo.id]);
 
                 return (
-                  <section key={group.parentEntry.todo.id} className={viewMode === 'compact' ? 'mb-0' : 'mb-3'}>
+                  <section key={group.parentEntry.todo.id} data-view-mode={viewMode} className={`desktop-todo-tree ${viewMode === 'compact' ? 'mb-0' : 'mb-3'}`}>
                     <SwipeableTodoItem
                       todo={group.parentEntry.todo}
                       occurrenceDateKey={group.parentEntry.occurrenceDateKey}

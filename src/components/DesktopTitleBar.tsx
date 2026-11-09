@@ -4,9 +4,11 @@
  * @output Draggable paper caption beside Windows native window controls
  * @pos Component (Desktop shell)
  * @updated 2026-11-09: Keeps the caption available during startup and above full-page editors.
+ * @updated 2026-11-09: Displays the application's selected icon instead of a letter placeholder.
  */
 import React, { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AppIcon } from './AppIcon';
 import '../styles/desktopWindow.css';
 
 export const DesktopTitleBar: React.FC = () => {
@@ -36,7 +38,7 @@ export const DesktopTitleBar: React.FC = () => {
   if (!enabled) return null;
   return createPortal(
     <header className="desktop-window-titlebar" data-focused={focused} aria-label="LumosTime 窗口标题栏">
-      <span className="desktop-window-wordmark" aria-hidden="true">L<span>·</span></span>
+      <AppIcon className="desktop-window-app-icon" />
       <span>LumosTime</span>
     </header>, document.body
   );

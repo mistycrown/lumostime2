@@ -1,5 +1,6 @@
 /**
  * @file TimelineItem.tsx
+ * @updated 2026-11-09: Marks background review surfaces for taller desktop containers.
  * @input DiaryEntry data, timeline callbacks, shared timeline style settings
  * @output Memoir/timeline entry cards with text, media, reactions, and comments
  * @description Renders a single timeline entry, including media grids that keep image containers and images aligned across different image counts, plus shared metadata chips such as todo, collection, tag, and domain badges.
@@ -309,7 +310,7 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
             )}
 
             {/* Content */}
-            <div className={containerClasses} style={cardBackground.active ? cardBackground.style : undefined}>
+            <div data-card-background={cardBackground.active} className={containerClasses} style={cardBackground.active ? cardBackground.style : undefined}>
                 {/* Header info */}
                 <div className="flex items-baseline justify-between">
                     <div className="flex items-center gap-3 text-stone-400 text-[10px] font-sans tracking-wide">

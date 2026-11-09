@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-09: Desktop scene, loose-todo and archive cards use two columns and taller containers, preserving the original background fill/alignment. Todo parent/subtask groups stay together; compact todo mode and phone card layouts retain their existing sizes. Archive monthly/weekly shelves wrap into a desktop grid, alongside the two-column daily review list.
+
 Update 2026-11-09: `FocusDetailView` uses a desktop timer/activity overview beside the session editor, follows expanded/compact navigation, and avoids mobile keyboard scrolling on desktop autofocus. Normal/immersive rendering and attachment lifecycle remain covered. `JournalView` marks a compact sticky calendar column beside its timeline at desktop widths; mobile keeps the original vertical flow.
 
 Update 2026-11-09: `TodoView` mounts the responsive month workspace and accepts new Maybe dates dragged from its desktop sidebar. Desktop drag operations preserve other schedule types; recurring task clicks retain the selected occurrence date through the existing quick-actions flow.

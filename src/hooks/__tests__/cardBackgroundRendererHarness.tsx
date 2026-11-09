@@ -1,8 +1,8 @@
 /**
  * @file cardBackgroundRendererHarness.tsx
- * @updated 2026-11-09: Checks desktop artwork fitting on the real decoded background.
+ * @updated 2026-11-09: Checks that desktop cards retain their configured background fill.
  * @input Real card hook, selector, service, and deferred image reads in Electron
- * @output Rendering assertions for opacity, async races, decode failure, and editor lifecycle
+ * @output Rendering assertions for image fill, opacity, async races, editor lifecycle, and live application icons
  * @pos Test (Card Background Renderer)
  * @updated 2026-10-05: Exercises browser image decoding and React effects with isolated test data.
  */
@@ -10,6 +10,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { useCardBackground } from '../useCardBackground';
 import { CardBackgroundSelector } from '../../components/CardBackgroundSelector';
+import { AppIcon } from '../../components/AppIcon';
+import { iconService } from '../../services/iconService';
 import {
   CARD_BACKGROUND_CHANGED_EVENT, CARD_BACKGROUND_GROUPS_KEY,
   cardBackgroundService, type CardBackgroundGroup
@@ -67,7 +69,7 @@ async function run() {
   await until(() => background?.active, 'initial image');
   check(cardBackgroundService.getOpacity() === 0.4, 'unset opacity should default to 40%');
   check(background.style.backgroundImage?.includes('0.6'), 'default image must not be hidden by an opaque white layer');
-  check(background.style.backgroundSize === (matchMedia('(min-width: 1200px)').matches ? 'cover, contain' : 'cover, cover'), 'Card artwork fitting does not match the current viewport');
+  check(background.style.backgroundSize === 'cover, cover', 'Desktop cards must retain the configured right-aligned cover fill');
   passed.push('unset opacity shows a decoded background at 40%');
 
   cardBackgroundService.setCurrentGroup('b');
@@ -76,6 +78,7 @@ async function run() {
   const newest = imageUrl('seagreen');
   (await takeImage('c.png')).resolve(newest);
   await until(() => background.imageUrl === newest, 'latest selection');
+  check(background.style.backgroundSize === 'cover, 100% auto', 'Bottom-aligned cards must retain their original full-width fill');
   const stale = imageUrl('blue');
   slow.resolve(stale);
   await until(() => revoked.includes(stale), 'stale image released');
@@ -168,6 +171,18 @@ async function run() {
   await until(() => !document.querySelector('[role="dialog"]'), 'close editor');
   check(unhandled.length === 0, 'Unhandled image failures: ' + unhandled.join('; '));
   passed.push('image failures produce no unhandled rejection');
+
+  root.render(<AppIcon className="test-app-icon" />);
+  await until(() => Boolean(document.querySelector('.test-app-icon')), 'application icon');
+  await iconService.setIcon('cat');
+  await until(() => Boolean(document.querySelector<HTMLImageElement>('.test-app-icon')?.src.includes('icon_cat.png')), 'live application icon change');
+  localStorage.setItem('lumos_selected_icon', 'paper');
+  window.dispatchEvent(new Event('lumostime:appearance-restored'));
+  await until(() => Boolean(document.querySelector<HTMLImageElement>('.test-app-icon')?.src.includes('icon_paper.png')), 'restored application icon');
+  localStorage.setItem('lumos_selected_icon', 'unknown');
+  window.dispatchEvent(new Event('storage'));
+  await until(() => Boolean(document.querySelector<HTMLImageElement>('.test-app-icon')?.src.endsWith('/icon.ico')), 'invalid application icon fallback');
+  passed.push('application icon changes, appearance restore and invalid selections refresh desktop branding');
 
   root.render(<div style={{ maxWidth: 440 }}><Probe /><CardBackgroundSelector onToast={() => undefined} /></div>);
   await until(() => imageRequests.length >= 3, 'final rendered card and selector');

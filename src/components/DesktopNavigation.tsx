@@ -1,5 +1,6 @@
 /**
  * @file DesktopNavigation.tsx
+ * @updated 2026-11-09: Uses the selected application icon for workspace branding.
  * @updated 2026-11-09: Adds icon-only collapse controls, accessible labels and an active-page menu host.
  * @input Primary navigation callback, navigation/settings contexts, cloud sync state
  * @output Persistent desktop navigation with safe detail exits and module visibility
@@ -11,6 +12,7 @@ import { BookOpen, ChartNoAxesCombined, Clock3, ListTodo, PanelLeftClose, PanelL
 import { AppView } from '../types';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useSettings } from '../contexts/SettingsContext';
+import { AppIcon } from './AppIcon';
 
 interface DesktopNavigationProps {
   collapsed?: boolean;
@@ -71,7 +73,7 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
         {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
       </button>
       <div className="desktop-brand">
-        <span className="desktop-brand-mark" aria-hidden="true">L<span>·</span></span>
+        <AppIcon className="desktop-brand-mark" />
         <span className="desktop-brand-name">LumosTime</span>
       </div>
       <div className="desktop-nav-caption" aria-hidden="true">WORKSPACE</div>

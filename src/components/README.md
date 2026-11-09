@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: `AppIcon` replaces the letter placeholder in desktop navigation and the native caption with the existing selected application icon. It refreshes after icon selection, appearance restore and cross-window storage events, with the packaged icon as a fallback. Background-enabled Memoir review cards expose a desktop sizing marker while preserving timeline flow.
+
 Update 2026-11-09: The isolated settings renderer also seeds actual shipped default categories, scopes and tasks. The real preview/confirm/undo buttons handle shared `study`/`dev` IDs across entity types, preserve task/activity associations and leave historical logs and original IDs unchanged.
 
 Update 2026-11-09: `DesktopTitleBar`, mounted at the renderer entry independently of provider hydration, portals a draggable paper wordmark above the main Electron app. It follows resolved light/dark theme changes and dims on window blur. `desktopWindow.css` reserves a separate content viewport so settings, focus and immersive overlays cannot cover native caption buttons. Browser and widget renderers remain unchanged.

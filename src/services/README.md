@@ -1,5 +1,7 @@
 # Services Architecture
 
+Update 2026-11-09: `iconService.setIcon` publishes `APP_ICON_CHANGED_EVENT` after persisting a valid application icon selection, so desktop caption/navigation branding updates immediately through the existing icon settings.
+
 Update 2026-11-09: Activity setup identity checks now follow the application's entity namespaces: category, activity (across all categories), scope, task category and task. Shipped `study` and `dev` IDs legitimately appear in different types and are preserved. Duplicate edits and undo-removal tracking use typed identities; references resolve in the expected target type even when another type has the same proposal ref. True within-type duplicates still block saving. Tests use actual shipped defaults through preview, confirmation and undo, keeping historical IDs and records unchanged.
 
 Update 2026-11-09: The v5 settings runtime returns field-specific `SettingsAssistantProtocolError` feedback to the model and allows at most two format repairs per user turn, independently of context-read rounds. Invalid request batches are never partially dispatched; completed context remains available during repair. Failed gateway exchanges and safe validation paths are retained in opt-in diagnostics. Transport/authentication failures and historical-data/preview-persistence errors are not treated as reply-format mistakes. Strict tool, field and user-confirmation boundaries remain enforced. Regression coverage includes the reported 70-object/two-page structure followed by a malformed reply.

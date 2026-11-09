@@ -1,5 +1,6 @@
 /**
  * @file desktopWindow.css
+ * @updated 2026-11-09: Sizes the selected application icon inside the native caption drag strip.
  * @input Windows main-window caption capability and application theme
  * @output A themed drag strip and an independent content viewport below native caption buttons
  * @updated 2026-11-09: Contains fixed overlays inside the content viewport without changing browser or widget layouts.
@@ -43,6 +44,5 @@ html[data-desktop-titlebar='true'] body > .fixed.inset-0 { top: var(--desktop-ti
   -webkit-app-region: drag;
   app-region: drag;
 }
-.desktop-window-titlebar[data-focused='false'] > span { opacity: .55; }
-.desktop-window-wordmark { font-size: 20px; letter-spacing: -2px; }
-.desktop-window-wordmark > span { color: var(--accent-color, #7c8b73); }
+.desktop-window-titlebar[data-focused='false'] > * { opacity: .55; }
+.desktop-window-app-icon { width: 20px; height: 20px; flex: 0 0 20px; object-fit: contain; }

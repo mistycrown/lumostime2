@@ -1,13 +1,13 @@
 /**
  * @file test-card-background-renderer.mjs
- * @updated 2026-11-09: Uses a wide viewport to verify complete desktop artwork fitting.
- * @input Real card-background React harness and optional --smoke-url local preview
+ * @updated 2026-11-09: Uses a wide viewport to verify that original background fill is preserved.
+ * @input Real card-background/application-icon React harness, packaged icon assets, and optional --smoke-url local preview
  * @output Isolated Electron regression results and screenshots in a temporary folder
  * @pos Test Runner
  * @updated 2026-10-05: Uses a disposable profile to exercise image decoding and asynchronous UI updates.
  */
 import { build } from 'esbuild';
-import { copyFile, mkdtemp, readdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -16,6 +16,10 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const root = process.cwd();
 const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-card-background-'));
+await mkdir(path.join(directory, 'icon_style'));
+await Promise.all(['icon.ico', 'icon_style/icon_cat.png', 'icon_style/icon_paper.png'].map((asset) => (
+  copyFile(path.join(root, 'public', asset), path.join(directory, asset))
+)));
 const mocks = path.join(root, 'src/hooks/__tests__/cardBackgroundRendererMocks.ts');
 const smokeIndex = process.argv.indexOf('--smoke-url');
 const smokeUrl = smokeIndex >= 0 ? process.argv[smokeIndex + 1] : null;
