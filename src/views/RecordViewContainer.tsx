@@ -1,5 +1,6 @@
 /**
  * @file RecordViewContainer.tsx
+ * @updated 2026-11-09: Removes the desktop daily ledger to give recording the full workspace.
  * @updated 2026-11-09: Adds individual visibility preference keys to desktop record view switches.
  * @updated 2026-11-09: Exposes both recording modes in the desktop navigation menu.
  * @updated 2026-11-08: Adds a real-data daily ledger alongside the desktop recording canvas.
@@ -19,7 +20,6 @@ import { Grid3x3, Clock } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { AppView } from '../types';
-import { DesktopTodayPanel } from '../components/DesktopTodayPanel';
 import { DesktopViewMenu } from '../components/DesktopViewMenu';
 
 export type RecordViewMode = 'tags' | 'scenes';
@@ -130,7 +130,6 @@ export const RecordViewContainer: React.FC<RecordViewContainerProps> = ({
       )}
 
       </div>
-      <DesktopTodayPanel onAddLog={onAddLog} />
 
       {/* 悬浮切换按钮 */}
       <FloatingButton

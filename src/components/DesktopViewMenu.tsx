@@ -1,5 +1,6 @@
 /**
  * @file DesktopViewMenu.tsx
+ * @updated 2026-11-09: Allows page-management actions alongside configurable view switches.
  * @updated 2026-11-09: Filters secondary view switches using desktop navigation preferences.
  * @input View choices and their existing page callbacks
  * @output Active-page controls in the persistent desktop navigation menu
@@ -15,7 +16,7 @@ export interface DesktopViewMenuItem {
   id: string;
   label: string;
   icon: LucideIcon;
-  visibilityKey: DesktopSecondaryNavigationKey;
+  visibilityKey?: DesktopSecondaryNavigationKey;
   active?: boolean;
   onClick: () => void;
 }
@@ -24,7 +25,7 @@ export const DesktopViewMenu: React.FC<{ label: string; items: DesktopViewMenuIt
   const [host, setHost] = useState<HTMLElement | null>(null);
   const { desktopNavigationVisibility } = useSettings();
   useEffect(() => setHost(document.getElementById('desktop-view-menu')), []);
-  const visibleItems = items.filter((item) => desktopNavigationVisibility.secondary[item.visibilityKey]);
+  const visibleItems = items.filter((item) => !item.visibilityKey || desktopNavigationVisibility.secondary[item.visibilityKey]);
   if (!host || visibleItems.length === 0) return null;
   return createPortal(
     <div className="desktop-view-menu-content" role="group" aria-label={label}>

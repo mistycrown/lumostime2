@@ -1,5 +1,6 @@
 /**
  * @file DesktopNavigation.test.tsx
+ * @updated 2026-11-09: Covers all global tools and removal of the redundant scope shortcut.
  * @updated 2026-11-09: Covers independent desktop primary and shortcut visibility preferences.
  * @updated 2026-11-09: Covers compact-rail labels and an accessible expand/collapse control.
  * @input Navigation state and user module visibility/default index preferences
@@ -20,12 +21,13 @@ const state = vi.hoisted(() => ({
     desktopNavigationVisibility: {
       primary: { record: true, todo: true, timeline: true, review: true, index: true },
       secondary: {},
-      shortcuts: { scope: true, stats: true, search: true }
+      shortcuts: { stats: true, search: true, filters: true, gallery: true, review_overview: true, principle: true, nodes: true, ai: true }
     }
   }
 }));
 vi.mock('../contexts/NavigationContext', () => ({ useNavigation: () => state.navigation }));
 vi.mock('../contexts/SettingsContext', () => ({ useSettings: () => state.settings }));
+vi.mock('../contexts/AIChatWindowContext', () => ({ useAIChatWindow: () => ({ openAIChat: vi.fn() }) }));
 const render = (collapsed = false) => renderToStaticMarkup(<DesktopNavigation collapsed={collapsed} onToggleCollapsed={() => {}} onViewChange={() => {}} isSyncing={false} onQuickSync={() => {}} />);
 
 describe('desktop navigation', () => {
@@ -35,7 +37,7 @@ describe('desktop navigation', () => {
     state.settings.desktopNavigationVisibility = {
       primary: { record: true, todo: true, timeline: true, review: true, index: true },
       secondary: {},
-      shortcuts: { scope: true, stats: true, search: true }
+      shortcuts: { stats: true, search: true, filters: true, gallery: true, review_overview: true, principle: true, nodes: true, ai: true }
     };
   });
 
@@ -44,20 +46,29 @@ describe('desktop navigation', () => {
     expect(html).toContain(`aria-expanded="${!collapsed}"`);
     expect(html).toContain(`aria-label="${collapsed ? '展开导航栏' : '收窄导航栏'}"`);
     expect(html).toContain('aria-controls="desktop-primary-navigation"');
-    expect(html.match(/<button[^>]*aria-label="[^"]+"/g)).toHaveLength(11);
+    expect(html.match(/<button[^>]*aria-label="[^"]+"/g)).toHaveLength(16);
   });
 
   it('honors hidden modules and their secondary shortcuts', () => {
     state.settings.desktopNavigationVisibility.primary.timeline = false;
     state.settings.desktopNavigationVisibility.primary.index = false;
     state.settings.desktopNavigationVisibility.shortcuts.stats = false;
-    state.settings.desktopNavigationVisibility.shortcuts.scope = false;
+    state.settings.desktopNavigationVisibility.shortcuts.gallery = false;
     const html = render();
     expect(html).not.toContain('Timeline');
     expect(html).not.toContain('Index');
     expect(html).not.toContain('>统计<');
     expect(html).not.toContain('>领域<');
+    expect(html).not.toContain('>画廊<');
     expect(html).toContain('>搜索<');
+  });
+
+  it('offers every requested global tool without a scope shortcut', () => {
+    const html = render();
+    for (const label of ['统计', '搜索', '筛选器', '画廊', '回顾总览', '原则库', '节点', 'AI助手']) {
+      expect(html).toContain(`aria-label="${label}"`);
+    }
+    expect(html).not.toContain('aria-label="领域"');
   });
 
   it('keeps scopes selected when scopes are the default index page', () => {
@@ -71,7 +82,7 @@ describe('desktop navigation', () => {
   it.each(['isTodoModalOpen', 'isTodoManaging', 'isTagsManaging', 'isScopeManaging', 'isGoalBatchManaging', 'isDailyReviewOpen'])(
     'protects the existing save/back flow while %s', key => {
       state.navigation[key] = true;
-      expect(render().match(/disabled=""/g)).toHaveLength(10);
+      expect(render().match(/disabled=""/g)).toHaveLength(15);
     }
   );
 
@@ -80,6 +91,6 @@ describe('desktop navigation', () => {
     state.navigation.settingsSubmenu = 'preferences';
     const html = render();
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html.match(/disabled=""/g)).toHaveLength(10);
+    expect(html.match(/disabled=""/g)).toHaveLength(15);
   });
 });

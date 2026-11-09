@@ -1,5 +1,6 @@
 /**
  * @file DesktopNavigation.tsx
+ * @updated 2026-11-09: Provides global desktop tool shortcuts without the redundant scope shortcut.
  * @updated 2026-11-09: Applies independent desktop primary and shortcut visibility preferences.
  * @updated 2026-11-09: Uses the selected application icon for workspace branding.
  * @updated 2026-11-09: Adds icon-only collapse controls, accessible labels and an active-page menu host.
@@ -9,11 +10,13 @@
  * @updated 2026-11-08: Adds the paper-inspired desktop workspace rail.
  */
 import React from 'react';
-import { BookOpen, ChartNoAxesCombined, Clock3, ListTodo, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings, Tags, Target, Waypoints } from 'lucide-react';
+import { BookOpen, ChartNoAxesCombined, Clock3, Filter, Image, ListTodo, Network, PanelLeftClose, PanelLeftOpen, RefreshCw, Scale, Search, Settings, Sparkles, Tags, Waypoints } from 'lucide-react';
 import { AppView } from '../types';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { AppIcon } from './AppIcon';
+import { useAIChatWindow } from '../contexts/AIChatWindowContext';
+import type { SettingsSubmenu } from '../contexts/NavigationContext';
 
 interface DesktopNavigationProps {
   collapsed?: boolean;
@@ -25,6 +28,7 @@ interface DesktopNavigationProps {
 
 export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed = false, onToggleCollapsed, onViewChange, isSyncing, onQuickSync }) => {
   const navigation = useNavigation();
+  const { openAIChat } = useAIChatWindow();
   const { desktopNavigationVisibility, defaultIndexView } = useSettings();
   const { currentView, isSettingsOpen, settingsSubmenu } = navigation;
   // Editors keep their own save/back flow. The rail remains visible for orientation.
@@ -43,6 +47,8 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
 
   const openView = (view: AppView) => {
     navigation.setIsSearchOpen(false);
+    navigation.setIsGalleryViewOpen(false);
+    navigation.setIsFiltersOpen(false);
     navigation.setIsSettingsOpen(false);
     navigation.setSelectedTagId(null);
     navigation.setSelectedCategoryId(null);
@@ -65,6 +71,23 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
       : view === AppView.RECORD ? currentView === AppView.RECORD || currentView === AppView.SCENE
       : currentView === view
   );
+
+  const openSettingsPage = (submenu: SettingsSubmenu) => {
+    navigation.setIsSearchOpen(false);
+    navigation.setSettingsSubmenu(submenu);
+    navigation.setSettingsSubmenuBackCloses(true);
+    navigation.setIsSettingsOpen(true);
+  };
+  const shortcuts = [
+    { key: 'stats' as const, label: '统计', icon: ChartNoAxesCombined, active: isActive(AppView.STATS), onClick: () => openView(AppView.STATS) },
+    { key: 'search' as const, label: '搜索', icon: Search, active: navigation.isSearchOpen, onClick: () => { navigation.setIsSearchOpenedFromSettings(false); navigation.setIsSearchOpen(true); } },
+    { key: 'filters' as const, label: '筛选器', icon: Filter, active: navigation.isFiltersOpen, onClick: () => { navigation.setActiveFilterId(null); navigation.setIsFiltersOpen(true); } },
+    { key: 'gallery' as const, label: '画廊', icon: Image, active: navigation.isGalleryViewOpen, onClick: () => { openView(AppView.TIMELINE); navigation.setIsGalleryViewOpen(true); } },
+    { key: 'review_overview' as const, label: '回顾总览', icon: BookOpen, active: isSettingsOpen && settingsSubmenu === 'review_overview', onClick: () => openSettingsPage('review_overview') },
+    { key: 'principle' as const, label: '原则库', icon: Scale, active: isSettingsOpen && settingsSubmenu === 'principle', onClick: () => openSettingsPage('principle') },
+    { key: 'nodes' as const, label: '节点', icon: Network, active: isSettingsOpen && settingsSubmenu === 'nodes', onClick: () => openSettingsPage('nodes') },
+    { key: 'ai' as const, label: 'AI助手', icon: Sparkles, onClick: () => openAIChat({ targetDate: navigation.currentDate }) }
+  ].filter(item => desktopNavigationVisibility.shortcuts[item.key] !== false);
 
   return (
     <aside className="desktop-navigation" aria-label="桌面工作区">
@@ -89,19 +112,11 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
       </nav>
       <div id="desktop-view-menu" hidden={Boolean(isEditing || isSettingsOpen || navigation.isSearchOpen)} />
       <div className="desktop-nav-tools">
-        {desktopNavigationVisibility.shortcuts.scope && (
-          <button type="button" className="desktop-nav-tool" title={currentView === AppView.SCOPE ? '标签索引' : '领域'} aria-label={currentView === AppView.SCOPE ? '标签索引' : '领域'} disabled={Boolean(isEditing)} onClick={() => openView(currentView === AppView.SCOPE ? AppView.TAGS : AppView.SCOPE)}>
-            <Target size={17} strokeWidth={1.5} /><span>{currentView === AppView.SCOPE ? '标签索引' : '领域'}</span>
+        {shortcuts.map(({ key, label, icon: Icon, active, onClick }) => (
+          <button key={key} type="button" className="desktop-nav-tool" title={label} aria-label={label} disabled={Boolean(isEditing)} aria-current={active ? 'page' : undefined} onClick={onClick}>
+            <Icon size={17} strokeWidth={1.5} /><span>{label}</span>
           </button>
-        )}
-        {desktopNavigationVisibility.shortcuts.stats && (
-          <button type="button" className="desktop-nav-tool" title="统计" aria-label="统计" disabled={Boolean(isEditing)} aria-current={!isSettingsOpen && !navigation.isSearchOpen && currentView === AppView.STATS ? 'page' : undefined} onClick={() => openView(AppView.STATS)}>
-            <ChartNoAxesCombined size={17} strokeWidth={1.5} /><span>统计</span>
-          </button>
-        )}
-        {desktopNavigationVisibility.shortcuts.search && <button type="button" className="desktop-nav-tool" title="搜索" aria-label="搜索" disabled={Boolean(isEditing)} aria-current={navigation.isSearchOpen ? 'page' : undefined} onClick={() => navigation.setIsSearchOpen(true)}>
-          <Search size={17} strokeWidth={1.5} /><span>搜索</span>
-        </button>}
+        ))}
       </div>
       <div className="desktop-nav-footer">
         <button type="button" className="desktop-nav-tool" title="设置" aria-label="设置" disabled={Boolean(isEditing)} aria-current={isSettingsOpen && !navigation.isSearchOpen ? 'page' : undefined}

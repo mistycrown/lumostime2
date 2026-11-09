@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-09: Renames desktop modes to 时间线/bento and keeps todo-list selection floating.
  * @updated 2026-11-09: Adds individual visibility preference keys to desktop timeline switches.
  * @updated 2026-11-09: Adds desktop layout/sidebar menus and inline add/mark/AI actions above the full-width calendar.
  * @updated 2026-11-08: Gives the desktop calendar header a controlled workspace measure.
@@ -1473,12 +1474,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
             {/* Header & Calendar Container */}
             <div className="desktop-timeline-header flex flex-col shrink-0">
                 <DesktopViewMenu label="脉络视图" items={[
-                    { id: 'timeline', visibilityKey: 'timeline:timeline', label: '时间轴', icon: Clock, active: timelineLayout === 'timeline', onClick: () => onLayoutChange?.('timeline') },
-                    { id: 'schedule', visibilityKey: 'timeline:schedule', label: '日程', icon: CalendarDays, active: timelineLayout === 'timeline-todo', onClick: () => onLayoutChange?.('timeline-todo') },
+                    { id: 'timeline', visibilityKey: 'timeline:timeline', label: '时间线', icon: Clock, active: timelineLayout === 'timeline', onClick: () => onLayoutChange?.('timeline') },
+                    { id: 'schedule', visibilityKey: 'timeline:schedule', label: 'bento', icon: CalendarDays, active: timelineLayout === 'timeline-todo', onClick: () => onLayoutChange?.('timeline-todo') },
                     ...(timelineLayout === 'timeline-todo' ? [
-                        { id: 'todo', visibilityKey: 'timeline:todo', label: '待办栏', icon: PanelRightOpen, active: isTimelineTodoSidebarOpen, onClick: handleToggleTimelineTodoSidebar },
-                        { id: 'color', visibilityKey: 'timeline:color', label: '快速着色', icon: Paintbrush, active: isQuickColorSidebarOpen, onClick: handleToggleQuickColorSidebar },
-                        { id: 'todo-list', visibilityKey: 'timeline:todo-list', label: '待办列表', icon: ListFilter, onClick: () => setIsSidebarTodoListPickerOpen(true) }
+                        { id: 'todo', visibilityKey: 'timeline:todo' as const, label: '待办栏', icon: PanelRightOpen, active: isTimelineTodoSidebarOpen, onClick: handleToggleTimelineTodoSidebar },
+                        { id: 'color', visibilityKey: 'timeline:color' as const, label: '快速着色', icon: Paintbrush, active: isQuickColorSidebarOpen, onClick: handleToggleQuickColorSidebar }
                     ] : [])
                 ]} />
 
@@ -2520,6 +2520,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                             />
                         </>
                     )}
+                </div>
+            )}
+
+            {timelineLayout === 'timeline-todo' && (
+                <div className="desktop-only-control absolute right-0 top-1/2 z-30 -translate-y-1/2">
+                    <button type="button" onClick={() => setIsSidebarTodoListPickerOpen(true)} className={timelineRightEdgeButtonClass} title="切换待办列表" aria-label="切换待办列表"><ListFilter size={18} /></button>
                 </div>
             )}
 

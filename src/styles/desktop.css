@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-09: Removes desktop root titles, compacts the scrollbar-free rail and embeds the rolling calendar.
  * @updated 2026-11-09: Sets record and todo category rail labels to compact 13px desktop text.
  * @updated 2026-11-09: Keeps desktop cards in two columns with their original height and image filling.
  * @updated 2026-11-09: Positions workspace timers and lays out the active focus editor in two columns.
@@ -47,24 +48,23 @@
     min-height: 0;
     flex-direction: column;
     overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--desktop-rule) transparent;
+    scrollbar-width: none;
     position: relative;
     z-index: 40;
-    padding: 36px 18px 20px;
+    padding: 56px 18px 16px;
     border-right: 1px solid var(--desktop-rule);
     background: var(--desktop-paper);
     color: var(--desktop-ink);
   }
   .app-workspace .desktop-brand {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 0 12px 28px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px 20px;
   }
   .app-workspace .desktop-brand-mark {
-    width: 44px;
-    height: 44px;
+    width: 32px;
+    height: 32px;
     object-fit: contain;
   }
   .app-workspace .desktop-brand-name {
@@ -72,7 +72,7 @@
     letter-spacing: -.5px;
   }
   .app-workspace .desktop-nav-caption {
-    padding: 0 12px 14px;
+    padding: 0 12px 8px;
     color: var(--desktop-muted);
     font: 9px/1.5 Georgia,serif;
     letter-spacing: 2px;
@@ -80,16 +80,16 @@
   .app-workspace .desktop-nav-items {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 2px;
   }
   .app-workspace .desktop-nav-item,
   .app-workspace .desktop-nav-tool {
     display: flex;
     width: 100%;
-    min-height: 44px;
+    min-height: 36px;
     align-items: center;
     gap: 12px;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-radius: 6px;
     color: var(--desktop-muted);
     text-align: left;
@@ -122,21 +122,23 @@
     opacity: .65;
   }
   .app-workspace .desktop-nav-tools {
-    margin-top: 16px;
-    padding-top: 12px;
+    margin-top: 12px;
+    padding-top: 8px;
     border-top: 1px solid var(--desktop-rule);
   }
   .app-workspace .desktop-nav-tool {
-    min-height: 39px;
+    min-height: 32px;
+    padding-block: 6px;
     font-size: 12px;
   }
   .app-workspace .desktop-nav-footer {
     margin-top: auto;
-    padding-top: 24px;
+    padding-top: 12px;
+    flex-shrink: 0;
   }
   .app-workspace .desktop-colophon {
     display: block;
-    padding: 16px 12px 0;
+    padding: 10px 12px 0;
     color: var(--desktop-muted);
     font: italic 10px/1.6 Georgia,serif;
   }
@@ -160,6 +162,17 @@
   .app-workspace .app-workspace-stage>header>h1 {
     font-size: 19px;
     letter-spacing: .04em;
+  }
+  .app-workspace .desktop-root-header,
+  .app-workspace .desktop-archive-header,
+  .app-workspace .desktop-journal-header {
+    display: none;
+  }
+  .app-workspace .desktop-navigation::-webkit-scrollbar {
+    display: none;
+  }
+  .app-workspace .desktop-navigation > * {
+    flex-shrink: 0;
   }
   .app-workspace .app-workspace-main {
     min-width: 0;
@@ -584,8 +597,8 @@
     display: none;
   }
   .app-workspace .desktop-view-menu-content {
-    margin-top: 16px;
-    padding-top: 12px;
+    margin-top: 12px;
+    padding-top: 8px;
     border-top: 1px solid var(--desktop-rule);
   }
   .app-workspace .desktop-view-menu-content > .desktop-nav-caption {
@@ -599,8 +612,8 @@
     background: var(--desktop-selected);
   }
   .app-workspace .desktop-view-choice {
-    min-height: 34px;
-    padding-block: 7px;
+    min-height: 30px;
+    padding-block: 5px;
   }
   .app-workspace.app-workspace[data-nav-collapsed='true'] {
     --desktop-rail-width: 72px;
@@ -707,7 +720,10 @@
   .app-workspace .desktop-month-sidebar button:hover { background: var(--desktop-hover); }
   .app-workspace .desktop-month-workspace button:focus-visible { outline: 2px solid var(--desktop-muted); outline-offset: 2px; }
   .app-workspace .desktop-month-body { display: flex; min-height: 0; min-width: 0; flex: 1; overflow: hidden; }
-  .app-workspace .desktop-month-grid { min-width: 0; flex: 1; overflow: hidden; }
+  .app-workspace .desktop-month-grid { display: flex; min-width: 0; min-height: 0; flex: 1; overflow: hidden; }
+  .app-workspace .desktop-month-grid .month-view-header > div:first-child { min-height: 64px; padding-inline: 20px; border-color: var(--desktop-rule); }
+  .app-workspace .desktop-month-grid .month-view-weekday-header { padding-block: 10px; border-color: var(--desktop-rule); }
+  .app-workspace .desktop-month-sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; color: var(--desktop-muted); }
   .app-workspace .desktop-month-sidebar { display: flex; width: clamp(240px, 23vw, 300px); flex-shrink: 0; flex-direction: column; min-height: 0; border-left: 1px solid var(--desktop-rule); background: var(--desktop-paper); }
   .app-workspace .desktop-month-sidebar-tabs { display: flex; flex-shrink: 0; gap: 4px; padding: 16px; border-bottom: 1px solid var(--desktop-rule); }
   .app-workspace .desktop-month-sidebar-tabs button { flex: 1; min-height: 32px; border-radius: 5px; font-size: 12px; color: var(--desktop-muted); }
@@ -735,4 +751,13 @@
   .app-workspace .desktop-navigation button {
     transition: none;
   }
+}
+
+@media (min-width: 1200px) and (max-height: 850px) {
+  .app-workspace .desktop-navigation { padding-top: 44px; }
+  .app-workspace .desktop-nav-toggle { top: 8px; }
+  .app-workspace .desktop-nav-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+  .app-workspace .desktop-nav-tools .desktop-nav-tool { gap: 4px; padding-inline: 4px; font-size: 11px; }
+  .app-workspace .desktop-colophon { display: none; }
+  .app-workspace[data-nav-collapsed='true'] .desktop-nav-tools { grid-template-columns: 1fr; }
 }

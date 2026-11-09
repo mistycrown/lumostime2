@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: Desktop root title bars yield to the workspace rail. Todo/index bulk management remains available in the view menu; desktop global tools include statistics, search, filters, gallery, review overview, principles, nodes and AI. Gallery opens its owning Timeline route. The rail hides scrollbars and uses two-column shortcuts in short windows. `DesktopTodoMonthView` embeds the shared rolling `TodoMonthView`, including its color/filter settings, with desktop planning/day-detail sidebars and the existing month-only picker. Offscreen calendar and full-app smoke runners verify wide/narrow layouts in disposable profiles.
+
 Update 2026-11-09: Activity setup previews now show complete systems through four section tabs and visible category/task hierarchy. The isolated renderer checks unchanged activities/scopes/tasks, exact change markers, optional adjacent emoji/uiicon, subtask depth, associations, keyboard switching and legacy full-preview hydration before conditional confirm/undo. Desktop/mobile screenshots cover each section.
 
 Update 2026-11-09: `ImmersiveTimer` marks its desktop lifetime on the document root. `DesktopTitleBar` observes this state alongside the resolved app theme, keeping both the drag strip and native caption controls black during immersive timing and restoring the current theme on exit or submission.

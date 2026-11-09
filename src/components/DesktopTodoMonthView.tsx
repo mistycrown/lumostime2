@@ -1,58 +1,52 @@
 /**
  * @file DesktopTodoMonthView.tsx
- * @input Live todos/logs, existing scheduling callbacks and schedule-lock state
- * @output Embedded desktop-widget calendar with planning/day-detail sidebars
+ * @input Live month-view data, shared settings, date navigation and scheduling callbacks
+ * @output Continuous month calendar with desktop planning/day-detail sidebars
  * @pos Component (Todo scheduling)
  * @updated 2026-11-09: Reuses DesktopMonthCalendar and its sidebar models in the main application.
+ * @updated 2026-11-09: Reuses the rolling app calendar for shared filters, colors, month jumps and smooth scrolling.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { addDays, addWeeks, format, startOfWeek } from 'date-fns';
-import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, LockKeyhole, PanelRightClose, PanelRightOpen, Plus, UnlockKeyhole, X } from 'lucide-react';
-import type { TodoMonthViewProps } from './TodoMonthView';
-import { DesktopMonthCalendar } from '../views/desktop/DesktopMonthCalendar';
+import { format } from 'date-fns';
+import { ChevronDown, GripVertical, PanelRightClose, PanelRightOpen, Plus, X } from 'lucide-react';
+import { TodoMonthView, type TodoMonthViewProps } from './TodoMonthView';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
-import { buildTodoDateEntryMap, parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
-import { useMediaQuery } from '../hooks/useMediaQuery';
-import { useSettings } from '../contexts/SettingsContext';
-import { CustomSelect } from './CustomSelect';
+import { parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
 import { TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
+import { TodoDatePickerModal } from './TodoDatePickerModal';
 
-type Props = Pick<TodoMonthViewProps, 'todos' | 'todoCategories' | 'logs' | 'referenceDate' | 'entryJumpSignal' | 'onMoveScheduleEntry' | 'onOpenDay' | 'onOpenTodo' | 'isScheduleLocked' | 'onToggleScheduleLock'>;
 const tabs: { value: DesktopMonthSidebarTab; label: string }[] = [
-  { value: 'maybe', label: '待定' }, { value: 'scheduled', label: '排期' }, { value: 'deadline', label: '截止' }
+  { value: 'maybe', label: 'maybe' }, { value: 'scheduled', label: 'arrange' }, { value: 'deadline', label: 'due' }
 ];
 
-export const DesktopTodoMonthView: React.FC<Props> = ({ todos, todoCategories, logs, referenceDate, entryJumpSignal,
-  onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false, onToggleScheduleLock }) => {
-  const { themeMode } = useSettings();
-  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const isDark = themeMode === 'dark' || (themeMode === 'system' && prefersDark);
-  const [pageStartDate, setPageStartDate] = useState(() => startOfWeek(referenceDate, { weekStartsOn: 1 }));
-  const [weeks, setWeeks] = useState<2 | 3 | 4>(() => {
-    const saved = Number(localStorage.getItem('todoDesktopMonthWeeksPerPage'));
-    return saved === 2 || saved === 3 ? saved : 4;
-  });
+export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
+  const { todos, todoCategories, referenceDate, entryJumpSignal, onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false } = props;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('todoDesktopMonthSidebarCollapsed') === 'true');
   const [activeTab, setActiveTab] = useState<DesktopMonthSidebarTab>('scheduled');
   const [collapsedParents, setCollapsedParents] = useState<Set<string>>(() => new Set());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingType, setDraggingType] = useState<DesktopMonthSidebarTab | null>(null);
-  const [markerMode, setMarkerMode] = useState<'schedule' | 'category'>(() => localStorage.getItem('todoMonthViewMarkerColorMode') === 'category' ? 'category' : 'schedule');
+  const [dayEntries, setDayEntries] = useState<TodoDateEntry[]>([]);
+  const [pickerMonth, setPickerMonth] = useState<Date | null>(null);
+  const [monthJumpDate, setMonthJumpDate] = useState<Date>();
   const referenceTime = referenceDate.getTime();
   useEffect(() => {
-    setPageStartDate(startOfWeek(new Date(referenceTime), { weekStartsOn: 1 }));
     setSelectedDay(null);
   }, [referenceTime, entryJumpSignal]);
-  useEffect(() => { localStorage.setItem('todoDesktopMonthWeeksPerPage', String(weeks)); }, [weeks]);
   useEffect(() => { localStorage.setItem('todoDesktopMonthSidebarCollapsed', String(sidebarCollapsed)); }, [sidebarCollapsed]);
   useEffect(() => { if (isScheduleLocked) { setDraggingId(null); setDraggingType(null); } }, [isScheduleLocked]);
   const sections = useMemo(() => buildDesktopMonthSidebarSections(todos, todoCategories, activeTab), [todos, todoCategories, activeTab]);
-  const dayEntries = useMemo(() => selectedDay ? buildTodoDateEntryMap(todos, logs, [selectedDay])[selectedDay] || [] : [], [todos, logs, selectedDay]);
-  const pageEndDate = addDays(pageStartDate, weeks * 7 - 1);
-  const pageLabel = format(pageStartDate, 'yyyy.M.d') + ' — ' + format(pageEndDate, 'M.d');
-  const showDay = (dateKey: string) => { setSelectedDay(dateKey); setSidebarCollapsed(false); };
+  const showDay = (dateKey: string | null) => { setSelectedDay(dateKey); if (dateKey) setSidebarCollapsed(false); };
   const stopDrag = () => { setDraggingId(null); setDraggingType(null); };
+  const externalDraggingEntry = useMemo<TodoDateEntry | null>(() => {
+    const todo = todos.find(item => item.id === draggingId);
+    if (!todo || !draggingType) return null;
+    return { todo, primaryKind: draggingType, badges: {
+      scheduled: draggingType === 'scheduled', deadline: draggingType === 'deadline', maybe: draggingType === 'maybe',
+      recurring: false, completed: false, planned: false, inProgress: false
+    } };
+  }, [todos, draggingId, draggingType]);
   const moveEntry = (entry: TodoDateEntry, target: string) => {
     if (isScheduleLocked) return;
     // Match widget semantics: only the dragged planning type changes, even when dates coincide.
@@ -64,28 +58,16 @@ export const DesktopTodoMonthView: React.FC<Props> = ({ todos, todoCategories, l
 
   return (
     <section className="desktop-month-workspace" aria-label="桌面月历排期">
-      <header className="desktop-month-toolbar">
-        <div className="desktop-month-page-navigation">
-          <button type="button" aria-label="上一页排期" onClick={() => setPageStartDate(date => addWeeks(date, -weeks))}><ChevronLeft size={17} /></button>
-          <h2>{pageLabel}</h2>
-          <button type="button" aria-label="下一页排期" onClick={() => setPageStartDate(date => addWeeks(date, weeks))}><ChevronRight size={17} /></button>
-          <button type="button" onClick={() => { setPageStartDate(startOfWeek(new Date(), { weekStartsOn: 1 })); setSelectedDay(null); }}>今天</button>
-        </div>
-        <div className="desktop-month-tools">
-          <CustomSelect ariaLabel="月历显示周数" value={String(weeks)} onChange={value => setWeeks(Number(value) as 2 | 3 | 4)} options={[{ value: '2', label: '两周' }, { value: '3', label: '三周' }, { value: '4', label: '四周' }]} />
-          <CustomSelect ariaLabel="月历着色方式" value={markerMode} onChange={value => { const mode = value === 'category' ? 'category' : 'schedule'; setMarkerMode(mode); localStorage.setItem('todoMonthViewMarkerColorMode', mode); }} options={[{ value: 'schedule', label: '按排期' }, { value: 'category', label: '按分类' }]} />
-          <button type="button" aria-label={isScheduleLocked ? '解锁排期拖动' : '锁定排期拖动'} title={isScheduleLocked ? '解锁排期拖动' : '锁定排期拖动'} aria-pressed={isScheduleLocked} onClick={onToggleScheduleLock}>{isScheduleLocked ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}</button>
-          <button type="button" aria-label={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} title={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => { stopDrag(); setSidebarCollapsed(value => !value); }}>{sidebarCollapsed ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}</button>
-        </div>
-      </header>
       <div className="desktop-month-body">
         <div className="desktop-month-grid">
-          <DesktopMonthCalendar todos={todos} logs={logs} pageStartDate={pageStartDate} weeksPerPage={weeks}
-            onMoveScheduleEntry={moveEntry} onOpenTodo={(todo, _anchor, occurrence) => onOpenTodo?.(todo, occurrence)}
-            isScheduleLocked={isScheduleLocked} externalDraggingTodoId={draggingId} externalDraggingType={draggingType}
-            isDark={isDark} markerColorMode={markerMode} todoCategories={todoCategories}
-            selectedDateKey={selectedDay} onSelectDay={showDay} onOpenDay={onOpenDay}
-            onWheelPageChange={direction => setPageStartDate(date => addWeeks(date, direction === 'next' ? 1 : -1))} />
+          <TodoMonthView {...props} onMoveScheduleEntry={moveEntry} externalDraggingEntry={externalDraggingEntry}
+            onOpenDatePicker={month => setPickerMonth(month || referenceDate)} monthJumpDate={monthJumpDate}
+            selectedDateKey={selectedDay} onSelectDay={showDay} onSelectedDayEntriesChange={setDayEntries}
+            viewMenuNode={
+              <button type="button" className="desktop-month-sidebar-toggle" aria-label={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} title={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => { stopDrag(); setSidebarCollapsed(value => !value); }}>
+                {sidebarCollapsed ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}
+              </button>
+            } />
         </div>
         {!sidebarCollapsed && (
           <aside className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
@@ -133,6 +115,11 @@ export const DesktopTodoMonthView: React.FC<Props> = ({ todos, todoCategories, l
           </aside>
         )}
       </div>
+      <TodoDatePickerModal isOpen={pickerMonth !== null} mode="month" title="跳到某个月"
+        value={format(pickerMonth || referenceDate, 'yyyy-MM')} onSelect={value => {
+          const date = parseDateKey(`${value}-01`);
+          if (date) { setMonthJumpDate(date); setSelectedDay(null); }
+        }} onClose={() => setPickerMonth(null)} />
     </section>
   );
 };

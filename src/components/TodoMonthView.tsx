@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-09: Supports optional desktop sidebar selection and external schedule dragging while retaining mobile defaults.
  * @updated 2026-11-09: Exports month-view props for the responsive desktop calendar adapter.
  * @updated 2026-10-24: Shares existing detail badge labels and tones with journal PDF agendas.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -84,13 +85,17 @@ export interface TodoMonthViewProps {
   entryJumpSignal: number;
   onMoveScheduleEntry?: (entry: TodoDateEntry, targetDateKey: string) => void;
   onOpenDay?: (dateKey: string) => void;
-  onOpenDatePicker?: () => void;
+  onOpenDatePicker?: (month?: Date) => void;
   useReducedEffects?: boolean;
   viewMenuNode: React.ReactNode;
   onOpenTodo?: (todo: TodoItem, occurrenceDateKey?: string) => void;
   isScheduleLocked?: boolean;
   onToggleScheduleLock?: () => void;
-
+  selectedDateKey?: string | null;
+  onSelectDay?: (dateKey: string | null) => void;
+  onSelectedDayEntriesChange?: (entries: TodoDateEntry[]) => void;
+  externalDraggingEntry?: TodoDateEntry | null;
+  monthJumpDate?: Date;
 }
 
 interface TodoMonthWeek {
@@ -242,7 +247,12 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
   viewMenuNode,
   onOpenTodo,
   isScheduleLocked = false,
-  onToggleScheduleLock
+  onToggleScheduleLock,
+  selectedDateKey,
+  onSelectDay,
+  onSelectedDayEntriesChange,
+  externalDraggingEntry = null,
+  monthJumpDate
 }) => {
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
@@ -274,7 +284,8 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
   const touchAutoScrollSpeedRef = useRef(0);
   const desktopAutoScrollIntervalRef = useRef<number | null>(null);
   const [activeMonth, setActiveMonth] = useState<string>(() => format(startOfMonth(today), 'yyyy-MM-01'));
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [localSelectedDate, setSelectedDate] = useState<string | null>(null);
+  const selectedDate = onSelectDay ? selectedDateKey ?? null : localSelectedDate;
   const [containerHeight, setContainerHeight] = useState(0);
   const [loadedRange, setLoadedRange] = useState<LoadedMonthRange>(initialMonthRange);
   const [monthRowsPerScreen, setMonthRowsPerScreen] = useState<number>(() => {
@@ -339,6 +350,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
   const [isDensityMenuOpen, setIsDensityMenuOpen] = useState(false);
   const [draggingTodoId, setDraggingTodoId] = useState<string | null>(null);
   const [draggingEntry, setDraggingEntry] = useState<TodoDateEntry | null>(null);
+  const activeDraggingEntry = draggingEntry || externalDraggingEntry;
   const [dragTargetDate, setDragTargetDate] = useState<string | null>(null);
   const [touchDragPreview, setTouchDragPreview] = useState<{ x: number; y: number; title: string } | null>(null);
   const [isTouchDragging, setIsTouchDragging] = useState(false);
@@ -514,6 +526,9 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
   const jumpToCurrentMonth = () => {
     scrollToMonth(today);
   };
+  useEffect(() => {
+    if (monthJumpDate) scrollToMonth(monthJumpDate);
+  }, [monthJumpDate]);
 
   const handleMonthScroll = () => {
     const container = scrollRef.current;
@@ -662,15 +677,15 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
   };
 
   const handleMonthDrop = (targetDateKey: string) => {
-    if (isScheduleLocked || !draggingEntry) {
+    if (isScheduleLocked || !activeDraggingEntry) {
       return;
     }
 
-    commitMonthDrop(targetDateKey, draggingEntry);
+    commitMonthDrop(targetDateKey, activeDraggingEntry);
   };
 
   const handleMonthContainerDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    if (isScheduleLocked || !draggingEntry || !scrollRef.current) {
+    if (isScheduleLocked || !activeDraggingEntry || !scrollRef.current) {
       return;
     }
 
@@ -865,7 +880,6 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
         scrollToWeekContainingDate(pendingReferenceDate);
         pendingReferenceDateKeyRef.current = null;
         lastAppliedReferenceDateKeyRef.current = pendingReferenceDateKey;
-        lastAppliedExternalNavigationSignalRef.current = externalNavigationSignal;
         scheduleActiveMonthFreezeSettle();
       }
     }
@@ -1202,7 +1216,14 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
 
     return `${format(selectedDay, 'M月d日')} ${weekdayLabel} · ${entryCountLabel}`;
   }, [selectedDate, selectedDateEntries.length]);
+  useEffect(() => {
+    onSelectedDayEntriesChange?.(selectedDateEntries);
+  }, [onSelectedDayEntriesChange, selectedDateEntries]);
   const toggleSelectedDate = (dateKey: string) => {
+    if (onSelectDay) {
+      onSelectDay(selectedDate === dateKey ? null : dateKey);
+      return;
+    }
     setSelectedDate((previous) => previous === dateKey ? null : dateKey);
   };
   const handleMonthDayNumberClick = (
@@ -1326,14 +1347,14 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                 type="button"
                 onClick={() => {
                   if (onOpenDatePicker) {
-                    onOpenDatePicker();
+                    onOpenDatePicker(activeMonthDate);
                     return;
                   }
 
                   scrollToWeekContainingDate(today);
                 }}
                 className="flex items-baseline space-x-1.5 px-1 text-left"
-                title={onOpenDatePicker ? '跳到某一天' : '跳到今天'}
+                title={onOpenDatePicker ? (onSelectDay ? '跳到某个月' : '跳到某一天') : '跳到今天'}
               >
                 <span className="text-[1.05rem] font-serif font-black italic leading-none transition-opacity hover:opacity-60">
                   {activeMonthLabel}
@@ -1481,7 +1502,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                             }
                           }}
                           onDragOver={(event) => {
-                            if (isScheduleLocked || !draggingEntry) return;
+                            if (isScheduleLocked || !activeDraggingEntry) return;
                             event.preventDefault();
                             if (dragTargetDate !== dateKey) {
                               setDragTargetDate(dateKey);
@@ -1642,7 +1663,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                 </div>
 
                 <AnimatePresence initial={false}>
-                  {selectedDate && week.days.some((day) => formatDateKey(day) === selectedDate) && (
+                  {!onSelectDay && selectedDate && week.days.some((day) => formatDateKey(day) === selectedDate) && (
                     <motion.div
                       key={selectedDate}
                       initial={{ opacity: 0 }}

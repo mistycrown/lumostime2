@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-09: Wires desktop todo-menu management to the existing category editor.
  * @updated 2026-11-09: Passes explicit desktop timeline layout selection to the current timeline page.
  * @updated 2026-11-04: Exposes independent subtask promotion in timeline quick actions.
  * @updated 2026-11-03: Saves direct tag deletion without migration side effects or a misleading migration toast.
@@ -1148,6 +1149,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
             }
             return (
                 <TodoView
+                    onManageCategories={() => setIsTodoManaging(true)}
                     todos={todos}
                     logs={logs}
                     categories={todoCategories}

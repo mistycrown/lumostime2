@@ -1,5 +1,6 @@
 /**
  * @file MainLayout.tsx
+ * @updated 2026-11-09: Hides desktop root headers and moves index management into the rail menu.
  * @updated 2026-11-09: Persists compact desktop navigation and places index/archive switches in its menu.
  * @updated 2026-11-08: Adds the responsive desktop rail and workspace stage while preserving mobile layout.
  * @input children, navigation state, handlers
@@ -188,6 +189,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     const shouldUseTransparentIndexSurface = shouldUseTransparentTitleBar
         && hasBackground
         && (currentView === AppView.TAGS || currentView === AppView.SCOPE);
+    const hideDesktopHeader = !hasReviewSubpage && (
+        currentView === AppView.RECORD || currentView === AppView.SCENE || currentView === AppView.TODO
+        || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId)
+        || (currentView === AppView.SCOPE && !selectedScopeId)
+    );
 
     return (
         <div data-view={currentView} data-nav-collapsed={isDesktopNavCollapsed} className={`app-workspace h-screen w-screen flex flex-col text-stone-800 overflow-hidden select-none font-serif relative pb-[env(safe-area-inset-bottom)] ${shouldUseTransparentTitleBar ? 'transparent-title-bar-active' : ''} ${shouldUseTransparentIndexSurface ? 'transparent-index-surface' : ''}`}>
@@ -219,7 +225,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 // Hide header for REVIEW view (Memoir/Chronicle use their own headers) UNLESS a modal review is open
                 (currentView !== AppView.REVIEW || isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen) && (
                     <header
-                        className={`relative flex items-center justify-between px-5 shrink-0 z-30 transition-all duration-300 pt-[var(--app-safe-area-top)] ${shouldUseTransparentTitleBar ? 'border-transparent bg-transparent' : 'border-b border-stone-100'} ${shouldUseTransparentTitleBar
+                        className={`${hideDesktopHeader ? 'desktop-root-header' : ''} relative flex items-center justify-between px-5 shrink-0 z-30 transition-all duration-300 pt-[var(--app-safe-area-top)] ${shouldUseTransparentTitleBar ? 'border-transparent bg-transparent' : 'border-b border-stone-100'} ${shouldUseTransparentTitleBar
                             ? isHeaderScrolled
                                 ? 'h-[calc(3rem+var(--app-safe-area-top))]'
                                 : 'h-[calc(3.5rem+var(--app-safe-area-top))]'
@@ -421,13 +427,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             {(currentView === AppView.TAGS || currentView === AppView.SCOPE) && !selectedTagId && !selectedCategoryId && !selectedScopeId && (
                 <DesktopViewMenu label="索引视图" items={[
                     { id: 'tags', visibilityKey: 'index:tags', label: '标签', icon: Tag, active: currentView === AppView.TAGS, onClick: () => setCurrentView(AppView.TAGS) },
-                    { id: 'scopes', visibilityKey: 'index:scopes', label: '领域', icon: Target, active: currentView === AppView.SCOPE, onClick: () => setCurrentView(AppView.SCOPE) }
+                    { id: 'scopes', visibilityKey: 'index:scopes', label: '领域', icon: Target, active: currentView === AppView.SCOPE, onClick: () => setCurrentView(AppView.SCOPE) },
+                    { id: 'manage', label: currentView === AppView.TAGS ? '批量管理标签' : '批量管理领域', icon: Settings2, onClick: () => currentView === AppView.TAGS ? setIsTagsManaging(true) : setIsScopeManaging(true) }
                 ]} />
             )}
             {currentView === AppView.REVIEW && !hasReviewSubpage && (
                 <DesktopViewMenu label="档案视图" items={[
-                    { id: 'chronicle', visibilityKey: 'review:chronicle', label: '档案', icon: BookHeart, active: !isJournalMode, onClick: () => setIsJournalMode(false) },
-                    { id: 'memoir', visibilityKey: 'review:memoir', label: '日记', icon: AudioWaveform, active: isJournalMode, onClick: () => setIsJournalMode(true) }
+                    { id: 'chronicle', visibilityKey: 'review:chronicle', label: 'chronicle', icon: BookHeart, active: !isJournalMode, onClick: () => setIsJournalMode(false) },
+                    { id: 'memoir', visibilityKey: 'review:memoir', label: 'memoir', icon: AudioWaveform, active: isJournalMode, onClick: () => setIsJournalMode(true) }
                 ]} />
             )}
             </div>

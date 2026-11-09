@@ -1,6 +1,7 @@
 /**
  * @updated 2026-11-09: Stores desktop navigation visibility separately from legacy mobile navigation preferences.
  * @file SettingsContext.tsx
+ * @updated 2026-11-09: Adds independent desktop filter/gallery/review/principle/node/AI shortcuts.
  * @updated 2026-11-05: Persists and restores the default-enabled text autocomplete preference.
  * @updated 2026-11-01: Persists and restores the default-enabled simultaneous timing preference.
  * @updated 2026-10-18: Stores the device-local app-awareness master switch without modifying individual settings.
@@ -131,7 +132,7 @@ export type DesktopSecondaryNavigationKey =
     | 'timeline:timeline' | 'timeline:schedule' | 'timeline:todo' | 'timeline:color' | 'timeline:todo-list'
     | 'index:tags' | 'index:scopes'
     | 'review:chronicle' | 'review:memoir';
-export type DesktopShortcutKey = 'scope' | 'stats' | 'search';
+export type DesktopShortcutKey = 'stats' | 'search' | 'filters' | 'gallery' | 'review_overview' | 'principle' | 'nodes' | 'ai';
 export interface DesktopNavigationVisibility {
     primary: NavigationModuleVisibility;
     secondary: Record<DesktopSecondaryNavigationKey, boolean>;
@@ -147,7 +148,7 @@ const DEFAULT_DESKTOP_SECONDARY_NAVIGATION: Record<DesktopSecondaryNavigationKey
 export const DEFAULT_DESKTOP_NAVIGATION_VISIBILITY: DesktopNavigationVisibility = {
     primary: { record: true, todo: true, timeline: true, review: true, index: true },
     secondary: DEFAULT_DESKTOP_SECONDARY_NAVIGATION,
-    shortcuts: { scope: true, stats: true, search: true }
+    shortcuts: { stats: true, search: true, filters: true, gallery: true, review_overview: true, principle: true, nodes: true, ai: true }
 };
 export const DEFAULT_NAVIGATION_MODULE_VISIBILITY: NavigationModuleVisibility = {
     record: true,

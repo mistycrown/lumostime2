@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.tsx
+ * @updated 2026-11-09: Matches desktop tool options and renamed workspace modes.
  * @updated 2026-11-09: Replaces desktop navigation visibility controls while preserving legacy mobile settings.
  * @updated 2026-11-05: Adds the global text autocomplete switch under record preferences.
  * @updated 2026-11-03: Adds the Android-only, default-off floating quick menu development opt-in.
@@ -183,12 +184,13 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
     const desktopSecondaryOptions: Array<{ key: DesktopSecondaryNavigationKey; label: string }> = [
         { key: 'record:tags', label: '活动' }, { key: 'record:scenes', label: '场景' },
         { key: 'todo:list', label: '列表' }, { key: 'todo:week', label: '周视图' }, { key: 'todo:bento', label: '八宫格' }, { key: 'todo:month', label: '月视图' },
-        { key: 'timeline:timeline', label: '时间轴' }, { key: 'timeline:schedule', label: '日程' }, { key: 'timeline:todo', label: '待办栏' }, { key: 'timeline:color', label: '快速着色' }, { key: 'timeline:todo-list', label: '待办列表' },
+        { key: 'timeline:timeline', label: '时间线' }, { key: 'timeline:schedule', label: 'bento' }, { key: 'timeline:todo', label: '待办栏' }, { key: 'timeline:color', label: '快速着色' },
         { key: 'index:tags', label: '标签' }, { key: 'index:scopes', label: '领域' },
-        { key: 'review:chronicle', label: '档案' }, { key: 'review:memoir', label: '日记' }
+        { key: 'review:chronicle', label: 'chronicle' }, { key: 'review:memoir', label: 'memoir' }
     ];
     const desktopShortcutOptions: Array<{ key: DesktopShortcutKey; label: string }> = [
-        { key: 'scope', label: '领域' }, { key: 'stats', label: '统计' }, { key: 'search', label: '搜索' }
+        { key: 'stats', label: '统计' }, { key: 'search', label: '搜索' }, { key: 'filters', label: '筛选器' }, { key: 'gallery', label: '画廊' },
+        { key: 'review_overview', label: '回顾总览' }, { key: 'principle', label: '原则库' }, { key: 'nodes', label: '节点' }, { key: 'ai', label: 'AI助手' }
     ];
     const setDesktopPrimaryVisibility = (key: NavigationModuleKey, visible: boolean) => {
         setDesktopNavigationVisibility((previous) => ({ ...previous, primary: { ...previous.primary, [key]: visible } }));

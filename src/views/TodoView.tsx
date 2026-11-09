@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-09: Exposes todo category management in the desktop-only view menu.
  * @updated 2026-11-09: Adds individual visibility preference keys to desktop todo view switches.
  * @updated 2026-11-09: Marks loose desktop cards and parent groups for a taller two-column layout.
  * @updated 2026-11-09: Embeds the desktop calendar at wide widths and supports new Maybe drops from its planning sidebar.
@@ -49,6 +50,7 @@ import { useBackgroundDisplay } from '../hooks/useBackgroundDisplay';
 import { useCardBackground } from '../hooks/useCardBackground';
 import { FloatingButton } from '../components/FloatingButton';
 import { DesktopViewMenu } from '../components/DesktopViewMenu';
+import { Settings2 } from 'lucide-react';
 import { UIIcon } from '../components/UIIcon';
 import {
   TodoDateEntry,
@@ -120,6 +122,7 @@ interface TodoViewProps {
   onSaveTodo: (todo: TodoItem) => void;
   onSavePlan?: (log: Log) => void;
   onDeleteTodo: (id: string) => void;
+  onManageCategories?: () => void;
   autoLinkRules?: AutoLinkRule[];
 }
 
@@ -1087,7 +1090,7 @@ const WeekTodoLineItem: React.FC<{
   );
 };
 
-export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [] }) => {
+export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, onManageCategories, autoLinkRules = [] }) => {
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
   const normalizedTodoCategories = useMemo(() => ensureQuickTodoCategory(categories), [categories]);
@@ -2402,7 +2405,8 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
         icon: mode === 'bento' ? LayoutGrid : mode === 'week' ? CalendarRange : CalendarDays,
         active: screenMode === 'week' && scheduleViewMode === mode,
         onClick: () => { selectScheduleViewMode(mode); setScreenMode('week'); }
-      }))
+      })),
+      ...(onManageCategories ? [{ id: 'manage', label: '批量管理标签', icon: Settings2, onClick: onManageCategories }] : [])
     ]} />
   );
 
