@@ -13,6 +13,7 @@
  * @updated 2026-08-10: Defers aggregate statistics until the current-month view has painted and renders operator-aware automatic targets.
  * @updated 2026-08-10: Reuses each daily check's theme color for its progress ring, heatmap, and trend.
  * @updated 2026-08-28: Adds per-item historical recalculation for automatic daily checks.
+ * @updated 2026-11-09: Uses native chart responsiveness to avoid unmeasured container warnings while preserving font-scaled chart height.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, LoaderCircle, RefreshCw, Target } from 'lucide-react';
@@ -61,7 +62,6 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ResponsiveContainer,
   XAxis,
   YAxis
 } from 'recharts';
@@ -556,23 +556,21 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
             </div>
             <div className="mt-5 h-52 w-full select-none pointer-events-none">
               {isAggregateReady ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  {type === 'binary' ? (
-                  <LineChart data={trendData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }} accessibilityLayer={false}>
+                type === 'binary' ? (
+                  <LineChart responsive style={{ width: '100%', height: '100%' }} data={trendData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }} accessibilityLayer={false}>
                     <CartesianGrid stroke="#e7e5e4" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#a8a29e' }} interval={4} axisLine={false} tickLine={false} />
                     <YAxis domain={[0, 1]} ticks={[0, 1]} tickFormatter={(value) => value === 1 ? '完成' : '未完成'} tick={{ fontSize: 10, fill: '#a8a29e' }} axisLine={false} tickLine={false} />
                     <Line type="monotone" dataKey="value" connectNulls={false} stroke="#059669" strokeWidth={2} dot={{ r: 3, fill: '#059669' }} />
                   </LineChart>
-                  ) : (
-                  <BarChart data={trendData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }} accessibilityLayer={false}>
+                ) : (
+                  <BarChart responsive style={{ width: '100%', height: '100%' }} data={trendData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }} accessibilityLayer={false}>
                     <CartesianGrid stroke="#e7e5e4" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#a8a29e' }} interval={4} axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={(value) => type === 'time' ? formatTimeValue(value) : String(value)} tick={{ fontSize: 10, fill: '#a8a29e' }} axisLine={false} tickLine={false} />
                     <Bar dataKey="value" fill={heatmapAccent} radius={[4, 4, 0, 0]} maxBarSize={14} />
                   </BarChart>
-                  )}
-                </ResponsiveContainer>
+                )
               ) : (
                 <div className="h-full border-y border-stone-100 bg-white/40" aria-label="正在计算趋势" />
               )}
