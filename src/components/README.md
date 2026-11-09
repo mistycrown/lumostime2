@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: The settings assistant now offers `规划时间块场景`. Main-app conversations render persisted scene proposals with explicit confirmation, cancel, retry and conflict-aware undo. Existing activity-system proposals retain their route. The isolated renderer verifies actual plan controls, overnight persistence, scene events, session remount and native widget payload references using synthetic data and a mocked model.
+
 Update 2026-11-09: `MainLayout` persists desktop navigation collapse state; `DesktopNavigation` supports a 72px icon-only rail with accessible names and native hover titles. `DesktopViewMenu` portals the active page's existing view-switch callbacks into that rail. `CalendarWidget` exposes desktop toolbar/week-strip markers so the timeline header fills both split panes. Desktop timeline actions are inline, and mobile floating controls retain their narrow-screen behavior.
 
 Update 2026-11-09: The settings template offers guided activity-system onboarding. It shows dual-icon and relationship previews, requires a confirm button, restores local operation results, and offers cancel/retry/undo. `TodoDetailModal` displays and retains an existing todo's own emoji/UI icon when saving edits. Isolated renderer checks use real confirmation UI and IndexedDB with a mocked model gateway.

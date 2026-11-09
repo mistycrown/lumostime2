@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-09: Reads time-block guidance and paginated scene/card references without private review content.
  * @updated 2026-11-08: Adds skill loading and bounded activity-system structure projections.
  * @input Validated read requests, live whitelisted snapshots and read-only storage
  * @output Bounded help/configuration results with provenance and pagination
@@ -8,7 +9,8 @@
  */
 import { DEFAULT_SCENE_PRESETS } from '../constants/scenePresets';
 import { SETTINGS_ASSISTANT_HELP } from '../constants/settingsAssistantHelp';
-import { ACTIVITY_SYSTEM_SKILL } from '../constants/settingsAssistantSkills';
+import { ACTIVITY_SYSTEM_SKILL, TIME_BLOCKS_SKILL } from '../constants/settingsAssistantSkills';
+import { readSceneSetupState } from './sceneSetupCommands';
 import type { SceneGroupState } from '../types';
 import type {
   SettingsAssistantContextResult,
@@ -109,7 +111,7 @@ export function readSettingsAssistantContext(
   const source = request.tool === 'read_context' ? request.moduleId : request.tool;
   try {
     if (request.tool === 'read_skill') {
-      return settingsAssistantResult(source, [ACTIVITY_SYSTEM_SKILL]);
+      return settingsAssistantResult(source, [request.id === 'time_blocks' ? TIME_BLOCKS_SKILL : ACTIVITY_SYSTEM_SKILL]);
     }
     if (request.tool === 'search_help') {
       const terms = request.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -127,6 +129,18 @@ export function readSettingsAssistantContext(
     if (request.tool === 'get_help_topic') {
       const topic = SETTINGS_ASSISTANT_HELP.find((item) => item.id === request.id);
       return settingsAssistantResult(source, topic ? [{ ...topic, version: 1 }] : []);
+    }
+    if (request.moduleId === 'scenes.structure') {
+      const state = readSceneSetupState(storage);
+      const items = state.groups.flatMap((g) => [
+        { kind: 'group', id: g.id, name: g.name, autoSwitch: g.autoSwitch, switchMode: state.switchMode, isActive: state.activeGroupId === g.id },
+        ...g.timeSlots.flatMap((s) => [
+          { kind: 'slot', id: s.id, name: s.name, groupId: g.id, groupName: g.name, icon: s.icon, uiIcon: s.uiIcon, startTime: s.startTime, endTime: s.endTime, disableAutoSwitch: s.disableAutoSwitch === true },
+          ...s.cards.map((c) => ({ kind: 'card', id: c.id, name: c.title, groupId: g.id, slotId: s.id, type: c.type, icon: c.icon, uiIcon: c.uiIcon,
+            action: { type: c.action?.type, categoryId: c.action?.categoryId, activityId: c.action?.activityId, todoId: c.action?.todoId }, autoEnterFocus: c.autoEnterFocus }))
+        ])
+      ] as Record<string, unknown>[]).filter((item) => (!request.id || item.id === request.id || item.groupId === request.id || item.slotId === request.id) && matches(request.query, item.name as string, item.groupName as string));
+      return pageItems(source, items, request.offset, request.limit);
     }
     if (request.moduleId === 'scenes.groups') {
       const state = readScenes(storage);
@@ -160,11 +174,11 @@ export function readSettingsAssistantContext(
         return settingsAssistantResult(source, [], { status: 'not_ready', error: '当前环境尚未提供活动体系数据。' });
       }
       const items = [
-        ...snapshot.categories.map((category) => ({ kind: 'category', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon })),
-        ...snapshot.categories.flatMap((category) => category.activities.map((activity) => ({ kind: 'activity', id: activity.id, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon, categoryId: category.id, categoryName: category.name }))),
-        ...snapshot.scopes.map((scope) => ({ kind: 'scope', id: scope.id, name: scope.name, icon: scope.icon, uiIcon: scope.uiIcon })),
-        ...snapshot.todoCategories.map((category) => ({ kind: 'todoCategory', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon })),
-        ...snapshot.todos.map((todo) => ({ kind: 'todo', id: todo.id, name: todo.title, icon: todo.icon, uiIcon: todo.uiIcon, categoryId: todo.categoryId, activityId: todo.linkedActivityId, scopeIds: todo.defaultScopeIds })),
+        ...snapshot.categories.map((category) => ({ kind: 'category', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon, isArchived: category.isArchived === true })),
+        ...snapshot.categories.flatMap((category) => category.activities.map((activity) => ({ kind: 'activity', id: activity.id, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon, categoryId: category.id, categoryName: category.name, isArchived: category.isArchived === true || activity.isArchived === true }))),
+        ...snapshot.scopes.map((scope) => ({ kind: 'scope', id: scope.id, name: scope.name, icon: scope.icon, uiIcon: scope.uiIcon, isArchived: scope.isArchived === true })),
+        ...snapshot.todoCategories.map((category) => ({ kind: 'todoCategory', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon, isArchived: category.isArchived === true })),
+        ...snapshot.todos.map((todo) => ({ kind: 'todo', id: todo.id, name: todo.title, icon: todo.icon, uiIcon: todo.uiIcon, categoryId: todo.categoryId, activityId: todo.linkedActivityId, scopeIds: todo.defaultScopeIds, isCompleted: todo.isCompleted, abandonedAt: todo.abandonedAt, parentTodoId: todo.parentTodoId })),
         ...snapshot.autoLinkRules.map((rule) => ({ kind: 'autoLink', id: rule.id, name: '自动关联', activityId: rule.activityId, scopeId: rule.scopeId }))
       ].filter((item) => (!request.id || item.id === request.id) && matches(request.query, item.name, item.id));
       return pageItems(source, items, request.offset, request.limit);

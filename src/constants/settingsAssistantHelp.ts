@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-09: Advertises confirmed time-block scene plans and paginated scene structure reads.
  * @updated 2026-11-08: Advertises guided activity-system proposals and on-demand structure/icon modules.
  * @input Verified application behavior and existing settings/navigation identifiers
  * @output Versioned help topics, context directory and allowed page destinations
@@ -11,7 +12,7 @@ import type { SettingsAssistantHelpTopic } from '../types/settingsAssistant';
 export const SETTINGS_ASSISTANT_PROFILE = {
   id: 'settings_assistant',
   name: '设置助手',
-  version: 2,
+  version: 3,
   confirmationRequired: true,
   maxReadRounds: 4,
   maxRequestsPerRound: 3,
@@ -40,6 +41,7 @@ export const resolveSettingsAssistantPage = (href: string) => (
 );
 
 export const SETTINGS_ASSISTANT_MODULES = [
+  { id: 'scenes.structure', description: '场景完整结构的分页摘要：分组规则/模式、时间段及卡片动作真实ID与双图标。支持id、query、offset、limit。' },
   { id: 'setup.structure', description: '活动体系的现有分类/活动、领域、待办分类/待办、自动关联摘要。支持query、offset、limit。' },
   { id: 'icons.catalog', description: '合法uiicon、emoji建议、词语含义；主题解锁时包含当前主题和图片编号。按需读取。' },
   { id: 'settings.preferences', description: '交互偏好：自动补全、自动聚焦、同时计时、时间线、折叠字数。支持 keys 精确读取。' },
@@ -56,7 +58,7 @@ export const SETTINGS_ASSISTANT_HELP: SettingsAssistantHelpTopic[] = [
   },
   {
     id: 'assistant', title: '设置助手的当前能力', keywords: ['助手', '修改', '更改', '设置', '删除', '创建'],
-    content: '当前可以回答应用功能并按需查询设置、目标和场景。活动与关联体系技能可引导讨论分类、活动、领域和待办，生成带双图标及关联的方案，用户点击确认后保存。模型不能自行执行修改。其他偏好、目标、场景、成就和提醒的写入尚未开放。', pageIds: ['preferences', 'scene', 'goals']
+    content: '当前可以回答应用功能并按需查询设置、目标和场景。活动与关联体系、时间块场景技能可共同讨论并生成双图标方案，用户点击确认后保存，支持冲突检查后的撤销。模型不能自行执行修改。偏好、目标、成就和提醒写入尚未开放。', pageIds: ['preferences', 'scene', 'goals']
   },
   {
     id: 'preferences', title: '交互偏好与自动补全', keywords: ['自动补全', '自动聚焦', '备注', '同时计时', '并行计时', '交互', '开关'],

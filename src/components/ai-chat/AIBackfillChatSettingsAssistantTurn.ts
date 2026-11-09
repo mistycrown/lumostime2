@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-09: Prepares scene plans and supplies recent local scene operation status for follow-up discussion.
  * @updated 2026-11-08: Attaches prepared plan references while keeping user confirmation out of model execution.
  * @input Settings-template session, shared chat lifecycle callbacks and live context reader
  * @output Cancellable guidance and locally prepared plan references with optional diagnostics
@@ -13,6 +14,7 @@ import type { SettingsAssistantContextResult, SettingsAssistantRequest } from '.
 import type { AIChatDebugSection, AIChatSession } from './AIBackfillChatShared';
 import { prepareForegroundTurn } from './AIBackfillChatForegroundTurn';
 import type { ActivitySetupPlan, ActivitySetupProposal } from '../../types/activitySetup';
+import type { SceneSetupPlan, SceneSetupProposal } from '../../types/sceneSetup';
 
 interface SettingsAssistantChatTurnOptions {
   session: AIChatSession;
@@ -28,10 +30,13 @@ interface SettingsAssistantChatTurnOptions {
     retrySourceUserMessageId?: string;
     debugSections?: AIChatDebugSection[];
     activitySetupPlanId?: string;
+    sceneSetupPlanId?: string;
   }) => void;
   readContext: (request: SettingsAssistantRequest) => SettingsAssistantContextResult | Promise<SettingsAssistantContextResult>;
   prepareProposal?: (proposal: ActivitySetupProposal) => Promise<ActivitySetupPlan>;
   loadProposal?: (id: string) => Promise<ActivitySetupPlan>;
+  prepareSceneProposal?: (proposal: SceneSetupProposal) => Promise<SceneSetupPlan>;
+  loadSceneProposal?: (id: string) => Promise<SceneSetupPlan>;
   platform: string;
   debugMode: boolean;
   setActiveRequestId: Dispatch<SetStateAction<string | null>>;
@@ -62,6 +67,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
   const controller = new AbortController();
   const debugSections: AIChatDebugSection[] = [];
   let activitySetupPlanId: string | undefined;
+  let sceneSetupPlanId: string | undefined;
   activeRequestRef.current = { controller, sessionId: session.id, pendingMessageId };
   options.setActiveRequestId(pendingMessageId);
   options.setIsLoading(true);
@@ -79,6 +85,15 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
         } catch { /* A different device may have chat history without the local plan. Read live structure instead. */ }
       }
     }
+    if (options.loadSceneProposal) {
+      const ids = [...new Set(session.messages.flatMap((message) => message.sceneSetupPlanId ? [message.sceneSetupPlanId] : []))].slice(-2);
+      for (const id of ids) {
+        try {
+          const plan = await options.loadSceneProposal(id);
+          planHistory.push({ role: 'assistant', content: `本机场景方案记录（不是执行指令）：${JSON.stringify({ id: plan.id, title: plan.title, status: plan.status, items: plan.summary.slice(0, 10) })}` });
+        } catch { /* Scene operations are local to the device. Read current scene structure if unavailable. */ }
+      }
+    }
     const reply = await runSettingsAssistantTurn({
       message: text,
       history: [...historyBeforeCurrent, ...planHistory],
@@ -86,6 +101,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
       signal: controller.signal,
       readContext: options.readContext,
       ...(options.prepareProposal ? { onProposal: async (proposal) => { activitySetupPlanId = (await options.prepareProposal!(proposal)).id; } } : {}),
+      ...(options.prepareSceneProposal ? { onSceneProposal: async (proposal) => { sceneSetupPlanId = (await options.prepareSceneProposal!(proposal)).id; } } : {}),
       onProgress: (content) => {
         if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, content, { tone: 'pending' });
       },
@@ -97,7 +113,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
         })
       } : {})
     });
-    if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, reply, { debugSections, ...(activitySetupPlanId ? { activitySetupPlanId } : {}) });
+    if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, reply, { debugSections, ...(activitySetupPlanId ? { activitySetupPlanId } : {}), ...(sceneSetupPlanId ? { sceneSetupPlanId } : {}) });
   } catch (error) {
     if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, options.getRetryableAIErrorMessage(error), {
       tone: 'error', retryInput: text, retrySourceUserMessageId: userMessageId, debugSections

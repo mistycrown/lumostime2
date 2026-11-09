@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-09: `SceneSettingsView` reloads `sceneGroupsUpdated`, `sceneTimeSlotsUpdated` and matching cross-window storage events, so confirmed assistant scene changes appear in an already mounted editor. Existing SceneView and native widget listeners reuse the same events.
+
 Update 2026-11-09: Desktop Record, Todo and Timeline view choices now live in `DesktopViewMenu`, including scene/activity, list/week/bento/month, timeline/schedule and timeline sidebars. `AppRoutes` forwards the app-owned timeline-layout callback. Desktop timeline add/mark/AI actions live in its full-width header; mobile floating controls are preserved.
 
 Update 2026-11-09: The main todo list renders optional per-todo dual icons prepared by the setup assistant; legacy tasks without their own icon retain their existing layout.

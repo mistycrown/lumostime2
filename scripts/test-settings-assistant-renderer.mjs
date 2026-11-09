@@ -1,5 +1,6 @@
 /**
  * @file test-settings-assistant-renderer.mjs
+ * @updated 2026-11-09: Captures confirmed scene plans and verifies native payload compatibility offline.
  * @updated 2026-11-09: Verifies confirmed activity setup and conditional IndexedDB transactions.
  * @input Real settings-assistant UI harness, production CSS and verified Chinese font
  * @output Offline interaction checks and screenshots in an isolated temporary profile

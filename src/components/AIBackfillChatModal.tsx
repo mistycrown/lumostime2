@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-09: Connects live time-block scene commands in the main app.
  * @updated 2026-11-08: Connects activity-system proposals, current icon catalogs and explicit confirmed commands.
  * @updated 2026-11-08: Wires isolated read-only settings-template turns and whitelisted page navigation.
  * @updated 2026-11-04: Supplies cross-date Plan candidates and connects full/Plan-only reply rollback.
@@ -90,6 +91,7 @@ import { readSettingsAssistantContext } from '../services/settingsAssistantConte
 import { settingsAssistantResult } from '../services/settingsAssistantContext';
 import { getActivitySetupIconCatalog } from '../services/activitySetupIcons';
 import { useActivitySetupCommands } from './ai-chat/useActivitySetupCommands';
+import { useSceneSetupCommands } from './ai-chat/useSceneSetupCommands';
 import { createSettingsAssistantMarkdown } from './ai-chat/SettingsAssistantMarkdown';
 import { runSettingsAssistantChatTurn } from './ai-chat/AIBackfillChatSettingsAssistantTurn';
 import type { DailyReview, Log, MonthlyReview, TodoItem, TodoRecurrenceRule, WeeklyReview } from '../types';
@@ -532,6 +534,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const settings = useSettings();
   const { autoLinkRules, autoApplyAutoLinkRules, colorScheme, themeMode } = settings;
   const settingsAssistantSnapshotRef = useRef({ settings, goals, scopes, categories, todos, todoCategories, autoLinkRules, ready: isDataReady && isCategoryScopeReady });
+  const sceneSetupCommands = useSceneSetupCommands({ categories, scopes, todos, todoCategories, autoLinkRules }, isDataReady && isCategoryScopeReady);
   settingsAssistantSnapshotRef.current = { settings, goals, scopes, categories, todos, todoCategories, autoLinkRules, ready: isDataReady && isCategoryScopeReady };
   const activitySetupCommands = useActivitySetupCommands({
     state: { categories, scopes, todos, todoCategories, autoLinkRules }, ready: isDataReady && isCategoryScopeReady,
@@ -2485,6 +2488,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
       buildRetryConversationHistory, mutateSession, replacePendingWithResult,
       prepareProposal: isDesktopWidgetMode ? undefined : activitySetupCommands.prepare,
       loadProposal: activitySetupCommands.load,
+      prepareSceneProposal: isDesktopWidgetMode ? undefined : sceneSetupCommands.prepare,
+      loadSceneProposal: sceneSetupCommands.load,
       readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()])
         : readSettingsAssistantContext(request, () => ({
@@ -2789,6 +2794,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
           AI_CHAT_THEME={AI_CHAT_THEME}
           CHAT_MARKDOWN_COMPONENTS={activeSession?.templateMeta?.templateType === 'settings_assistant' ? settingsAssistantMarkdown : CHAT_MARKDOWN_COMPONENTS}
           activitySetupCommands={isDesktopWidgetMode ? undefined : activitySetupCommands}
+          sceneSetupCommands={isDesktopWidgetMode ? undefined : sceneSetupCommands}
           QUICK_ADD_BACKFILL_PREFIX={QUICK_ADD_BACKFILL_PREFIX}
           QUICK_ADD_NOTE_PREFIX={QUICK_ADD_NOTE_PREFIX}
           QUICK_ADD_TODO_PREFIX={QUICK_ADD_TODO_PREFIX}

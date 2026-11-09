@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatShared.tsx
+ * @updated 2026-11-09: Stores local time-block scene plan references separately from activity plans.
  * @updated 2026-11-08: Persists activity-system proposal references on assistant messages.
  * @updated 2026-11-08: Adds the read-only settings-assistant template discriminant.
  * @updated 2026-11-03: Renders message bubbles without replaying blur animations or retaining per-message GPU layers.
@@ -164,6 +165,7 @@ export interface AIChatMessage {
   role: 'user' | 'assistant';
   content: string;
   activitySetupPlanId?: string;
+  sceneSetupPlanId?: string;
   reasoning?: AssistantReasoningSummary;
   localQueryResults?: AssistantLocalQueryResult[];
   displayParts?: string[];

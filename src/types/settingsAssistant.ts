@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-09: Adds time-block skill reads and scene-only proposals.
  * @updated 2026-11-08: Adds on-demand onboarding skills and proposal-only activity-system output.
  * @input Settings-assistant requests, runtime snapshots and help metadata
  * @output Provider-independent context reads and preview-only proposal contracts
@@ -8,6 +9,7 @@
  */
 import type { AutoLinkRule, Category, Goal, Scope, TodoCategory, TodoItem } from '../types';
 import type { ActivitySetupProposal } from './activitySetup';
+import type { SceneSetupProposal } from './sceneSetup';
 
 export interface SettingsAssistantTemplateMeta {
   templateType: 'settings_assistant';
@@ -32,12 +34,12 @@ export type SettingsAssistantModuleId =
   | 'scopes.catalog'
   | 'scenes.groups';
 // Onboarding modules are read only; confirmed writes use the separate command service.
-export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog';
+export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog' | 'scenes.structure';
 
 export type SettingsAssistantRequest =
   | { tool: 'search_help'; query: string }
   | { tool: 'get_help_topic'; id: string }
-  | { tool: 'read_skill'; id: 'activity_system' }
+  | { tool: 'read_skill'; id: 'activity_system' | 'time_blocks' }
   | {
     tool: 'read_context';
     moduleId: SettingsAssistantContextModuleId;
@@ -64,7 +66,8 @@ export interface SettingsAssistantContextResult {
 export type SettingsAssistantStep =
   | { kind: 'read'; requests: SettingsAssistantRequest[] }
   | { kind: 'reply' | 'clarify'; reply: string; pageIds?: string[] }
-  | { kind: 'proposal'; proposal: ActivitySetupProposal };
+  | { kind: 'proposal'; proposal: ActivitySetupProposal }
+  | { kind: 'scene_proposal'; proposal: SceneSetupProposal };
 
 export interface SettingsAssistantHelpTopic {
   id: string;

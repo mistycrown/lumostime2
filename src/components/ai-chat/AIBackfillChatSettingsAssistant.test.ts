@@ -21,9 +21,10 @@ describe('settings assistant template integration', () => {
       isOpenRef: { current: true }, replaceMessage: (_sessionId, _messageId, message) => { session.messages = [message]; },
       setExpandedDreamUpdateMessageIds: vi.fn(), refreshAssistantMemorySnapshot: vi.fn()
     });
-    handlers.replacePendingWithResult(session.id, 'reply', '请确认方案', { activitySetupPlanId: 'setup-plan' });
+    handlers.replacePendingWithResult(session.id, 'reply', '请确认方案', { activitySetupPlanId: 'setup-plan', sceneSetupPlanId: 'scene-plan' });
     const [restored] = normalizePersistedSessions(JSON.parse(JSON.stringify([session])), DEFAULT_AI_PERSONAS, () => '2026-11-09');
     expect(restored.messages[0].activitySetupPlanId).toBe('setup-plan');
+    expect(restored.messages[0].sceneSetupPlanId).toBe('scene-plan');
     expect(restored.messages[0].appliedActions).toBeUndefined();
   });
   it('creates a named template with an opening reply and restores its type after reload', () => {

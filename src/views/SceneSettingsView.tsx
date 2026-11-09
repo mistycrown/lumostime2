@@ -1,5 +1,6 @@
 /**
  * @file SceneSettingsView.tsx
+ * @updated 2026-11-09: Reloads existing scene update events after confirmed assistant changes.
  * @updated 2026-10-18: Uses the shared themed dropdown for principle random scope.
  * @updated 2026-10-18: Adds principle group selection for daily random cards.
  * @updated 2026-10-17: Clears stale actions when switching to or saving statistics cards.
@@ -129,7 +130,21 @@ export const SceneSettingsView: React.FC<SceneSettingsViewProps> = ({ onBack }) 
     window.dispatchEvent(new Event('sceneTimeSlotsUpdated'));
   };
 
-  // 保存当前激活分组的时间段
+  // 接收助手、场景页及其他窗口发布的场景配置变更。
+  useEffect(() => {
+    const refresh = () => setSceneGroupState(loadSceneGroupStateFromStorage());
+    const onStorage = (event: StorageEvent) => { if (event.key === 'sceneGroupState' || event.key === 'sceneTimeSlots') refresh(); };
+    window.addEventListener('sceneGroupsUpdated', refresh);
+    window.addEventListener('sceneTimeSlotsUpdated', refresh);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('sceneGroupsUpdated', refresh);
+      window.removeEventListener('sceneTimeSlotsUpdated', refresh);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  // 保存当前激活分组的时间段。
   const saveTimeSlots = (slots: TimeSlot[]) => {
     const updatedState: SceneGroupState = {
       ...sceneGroupState,

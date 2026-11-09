@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-09: Adds actual time-block preview/confirm/reload/undo and native scene payload verification.
  * @updated 2026-11-09: Adds actual plan preview, confirm/reload/undo/cancel and IndexedDB atomicity checks.
  * @input Real template/dialog/composer/Markdown components with synthetic app data
  * @output Offline desktop/mobile interaction assertions and screenshot requests
@@ -25,6 +26,10 @@ import { IndexedDbStorageRepository } from '../../repositories/storageRepository
 import { REPOSITORY_KEYS } from '../../repositories/dataRepository';
 import { emptyActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
 import { ActivitySetupPlanCard } from '../ai-chat/ActivitySetupPlanCard';
+import { SceneSetupPlanCard } from '../ai-chat/SceneSetupPlanCard';
+import { createSceneSetupCommands, readSceneSetupState } from '../../services/sceneSetupCommands';
+import { sceneSetupState } from '../../services/__tests__/sceneSetupFixtures';
+import { buildSceneWidgetPayload } from '../../services/widgetSceneService';
 import type { AIChatSession } from '../ai-chat/AIBackfillChatShared';
 import type { SettingsAssistantSnapshot } from '../../types/settingsAssistant';
 import { modelCalls } from './settingsAssistantRendererMocks';
@@ -42,6 +47,7 @@ const persona = { ...DEFAULT_AI_PERSONAS[0], avatarImage: undefined };
 const noop = () => undefined;
 const repository = new IndexedDbStorageRepository();
 let setupState = emptyActivitySetupState();
+const sceneCommands = createSceneSetupCommands({ getStructure: () => setupState });
 const activityCommands = createActivitySetupCommands({
   getState: () => setupState,
   applyState: (next) => { setupState = structuredClone(next); Object.assign(snapshot, setupState); },
@@ -96,6 +102,7 @@ function Probe() {
       readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()]) : readSettingsAssistantContext(request, () => snapshot),
       prepareProposal: activityCommands.prepare, loadProposal: activityCommands.load, platform: 'web', debugMode: false,
+      prepareSceneProposal: sceneCommands.prepare, loadSceneProposal: sceneCommands.load,
       setActiveRequestId: setRequestId, setInputText: setInput, setIsLoading,
       setIsHistoryPanelOpen: noop, setIsPersonaPanelOpen: noop, getRetryableAIErrorMessage: (error) => String(error)
     })
@@ -119,6 +126,7 @@ function Probe() {
       {session.messages.map((message) => <div key={message.id} className={`rounded-xl px-4 py-3 text-sm ${message.role === 'user' ? 'ml-8 bg-stone-200' : 'mr-4 bg-white'}`}>
         <ChatMessageMarkdown components={createSettingsAssistantMarkdown((page) => { navigation = page.id; })}>{message.content}</ChatMessageMarkdown>
         {message.activitySetupPlanId && <ActivitySetupPlanCard key={`${message.id}-${restoreGeneration}`} planId={message.activitySetupPlanId} commands={activityCommands} />}
+        {message.sceneSetupPlanId && <SceneSetupPlanCard key={`scene-${message.id}-${restoreGeneration}`} planId={message.sceneSetupPlanId} commands={sceneCommands} />}
       </div>)}
     </div>
     <AIBackfillChatComposer AI_CHAT_THEME={theme} activeSession={session} activePersona={DEFAULT_AI_PERSONAS[0]} isHomeView={false}
@@ -223,5 +231,48 @@ void (async () => {
   catch { cloneFailed = true; }
   check(cloneFailed && await repository.get('data', 'cas-probe') === 'new', 'Failed transaction partially committed');
   passed.push('Real IndexedDB CAS success, stale rejection and atomic rollback');
+  // Re-establish synthetic activities for the dependent scene skill.
+  const activityPlan = await activityCommands.prepare((await import('../../services/__tests__/activitySetupFixtures')).activitySetupExample());
+  await activityCommands.confirm(activityPlan.id);
+  localStorage.setItem('sceneGroupState', JSON.stringify(sceneSetupState()));
+  const originalScenes = localStorage.getItem('sceneGroupState');
+  const originalCore = JSON.stringify(setupState);
+  let sceneEvents = 0; window.addEventListener('sceneGroupsUpdated', () => { sceneEvents += 1; });
+  await send('设置时间块');
+  await until(() => document.body.textContent?.includes('确认场景设置'), 'Scene preview missing');
+  check(localStorage.getItem('sceneGroupState') === originalScenes, 'Scene proposal wrote before confirmation');
+  const scenePlanId = state.messages.at(-1)?.sceneSetupPlanId;
+  check(scenePlanId, 'Scene plan id was not attached');
+  await capture('settings-assistant-scenes-preview-desktop');
+  await capture('settings-assistant-scenes-preview-mobile');
+  const sceneRows = document.querySelector('[aria-label="时间块场景方案"] [class*="max-h-"]') as HTMLElement;
+  sceneRows.scrollTop = sceneRows.scrollHeight;
+  await capture('settings-assistant-scenes-overnight-mobile');
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'Scene preview overflows mobile viewport');
+  clickText('确认场景设置');
+  await until(() => document.body.textContent?.includes('场景设置完成'), 'Scene confirmation did not finish');
+  const savedScenes = readSceneSetupState();
+  check(savedScenes.groups.length === 2 && savedScenes.switchMode === 'auto', 'Scene group or explicit switch mode was not saved');
+  check(savedScenes.groups[1].timeSlots[2].startTime === '23:00' && savedScenes.groups[1].timeSlots[2].endTime === '07:00', 'Overnight time conversion failed');
+  check(savedScenes.groups[1].timeSlots[0].cards[0].action.activityId === setupState.categories[0].activities[0].id, 'Scene activity action is not a real reference');
+  check(savedScenes.groups[1].timeSlots[0].cards[1].action.todoId === setupState.todos[0].id, 'Scene todo action is not a real reference');
+  check(JSON.stringify(setupState) === originalCore, 'Scene configuration modified core activities/tasks');
+  check(sceneEvents > 0, 'Scene page and widget update event missing');
+  const widget = buildSceneWidgetPayload({ sceneGroupState: savedScenes, categories: setupState.categories, todos: setupState.todos, checkTemplates: [] });
+  check(widget.groups[1].timeSlots[0].items.length === 2, 'Native scene payload did not resolve timer/todo cards');
+  restore(); await delay();
+  await until(() => document.body.textContent?.includes('场景设置完成'), 'Scene result missing after remount');
+  check(state.messages.at(-1)?.sceneSetupPlanId === scenePlanId, 'Scene reference lost on JSON restoration');
+  await capture('settings-assistant-scenes-applied-mobile');
+  clickText('撤销场景方案');
+  await until(() => document.body.textContent?.includes('场景已撤销'), 'Scene undo did not finish');
+  check(readSceneSetupState().groups.length === 1 && readSceneSetupState().switchMode === 'manual', 'Scene undo did not restore groups/switching');
+  passed.push('Scene preview → explicit confirmation → real actions/overnight storage/events/widget → restore → undo');
+  await send('再次设置时间块');
+  await until(() => document.body.textContent?.includes('确认场景设置'), 'Second scene preview missing');
+  clickText('取消场景方案');
+  await until(() => document.body.textContent?.includes('已取消，场景未改变'), 'Scene cancellation missing');
+  check(readSceneSetupState().groups.length === 1, 'Cancelled scene proposal modified configuration');
+  passed.push('Scene cancellation leaves scene configuration unchanged');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

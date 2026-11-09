@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-09: Enables the confirmed time-block scene planning skill.
  * @input Approved onboarding workflow and canonical activity-system proposal contract
  * @output Discoverable skill manifest and on-demand guidance
  * @pos Constants (Settings Assistant Skills)
@@ -7,7 +8,7 @@
  */
 export const SETTINGS_ASSISTANT_SKILLS = [
   { id: 'activity_system', title: '活动与关联体系', available: true, description: '共同梳理分类、活动、领域、待办及关联，双图标方案预览后确认保存。' },
-  { id: 'time_blocks', title: '时间块场景', available: false },
+  { id: 'time_blocks', title: '时间块场景', available: true, description: '讨论作息、时间块和休息，预览确认场景分组、时间段、卡片与切换规则。' },
   { id: 'goal_breakdown', title: '目标拆解', available: false },
   { id: 'achievement_rules', title: '成就瓶规则', available: false }
 ] as const;
@@ -36,4 +37,33 @@ export const ACTIVITY_SYSTEM_SKILL = {
     }
   },
   constraints: '可选id省略时表示新增；引用可以是本方案ref或现有真实ID。每组数组可为空。最多80个对象，不提供未经用户讨论的巨大默认模板。已有对象的其他字段由应用保留。'
+};
+
+export const TIME_BLOCKS_SKILL = {
+  id: 'time_blocks', version: 1, title: '时间块场景',
+  workflow: [
+    '先询问起床/睡觉、固定工作学习时段、通勤、吃饭、休息及弹性时间，区分工作日、周末和特殊日期；每轮只问必要问题。',
+    '按需读取 setup.structure、scenes.structure 与 icons.catalog。先复用已有标签/待办；缺少对应活动时先建议完成活动体系技能，不编造 ID。',
+    '按时间块理论把一天分成用途清楚的连续时段，保留休息/转换缓冲，不强行塞满每天。时间块只表示安排与入口，不是已完成记录。',
+    '和用户共同讨论后生成场景组与时间段。时间输入为四位 HHMM（存储由应用转成 HH:mm），日期为八位 YYYYMMDD。跨午夜如2300—0700；不使用2400或相同的起止时间。',
+    '自动时间段不得重叠，可相接；确实需要并列的可选时段须明确 disableAutoSwitch=true，并告诉用户需手动选择。未覆盖的时间按现有应用逻辑显示，不声称留白会自动变为休息场景。',
+    '分组 autoSwitch 支持 disabled、weekday、weekend、dateRange（startDate/endDate）、customWeekdays（weekdays=0至6，0为周日）；自动规则不能冲突。',
+    'switchMode 和 activeGroupRef 仅在用户明确讨论过需要修改时提供；省略则保持。自动分组模式与时间段自动切换是两件事，不擅自改为永久手动模式。',
+    'timer卡片提供真实activityId；todo卡片提供真实todoId，任务必须未结束且自身/父任务已关联可用活动；principle为无动作手写提示/休息说明。所有时间段和卡片均同时提供emoji和合法uiIcon。',
+    '领域沿用已有活动到领域的自动关联和待办默认领域；场景卡片没有独立scope字段，不能伪造字段。不要创建无法操作的虚构日课/任务、应用启动、跳转或日志动作。',
+    '现有组/时间段/卡片更新需真实id，不提供id则新增。数组为增量新增/修改，不删除未列出的既有对象；不改变既有卡片类型。如要全新日程，可新增一个命名清楚的分组。',
+    '准备好后返回kind=scene_proposal。应用展示逐项时间、卡片入口和切换设置，只有用户点击确认才保存；你不启动卡片、计时、勾选、专注或补记。'
+  ],
+  schema: { kind: 'scene_proposal', proposal: {
+    title: '工作日时间块', switchMode: 'auto', activeGroupRef: 'day',
+    groups: [{ ref: 'day', name: '工作日', autoSwitch: { mode: 'weekday' }, timeSlots: [
+      { ref: 'am', name: '上午专注', icon: '📖', uiIcon: 'ui:book', startTime: '0900', endTime: '1130', cards: [
+        { ref: 'read', type: 'timer', title: '阅读', icon: '📖', uiIcon: 'ui:book', activityId: '从结构读取的真实活动ID', frontText: '从最重要的一件事开始' }
+      ] },
+      { ref: 'rest', name: '休息缓冲', icon: '☕', uiIcon: 'ui:coffee', startTime: '1130', endTime: '1200', cards: [
+        { ref: 'pause', type: 'principle', title: '起身休息', icon: '☕', uiIcon: 'ui:coffee', frontText: '走动、喝水，留一点余量' }
+      ] }
+    ] }]
+  } },
+  constraints: '最多8组、每组24时间段、每段16卡片、总计100对象。模型不调用确认或执行工具。已有复杂日课/统计/应用卡片仍由场景编辑器管理并保留。'
 };

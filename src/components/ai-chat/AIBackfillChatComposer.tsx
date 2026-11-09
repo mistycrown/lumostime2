@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatComposer.tsx
+ * @updated 2026-11-09: Adds guided daily time-block setup to the settings assistant shortcuts.
  * @updated 2026-11-09: Adds the guided activity-system skill entry to settings template shortcuts.
  * @updated 2026-11-08: Offers read-only context shortcuts in settings-assistant sessions.
  * @updated 2026-10-09: Hides the conversation composer on every chat overlay, including debugging.
@@ -98,6 +99,7 @@ export function AIBackfillChatComposer(props: Record<string, any>) {
                       <>
                         {[
                           { title: '梳理活动体系', text: '我刚开始使用 LumosTime，请和我一起梳理活动标签、领域、待办和它们的关联，先了解我的生活安排。' },
+                          { title: '规划时间块场景', text: '请和我一起规划每天的时间块和场景，先了解我的作息、固定安排、休息和工作日/周末差异，讨论后再给方案。' },
                           { title: '查看当前设置', text: '查看我的交互偏好设置' },
                           { title: '查看目标', text: '查看我的目标配置' },
                           { title: '查看场景', text: '查看我的场景配置' }

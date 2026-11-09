@@ -1,5 +1,6 @@
 /**
  * @file vitest.settings-assistant.config.ts
+ * @updated 2026-11-09: Includes time-block scene proposals and recovery commands.
  * @updated 2026-11-09: Includes activity-system command, icon and storage coverage.
  * @input Settings-assistant context, runtime and chat integration regression tests
  * @output Focused Node test runner without Electron startup
@@ -14,6 +15,10 @@ export default defineConfig({
     setupFiles: ['src/utils/__tests__/todoTestSetup.ts'],
     include: [
       'src/services/activitySetup*.test.ts',
+      'src/services/sceneSetup*.test.ts',
+      'src/views/SceneView.test.ts',
+      'src/components/SceneCard.test.ts',
+      'src/utils/sceneCardActionUtils.test.ts',
       'src/repositories/storageRepository.test.ts',
       'src/services/settingsAssistant*.test.ts',
       'src/components/ai-chat/*SettingsAssistant*.test.ts*',

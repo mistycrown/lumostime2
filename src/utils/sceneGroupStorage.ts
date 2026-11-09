@@ -1,5 +1,6 @@
 /**
  * @file sceneGroupStorage.ts
+ * @updated 2026-11-09: Allows read-only callers to supply an isolated storage source.
  * @updated 2026-11-08: Makes reads non-mutating and isolates optional legacy-mirror failures from authoritative saves.
  * @input localStorage sceneGroupState / sceneTimeSlots
  * @output SceneGroupState helpers for load/save/migrate
@@ -222,8 +223,8 @@ export const saveSceneGroupStateToStorage = (state: SceneGroupState): SceneGroup
   return normalized;
 };
 
-export const loadSceneGroupStateFromStorage = (): SceneGroupState => {
-  const sceneGroupStateStr = localStorage.getItem(SCENE_GROUP_STATE_KEY);
+export const loadSceneGroupStateFromStorage = (storage: Pick<Storage, 'getItem'> = localStorage): SceneGroupState => {
+  const sceneGroupStateStr = storage.getItem(SCENE_GROUP_STATE_KEY);
   if (sceneGroupStateStr) {
     try {
       const parsed = JSON.parse(sceneGroupStateStr) as Partial<SceneGroupState>;
@@ -233,7 +234,7 @@ export const loadSceneGroupStateFromStorage = (): SceneGroupState => {
     }
   }
 
-  const legacySlotsStr = localStorage.getItem(SCENE_TIME_SLOTS_LEGACY_KEY);
+  const legacySlotsStr = storage.getItem(SCENE_TIME_SLOTS_LEGACY_KEY);
   if (legacySlotsStr) {
     try {
       const parsedLegacySlots = JSON.parse(legacySlotsStr) as TimeSlot[];

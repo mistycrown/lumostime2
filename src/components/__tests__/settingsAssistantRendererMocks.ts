@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-09: Supplies a multi-round time-block proposal using only ids returned by real context readers.
  * @updated 2026-11-09: Adds proposal-only onboarding responses for the real renderer flow.
  * @input Synthetic settings-assistant gateway requests
  * @output Deterministic offline model responses and request capture
@@ -7,6 +8,7 @@
  * @updated 2026-11-08: Exercises the real read loop without network access or credentials.
  */
 import { activitySetupExample } from '../../services/__tests__/activitySetupFixtures';
+import { sceneSetupExample } from '../../services/__tests__/sceneSetupFixtures';
 export const modelCalls: string[] = [];
 export const useSettings = () => ({ emojiStyle: 'native' });
 export const aiService = {
@@ -18,7 +20,16 @@ export const aiService = {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     }
     let output: unknown;
-    if (input.message.includes('设置阅读体系')) {
+    if (input.message.includes('设置时间块')) {
+      if (!input.results.length) output = { kind: 'read', requests: [
+        { tool: 'read_skill', id: 'time_blocks' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'scenes.structure' }
+      ] };
+      else if (!input.results.some((entry: any) => entry.result.source === 'icons.catalog')) output = { kind: 'read', requests: [{ tool: 'read_context', moduleId: 'icons.catalog' }] };
+      else {
+        const items = input.results.find((entry: any) => entry.result.source === 'setup.structure').result.items;
+        output = { kind: 'scene_proposal', proposal: sceneSetupExample(items.find((item: any) => item.kind === 'activity').id, items.find((item: any) => item.kind === 'todo').id) };
+      }
+    } else if (input.message.includes('设置阅读体系')) {
       output = !input.results.length ? { kind: 'read', requests: [
         { tool: 'read_skill', id: 'activity_system' },
         { tool: 'read_context', moduleId: 'setup.structure' },

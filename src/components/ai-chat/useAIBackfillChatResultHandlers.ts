@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatResultHandlers.ts
+ * @updated 2026-11-09: Preserves scene plan references through actual message replacement.
  * @updated 2026-11-09: Preserves locally prepared setup plan references in assistant results.
  * @updated 2026-10-09: Surfaces failed node writebacks instead of claiming the biography was saved.
  * @input Assistant result state, message mutation callbacks, and memory persistence
@@ -41,6 +42,7 @@ import type {
 } from './AIBackfillChatShared';
 
 type ReplacePendingResultOptions = {
+  sceneSetupPlanId?: string;
   activitySetupPlanId?: string;
   tone?: ChatTone;
   reasoning?: AssistantReasoningSummary;
@@ -85,6 +87,7 @@ export const useAIBackfillChatResultHandlers = ({
       pendingMessageId: string,
       content: string,
       options?: {
+        sceneSetupPlanId?: string;
         activitySetupPlanId?: string;
         tone?: ChatTone;
         reasoning?: AssistantReasoningSummary;
@@ -114,6 +117,7 @@ export const useAIBackfillChatResultHandlers = ({
         role: 'assistant',
         content,
         ...(options?.activitySetupPlanId ? { activitySetupPlanId: options.activitySetupPlanId } : {}),
+        ...(options?.sceneSetupPlanId ? { sceneSetupPlanId: options.sceneSetupPlanId } : {}),
         ...(options?.reasoning ? { reasoning: options.reasoning } : {}),
         ...(options?.displayParts?.length ? { displayParts: options.displayParts } : {}),
         createdAt: Date.now(),

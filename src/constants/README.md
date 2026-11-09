@@ -1,5 +1,7 @@
 # Constants Directory
 
+Update 2026-11-09: The v3 settings profile enables `time_blocks` alongside `activity_system`. Its on-demand workflow discusses fixed commitments, workday/weekend differences, rest and buffer blocks, typed real card references, explicit switching changes and user confirmation. `scenes.structure` provides paginated group/slot/card ids; goal and achievement write skills remain unavailable.
+
 Update 2026-11-09: `settingsAssistantSkills.ts` exposes the four-stage onboarding manifest and on-demand `activity_system` workflow/schema. Only the first skill can propose confirmed writes. The v2 assistant profile includes `setup.structure` and `icons.catalog`; existing help and navigation allowlists still gate other operations.
 
 Update 2026-11-08: `settingsAssistantHelp.ts` defines the read-only settings-assistant profile, five context modules, twelve verified help topics and eight allowlisted navigation destinations. Goal guidance covers all six current metrics and explicitly identifies duration values as seconds.

@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMainView.tsx
+ * @updated 2026-11-09: Passes explicit scene confirmation commands to the conversation pane.
  * @updated 2026-11-08: Forwards confirmed activity-system commands to persisted proposal previews.
  * @updated 2026-11-04: Connects full and Plan-only reply rollback controls.
  * @updated 2026-10-09: Hides the home composer whenever a chat overlay is open.
@@ -26,6 +27,7 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
     activePersona,
     activeSession,
     activitySetupCommands,
+    sceneSetupCommands,
     assistantLetterSnapshot,
     assistantMemorySnapshot,
     assistantNewspaperSnapshot,
@@ -182,6 +184,7 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
             activePersona={activePersona}
             activeSession={activeSession}
             activitySetupCommands={activitySetupCommands}
+            sceneSetupCommands={sceneSetupCommands}
             conversationMaxWidthClassName={conversationMaxWidthClassName}
             emptyPromptExampleGroups={emptyPromptExampleGroups}
             emptyStateMaxWidthClassName={emptyStateMaxWidthClassName}

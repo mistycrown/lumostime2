@@ -12,6 +12,7 @@ import { runSettingsAssistantTurn } from '../../services/settingsAssistantServic
 import { runSettingsAssistantChatTurn } from './AIBackfillChatSettingsAssistantTurn';
 import type { AIChatSession } from './AIBackfillChatShared';
 import type { ActivitySetupPlan } from '../../types/activitySetup';
+import type { SceneSetupPlan } from '../../types/sceneSetup';
 
 const resolvers: ((value: string) => void)[] = [];
 const fixture = () => {
@@ -40,6 +41,17 @@ beforeEach(() => {
 });
 
 describe('settings assistant foreground lifecycle', () => {
+  it('attaches scene plans and provides local operation status for later scene discussion', async () => {
+    const { options } = fixture();
+    options.session.messages.unshift({ id: 'scene-old', role: 'assistant', content: '场景方案', createdAt: 1, sceneSetupPlanId: 'previous-scene' });
+    options.loadSceneProposal = vi.fn(async () => ({ id: 'previous-scene', title: '工作日', status: 'applied', summary: [] } as unknown as SceneSetupPlan));
+    options.prepareSceneProposal = vi.fn(async () => ({ id: 'new-scene' } as SceneSetupPlan));
+    vi.mocked(runSettingsAssistantTurn).mockImplementationOnce(async (runtime) => {
+      expect(runtime.history.at(-1)?.content).toContain('applied'); await runtime.onSceneProposal!({} as never); return '请确认场景';
+    });
+    await runSettingsAssistantChatTurn(options);
+    expect(options.replacePendingWithResult).toHaveBeenCalledWith('session', 'reply', '请确认场景', { debugSections: [], sceneSetupPlanId: 'new-scene' });
+  });
   it('attaches prepared plan ids and provides recent saved proposal status to the next turn', async () => {
     const { options } = fixture();
     options.session.messages.unshift({ id: 'old', role: 'assistant', content: '方案预览', createdAt: 1, activitySetupPlanId: 'previous' });

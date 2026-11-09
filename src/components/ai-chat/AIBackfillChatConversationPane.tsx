@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
+ * @updated 2026-11-09: Renders confirmed scene time-block previews in assistant messages.
  * @updated 2026-11-09: Renders locally persisted setup previews with explicit business commands.
  * @updated 2026-11-04: Separates full reply rollback from a conditional Plan-only rollback control.
  * @updated 2026-11-03: Reuses memoized Markdown and static bubbles during typing and conversation re-entry.
@@ -18,6 +19,8 @@
  */
 import React from 'react';
 import { ActivitySetupPlanCard } from './ActivitySetupPlanCard';
+import { SceneSetupPlanCard } from './SceneSetupPlanCard';
+import type { createSceneSetupCommands } from '../../services/sceneSetupCommands';
 import type { createActivitySetupCommands } from '../../services/activitySetupCommands';
 import { ChevronDown, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import { ChatMessageMarkdown } from './AIBackfillChatMarkdown';
@@ -69,6 +72,7 @@ interface EmptyPromptExampleGroup {
 }
 
 interface AIBackfillChatConversationPaneProps {
+  sceneSetupCommands?: ReturnType<typeof createSceneSetupCommands>;
   activitySetupCommands?: ReturnType<typeof createActivitySetupCommands>;
   accentMix: (accentWeight: number, fallbackColor?: string) => string;
   activePersona: AIChatPersona;
@@ -414,6 +418,7 @@ const MonthlyNewspaperWritebackResultCard: React.FC<{
 );
 
 export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversationPaneProps> = ({
+  sceneSetupCommands,
   activitySetupCommands,
   accentMix,
   activePersona,
@@ -618,6 +623,9 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
             ))}
             {allDisplayPartsRevealed && !isUser && message.activitySetupPlanId && activitySetupCommands && (
               <ActivitySetupPlanCard planId={message.activitySetupPlanId} commands={activitySetupCommands} />
+            )}
+            {allDisplayPartsRevealed && !isUser && message.sceneSetupPlanId && sceneSetupCommands && (
+              <SceneSetupPlanCard planId={message.sceneSetupPlanId} commands={sceneSetupCommands} />
             )}
             {allDisplayPartsRevealed && (
               <div className={`px-1 text-[10px] ${isUser ? 'text-right' : 'text-left'}`} style={{ color: theme.textMuted }}>
