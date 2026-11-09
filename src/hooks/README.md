@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-09: `useMediaQuery` subscribes to live breakpoint and preferred-theme changes with `useSyncExternalStore`. The responsive month planner uses it to mount one calendar at a time across 1200px.
+
 Update 2026-11-08: `useResponsiveSidebar` keeps independent desktop/mobile category-rail states. It defaults to expanded from 1200px and collapsed below the breakpoint, follows window resizing and preserves each mode's manual toggle state.
 
 Update 2026-11-04: `useSyncManager` awaits durable chat flush/recovery before reading transfer snapshots or recording sync checkpoints, preserving sync safety when localStorage is full or chat persistence temporarily fails.

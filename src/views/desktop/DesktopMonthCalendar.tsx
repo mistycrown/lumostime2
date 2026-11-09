@@ -1,5 +1,6 @@
 /**
  * @file DesktopMonthCalendar.tsx
+ * @updated 2026-11-09: Supports embedded day selection, day details and blank-cell creation without changing widget defaults.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Todo items, logs, current week-page start date, and desktop widget drag callbacks
  * @output Week-paged calendar grid for the Electron desktop month widget
@@ -76,6 +77,9 @@ interface DesktopMonthCalendarProps {
   markerColorMode?: 'schedule' | 'category';
   todoCategories?: TodoCategory[];
   entryBackgroundOpacity?: number;
+  selectedDateKey?: string | null;
+  onSelectDay?: (dateKey: string) => void;
+  onOpenDay?: (dateKey: string) => void;
 }
 
 export const getDesktopMonthVisibleEntryCount = (
@@ -119,7 +123,10 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
   markerColorMode = 'schedule',
   todoCategories = [],
   entryBackgroundOpacity = 0.08,
-  onWheelPageChange
+  onWheelPageChange,
+  selectedDateKey,
+  onSelectDay,
+  onOpenDay
 }) => {
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
@@ -403,6 +410,11 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                     <div
                       key={dateKey}
                       data-month-drop-date={dateKey}
+                      onClick={onSelectDay ? () => onSelectDay(dateKey) : undefined}
+                      onDoubleClick={onOpenDay ? (event) => {
+                        if ((event.target as HTMLElement).closest('button, [draggable="true"]')) return;
+                        onOpenDay(dateKey);
+                      } : undefined}
                       onDragOver={(event) => {
                         if (isScheduleLocked || !activeDraggingEntry) {
                           return;
@@ -424,6 +436,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                       className={[
                         `relative z-0 flex min-h-0 flex-col border-b border-r ${isDark ? 'border-stone-800/50' : 'border-stone-200/35'} bg-transparent text-left transition-colors duration-200`,
                         isToday ? `z-10 ring-1 ring-inset ${isDark ? 'ring-stone-500/80' : 'ring-stone-400'}` : '',
+                        selectedDateKey === dateKey ? 'bg-stone-200/20 ring-1 ring-inset ring-stone-400' : '',
                         dragTargetDate === dateKey ? (isDark ? 'bg-stone-800/35 ring-2 ring-inset ring-stone-500/60' : 'bg-[rgba(250,249,246,0.32)] ring-2 ring-inset ring-stone-800/75') : ''
                       ].join(' ')}
                       style={{
@@ -435,7 +448,9 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                         className="flex justify-start px-2"
                         style={{ minHeight: `${MONTH_DAY_NUMBER_ROW_HEIGHT_PX}px` }}
                       >
-                        <span className="flex items-center gap-1">
+                        <button type="button" disabled={!onSelectDay} aria-label={onSelectDay ? `查看 ${dateKey} 排期` : undefined}
+                          onClick={onSelectDay ? (event) => { event.stopPropagation(); onSelectDay(dateKey); } : undefined}
+                          className="flex items-center gap-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400">
                           <span
                             className={`rounded-sm text-[1.02rem] leading-none ${isDark ? 'text-stone-100' : 'text-stone-800'}`}
                             style={{
@@ -450,7 +465,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                               {getCalendarLunarLabel(day)}
                             </span>
                           )}
-                        </span>
+                        </button>
                       </div>
 
                       <div
@@ -562,9 +577,11 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                         })}
 
                         {hiddenCount > 0 && (
-                          <div className={`pl-[5px] pt-0.5 text-[0.53rem] font-bold uppercase tracking-[0.14em] ${isDark ? 'text-stone-500' : 'text-stone-400'}`}>
+                          <button type="button" disabled={!onSelectDay}
+                            onClick={onSelectDay ? (event) => { event.stopPropagation(); onSelectDay(dateKey); } : undefined}
+                            className={`text-left pl-[5px] pt-0.5 text-[0.53rem] font-bold uppercase tracking-[0.14em] ${isDark ? 'text-stone-500' : 'text-stone-400'}`}>
                             +{hiddenCount}
-                          </div>
+                          </button>
                         )}
                       </div>
 

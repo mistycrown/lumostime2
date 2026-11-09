@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-09: Exports month-view props for the responsive desktop calendar adapter.
  * @updated 2026-10-24: Shares existing detail badge labels and tones with journal PDF agendas.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Todo items, logs, a reference date, and an optional todo-open callback
@@ -73,7 +74,7 @@ import {
   type TodoScheduleTypeColorSettings
 } from '../services/todoScheduleColorService';
 
-interface TodoMonthViewProps {
+export interface TodoMonthViewProps {
   todos: TodoItem[];
   todoCategories: TodoCategory[];
   activityCategories: Category[];

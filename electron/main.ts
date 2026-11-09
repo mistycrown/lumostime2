@@ -1,5 +1,6 @@
 /**
  * @file main.ts
+ * @updated 2026-11-09: Starts the main application at a centered, screen-clamped desktop size.
  * @updated 2026-10-30: Registers trusted main-frame S3 requests with custom client identity.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input App Lifecycle
@@ -38,6 +39,7 @@ import { createPersonalFeishuExecutor } from './feishuPersonalConnection';
 import { DesktopWidgetStateStore, type DesktopWidgetStartupType, type PersistedWidgetWindowState } from './desktopWidgetState';
 import { buildLoginItemSettings, isLoginItemEnabled } from './loginItemSettings';
 import { restoreWidgetBounds } from './widgetWindowBounds';
+import { getMainWindowBounds } from './mainWindowBounds';
 
 // Personal Feishu connections execute in the main process with encrypted local persistence.
 
@@ -843,18 +845,19 @@ async function createMainWindow() {
   const iconPath = getIconPath();
   console.log('Icon Path:', iconPath);
   const mainWindowLoadStartedAt = getElectronTimingNow();
+  const initialBounds = getMainWindowBounds(screen.getPrimaryDisplay().workArea);
 
   mainWindow = new BrowserWindow({
     title: 'LumosTime',
     icon: iconPath,
-    width: 600,
-    height: 900,
+    ...initialBounds,
     resizable: true,
     webPreferences: {
       preload,
       webSecurity: false
     }
   });
+  restoreWidgetBounds(mainWindow, initialBounds);
   isMainRendererReady = false;
 
   mainWindow.setMenuBarVisibility(false);

@@ -1,5 +1,7 @@
 # Desktop Widget Views
 
+Update 2026-11-09: `DesktopMonthCalendar` is also embedded by the main app's desktop month planner. Optional day-selection/day-open callbacks make date numbers, overflow counts and blank-day double clicks interactive in the main app while widget defaults stay unchanged. The main app and widgets share grid rendering, row capacity, trace strips, wheel paging and drag targets.
+
 Update 2026-10-16: Today and month widget actions carry occurrence dates into the main app or quick-editor window. The editor uses display-only completion projections and saves dated completion against the original task; invalid dates open the shared date picker.
 
 `src/views/desktop/` contains the Electron-only widget surfaces. They run in separate windows and sync with the main app through IPC, IndexedDB snapshots, and `BroadcastChannel`.

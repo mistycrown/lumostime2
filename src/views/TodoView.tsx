@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-09: Embeds the desktop calendar at wide widths and supports new Maybe drops from its planning sidebar.
  * @updated 2026-11-09: Moves desktop list/week/bento/month switches into the navigation menu.
  * @updated 2026-11-09: Displays each todo's optional dual icon from confirmed setup proposals.
  * @updated 2026-11-08: Adds desktop layout markers for the category rail, list canvas and schedule.
@@ -68,7 +69,7 @@ import { TodoDatePickerModal } from '../components/TodoDatePickerModal';
 import { TodoDisplaySettingsModal, type TodoCompactDisplaySettings } from '../components/TodoDisplaySettingsModal';
 import { TodoDuplicateModal } from '../components/TodoDuplicateModal';
 import { TodoQuickActionsModal } from '../components/TodoQuickActionsModal';
-import { TodoMonthView } from '../components/TodoMonthView';
+import { ResponsiveTodoMonthView as TodoMonthView } from '../components/ResponsiveTodoMonthView';
 import { TodoBentoWeekView } from '../components/TodoBentoWeekView';
 import {
   getCalendarLunarLabel,
@@ -1946,7 +1947,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       scheduledDate: shouldMoveScheduled ? entryDate : targetTodo.scheduledDate
     };
 
-    if (shouldMoveMaybe && (entry as any).dateKey) {
+    if (shouldMoveMaybe) {
       const originalDate = (entry as any).dateKey;
       const otherMaybeDates = (targetTodo.maybeDates || []).filter((d) => d !== originalDate);
       const newMaybeDates = Array.from(new Set([...otherMaybeDates, entryDate])).sort();
@@ -2469,7 +2470,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
         <div className="page-background-overlay absolute inset-0 -z-10" style={{ backgroundColor: `rgba(250, 249, 246, ${scheduleOverlayOpacity})` }}></div>
 
-        <div className={`desktop-todo-schedule relative z-10 flex h-full min-h-0 min-w-0 flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[var(--app-safe-area-top)] ${isWeekScheduleView ? 'px-4 md:px-8' : ''}`}>
+        <div data-schedule-view={scheduleViewMode} className={`desktop-todo-schedule relative z-10 flex h-full min-h-0 min-w-0 flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[var(--app-safe-area-top)] ${isWeekScheduleView ? 'px-4 md:px-8' : ''}`}>
           {isWeekScheduleView ? (
             <>
               <div className="shrink-0 border-b border-stone-300/70">
