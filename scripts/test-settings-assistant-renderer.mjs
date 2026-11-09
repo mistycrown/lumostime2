@@ -1,5 +1,6 @@
 /**
  * @file test-settings-assistant-renderer.mjs
+ * @updated 2026-11-09: Verifies confirmed activity setup and conditional IndexedDB transactions.
  * @input Real settings-assistant UI harness, production CSS and verified Chinese font
  * @output Offline interaction checks and screenshots in an isolated temporary profile
  * @pos Test Runner
@@ -22,6 +23,7 @@ await build({
   define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{"DEV":false,"VITE_APP_VERSION":"test"}' },
   plugins: [{ name: 'offline-settings-model', setup(builder) {
     builder.onResolve({ filter: /(^|\/)aiService$/ }, () => ({ path: mocks }));
+    builder.onResolve({ filter: /(^|\/)SettingsContext$/ }, () => ({ path: mocks }));
   } }]
 });
 const css = (await readdir('dist/assets')).find((file) => file.startsWith('index-') && file.endsWith('.css'));
@@ -43,6 +45,7 @@ app.whenReady().then(async () => {
     if (capture) {
       win.setSize(capture.endsWith('-mobile') ? 390 : 1000, capture.endsWith('-mobile') ? 844 : 850);
       await win.webContents.executeJavaScript('document.fonts.ready.then(() => true)');
+      await win.webContents.executeJavaScript('(() => { const messages = document.querySelector("[data-messages]"); if (messages) messages.scrollTop = messages.scrollHeight; })()');
       win.webContents.invalidate();
       await new Promise(resolve => setTimeout(resolve, 100));
       const imagePath = path.join(__dirname, capture + '.png');

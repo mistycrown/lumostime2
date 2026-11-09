@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.test.ts
+ * @updated 2026-11-09: Covers prepared plan references and bounded local proposal history.
  * @input Deferred read-only runtime replies and shared foreground lifecycle state
  * @output Regression coverage for duplicate submission and cancellation/retry races
  * @pos Test (AI Settings Assistant Lifecycle)
@@ -10,6 +11,7 @@ vi.mock('../../services/settingsAssistantService', () => ({ runSettingsAssistant
 import { runSettingsAssistantTurn } from '../../services/settingsAssistantService';
 import { runSettingsAssistantChatTurn } from './AIBackfillChatSettingsAssistantTurn';
 import type { AIChatSession } from './AIBackfillChatShared';
+import type { ActivitySetupPlan } from '../../types/activitySetup';
 
 const resolvers: ((value: string) => void)[] = [];
 const fixture = () => {
@@ -38,6 +40,20 @@ beforeEach(() => {
 });
 
 describe('settings assistant foreground lifecycle', () => {
+  it('attaches prepared plan ids and provides recent saved proposal status to the next turn', async () => {
+    const { options } = fixture();
+    options.session.messages.unshift({ id: 'old', role: 'assistant', content: '方案预览', createdAt: 1, activitySetupPlanId: 'previous' });
+    options.loadProposal = vi.fn(async () => ({ id: 'previous', title: '旧方案', status: 'cancelled', summary: [] } as unknown as ActivitySetupPlan));
+    options.prepareProposal = vi.fn(async () => ({ id: 'new-plan' } as ActivitySetupPlan));
+    vi.mocked(runSettingsAssistantTurn).mockImplementationOnce(async (runtime) => {
+      expect(runtime.history.at(-1)?.content).toContain('cancelled');
+      await runtime.onProposal!({} as never);
+      return '请确认方案';
+    });
+    await runSettingsAssistantChatTurn(options);
+    expect(options.prepareProposal).toHaveBeenCalledOnce();
+    expect(options.replacePendingWithResult).toHaveBeenCalledWith('session', 'reply', '请确认方案', { debugSections: [], activitySetupPlanId: 'new-plan' });
+  });
   it('does not submit twice before React applies its loading state', async () => {
     const { options } = fixture();
     const pending = runSettingsAssistantChatTurn(options);

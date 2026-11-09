@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-08: Adds skill loading and bounded activity-system structure projections.
  * @input Validated read requests, live whitelisted snapshots and read-only storage
  * @output Bounded help/configuration results with provenance and pagination
  * @pos Service (AI Settings Assistant)
@@ -7,6 +8,7 @@
  */
 import { DEFAULT_SCENE_PRESETS } from '../constants/scenePresets';
 import { SETTINGS_ASSISTANT_HELP } from '../constants/settingsAssistantHelp';
+import { ACTIVITY_SYSTEM_SKILL } from '../constants/settingsAssistantSkills';
 import type { SceneGroupState } from '../types';
 import type {
   SettingsAssistantContextResult,
@@ -106,6 +108,9 @@ export function readSettingsAssistantContext(
 ): SettingsAssistantContextResult {
   const source = request.tool === 'read_context' ? request.moduleId : request.tool;
   try {
+    if (request.tool === 'read_skill') {
+      return settingsAssistantResult(source, [ACTIVITY_SYSTEM_SKILL]);
+    }
     if (request.tool === 'search_help') {
       const terms = request.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
       const ranked = SETTINGS_ASSISTANT_HELP.map((topic) => ({
@@ -150,6 +155,20 @@ export function readSettingsAssistantContext(
     }
     const snapshot = getSnapshot();
     if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成，请稍后再试。' });
+    if (request.moduleId === 'setup.structure') {
+      if (!snapshot.categories || !snapshot.todos || !snapshot.todoCategories || !snapshot.autoLinkRules) {
+        return settingsAssistantResult(source, [], { status: 'not_ready', error: '当前环境尚未提供活动体系数据。' });
+      }
+      const items = [
+        ...snapshot.categories.map((category) => ({ kind: 'category', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon })),
+        ...snapshot.categories.flatMap((category) => category.activities.map((activity) => ({ kind: 'activity', id: activity.id, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon, categoryId: category.id, categoryName: category.name }))),
+        ...snapshot.scopes.map((scope) => ({ kind: 'scope', id: scope.id, name: scope.name, icon: scope.icon, uiIcon: scope.uiIcon })),
+        ...snapshot.todoCategories.map((category) => ({ kind: 'todoCategory', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon })),
+        ...snapshot.todos.map((todo) => ({ kind: 'todo', id: todo.id, name: todo.title, icon: todo.icon, uiIcon: todo.uiIcon, categoryId: todo.categoryId, activityId: todo.linkedActivityId, scopeIds: todo.defaultScopeIds })),
+        ...snapshot.autoLinkRules.map((rule) => ({ kind: 'autoLink', id: rule.id, name: '自动关联', activityId: rule.activityId, scopeId: rule.scopeId }))
+      ].filter((item) => (!request.id || item.id === request.id) && matches(request.query, item.name, item.id));
+      return pageItems(source, items, request.offset, request.limit);
+    }
     if (request.moduleId === 'settings.preferences' || request.moduleId === 'settings.appearance') {
       const definitions = SETTINGS_ASSISTANT_FIELDS[request.moduleId];
       if (request.keys?.some((key) => !definitions.some((field) => field.key === key))) {

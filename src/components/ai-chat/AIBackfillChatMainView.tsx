@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMainView.tsx
+ * @updated 2026-11-08: Forwards confirmed activity-system commands to persisted proposal previews.
  * @updated 2026-11-04: Connects full and Plan-only reply rollback controls.
  * @updated 2026-10-09: Hides the home composer whenever a chat overlay is open.
  * @input Chat home and conversation-pane props
@@ -24,6 +25,7 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
     accentMix,
     activePersona,
     activeSession,
+    activitySetupCommands,
     assistantLetterSnapshot,
     assistantMemorySnapshot,
     assistantNewspaperSnapshot,
@@ -179,6 +181,7 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
             accentMix={accentMix}
             activePersona={activePersona}
             activeSession={activeSession}
+            activitySetupCommands={activitySetupCommands}
             conversationMaxWidthClassName={conversationMaxWidthClassName}
             emptyPromptExampleGroups={emptyPromptExampleGroups}
             emptyStateMaxWidthClassName={emptyStateMaxWidthClassName}

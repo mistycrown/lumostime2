@@ -1,5 +1,7 @@
 # 图片优化脚本使用说明
 
+2026-11-09：设置助手 renderer 脚本新增真实方案预览、确认保存、会话重建恢复、撤销与取消；使用真实 IndexedDB 检查 compare-and-set 冲突及事务回滚。模型网关和设置样式被隔离替换，非完整应用或真实模型验收。新增桌面/手机方案截图，捕获前滚动至最新消息，并明确加载微软雅黑字体。
+
 2026-11-08：`node scripts/test-settings-assistant-renderer.mjs` 在隔离、隐藏的 Electron 中使用真实设置助手对话组件与模拟模型网关，验证新建模板、按需读取、状态更新、目标单位、页面链接、只读命令隔离、会话恢复和取消请求，并生成桌面/手机截图。先运行 `npm run build`；截图明确加载经过验证的微软雅黑字体，不使用真实账号或用户数据。
 
 2026-11-08：运行 `node scripts/test-storage-quota-recovery.mjs`，在隔离、隐藏的 Electron 和真实 IndexedDB/localStorage 中注入额度耗尽，验证核心数据副本与中断日志转存、冲突副本留存、场景加载/保存保护、两年每日缓存上限及重新加载后的持久化。`node scripts/test-ai-storage-recovery.mjs` 验证 AI 容量恢复。`node node_modules/vitest/vitest.mjs run --config vitest.storage.config.ts` 运行相关存储回归。

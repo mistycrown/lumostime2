@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-09: Displays each todo's optional dual icon from confirmed setup proposals.
  * @updated 2026-11-08: Adds desktop layout markers for the category rail, list canvas and schedule.
  * @updated 2026-11-04: Wires subtask promotion into the shared quick-actions sheet.
  * @updated 2026-10-29: Uses an icon-only mode switch and single-row scrollable execution categories.
@@ -491,6 +492,7 @@ const SwipeableTodoItem: React.FC<{
         {/* Content (Click to Open Quick Actions) */}
         <div className={`flex-1 cursor-pointer ${isTodoClosed(todo) ? 'opacity-60' : ''} ${viewMode === 'compact' ? 'flex items-center gap-2 min-w-0' : 'py-0.5'}`}>
           <div className={`flex gap-2 flex-1 min-w-0 ${viewMode === 'compact' ? 'items-center' : 'items-start'}`}>
+            {todo.icon && <IconRenderer icon={todo.icon} uiIcon={todo.uiIcon} size={18} className="shrink-0" />}
             <div className={`min-w-0 flex-1 font-bold ${viewMode === 'compact' ? 'text-sm leading-tight' : 'text-base leading-snug line-clamp-2'} transition-all duration-500`}>
               {viewMode === 'compact' ? (
                 <span className="flex min-w-0 items-baseline">

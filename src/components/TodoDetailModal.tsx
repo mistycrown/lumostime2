@@ -1,5 +1,6 @@
 /**
  * @file TodoDetailModal.tsx
+ * @updated 2026-11-09: Preserves and displays dual icons created by the activity setup assistant.
  * @updated 2026-11-04: Detaches subtasks in place while preserving live inherited fields through autosave.
  * @updated 2026-10-29: Wires reusable execution labels and usage-aware global label management.
  * @updated 2026-10-29: Adds lightweight execution-tag editing for todo energy, scene, time, and custom context.
@@ -813,6 +814,8 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
     parentTodoId: isQuickReminder ? undefined : parentTodoId,
     childOrder: isQuickReminder ? undefined : childOrder,
     title: title.trim(),
+    icon: persistedTodo?.icon ?? initialTodo?.icon ?? initialDraft?.icon,
+    uiIcon: persistedTodo?.uiIcon ?? initialTodo?.uiIcon ?? initialDraft?.uiIcon,
     occurrenceCompletions: persistedTodo ? persistedTodo.occurrenceCompletions : initialTodo?.occurrenceCompletions,
     isCompleted,
     abandonedAt: abandonedAt || undefined,
@@ -1197,7 +1200,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
         {/* Header Section (Like TagDetail) */}
         <div className="mb-6">
           <div className="flex items-center gap-3 mb-1">
-            <span className="text-2xl font-bold text-stone-300">@</span>
+            {(persistedTodo?.icon || initialTodo?.icon) ? <IconRenderer icon={persistedTodo?.icon || initialTodo!.icon!} uiIcon={persistedTodo?.uiIcon ?? initialTodo?.uiIcon} size={24} /> : <span className="text-2xl font-bold text-stone-300">@</span>}
             <span className="text-2xl font-bold text-stone-900 break-all line-clamp-2">{title || '新待办'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">

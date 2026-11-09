@@ -1,5 +1,6 @@
 /**
  * @file CategoryScopeContext.tsx
+ * @updated 2026-11-09: Refreshes running timers when confirmed setup changes only an activity's UI icon.
  * @description Manages categories, scopes, goals, and major goals with async repository hydration and persistence.
  * @updated 2026-08-11: Reports failed category and goal hydration through the bootstrap recovery screen.
  */
@@ -187,7 +188,7 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
         return session;
       }
 
-      if (session.activityName !== activity.name || session.activityIcon !== activity.icon) {
+      if (session.activityName !== activity.name || session.activityIcon !== activity.icon || session.activityUiIcon !== activity.uiIcon) {
         return {
           ...session,
           activityName: activity.name,

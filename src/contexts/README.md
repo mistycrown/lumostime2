@@ -1,5 +1,7 @@
 # Application contexts
 
+Update 2026-11-09: `CategoryScopeContext.handleUpdateCategories` also refreshes a running session when only its activity UI icon changes. Confirmed setup writes reuse these existing category/timer and todo state paths after durable core persistence.
+
 Update 2026-11-04: `AIChatWindowContext.openAIChat({ focusInput: true })` issues an independent focus request on every shortcut open, including when the shared chat is already visible. Normal AI-home and notification navigation retain their existing behavior; closing cancels the request.
 
 Update 2026-11-03: `NodeContext` reuses weakly cached link parsing for unchanged log/review objects and lazily constructs the relationship index on first use. `AchievementContext` keeps its backup callback stable until achievement data changes, avoiding unrelated full sync checks.

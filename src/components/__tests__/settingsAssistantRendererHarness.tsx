@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-09: Adds actual plan preview, confirm/reload/undo/cancel and IndexedDB atomicity checks.
  * @input Real template/dialog/composer/Markdown components with synthetic app data
  * @output Offline desktop/mobile interaction assertions and screenshot requests
  * @pos Renderer Test Harness
@@ -17,7 +18,13 @@ import { useAIBackfillChatSessionCommandHandlers } from '../ai-chat/useAIBackfil
 import { useAIBackfillChatSend } from '../ai-chat/useAIBackfillChatSend';
 import { runSettingsAssistantChatTurn } from '../ai-chat/AIBackfillChatSettingsAssistantTurn';
 import { createDefaultSession, DEFAULT_AI_PERSONAS, normalizePersistedSessions } from '../ai-chat/AIBackfillChatInitialization';
-import { readSettingsAssistantContext } from '../../services/settingsAssistantContext';
+import { readSettingsAssistantContext, settingsAssistantResult } from '../../services/settingsAssistantContext';
+import { getActivitySetupIconCatalog } from '../../services/activitySetupIcons';
+import { createActivitySetupCommands } from '../../services/activitySetupCommands';
+import { IndexedDbStorageRepository } from '../../repositories/storageRepository';
+import { REPOSITORY_KEYS } from '../../repositories/dataRepository';
+import { emptyActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
+import { ActivitySetupPlanCard } from '../ai-chat/ActivitySetupPlanCard';
 import type { AIChatSession } from '../ai-chat/AIBackfillChatShared';
 import type { SettingsAssistantSnapshot } from '../../types/settingsAssistant';
 import { modelCalls } from './settingsAssistantRendererMocks';
@@ -33,12 +40,26 @@ const passed: string[] = [];
 const theme = getAIChatTheme(true, false);
 const persona = { ...DEFAULT_AI_PERSONAS[0], avatarImage: undefined };
 const noop = () => undefined;
+const repository = new IndexedDbStorageRepository();
+let setupState = emptyActivitySetupState();
+const activityCommands = createActivitySetupCommands({
+  getState: () => setupState,
+  applyState: (next) => { setupState = structuredClone(next); Object.assign(snapshot, setupState); },
+  getDependencies: () => [],
+  persistence: {
+    initialize: async () => undefined,
+    getData: (key) => repository.get('data', key), getMeta: (key) => repository.get('meta', key),
+    setMeta: (key, value) => repository.set('meta', key, value),
+    compareAndSetBatch: (expected, writes) => repository.compareAndSetBatch(expected, writes)
+  }
+});
 let send: (value: string) => Promise<void>;
 let stop: () => void;
 let restore: () => void;
 let state: AIChatSession;
 let navigation = '';
 const snapshot: SettingsAssistantSnapshot = {
+  ...setupState,
   ready: true,
   settings: { autocompleteEnabled: false, apiKey: 'PRIVATE_API_KEY' },
   scopes: [],
@@ -46,6 +67,7 @@ const snapshot: SettingsAssistantSnapshot = {
 };
 
 function Probe() {
+  const [restoreGeneration, setRestoreGeneration] = useState(0);
   const [sessions, setSessions] = useState([createDefaultSession(DEFAULT_AI_PERSONAS[0].id)]);
   const [activeId, setActiveId] = useState(sessions[0].id);
   const [isDialogOpen, setIsDialogOpen] = useState(true);
@@ -71,7 +93,9 @@ function Probe() {
     handleSettingsAssistantTurn: (current: AIChatSession, text: string) => runSettingsAssistantChatTurn({
       session: current, text, activeRequestRef, conversationHistoryCache: new Map([[session.id, session.messages.map(({ role, content }) => ({ role, content }))]]),
       buildRetryConversationHistory: () => [], mutateSession, replacePendingWithResult: replace,
-      readContext: (request) => readSettingsAssistantContext(request, () => snapshot), platform: 'web', debugMode: false,
+      readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
+        ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()]) : readSettingsAssistantContext(request, () => snapshot),
+      prepareProposal: activityCommands.prepare, loadProposal: activityCommands.load, platform: 'web', debugMode: false,
       setActiveRequestId: setRequestId, setInputText: setInput, setIsLoading,
       setIsHistoryPanelOpen: noop, setIsPersonaPanelOpen: noop, getRetryableAIErrorMessage: (error) => String(error)
     })
@@ -84,13 +108,17 @@ function Probe() {
     setIsLoading(false);
     if (request) replace(session.id, request.pendingMessageId, '已停止这次请求。', { tone: 'system' });
   };
-  restore = () => setSessions(normalizePersistedSessions(JSON.parse(JSON.stringify(sessions)), DEFAULT_AI_PERSONAS, () => '2026-11-08'));
+  restore = () => {
+    setSessions(normalizePersistedSessions(JSON.parse(JSON.stringify(sessions)), DEFAULT_AI_PERSONAS, () => '2026-11-08'));
+    setRestoreGeneration((value) => value + 1);
+  };
   return <main className="relative mx-auto flex h-screen max-w-3xl flex-col bg-stone-50">
     <AIBackfillChatHeader AI_CHAT_THEME={theme} activePersona={persona} assistantTitle="设置助手" isHomeView={false} isLoading={isLoading}
       setIsPersonaPanelOpen={noop} setIsHistoryPanelOpen={() => setIsDialogOpen(true)} setIsHomeView={noop} onClose={noop} />
     <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-28 pt-5" data-messages>
       {session.messages.map((message) => <div key={message.id} className={`rounded-xl px-4 py-3 text-sm ${message.role === 'user' ? 'ml-8 bg-stone-200' : 'mr-4 bg-white'}`}>
         <ChatMessageMarkdown components={createSettingsAssistantMarkdown((page) => { navigation = page.id; })}>{message.content}</ChatMessageMarkdown>
+        {message.activitySetupPlanId && <ActivitySetupPlanCard key={`${message.id}-${restoreGeneration}`} planId={message.activitySetupPlanId} commands={activityCommands} />}
       </div>)}
     </div>
     <AIBackfillChatComposer AI_CHAT_THEME={theme} activeSession={session} activePersona={DEFAULT_AI_PERSONAS[0]} isHomeView={false}
@@ -157,5 +185,43 @@ void (async () => {
   await capture('settings-assistant-chat-mobile');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Mobile horizontal overflow');
   passed.push('Desktop/mobile layout without horizontal overflow');
+  await send('设置阅读体系');
+  await until(() => document.body.textContent?.includes('确认并设置'), 'Proposal preview missing');
+  check(setupState.todos.length === 0, 'Proposal wrote data before confirmation');
+  const planId = state.messages.at(-1)?.activitySetupPlanId;
+  check(planId, 'Prepared plan id was not attached');
+  await capture('settings-assistant-setup-preview-desktop');
+  await capture('settings-assistant-setup-preview-mobile');
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'Proposal overflows mobile viewport');
+  clickText('确认并设置');
+  await until(() => document.body.textContent?.includes('设置完成'), 'Confirmation did not finish');
+  check(setupState.todos.length === 1 && setupState.autoLinkRules.length === 1, 'Confirmed relationships missing');
+  check(setupState.todos[0].linkedActivityId === setupState.categories[0].activities[0].id, 'Todo activity reference incorrect');
+  check(setupState.todos[0].icon === '📖' && setupState.todos[0].uiIcon === 'ui:book', 'Todo dual icons missing');
+  check((await repository.get<any[]>('data', REPOSITORY_KEYS.TODOS))?.length === 1, 'Core objects were not persisted');
+  restore(); await delay();
+  await until(() => document.body.textContent?.includes('设置完成'), 'Reloaded plan status missing');
+  check(state.messages.at(-1)?.activitySetupPlanId === planId, 'Plan id lost on JSON restore');
+  check((await activityCommands.load(planId!)).status === 'applied', 'Plan result was not persisted');
+  await capture('settings-assistant-setup-applied-mobile');
+  clickText('撤销本方案');
+  await until(() => document.body.textContent?.includes('已撤销'), 'Undo did not finish');
+  check(setupState.todos.length === 0 && setupState.autoLinkRules.length === 0, 'Undo left created objects or links');
+  passed.push('Preview → confirm → persisted links and dual icons → restore → undo');
+  await send('再次设置阅读体系');
+  await until(() => document.body.textContent?.includes('确认并设置'), 'Second proposal missing');
+  clickText('取消方案');
+  await until(() => document.body.textContent?.includes('已取消，未修改应用数据'), 'Cancel result missing');
+  check(setupState.todos.length === 0, 'Cancelled proposal wrote core data');
+  passed.push('Actual cancel button leaves core data unchanged');
+  await repository.set('data', 'cas-probe', 'original');
+  check(await repository.compareAndSetBatch([{ namespace: 'data', key: 'cas-probe', value: 'original' }], [{ namespace: 'data', key: 'cas-probe', value: 'new' }, { namespace: 'meta', key: 'cas-probe', value: 'committed' }]), 'Matching CAS did not commit');
+  check(!await repository.compareAndSetBatch([{ namespace: 'data', key: 'cas-probe', value: 'original' }], [{ namespace: 'data', key: 'cas-probe', value: 'bad' }, { namespace: 'meta', key: 'cas-probe', value: 'bad' }]), 'Stale CAS committed');
+  check(await repository.get('meta', 'cas-probe') === 'committed', 'Stale CAS partially changed meta');
+  let cloneFailed = false;
+  try { await repository.compareAndSetBatch([], [{ namespace: 'data', key: 'cas-probe', value: 'partial' }, { namespace: 'meta', key: 'cas-uncloneable', value: () => undefined }]); }
+  catch { cloneFailed = true; }
+  check(cloneFailed && await repository.get('data', 'cas-probe') === 'new', 'Failed transaction partially committed');
+  passed.push('Real IndexedDB CAS success, stale rejection and atomic rollback');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

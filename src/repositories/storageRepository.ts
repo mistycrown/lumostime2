@@ -1,5 +1,6 @@
 /**
  * @file storageRepository.ts
+ * @updated 2026-11-08: Adds conditional atomic batches for confirmed assistant changes and idempotency records.
  * @updated 2026-11-08: Retries IndexedDB failures without spilling core data, atomically recovers legacy fallback copies and serializes recovery with edits.
  * @input IndexedDB availability, localStorage fallback
  * @output Unified async storage repository for structured application data
@@ -16,6 +17,7 @@ export interface AsyncStorageRepository {
   set<T>(namespace: StorageNamespace, key: string, value: T): Promise<void>;
   remove(namespace: StorageNamespace, key: string): Promise<void>;
   setBatch(writes: StorageWrite[]): Promise<void>;
+  compareAndSetBatch?(expected: StorageWrite[], writes: StorageWrite[]): Promise<boolean>;
 }
 
 const DB_NAME = 'lumostime_app_storage';
@@ -165,6 +167,37 @@ export class IndexedDbStorageRepository implements AsyncStorageRepository {
       }
     });
   }
+  async compareAndSetBatch(expected: StorageWrite[], writes: StorageWrite[]): Promise<boolean> {
+    const db = await this.openDatabase();
+    const entries = [...expected, ...writes];
+    if (!entries.length) return true;
+    return new Promise<boolean>((resolve, reject) => {
+      const transaction = db.transaction([...new Set(entries.map((item) => this.getStoreName(item.namespace)))], 'readwrite');
+      let conflict = false;
+      transaction.oncomplete = () => resolve(true);
+      transaction.onabort = transaction.onerror = () => conflict ? resolve(false) : reject(transaction.error || new Error('Conditional batch failed'));
+      const persist = () => {
+        try {
+          writes.forEach((item) => transaction.objectStore(this.getStoreName(item.namespace)).put({ key: item.key, value: item.value }));
+        } catch (error) { transaction.abort(); reject(error); }
+      };
+      if (!expected.length) { persist(); return; }
+      let remaining = expected.length;
+      for (const item of expected) {
+        const request = transaction.objectStore(this.getStoreName(item.namespace)).get(item.key);
+        request.onsuccess = () => {
+          if (conflict) return;
+          if (JSON.stringify(request.result?.value ?? null) !== JSON.stringify(item.value)) {
+            conflict = true;
+            transaction.abort();
+            return;
+          }
+          remaining -= 1;
+          if (remaining === 0) persist();
+        };
+      }
+    });
+  }
 }
 
 export class LocalStorageFallbackRepository implements AsyncStorageRepository {
@@ -212,6 +245,16 @@ export class LocalStorageFallbackRepository implements AsyncStorageRepository {
     // Persist the whole intent before touching either dataset. Readers finish interrupted batches.
     localStorage.setItem(BATCH_JOURNAL_KEY, JSON.stringify(writes));
     this.recoverBatch();
+  }
+
+  async compareAndSetBatch(expected: StorageWrite[], writes: StorageWrite[]): Promise<boolean> {
+    this.recoverBatch();
+    for (const item of expected) {
+      const raw = localStorage.getItem(this.buildKey(item.namespace, item.key));
+      if (JSON.stringify(raw === null ? null : JSON.parse(raw)) !== JSON.stringify(item.value)) return false;
+    }
+    await this.setBatch(writes);
+    return true;
   }
 }
 
@@ -329,6 +372,13 @@ export class StorageRepository {
   async setBatch(writes: StorageWrite[]): Promise<void> {
     // Never split an existing IndexedDB dataset across backends after a failed transaction.
     await this.run((backend) => backend.setBatch(writes));
+  }
+
+  async compareAndSetBatch(expected: StorageWrite[], writes: StorageWrite[]): Promise<boolean> {
+    return this.run((backend) => {
+      if (!backend.compareAndSetBatch) throw new Error('Conditional persistence is unavailable');
+      return backend.compareAndSetBatch(expected, writes);
+    });
   }
 }
 

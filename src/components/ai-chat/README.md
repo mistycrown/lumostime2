@@ -1,5 +1,7 @@
 # AI chat support
 
+2026-11-09：设置助手新增活动与关联体系技能。`ActivitySetupPlanCard` 按本机方案 ID 恢复预览及操作状态，仅按钮调用 `useActivitySetupCommands` 的确认/取消/重试/撤销接口。聊天持久化只保留 ID；前台适配器按需载入最近两份方案的简短摘要和实际状态供后续讨论。模型不获得执行接口。方案与撤销记录仅保存在当前设备，跨设备只有聊天记录时需重新生成方案。
+
 2026-11-08：设置助手使用 `settings_assistant` 模板元数据；`AIBackfillChatSettingsAssistantTurn.ts` 复用前台消息生命周期并调用独立只读运行时。`useAIBackfillChatSend.ts` 必须在普通快捷命令前分流此模板，避免记忆、提醒、待办或记录写入。`SettingsAssistantMarkdown.tsx` 仅将白名单帮助链接转换成应用导航按钮，模板身份在 Initialization 中恢复。
 
 运行 `npx vitest run --config vitest.settings-assistant.config.ts` 与 `node scripts/test-settings-assistant-renderer.mjs` 验证。未来增加写入工具时，仍需通过共享业务命令、实际持久化结果和可冲突检测的撤销接口。

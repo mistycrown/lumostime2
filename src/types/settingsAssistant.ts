@@ -1,11 +1,13 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-08: Adds on-demand onboarding skills and proposal-only activity-system output.
  * @input Settings-assistant requests, runtime snapshots and help metadata
- * @output Provider-independent read-only assistant contracts
+ * @output Provider-independent context reads and preview-only proposal contracts
  * @pos Type Definitions (AI Settings Assistant)
  * @updated 2026-11-08: Defines the first-stage read-only profile and bounded context protocol.
  */
-import type { Goal, Scope } from '../types';
+import type { AutoLinkRule, Category, Goal, Scope, TodoCategory, TodoItem } from '../types';
+import type { ActivitySetupProposal } from './activitySetup';
 
 export interface SettingsAssistantTemplateMeta {
   templateType: 'settings_assistant';
@@ -17,6 +19,10 @@ export interface SettingsAssistantSnapshot {
   goals: Goal[];
   scopes: Scope[];
   ready: boolean;
+  categories?: Category[];
+  todos?: TodoItem[];
+  todoCategories?: TodoCategory[];
+  autoLinkRules?: AutoLinkRule[];
 }
 
 export type SettingsAssistantModuleId =
@@ -25,13 +31,16 @@ export type SettingsAssistantModuleId =
   | 'goals.items'
   | 'scopes.catalog'
   | 'scenes.groups';
+// Onboarding modules are read only; confirmed writes use the separate command service.
+export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog';
 
 export type SettingsAssistantRequest =
   | { tool: 'search_help'; query: string }
   | { tool: 'get_help_topic'; id: string }
+  | { tool: 'read_skill'; id: 'activity_system' }
   | {
     tool: 'read_context';
-    moduleId: SettingsAssistantModuleId;
+    moduleId: SettingsAssistantContextModuleId;
     query?: string;
     id?: string;
     keys?: string[];
@@ -54,7 +63,8 @@ export interface SettingsAssistantContextResult {
 
 export type SettingsAssistantStep =
   | { kind: 'read'; requests: SettingsAssistantRequest[] }
-  | { kind: 'reply' | 'clarify'; reply: string; pageIds?: string[] };
+  | { kind: 'reply' | 'clarify'; reply: string; pageIds?: string[] }
+  | { kind: 'proposal'; proposal: ActivitySetupProposal };
 
 export interface SettingsAssistantHelpTopic {
   id: string;

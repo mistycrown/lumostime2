@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-08: Connects activity-system proposals, current icon catalogs and explicit confirmed commands.
  * @updated 2026-11-08: Wires isolated read-only settings-template turns and whitelisted page navigation.
  * @updated 2026-11-04: Supplies cross-date Plan candidates and connects full/Plan-only reply rollback.
  * @updated 2026-11-04: Explicit AI shortcuts enter the conversation and focus its composer after window activation.
@@ -86,6 +87,9 @@ import { useSettings } from '../contexts/SettingsContext';
 import type { AIChatUnreadTarget } from '../contexts/AIChatWindowContext';
 import { AppView } from '../types';
 import { readSettingsAssistantContext } from '../services/settingsAssistantContext';
+import { settingsAssistantResult } from '../services/settingsAssistantContext';
+import { getActivitySetupIconCatalog } from '../services/activitySetupIcons';
+import { useActivitySetupCommands } from './ai-chat/useActivitySetupCommands';
 import { createSettingsAssistantMarkdown } from './ai-chat/SettingsAssistantMarkdown';
 import { runSettingsAssistantChatTurn } from './ai-chat/AIBackfillChatSettingsAssistantTurn';
 import type { DailyReview, Log, MonthlyReview, TodoItem, TodoRecurrenceRule, WeeklyReview } from '../types';
@@ -464,7 +468,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const isStopActionVisible = isLoading || activeRequestId !== null;
   const isDesktopWidgetMode = displayMode === 'desktop-widget';
 
-  const { logs, setLogs, nodes, updateNodeRecords, todos, setTodos, todoCategories, isReady: isDataReady } = useData();
+  const { logs, setLogs, nodes, updateNodeRecords, todos, setTodos, todoCategories, setTodoCategories, collectionEntries, isReady: isDataReady } = useData();
   const plannedLogIds = useMemo(() => new Set(logs.filter((log) => log.isPlanned).map((log) => log.id)), [logs]);
   const {
     dailyReviews,
@@ -478,7 +482,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     isReady: isReviewReady
   } = useReview();
   const { activeSessions } = useSession();
-  const { categories, scopes, goals, isReady: isCategoryScopeReady } = useCategoryScope();
+  const { categories, scopes, goals, majorGoals, handleUpdateCategories, handleUpdateScopes, isReady: isCategoryScopeReady } = useCategoryScope();
   const { todoUpdateContext, subtaskParentContext, logEditContext } = useAIBackfillChatContextData({
     categories,
     logs,
@@ -527,8 +531,20 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const { addToast } = useToast();
   const settings = useSettings();
   const { autoLinkRules, autoApplyAutoLinkRules, colorScheme, themeMode } = settings;
-  const settingsAssistantSnapshotRef = useRef({ settings, goals, scopes, ready: isDataReady && isCategoryScopeReady });
-  settingsAssistantSnapshotRef.current = { settings, goals, scopes, ready: isDataReady && isCategoryScopeReady };
+  const settingsAssistantSnapshotRef = useRef({ settings, goals, scopes, categories, todos, todoCategories, autoLinkRules, ready: isDataReady && isCategoryScopeReady });
+  settingsAssistantSnapshotRef.current = { settings, goals, scopes, categories, todos, todoCategories, autoLinkRules, ready: isDataReady && isCategoryScopeReady };
+  const activitySetupCommands = useActivitySetupCommands({
+    state: { categories, scopes, todos, todoCategories, autoLinkRules }, ready: isDataReady && isCategoryScopeReady,
+    dependencies: [logs, goals, majorGoals, activeSessions, collectionEntries],
+    applyState: (next) => {
+      const current = settingsAssistantSnapshotRef.current;
+      if (JSON.stringify(current.categories) !== JSON.stringify(next.categories)) handleUpdateCategories(next.categories);
+      if (JSON.stringify(current.scopes) !== JSON.stringify(next.scopes)) handleUpdateScopes(next.scopes);
+      if (JSON.stringify(current.todos) !== JSON.stringify(next.todos)) setTodos(next.todos);
+      if (JSON.stringify(current.todoCategories) !== JSON.stringify(next.todoCategories)) setTodoCategories(next.todoCategories);
+      if (JSON.stringify(current.autoLinkRules) !== JSON.stringify(next.autoLinkRules)) settings.setAutoLinkRules(next.autoLinkRules);
+    }
+  });
   const isDarkAIChatTheme = !forceLightTheme && themeMode === 'dark';
   const AI_CHAT_THEME = useMemo(
     () => getAIChatTheme(colorScheme === 'default', isDarkAIChatTheme),
@@ -2467,7 +2483,11 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleSettingsAssistantTurn: (session: AIChatSession, text: string, retryOptions?: ForegroundSendOptions) => runSettingsAssistantChatTurn({
       session, text, retryOptions, activeRequestRef, conversationHistoryCache,
       buildRetryConversationHistory, mutateSession, replacePendingWithResult,
-      readContext: (request) => readSettingsAssistantContext(request, () => ({
+      prepareProposal: isDesktopWidgetMode ? undefined : activitySetupCommands.prepare,
+      loadProposal: activitySetupCommands.load,
+      readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
+        ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()])
+        : readSettingsAssistantContext(request, () => ({
         ...settingsAssistantSnapshotRef.current,
         settings: { ...settingsAssistantSnapshotRef.current.settings }
       })),
@@ -2768,6 +2788,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
         <AIBackfillChatMainView
           AI_CHAT_THEME={AI_CHAT_THEME}
           CHAT_MARKDOWN_COMPONENTS={activeSession?.templateMeta?.templateType === 'settings_assistant' ? settingsAssistantMarkdown : CHAT_MARKDOWN_COMPONENTS}
+          activitySetupCommands={isDesktopWidgetMode ? undefined : activitySetupCommands}
           QUICK_ADD_BACKFILL_PREFIX={QUICK_ADD_BACKFILL_PREFIX}
           QUICK_ADD_NOTE_PREFIX={QUICK_ADD_NOTE_PREFIX}
           QUICK_ADD_TODO_PREFIX={QUICK_ADD_TODO_PREFIX}

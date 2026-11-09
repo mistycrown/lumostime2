@@ -1,0 +1,171 @@
+/**
+ * @file activitySetupProposal.ts
+ * @input Model proposals and the user's current activity-system structure
+ * @output Validated references and deterministic, non-destructive previews
+ * @pos Service (Settings Assistant Skills)
+ * @updated 2026-11-08: Builds stable dual-icon changes while preserving existing domain metadata.
+ */
+import type { Activity, Category, Scope, TodoCategory, TodoItem } from '../types';
+import type { ActivitySetupEntity, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
+import { validateActivitySetupIcons } from './activitySetupIcons';
+
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const only = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every((key) => keys.includes(key));
+const string = (value: unknown, max = 120): value is string => typeof value === 'string' && !!value.trim() && value.length <= max;
+const invalid = (): never => { throw new Error('活动体系方案格式无效，请重新生成。'); };
+const list = (value: unknown, max: number): unknown[] => Array.isArray(value) && value.length <= max ? value : invalid();
+
+export function parseActivitySetupProposal(value: unknown): ActivitySetupProposal {
+  if (!object(value) || !only(value, ['title', 'categories', 'scopes', 'todoCategories', 'todos', 'links']) || !string(value.title)) return invalid();
+  const entity = (raw: unknown, extras: string[] = []): ActivitySetupEntity => {
+    if (!object(raw) || !only(raw, ['ref', 'id', 'name', 'icon', 'uiIcon', ...extras]) || !string(raw.ref, 100)
+      || !/^[a-zA-Z0-9_-]+$/.test(raw.ref) || !string(raw.name) || (raw.id !== undefined && !string(raw.id, 150))) return invalid();
+    validateActivitySetupIcons(raw.icon, raw.uiIcon);
+    return { ref: raw.ref, ...(raw.id ? { id: raw.id as string } : {}), name: raw.name.trim(), icon: raw.icon as string, uiIcon: raw.uiIcon as string };
+  };
+  const categories = list(value.categories ?? [], 12).map((raw) => {
+    const item = entity(raw, ['activities']);
+    return { ...item, activities: list((raw as Record<string, unknown>).activities ?? [], 24).map((entry) => entity(entry)) };
+  });
+  const scopes = list(value.scopes ?? [], 16).map((raw) => entity(raw));
+  const todoCategories = list(value.todoCategories ?? [], 16).map((raw) => entity(raw));
+  const todos = list(value.todos ?? [], 30).map((raw) => {
+    const item = entity(raw, ['categoryRef', 'activityRef', 'scopeRefs']);
+    const data = raw as Record<string, unknown>;
+    if (!string(data.categoryRef, 150) || (data.activityRef !== undefined && !string(data.activityRef, 150))) return invalid();
+    const scopeRefs = list(data.scopeRefs ?? [], 16);
+    if (scopeRefs.some((ref) => !string(ref, 150))) return invalid();
+    return { ...item, categoryRef: data.categoryRef, ...(data.activityRef ? { activityRef: data.activityRef as string } : {}), scopeRefs: scopeRefs as string[] };
+  });
+  const links = list(value.links ?? [], 60).map((raw) => {
+    if (!object(raw) || !only(raw, ['activityRef', 'scopeRef']) || !string(raw.activityRef, 150) || !string(raw.scopeRef, 150)) return invalid();
+    return { activityRef: raw.activityRef, scopeRef: raw.scopeRef };
+  });
+  const entries = [...categories, ...categories.flatMap((category) => category.activities), ...scopes, ...todoCategories, ...todos];
+  if (entries.length > 80 || (!entries.length && !links.length) || new Set(entries.map((item) => item.ref)).size !== entries.length) return invalid();
+  return { title: value.title.trim(), categories, scopes, todoCategories, todos, links };
+}
+
+export async function activitySetupRevision(state: ActivitySetupState): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(state)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unknown): Promise<ActivitySetupPlan> {
+  const proposal = parseActivitySetupProposal(raw);
+  const next: ActivitySetupState = structuredClone(state);
+  const refs = new Map<string, { id: string; kind: string; categoryId?: string }>();
+  const editedIds = new Set<string>();
+  const existingIds = new Set([...state.categories, ...state.scopes, ...state.todoCategories, ...state.todos, ...state.categories.flatMap((category) => category.activities)].map((item) => item.id));
+  const register = (item: ActivitySetupEntity, kind: string, existing: { id: string; name?: string; title?: string }[], categoryId?: string) => {
+    if (item.id && !existing.some((entry) => entry.id === item.id)) throw new Error(`找不到要修改的对象：${item.name}`);
+    if (existing.some((entry) => entry.id !== item.id && (entry.name || entry.title)?.trim() === item.name)) throw new Error(`已有同名对象“${item.name}”，请指定其 ID 或改名。`);
+    if (existingIds.has(item.ref) && item.id !== item.ref) throw new Error('临时引用与现有对象 ID 冲突，请重新生成。');
+    const id = item.id || `setup-${crypto.randomUUID()}`;
+    if (editedIds.has(id)) throw new Error('同一对象不能在方案中重复修改，请合并后重新生成。');
+    editedIds.add(id);
+    refs.set(item.ref, { id, kind, ...(categoryId ? { categoryId } : {}) });
+    return id;
+  };
+  const upsert = <T extends { id: string }>(items: T[], item: T) => {
+    const index = items.findIndex((entry) => entry.id === item.id);
+    if (index === -1) items.push(item); else items[index] = item;
+  };
+  const summary: ActivitySetupPlan['summary'] = [];
+  const describe = (item: ActivitySetupEntity, label: string, detail?: string, oldName?: string) => {
+    const description = [oldName && oldName !== item.name ? `原名：${oldName}` : '', detail].filter(Boolean).join('；');
+    summary.push({ label: `${label}：${item.name}`, icon: item.icon, uiIcon: item.uiIcon, action: item.id ? 'update' : 'create', ...(description ? { detail: description } : {}) });
+  };
+  for (const item of proposal.categories) {
+    const id = register(item, 'category', next.categories);
+    const before = next.categories.find((entry) => entry.id === id);
+    const category: Category = { ...(before || { activities: [], themeColor: '#78716c' }), id, name: item.name, icon: item.icon, uiIcon: item.uiIcon };
+    describe(item, '标签分类', undefined, before?.name);
+    for (const activity of item.activities) {
+      const activityId = register(activity, 'activity', category.activities, id);
+      const old = category.activities.find((entry) => entry.id === activityId);
+      const value: Activity = { ...(old || { color: 'bg-stone-100' }), id: activityId, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon };
+      upsert(category.activities, value);
+      describe(activity, '活动标签', `所属分类：${item.name}`, old?.name);
+    }
+    upsert(next.categories, category);
+  }
+  for (const item of proposal.scopes) {
+    const id = register(item, 'scope', next.scopes);
+    const before = next.scopes.find((entry) => entry.id === id);
+    const value: Scope = { ...(before || { order: next.scopes.length, isArchived: false, themeColor: '#78716c' }), id, name: item.name, icon: item.icon, uiIcon: item.uiIcon };
+    upsert(next.scopes, value); describe(item, '领域', undefined, before?.name);
+  }
+  for (const item of proposal.todoCategories) {
+    const id = register(item, 'todoCategory', next.todoCategories);
+    const before = next.todoCategories.find((entry) => entry.id === id);
+    const value: TodoCategory = { ...before, id, name: item.name, icon: item.icon, uiIcon: item.uiIcon };
+    upsert(next.todoCategories, value); describe(item, '待办分类', undefined, before?.name);
+  }
+  const resolve = (ref: string, kind: string) => {
+    const pending = refs.get(ref);
+    if (pending) {
+      if (pending.kind !== kind) throw new Error(`关联对象类型不正确：${ref}`);
+      return pending;
+    }
+    if (kind === 'activity') {
+      for (const category of next.categories) if (category.activities.some((item) => item.id === ref)) return { id: ref, kind, categoryId: category.id };
+    }
+    const entries = kind === 'scope' ? next.scopes : kind === 'todoCategory' ? next.todoCategories : [];
+    if (entries.some((item) => item.id === ref)) return { id: ref, kind };
+    throw new Error(`关联对象不存在：${ref}`);
+  };
+  for (const item of proposal.todos) {
+    const id = register(item, 'todo', next.todos);
+    const before = next.todos.find((entry) => entry.id === id);
+    const categoryId = resolve(item.categoryRef, 'todoCategory').id;
+    const activity = item.activityRef ? resolve(item.activityRef, 'activity') : undefined;
+    const scopeIds = [...new Set(item.scopeRefs.map((ref) => resolve(ref, 'scope').id))];
+    const value: TodoItem = {
+      ...(before || { isCompleted: false, kind: 'project', createdAt: Date.now() }), id, title: item.name,
+      icon: item.icon, uiIcon: item.uiIcon, categoryId, defaultScopeIds: scopeIds,
+      ...(activity ? { linkedActivityId: activity.id, linkedCategoryId: activity.categoryId } : {})
+    };
+    upsert(next.todos, value);
+    const activityName = next.categories.flatMap((entry) => entry.activities).find((entry) => entry.id === value.linkedActivityId)?.name;
+    const scopeNames = scopeIds.map((scopeId) => next.scopes.find((entry) => entry.id === scopeId)?.name).join('、');
+    describe(item, '待办', `待办分类：${next.todoCategories.find((entry) => entry.id === categoryId)?.name}；活动：${activityName || '无'}；默认领域：${scopeNames || '无'}`, before?.title);
+  }
+  for (const link of proposal.links) {
+    const activityId = resolve(link.activityRef, 'activity').id;
+    const scopeId = resolve(link.scopeRef, 'scope').id;
+    if (!next.autoLinkRules.some((rule) => rule.activityId === activityId && rule.scopeId === scopeId)) next.autoLinkRules.push({ id: `setup-link-${crypto.randomUUID()}`, activityId, scopeId });
+    const activity = next.categories.flatMap((item) => item.activities).find((item) => item.id === activityId)!;
+    const scope = next.scopes.find((item) => item.id === scopeId)!;
+    summary.push({ label: `自动关联：${activity.name} → ${scope.name}`, icon: activity.icon, uiIcon: activity.uiIcon || 'ui:tags', action: 'create' });
+  }
+  const changes: ActivitySetupPlan['changes'] = [];
+  for (const collection of ['categories', 'scopes', 'todoCategories', 'todos'] as const) {
+    for (const after of next[collection]) {
+      const before = state[collection].find((entry) => entry.id === after.id) ?? null;
+      if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ collection, id: after.id, name: 'name' in after ? after.name : after.title, before, after });
+    }
+  }
+  if (!changes.length && JSON.stringify(state.autoLinkRules) === JSON.stringify(next.autoLinkRules)) throw new Error('方案与当前配置相同，无需重复设置。');
+  return {
+    id: crypto.randomUUID(), version: 1, skillId: 'activity_system', title: proposal.title, createdAt: Date.now(),
+    baseRevision: await activitySetupRevision(state), status: 'pending', changes,
+    rulesBefore: state.autoLinkRules, rulesAfter: next.autoLinkRules, summary
+  };
+}
+
+export function materializeActivitySetupChanges(state: ActivitySetupState, plan: ActivitySetupPlan, undo = false): ActivitySetupState {
+  const next = structuredClone(state);
+  for (const change of plan.changes) {
+    const expected = undo ? change.after : change.before;
+    const target = undo ? change.before : change.after;
+    const entries = next[change.collection] as { id: string }[];
+    const index = entries.findIndex((item) => item.id === change.id);
+    if (JSON.stringify(index === -1 ? null : entries[index]) !== JSON.stringify(expected)) throw new Error(`“${change.name}”已被修改，请重新检查方案。`);
+    if (target === null) entries.splice(index, 1);
+    else if (index === -1) entries.push(structuredClone(target) as { id: string });
+    else entries[index] = structuredClone(target) as { id: string };
+  }
+  next.autoLinkRules = structuredClone(undo ? plan.rulesBefore : plan.rulesAfter);
+  return next;
+}

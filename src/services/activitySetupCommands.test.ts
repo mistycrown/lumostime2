@@ -1,0 +1,215 @@
+/**
+ * @file activitySetupCommands.test.ts
+ * @input Synthetic proposals, conflicts and interrupted persistence
+ * @output Confirmation, recovery, idempotency and safe undo regression coverage
+ * @pos Test (Settings Assistant Skills)
+ * @updated 2026-11-09: Verifies durable business changes separately from model generation.
+ */
+import { describe, expect, it, vi } from 'vitest';
+vi.mock('./imageService', () => ({ imageService: { getImageUrl: vi.fn() } }));
+import { createActivitySetupCommands, type ActivitySetupPersistence } from './activitySetupCommands';
+import { buildActivitySetupPlan, materializeActivitySetupChanges, parseActivitySetupProposal } from './activitySetupProposal';
+import { activitySetupExample, emptyActivitySetupState } from './__tests__/activitySetupFixtures';
+import { REPOSITORY_KEYS } from '../repositories/dataRepository';
+import type { ActivitySetupState } from '../types/activitySetup';
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function setup(initial = emptyActivitySetupState()) {
+  let state = structuredClone(initial);
+  let dependencies: unknown[] = [];
+  const records = new Map<string, unknown>();
+  const keys = { categories: REPOSITORY_KEYS.CATEGORIES, scopes: REPOSITORY_KEYS.SCOPES, todoCategories: REPOSITORY_KEYS.TODO_CATEGORIES, todos: REPOSITORY_KEYS.TODOS };
+  const persist = () => Object.entries(keys).forEach(([collection, key]) => records.set(`data:${key}`, structuredClone(state[collection as keyof typeof keys])));
+  persist();
+  const repository: ActivitySetupPersistence = {
+    initialize: vi.fn(async () => undefined),
+    getData: async <T,>(key: string) => structuredClone(records.get(`data:${key}`) ?? null) as T | null,
+    getMeta: async <T,>(key: string) => structuredClone(records.get(`meta:${key}`) ?? null) as T | null,
+    setMeta: async (key, value) => { records.set(`meta:${key}`, structuredClone(value)); },
+    compareAndSetBatch: vi.fn(async (expected, writes) => {
+      if (!expected.every((item) => same(records.get(`${item.namespace}:${item.key}`) ?? null, item.value))) return false;
+      writes.forEach((item) => records.set(`${item.namespace}:${item.key}`, structuredClone(item.value)));
+      return true;
+    })
+  };
+  const writeRules = vi.fn((_expected, _next) => undefined);
+  const applyState = vi.fn((next: ActivitySetupState) => { state = structuredClone(next); });
+  const options = { getState: () => state, applyState, getDependencies: () => dependencies, persistence: repository, writeRules };
+  return { commands: createActivitySetupCommands(options), options, repository, records, applyState, writeRules,
+    get state() { return state; }, persist, setDependencies: (next: unknown[]) => { dependencies = next; } };
+}
+
+describe('activity-system proposals', () => {
+  it('previews linked dual icons without mutating the original state', async () => {
+    const state = emptyActivitySetupState();
+    const plan = await buildActivitySetupPlan(state, activitySetupExample());
+    expect(state).toEqual(emptyActivitySetupState());
+    const next = materializeActivitySetupChanges(state, plan);
+    expect(next.todos[0]).toMatchObject({ title: '读完当前书籍', icon: '📖', uiIcon: 'ui:book', linkedCategoryId: next.categories[0].id, linkedActivityId: next.categories[0].activities[0].id, defaultScopeIds: [next.scopes[0].id], categoryId: next.todoCategories[0].id });
+    expect(next.autoLinkRules[0]).toMatchObject({ activityId: next.todos[0].linkedActivityId, scopeId: next.scopes[0].id });
+    expect(plan.summary).toHaveLength(6);
+  });
+
+  it.each([
+    (p: any) => { delete p.scopes[0].icon; },
+    (p: any) => { p.scopes[0].uiIcon = 'ui:purple:01'; },
+    (p: any) => { p.todos[0].icon = '<script>📚</script>'; },
+    (p: any) => { p.todos[0].completedAt = '20261109'; },
+    (p: any) => { p.scopes[0].ref = p.categories[0].ref; }
+  ])('rejects malformed or privileged proposal fields', (mutate) => {
+    const proposal = activitySetupExample(); mutate(proposal);
+    expect(() => parseActivitySetupProposal(proposal)).toThrow();
+  });
+
+  it('rejects missing references and wrong reference types', async () => {
+    const proposal = activitySetupExample();
+    proposal.todos[0].categoryRef = 'growth';
+    await expect(buildActivitySetupPlan(emptyActivitySetupState(), proposal)).rejects.toThrow('类型');
+    proposal.todos[0].categoryRef = 'missing';
+    await expect(buildActivitySetupPlan(emptyActivitySetupState(), proposal)).rejects.toThrow('不存在');
+  });
+
+  it('preserves existing task dates, progress and metadata on explicit updates', async () => {
+    const state = materializeActivitySetupChanges(emptyActivitySetupState(), await buildActivitySetupPlan(emptyActivitySetupState(), activitySetupExample()));
+    state.todos[0] = { ...state.todos[0], scheduledDate: '2026-11-10', note: 'keep private note', completedUnits: 4 };
+    const item = state.todos[0];
+    const plan = await buildActivitySetupPlan(state, { title: '改名', todos: [{ ref: 't', id: item.id, name: '阅读新标题', icon: '📚', uiIcon: 'ui:book', categoryRef: item.categoryId, scopeRefs: item.defaultScopeIds }] });
+    const updated = materializeActivitySetupChanges(state, plan).todos[0];
+    expect(updated).toMatchObject({ title: '阅读新标题', scheduledDate: item.scheduledDate, note: item.note, completedUnits: 4, linkedActivityId: item.linkedActivityId });
+    await expect(buildActivitySetupPlan(state, activitySetupExample())).rejects.toThrow('同名');
+  });
+
+  it('rejects repeated edits of the same id even when temporary references differ', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample()); await h.commands.confirm(plan.id);
+    const scope = h.state.scopes[0];
+    const item = { id: scope.id, icon: scope.icon, uiIcon: scope.uiIcon };
+    await expect(h.commands.prepare({ title: '重复修改', scopes: [{ ...item, ref: 'a', name: '成长甲' }, { ...item, ref: 'b', name: '成长乙' }] })).rejects.toThrow('重复修改');
+  });
+});
+
+describe('confirmed activity-system commands', () => {
+  it('preparation and cancellation never write core user data', async () => {
+    const h = setup();
+    const original = [...h.records].filter(([key]) => key.startsWith('data:'));
+    const plan = await h.commands.prepare(activitySetupExample());
+    expect(h.state).toEqual(emptyActivitySetupState());
+    expect(h.applyState).not.toHaveBeenCalled();
+    await h.commands.cancel(plan.id);
+    expect([...h.records].filter(([key]) => key.startsWith('data:'))).toEqual(original);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('不能');
+  });
+
+  it('commits core objects together and repeated confirmation is idempotent', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    const [first, second] = await Promise.all([h.commands.confirm(plan.id), h.commands.confirm(plan.id)]);
+    expect(first.status).toBe('applied'); expect(second.status).toBe('applied');
+    expect(h.state.todos).toHaveLength(1); expect(h.state.autoLinkRules).toHaveLength(1);
+    expect(h.repository.compareAndSetBatch).toHaveBeenCalledTimes(2);
+    expect(h.writeRules).toHaveBeenCalledOnce();
+    expect(await h.commands.load(plan.id)).toMatchObject({ status: 'applied' });
+    expect(h.records.get(`data:${REPOSITORY_KEYS.TODOS}`)).toEqual(h.state.todos);
+  });
+
+  it('rejects changed or expired previews before writing', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    h.state.autoLinkRules.push({ id: 'elsewhere', activityId: 'old', scopeId: 'scope' });
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('已变化');
+    expect(h.applyState).not.toHaveBeenCalled();
+    const h2 = setup(); const expired = await h2.commands.prepare(activitySetupExample());
+    expired.createdAt -= 31 * 60 * 1000;
+    await h2.repository.setMeta(`assistant-activity-setup:${expired.id}`, expired);
+    await expect(h2.commands.confirm(expired.id)).rejects.toThrow('过期');
+  });
+
+  it('rejects external storage edits without overwriting them', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    h.records.set(`data:${REPOSITORY_KEYS.TODOS}`, [{ id: 'external' }]);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('外部变更');
+    expect(h.records.get(`data:${REPOSITORY_KEYS.TODOS}`)).toEqual([{ id: 'external' }]);
+    expect((await h.commands.load(plan.id)).status).toBe('pending');
+  });
+
+  it('does not publish UI state when the conditional transaction fails', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    vi.mocked(h.repository.compareAndSetBatch).mockResolvedValueOnce(false);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('没有覆盖写入');
+    expect(h.applyState).not.toHaveBeenCalled(); expect(h.state.todos).toEqual([]);
+  });
+
+  it('resumes a rules failure after re-creating the command adapter', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    h.writeRules.mockImplementationOnce(() => { throw new Error('quota'); });
+    expect(await h.commands.confirm(plan.id)).toMatchObject({ status: 'partial', plan: { status: 'core_saved' } });
+    expect(h.state.todos).toHaveLength(1); expect(h.state.autoLinkRules).toHaveLength(0);
+    const restarted = createActivitySetupCommands(h.options);
+    expect(await restarted.confirm(plan.id)).toMatchObject({ status: 'applied' });
+    expect(h.state.todos).toHaveLength(1); expect(h.state.autoLinkRules).toHaveLength(1);
+  });
+
+  it('does not finalize a partially saved plan after a changed object was edited', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    h.writeRules.mockImplementationOnce(() => { throw new Error('quota'); });
+    await h.commands.confirm(plan.id);
+    h.state.todos[0].title = 'later manual edit'; h.persist();
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('对象发生变化');
+    expect((await h.commands.load(plan.id)).status).toBe('core_saved');
+    expect(h.state.todos[0].title).toBe('later manual edit');
+  });
+
+  it('does not overwrite a UI edit that arrives while the core transaction is committing', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    const original = vi.mocked(h.repository.compareAndSetBatch).getMockImplementation()!;
+    vi.mocked(h.repository.compareAndSetBatch).mockImplementationOnce(async (...args) => {
+      const result = await original(...args);
+      h.state.autoLinkRules.push({ id: 'manual', activityId: 'old', scopeId: 'other' });
+      return result;
+    });
+    expect(await h.commands.confirm(plan.id)).toMatchObject({ status: 'partial', plan: { status: 'core_saved' } });
+    expect(h.applyState).not.toHaveBeenCalled();
+    expect(h.state.autoLinkRules[0].id).toBe('manual');
+  });
+
+  it('resumes completion metadata failure without duplicating objects or links', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample());
+    const original = vi.mocked(h.repository.compareAndSetBatch).getMockImplementation()!;
+    let calls = 0;
+    vi.mocked(h.repository.compareAndSetBatch).mockImplementation(async (...args) => ++calls === 2 ? false : original(...args));
+    expect(await h.commands.confirm(plan.id)).toMatchObject({ status: 'partial', plan: { status: 'core_saved' } });
+    expect(h.state.autoLinkRules).toHaveLength(1);
+    expect(await createActivitySetupCommands(h.options).confirm(plan.id)).toMatchObject({ status: 'applied' });
+    expect(h.state.todos).toHaveLength(1); expect(h.state.autoLinkRules).toHaveLength(1);
+    expect(h.writeRules).toHaveBeenCalledOnce();
+  });
+
+  it('undo preserves unrelated new objects and is idempotent', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample()); await h.commands.confirm(plan.id);
+    h.state.scopes.push({ id: 'unrelated', name: '其他方向', icon: '🌱', themeColor: '#78716c', order: 1, isArchived: false }); h.persist();
+    expect(await h.commands.undo(plan.id)).toMatchObject({ status: 'undone' });
+    expect(h.state.scopes.map((item) => item.id)).toEqual(['unrelated']);
+    expect(h.state.todos).toEqual([]); expect(h.state.autoLinkRules).toEqual([]);
+    expect((await h.commands.undo(plan.id)).status).toBe('undone');
+  });
+
+  it('blocks undo when new objects are used by logs, scenes or routines', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample()); await h.commands.confirm(plan.id);
+    h.setDependencies([{ nested: [{ activityId: h.state.categories[0].activities[0].id }] }]);
+    await expect(h.commands.undo(plan.id)).rejects.toThrow('使用');
+    expect(h.state.todos).toHaveLength(1);
+  });
+
+  it('blocks undo when a changed object was subsequently edited', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample()); await h.commands.confirm(plan.id);
+    h.state.todos[0].title = 'manual edit'; h.persist();
+    await expect(h.commands.undo(plan.id)).rejects.toThrow('已被修改');
+    expect(h.state.todos[0].title).toBe('manual edit');
+  });
+
+  it('reports and resumes a partial undo', async () => {
+    const h = setup(); const plan = await h.commands.prepare(activitySetupExample()); await h.commands.confirm(plan.id);
+    h.writeRules.mockImplementationOnce(() => { throw new Error('quota'); });
+    expect(await h.commands.undo(plan.id)).toMatchObject({ status: 'partial', plan: { status: 'undo_core_saved' } });
+    expect(h.state.todos).toEqual([]); expect(h.state.autoLinkRules).toHaveLength(1);
+    expect(await h.commands.undo(plan.id)).toMatchObject({ status: 'undone' });
+    expect(h.state.autoLinkRules).toEqual([]);
+  });
+});

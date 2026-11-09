@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-08: Preserves optional per-todo emoji and UI icon for guided activity setup.
  * @updated 2026-11-01: Stores local photo attachments on running timer sessions.
  * @updated 2026-10-29: Adds execution label folder identity independent of semantic groups.
  * @updated 2026-10-29: Adds optional structured execution tags for todo energy, scene, time, and custom context.
@@ -619,6 +620,8 @@ export interface TodoItem {
   parentTodoId?: string; // Optional direct parent todo reference for one-level subtasks
   childOrder?: number; // Stable order among siblings under the same parent
   title: string;
+  icon?: string;
+  uiIcon?: string;
   isCompleted: boolean;
   completedAt?: string; // ISO Date string for completion time
   abandonedAt?: string; // ISO timestamp; present means abandoned and requires isCompleted=false, completedAt=undefined

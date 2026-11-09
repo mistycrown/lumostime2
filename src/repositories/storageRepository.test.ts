@@ -1,5 +1,6 @@
 /**
  * @file storageRepository.test.ts
+ * @updated 2026-11-09: Covers conditional fallback batches without overwriting stale expectations.
  * @input IndexedDB failures, legacy fallback copies and interrupted batch journals
  * @output Coverage for durable recovery without persistent localStorage duplication
  * @updated 2026-11-08: Verifies retries, latest fallback recovery and serialized migration/write ordering.
@@ -46,6 +47,20 @@ describe('StorageRepository', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('conditionally commits a fallback batch only when every expected value matches', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const repository = new StorageRepository();
+    await repository.setData('todos', [{ id: 'old' }]);
+    expect(await repository.compareAndSetBatch([
+      { namespace: 'data', key: 'todos', value: [{ id: 'old' }] }, { namespace: 'meta', key: 'plan', value: null }
+    ], [{ namespace: 'data', key: 'todos', value: [{ id: 'new' }] }, { namespace: 'meta', key: 'plan', value: 'applied' }])).toBe(true);
+    expect(await repository.compareAndSetBatch([{ namespace: 'data', key: 'todos', value: [{ id: 'old' }] }], [
+      { namespace: 'data', key: 'todos', value: [] }, { namespace: 'meta', key: 'plan', value: 'overwritten' }
+    ])).toBe(false);
+    expect(await repository.getData('todos')).toEqual([{ id: 'new' }]);
+    expect(await repository.getMeta('plan')).toBe('applied');
   });
 
   it('uses localStorage fallback when IndexedDB is unavailable', async () => {

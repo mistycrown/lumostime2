@@ -1,11 +1,14 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-09: Adds proposal-only onboarding responses for the real renderer flow.
  * @input Synthetic settings-assistant gateway requests
  * @output Deterministic offline model responses and request capture
  * @pos Renderer Test Support
  * @updated 2026-11-08: Exercises the real read loop without network access or credentials.
  */
+import { activitySetupExample } from '../../services/__tests__/activitySetupFixtures';
 export const modelCalls: string[] = [];
+export const useSettings = () => ({ emojiStyle: 'native' });
 export const aiService = {
   async requestStructuredJsonWithDebug(params: { userPrompt: string; normalizeResult: (value: unknown) => unknown }, options: { signal?: AbortSignal }) {
     modelCalls.push(params.userPrompt);
@@ -15,7 +18,13 @@ export const aiService = {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     }
     let output: unknown;
-    if (input.message.includes('+待办') || input.message.includes('关闭')) {
+    if (input.message.includes('设置阅读体系')) {
+      output = !input.results.length ? { kind: 'read', requests: [
+        { tool: 'read_skill', id: 'activity_system' },
+        { tool: 'read_context', moduleId: 'setup.structure' },
+        { tool: 'read_context', moduleId: 'icons.catalog' }
+      ] } : { kind: 'proposal', proposal: activitySetupExample() };
+    } else if (input.message.includes('+待办') || input.message.includes('关闭')) {
       output = { kind: 'reply', reply: '当前阶段仅支持查询，尚未执行修改。请打开交互偏好手动设置。', pageIds: ['preferences'] };
     } else if (!input.results.length) {
       output = { kind: 'read', requests: [input.message.includes('目标')

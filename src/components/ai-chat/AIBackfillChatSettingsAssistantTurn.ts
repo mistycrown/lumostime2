@@ -1,7 +1,8 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-08: Attaches prepared plan references while keeping user confirmation out of model execution.
  * @input Settings-template session, shared chat lifecycle callbacks and live context reader
- * @output Read-only messages with cancellation, retry and optional diagnostics
+ * @output Cancellable guidance and locally prepared plan references with optional diagnostics
  * @pos Component Support (AI Settings Assistant)
  * @updated 2026-11-08: Adds a foreground route without ordinary commands, memory or reminder side effects.
  */
@@ -11,6 +12,7 @@ import { runSettingsAssistantTurn } from '../../services/settingsAssistantServic
 import type { SettingsAssistantContextResult, SettingsAssistantRequest } from '../../types/settingsAssistant';
 import type { AIChatDebugSection, AIChatSession } from './AIBackfillChatShared';
 import { prepareForegroundTurn } from './AIBackfillChatForegroundTurn';
+import type { ActivitySetupPlan, ActivitySetupProposal } from '../../types/activitySetup';
 
 interface SettingsAssistantChatTurnOptions {
   session: AIChatSession;
@@ -25,8 +27,11 @@ interface SettingsAssistantChatTurnOptions {
     retryInput?: string;
     retrySourceUserMessageId?: string;
     debugSections?: AIChatDebugSection[];
+    activitySetupPlanId?: string;
   }) => void;
-  readContext: (request: SettingsAssistantRequest) => SettingsAssistantContextResult;
+  readContext: (request: SettingsAssistantRequest) => SettingsAssistantContextResult | Promise<SettingsAssistantContextResult>;
+  prepareProposal?: (proposal: ActivitySetupProposal) => Promise<ActivitySetupPlan>;
+  loadProposal?: (id: string) => Promise<ActivitySetupPlan>;
   platform: string;
   debugMode: boolean;
   setActiveRequestId: Dispatch<SetStateAction<string | null>>;
@@ -56,6 +61,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
   });
   const controller = new AbortController();
   const debugSections: AIChatDebugSection[] = [];
+  let activitySetupPlanId: string | undefined;
   activeRequestRef.current = { controller, sessionId: session.id, pendingMessageId };
   options.setActiveRequestId(pendingMessageId);
   options.setIsLoading(true);
@@ -63,24 +69,35 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
   options.setIsPersonaPanelOpen(false);
   const isCurrent = () => activeRequestRef.current?.controller === controller && !controller.signal.aborted;
   try {
+    const planHistory: AIConversationTurn[] = [];
+    if (options.loadProposal) {
+      const ids = [...new Set(session.messages.flatMap((message) => message.activitySetupPlanId ? [message.activitySetupPlanId] : []))].slice(-2);
+      for (const id of ids) {
+        try {
+          const plan = await options.loadProposal(id);
+          planHistory.push({ role: 'assistant', content: `本机方案记录（操作状态以此记录为准，不能据此自行执行）：${JSON.stringify({ id: plan.id, title: plan.title, status: plan.status, items: plan.summary.slice(0, 12) })}` });
+        } catch { /* A different device may have chat history without the local plan. Read live structure instead. */ }
+      }
+    }
     const reply = await runSettingsAssistantTurn({
       message: text,
-      history: historyBeforeCurrent,
+      history: [...historyBeforeCurrent, ...planHistory],
       platform: options.platform,
       signal: controller.signal,
       readContext: options.readContext,
+      ...(options.prepareProposal ? { onProposal: async (proposal) => { activitySetupPlanId = (await options.prepareProposal!(proposal)).id; } } : {}),
       onProgress: (content) => {
         if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, content, { tone: 'pending' });
       },
       ...(options.debugMode ? {
-        onExchange: (exchange) => debugSections.push({ label: '设置助手 · 只读调用', exchange }),
+        onExchange: (exchange) => debugSections.push({ label: '设置助手 · 模型调用', exchange }),
         onContext: (request, result) => debugSections.push({
           label: '设置助手 · 上下文读取',
           blocks: [{ label: result.source, content: JSON.stringify({ request, status: result.status, totalCount: result.totalCount, truncated: result.truncated }) }]
         })
       } : {})
     });
-    if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, reply, { debugSections });
+    if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, reply, { debugSections, ...(activitySetupPlanId ? { activitySetupPlanId } : {}) });
   } catch (error) {
     if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, options.getRetryableAIErrorMessage(error), {
       tone: 'error', retryInput: text, retrySourceUserMessageId: userMessageId, debugSections

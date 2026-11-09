@@ -1,5 +1,6 @@
 /**
  * @file vitest.settings-assistant.config.ts
+ * @updated 2026-11-09: Includes activity-system command, icon and storage coverage.
  * @input Settings-assistant context, runtime and chat integration regression tests
  * @output Focused Node test runner without Electron startup
  * @pos Test configuration
@@ -12,6 +13,8 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['src/utils/__tests__/todoTestSetup.ts'],
     include: [
+      'src/services/activitySetup*.test.ts',
+      'src/repositories/storageRepository.test.ts',
       'src/services/settingsAssistant*.test.ts',
       'src/components/ai-chat/*SettingsAssistant*.test.ts*',
       'src/components/ai-chat/AIBackfillChatInitialization.test.ts',

@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistant.test.ts
+ * @updated 2026-11-09: Verifies the greeting introduces confirmed setup proposals.
  * @input Settings-template session creation, persistence and send routing
  * @output Regression coverage for template isolation and refresh restoration
  * @pos Test (AI Settings Assistant Integration)
@@ -10,9 +11,21 @@ import { useAIBackfillChatSend } from './useAIBackfillChatSend';
 import { useAIBackfillChatSessionCommandHandlers } from './useAIBackfillChatSessionCommandHandlers';
 import { createDefaultSession, DEFAULT_AI_PERSONAS, normalizePersistedSessions } from './AIBackfillChatInitialization';
 import { updateWeeklyReviewTemplateStageInSessions } from './AIBackfillChatSessionHelpers';
+import { useAIBackfillChatResultHandlers } from './useAIBackfillChatResultHandlers';
 import type { AIChatSession } from './AIBackfillChatShared';
 
 describe('settings assistant template integration', () => {
+  it('keeps the prepared plan reference through actual result replacement and session restoration', () => {
+    let session = createDefaultSession(DEFAULT_AI_PERSONAS[0].id);
+    const handlers = useAIBackfillChatResultHandlers({
+      isOpenRef: { current: true }, replaceMessage: (_sessionId, _messageId, message) => { session.messages = [message]; },
+      setExpandedDreamUpdateMessageIds: vi.fn(), refreshAssistantMemorySnapshot: vi.fn()
+    });
+    handlers.replacePendingWithResult(session.id, 'reply', '请确认方案', { activitySetupPlanId: 'setup-plan' });
+    const [restored] = normalizePersistedSessions(JSON.parse(JSON.stringify([session])), DEFAULT_AI_PERSONAS, () => '2026-11-09');
+    expect(restored.messages[0].activitySetupPlanId).toBe('setup-plan');
+    expect(restored.messages[0].appliedActions).toBeUndefined();
+  });
   it('creates a named template with an opening reply and restores its type after reload', () => {
     let sessions = [createDefaultSession(DEFAULT_AI_PERSONAS[0].id)];
     let activeId = '';
@@ -25,7 +38,7 @@ describe('settings assistant template integration', () => {
     } as unknown as Parameters<typeof useAIBackfillChatSessionCommandHandlers>[0]);
     handlers.handleCreateSettingsAssistantSession();
     expect(sessions[0]).toMatchObject({ title: '设置助手', templateMeta: { templateType: 'settings_assistant', stage: 'ready' } });
-    expect(sessions[0].messages[0].content).toContain('当前阶段支持查询');
+    expect(sessions[0].messages[0].content).toContain('确认后设置');
     expect(activeId).toBe(sessions[0].id);
     const restored = normalizePersistedSessions(JSON.parse(JSON.stringify(sessions)), DEFAULT_AI_PERSONAS, () => '2026-11-08');
     expect(restored[0].templateMeta).toEqual({ templateType: 'settings_assistant', stage: 'ready' });

@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: The settings template offers guided activity-system onboarding. It shows dual-icon and relationship previews, requires a confirm button, restores local operation results, and offers cancel/retry/undo. `TodoDetailModal` displays and retains an existing todo's own emoji/UI icon when saving edits. Isolated renderer checks use real confirmation UI and IndexedDB with a mocked model gateway.
+
 Update 2026-11-08: New chat offers the read-only `设置助手` template. It restores its template identity, routes before ordinary write commands, uses a dedicated cancellable turn adapter, and renders allowlisted help-page links. Its composer offers settings/goal/scene queries. `node scripts/test-settings-assistant-renderer.mjs` verifies the actual dialog/composer/Markdown/turn components in isolated desktop/mobile renderers with synthetic data and a mocked model gateway.
 
 Update 2026-11-08: `DesktopNavigation` provides the persistent wide-screen rail, honors module visibility/default index preferences and protects existing editor save/back flows. `MainLayout` switches to the desktop workspace at 1200px; `BottomNavigation` remains the narrow-screen navigation. `DesktopTodayPanel` displays actual daily records and provides existing add-record/timeline actions on screens from 1440px.

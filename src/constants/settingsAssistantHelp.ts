@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-08: Advertises guided activity-system proposals and on-demand structure/icon modules.
  * @input Verified application behavior and existing settings/navigation identifiers
  * @output Versioned help topics, context directory and allowed page destinations
  * @pos Constants (AI Settings Assistant)
@@ -10,8 +11,8 @@ import type { SettingsAssistantHelpTopic } from '../types/settingsAssistant';
 export const SETTINGS_ASSISTANT_PROFILE = {
   id: 'settings_assistant',
   name: '设置助手',
-  version: 1,
-  readOnly: true,
+  version: 2,
+  confirmationRequired: true,
   maxReadRounds: 4,
   maxRequestsPerRound: 3,
   historyLimit: 12
@@ -39,6 +40,8 @@ export const resolveSettingsAssistantPage = (href: string) => (
 );
 
 export const SETTINGS_ASSISTANT_MODULES = [
+  { id: 'setup.structure', description: '活动体系的现有分类/活动、领域、待办分类/待办、自动关联摘要。支持query、offset、limit。' },
+  { id: 'icons.catalog', description: '合法uiicon、emoji建议、词语含义；主题解锁时包含当前主题和图片编号。按需读取。' },
   { id: 'settings.preferences', description: '交互偏好：自动补全、自动聚焦、同时计时、时间线、折叠字数。支持 keys 精确读取。' },
   { id: 'settings.appearance', description: '主题、配色、字体缩放。支持 keys 精确读取。' },
   { id: 'goals.items', description: '目标的领域、指标、目标值、日期、筛选与系列关系。支持 id、query、offset、limit。时长单位为秒。' },
@@ -53,7 +56,7 @@ export const SETTINGS_ASSISTANT_HELP: SettingsAssistantHelpTopic[] = [
   },
   {
     id: 'assistant', title: '设置助手的当前能力', keywords: ['助手', '修改', '更改', '设置', '删除', '创建'],
-    content: '当前阶段可以回答应用功能、按需读取已接入的设置/领域/目标/场景，以及提供页面入口。当前没有任何业务数据写入工具，不能更改设置、创建目标、修改场景、创建待办或提醒。需要操作时提供具体设置路径。后续明确且可撤销的修改直接执行，批量或高风险修改先确认。', pageIds: ['preferences', 'scene', 'goals']
+    content: '当前可以回答应用功能并按需查询设置、目标和场景。活动与关联体系技能可引导讨论分类、活动、领域和待办，生成带双图标及关联的方案，用户点击确认后保存。模型不能自行执行修改。其他偏好、目标、场景、成就和提醒的写入尚未开放。', pageIds: ['preferences', 'scene', 'goals']
   },
   {
     id: 'preferences', title: '交互偏好与自动补全', keywords: ['自动补全', '自动聚焦', '备注', '同时计时', '并行计时', '交互', '开关'],

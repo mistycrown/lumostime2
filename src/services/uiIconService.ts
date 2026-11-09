@@ -1,5 +1,6 @@
 /**
  * @file uiIconService.ts
+ * @updated 2026-11-08: Exposes canonical image numbers for the assistant's semantic icon catalog.
  * @input Icon ID, Theme selection, Emoji for matching
  * @output Icon URLs, Icon metadata, Theme switching
  * @pos Service (UI Icon System)
@@ -269,6 +270,8 @@ export interface CustomUIIconThemeEntry {
 export const getUIIconTypeByNumber = (number: string): UIIconType | null => (
     ICON_TYPE_BY_NUMBER[number] || null
 );
+
+export const getUIIconNumber = (iconType: UIIconType): string => ICON_NUMBER_MAP[iconType];
 
 // 图标分组定义
 export const ICON_GROUPS = {

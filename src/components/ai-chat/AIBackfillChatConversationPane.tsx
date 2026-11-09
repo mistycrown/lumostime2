@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
+ * @updated 2026-11-09: Renders locally persisted setup previews with explicit business commands.
  * @updated 2026-11-04: Separates full reply rollback from a conditional Plan-only rollback control.
  * @updated 2026-11-03: Reuses memoized Markdown and static bubbles during typing and conversation re-entry.
  * @input Chat session messages, reveal/expansion state, message action renderers, and navigation callbacks
@@ -16,6 +17,8 @@
  * @updated 2026-09-30: Exposes the message scroller for keyboard resize following and bottom-intent tracking.
  */
 import React from 'react';
+import { ActivitySetupPlanCard } from './ActivitySetupPlanCard';
+import type { createActivitySetupCommands } from '../../services/activitySetupCommands';
 import { ChevronDown, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import { ChatMessageMarkdown } from './AIBackfillChatMarkdown';
 import { getPlannedArrangementActions, type AppliedChatAction } from '../../services/assistantActionExecutor';
@@ -66,6 +69,7 @@ interface EmptyPromptExampleGroup {
 }
 
 interface AIBackfillChatConversationPaneProps {
+  activitySetupCommands?: ReturnType<typeof createActivitySetupCommands>;
   accentMix: (accentWeight: number, fallbackColor?: string) => string;
   activePersona: AIChatPersona;
   activeSession: AIChatSession | null;
@@ -410,6 +414,7 @@ const MonthlyNewspaperWritebackResultCard: React.FC<{
 );
 
 export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversationPaneProps> = ({
+  activitySetupCommands,
   accentMix,
   activePersona,
   activeSession,
@@ -611,6 +616,9 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
                 </div>
               </MessageBubble>
             ))}
+            {allDisplayPartsRevealed && !isUser && message.activitySetupPlanId && activitySetupCommands && (
+              <ActivitySetupPlanCard planId={message.activitySetupPlanId} commands={activitySetupCommands} />
+            )}
             {allDisplayPartsRevealed && (
               <div className={`px-1 text-[10px] ${isUser ? 'text-right' : 'text-left'}`} style={{ color: theme.textMuted }}>
                 <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 ${isUser ? 'justify-end' : 'justify-start'}`}>

@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatSessionCommandHandlers.ts
+ * @updated 2026-11-09: Introduces guided activity-system setup in the template greeting.
  * @updated 2026-11-08: Adds creation of a persistent settings-assistant template session.
  * @input Session state, session persistence callbacks, and composer controls
  * @output New-session, history, rename/delete, and review-command fill handlers
@@ -141,7 +142,7 @@ export const useAIBackfillChatSessionCommandHandlers = ({
         templateMeta: { templateType: 'settings_assistant', stage: 'ready' },
         messages: [{
           id: crypto.randomUUID(), role: 'assistant', createdAt: Date.now(),
-          content: '你好，我是 LumosTime 设置助手。你可以问我功能怎么用，或让我查看当前设置、目标和场景。当前阶段支持查询和操作指引。'
+          content: '你好，我是 LumosTime 设置助手。你可以问我功能怎么用，或一起梳理活动标签、领域、待办及关联。我会先和你讨论，再给出方案，确认后设置。也可以查看当前设置、目标和场景。'
         }]
       });
       setSessions((prev) => [session, ...prev]);

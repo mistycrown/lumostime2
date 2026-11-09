@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatInitialization.ts
+ * @updated 2026-11-08: Restores activity-system plan references without trusting serialized execution state.
  * @updated 2026-11-08: Preserves the settings-assistant template across storage/backup hydration.
  * @input Persisted persona/session/profile payloads plus built-in persona prompt constants
  * @output AI chat storage keys, default personas, and normalization helpers for rehydrating modal state
@@ -760,6 +761,7 @@ const normalizeMessages = (value: unknown, getLocalDateStr: (date: Date) => stri
         : {}),
       ...(candidate.debugSections ? { debugSections: normalizeDebugSections(candidate.debugSections) } : {}),
       ...(candidate.appliedActions ? { appliedActions: normalizeAppliedActions(candidate.appliedActions) } : {}),
+      ...(typeof candidate.activitySetupPlanId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(candidate.activitySetupPlanId) ? { activitySetupPlanId: candidate.activitySetupPlanId } : {}),
       ...(normalizeAssistantLetterResult(candidate.assistantLetterResult)
         ? { assistantLetterResult: normalizeAssistantLetterResult(candidate.assistantLetterResult) }
         : {}),

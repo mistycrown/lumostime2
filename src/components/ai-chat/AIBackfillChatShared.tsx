@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatShared.tsx
+ * @updated 2026-11-08: Persists activity-system proposal references on assistant messages.
  * @updated 2026-11-08: Adds the read-only settings-assistant template discriminant.
  * @updated 2026-11-03: Renders message bubbles without replaying blur animations or retaining per-message GPU layers.
  * @input Shared AI chat domain types, draft helpers, assistant scheduling drafts, and lightweight presentation props
@@ -162,6 +163,7 @@ export interface AIChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  activitySetupPlanId?: string;
   reasoning?: AssistantReasoningSummary;
   localQueryResults?: AssistantLocalQueryResult[];
   displayParts?: string[];
