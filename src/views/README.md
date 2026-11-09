@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-09: Desktop Record, Todo and Timeline view choices now live in `DesktopViewMenu`, including scene/activity, list/week/bento/month, timeline/schedule and timeline sidebars. `AppRoutes` forwards the app-owned timeline-layout callback. Desktop timeline add/mark/AI actions live in its full-width header; mobile floating controls are preserved.
+
 Update 2026-11-09: The main todo list renders optional per-todo dual icons prepared by the setup assistant; legacy tasks without their own icon retain their existing layout.
 
 Update 2026-11-08: Primary views expose explicit layout markers for `styles/desktop.css`: desktop category rails, activity/scene grids, timeline reading measure, wider archive/journal layouts and two-column tag/scope indexes. Category/tag/scope details and statistics use desktop reading/canvas widths. Search and settings retain the desktop rail; settings groups use two columns and nested settings retain their own back flow. Narrow-screen layouts remain in the views.

@@ -1,5 +1,6 @@
 /**
  * @file MainLayout.tsx
+ * @updated 2026-11-09: Persists compact desktop navigation and places index/archive switches in its menu.
  * @updated 2026-11-08: Adds the responsive desktop rail and workspace stage while preserving mobile layout.
  * @input children, navigation state, handlers
  * @output Main Application Layout
@@ -34,6 +35,7 @@ import { navigationBackgroundService, NAVIGATION_TRANSPARENCY_CHANGE_EVENT } fro
 import { useBackgroundDisplay } from '../hooks/useBackgroundDisplay';
 import { useCustomAppearanceEnabled } from '../hooks/useCustomAppearanceEnabled';
 import { DesktopNavigation } from './DesktopNavigation';
+import { DesktopViewMenu } from './DesktopViewMenu';
 import '../styles/desktop.css';
 
 interface MainLayoutProps {
@@ -77,6 +79,16 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     statsTitle
 }) => {
     const customAppearanceEnabled = useCustomAppearanceEnabled();
+    const [isDesktopNavCollapsed, setIsDesktopNavCollapsed] = useState(() => {
+        try { return localStorage.getItem('lumostime_desktop_nav_collapsed') === 'true'; }
+        catch { return false; }
+    });
+    const toggleDesktopNavigation = () => {
+        const next = !isDesktopNavCollapsed;
+        setIsDesktopNavCollapsed(next);
+        try { localStorage.setItem('lumostime_desktop_nav_collapsed', String(next)); }
+        catch { /* Keep the current-window preference when storage is unavailable. */ }
+    };
     const [isTodoScheduleMode, setIsTodoScheduleMode] = useState<boolean>(() => localStorage.getItem('todoScreenMode') === 'week');
     const [isTransparentNavigation, setIsTransparentNavigation] = useState(() => navigationBackgroundService.isTransparentNavigationEnabled());
     const { backgroundUrl, backgroundOpacity, hasBackground } = useBackgroundDisplay();
@@ -178,9 +190,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         && (currentView === AppView.TAGS || currentView === AppView.SCOPE);
 
     return (
-        <div data-view={currentView} className={`app-workspace h-screen w-screen flex flex-col text-stone-800 overflow-hidden select-none font-serif relative pb-[env(safe-area-inset-bottom)] ${shouldUseTransparentTitleBar ? 'transparent-title-bar-active' : ''} ${shouldUseTransparentIndexSurface ? 'transparent-index-surface' : ''}`}>
+        <div data-view={currentView} data-nav-collapsed={isDesktopNavCollapsed} className={`app-workspace h-screen w-screen flex flex-col text-stone-800 overflow-hidden select-none font-serif relative pb-[env(safe-area-inset-bottom)] ${shouldUseTransparentTitleBar ? 'transparent-title-bar-active' : ''} ${shouldUseTransparentIndexSurface ? 'transparent-index-surface' : ''}`}>
 
-            <DesktopNavigation onViewChange={onPrimaryViewChange} isSyncing={isSyncing} onQuickSync={onQuickSync} />
+            <DesktopNavigation collapsed={isDesktopNavCollapsed} onToggleCollapsed={toggleDesktopNavigation} onViewChange={onPrimaryViewChange} isSyncing={isSyncing} onQuickSync={onQuickSync} />
             <div className="app-workspace-stage flex min-h-0 flex-1 flex-col">
 
             {shouldUseTransparentTitleBar && hasBackground && (
@@ -377,6 +389,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 {(currentView === AppView.TAGS || currentView === AppView.SCOPE) &&
                     !selectedTagId && !selectedCategoryId && !selectedScopeId && !isTodoModalOpen && (
                         <FloatingButton
+                            className="mobile-only-control"
                             onClick={() => setCurrentView(currentView === AppView.TAGS ? AppView.SCOPE : AppView.TAGS)}
                             ariaLabel={currentView === AppView.TAGS ? "Switch to Scope" : "Switch to Tags"}
                         >
@@ -391,6 +404,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 {/* Global Floating Action Button for Review/Journal Toggle */}
                 {currentView === AppView.REVIEW && !isDailyReviewOpen && !isDailyNewspaperOpen && !isWeeklyNewspaperOpen && !isMonthlyNewspaperOpen && !isOnThisDayOpen && !isWeeklyReviewOpen && !isMonthlyReviewOpen && !isTodoModalOpen && (
                     <FloatingButton
+                        className="mobile-only-control"
                         onClick={() => setIsJournalMode(!isJournalMode)}
                         ariaLabel={isJournalMode ? "Switch to Chronicle" : "Switch to Memoir"}
                     >
@@ -404,6 +418,18 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
                 {/* Full Screen Settings Overlay - Moved to App.tsx */}
             </main>
+            {(currentView === AppView.TAGS || currentView === AppView.SCOPE) && !selectedTagId && !selectedCategoryId && !selectedScopeId && (
+                <DesktopViewMenu label="索引视图" items={[
+                    { id: 'tags', label: '标签', icon: Tag, active: currentView === AppView.TAGS, onClick: () => setCurrentView(AppView.TAGS) },
+                    { id: 'scopes', label: '领域', icon: Target, active: currentView === AppView.SCOPE, onClick: () => setCurrentView(AppView.SCOPE) }
+                ]} />
+            )}
+            {currentView === AppView.REVIEW && !hasReviewSubpage && (
+                <DesktopViewMenu label="档案视图" items={[
+                    { id: 'chronicle', label: '档案', icon: BookHeart, active: !isJournalMode, onClick: () => setIsJournalMode(false) },
+                    { id: 'memoir', label: '日记', icon: AudioWaveform, active: isJournalMode, onClick: () => setIsJournalMode(true) }
+                ]} />
+            )}
             </div>
         </div>
     );

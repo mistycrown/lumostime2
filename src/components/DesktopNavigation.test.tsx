@@ -1,5 +1,6 @@
 /**
  * @file DesktopNavigation.test.tsx
+ * @updated 2026-11-09: Covers compact-rail labels and an accessible expand/collapse control.
  * @input Navigation state and user module visibility/default index preferences
  * @output Desktop navigation selection, visibility and editing-guard regressions
  * @pos Test (Navigation)
@@ -17,13 +18,21 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({ useNavigation: () => state.navigation }));
 vi.mock('../contexts/SettingsContext', () => ({ useSettings: () => state.settings }));
-const render = () => renderToStaticMarkup(<DesktopNavigation onViewChange={() => {}} isSyncing={false} onQuickSync={() => {}} />);
+const render = (collapsed = false) => renderToStaticMarkup(<DesktopNavigation collapsed={collapsed} onToggleCollapsed={() => {}} onViewChange={() => {}} isSyncing={false} onQuickSync={() => {}} />);
 
 describe('desktop navigation', () => {
   beforeEach(() => {
     state.navigation = { currentView: AppView.RECORD, isSettingsOpen: false, settingsSubmenu: 'main' };
     state.settings.defaultIndexView = 'TAGS';
     state.settings.navigationModuleVisibility = { record: true, todo: true, timeline: true, review: true, index: true };
+  });
+
+  it.each([false, true])('keeps all icon controls named when collapsed=%s', collapsed => {
+    const html = render(collapsed);
+    expect(html).toContain(`aria-expanded="${!collapsed}"`);
+    expect(html).toContain(`aria-label="${collapsed ? '展开导航栏' : '收窄导航栏'}"`);
+    expect(html).toContain('aria-controls="desktop-primary-navigation"');
+    expect(html.match(/<button[^>]*aria-label="[^"]+"/g)).toHaveLength(11);
   });
 
   it('honors hidden modules and their secondary shortcuts', () => {

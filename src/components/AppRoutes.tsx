@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-09: Passes explicit desktop timeline layout selection to the current timeline page.
  * @updated 2026-11-04: Exposes independent subtask promotion in timeline quick actions.
  * @updated 2026-11-03: Saves direct tag deletion without migration side effects or a misleading migration toast.
  * @updated 2026-10-29: Enables execution label quick editing for timeline-launched task shortcuts.
@@ -131,6 +132,7 @@ interface AppRoutesProps {
     onToggleRoutineChecklist: (index: number) => void;
     onExitRoutine: () => void;
     activeTimelineLayout: TimelineLayoutMode;
+    onTimelineLayoutChange?: (mode: TimelineLayoutMode) => void;
     refreshKey: number;
     isSyncing: boolean;
     handleQuickSync: (e: any) => void;
@@ -176,6 +178,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
     onToggleRoutineChecklist,
     onExitRoutine,
     activeTimelineLayout,
+    onTimelineLayoutChange,
     handleStartActivity,
     openAddModal, openEditModal, handleBatchAddLogs, handleQuickPunch,
     openEditTodoModal, openAddTodoModal, handleToggleTodo, handleStartTodoFocus, handleBatchAddTodos, handleDuplicateTodo, handleSaveTodo, handleDeleteTodo, handleUpdateTodoData,
@@ -894,6 +897,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                 <TimelineView
                     key={`timeline-${refreshKey}`}
                     timelineLayoutMode={activeTimelineLayout}
+                    onLayoutChange={onTimelineLayoutChange}
                     refreshKey={refreshKey}
                     logs={logs}
                     todos={todos}

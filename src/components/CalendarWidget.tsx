@@ -1,5 +1,6 @@
 /**
  * @file CalendarWidget.tsx
+ * @updated 2026-11-09: Marks toolbar and week strip for full-width desktop timeline alignment.
  * @input currentDate, logs, viewMode
  * @output Interactive Calendar / Heatmap with animated expand/collapse
  * @pos Component (Core UI)
@@ -133,7 +134,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onD
 
             {/* Top Bar - 详情页面模式下隐藏 */}
             {!hideTopBar && (
-                <div className="px-4 py-2.5 flex items-center justify-between border-b border-stone-100">
+                <div className="calendar-widget-toolbar px-4 py-2.5 flex items-center justify-between border-b border-stone-100">
                     {/* 左侧：控制按钮（同步、排序、统计） */}
                     <div className="flex items-center gap-1">
                         {extraHeaderControls}
@@ -206,7 +207,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onD
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         transition={calendarAreaTransition}
-                        className="flex justify-between items-center px-4 pb-1 md:justify-center md:gap-8 h-[75px]"
+                        className="calendar-widget-week flex justify-between items-center px-4 pb-1 md:justify-center md:gap-8 h-[75px]"
                         style={{ width: '100%' }}
                     >
                         {getWeekDays().map((day, idx) => {

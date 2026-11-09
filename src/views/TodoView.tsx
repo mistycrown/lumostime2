@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-09: Moves desktop list/week/bento/month switches into the navigation menu.
  * @updated 2026-11-09: Displays each todo's optional dual icon from confirmed setup proposals.
  * @updated 2026-11-08: Adds desktop layout markers for the category rail, list canvas and schedule.
  * @updated 2026-11-04: Wires subtask promotion into the shared quick-actions sheet.
@@ -37,13 +38,14 @@
  */
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Scope, TodoItem, TodoCategory, Category, AutoLinkRule, Log, TodoDuplicateOptions } from '../types';
-import { Ban, PlayCircle, Check, CheckCircle2, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, Diff, LayoutList, Rows, Sparkles, SlidersHorizontal, CalendarDays, Flag, Repeat2, TrendingUp, ListTodo, CircleAlert, PanelRightOpen, Pin, ArrowLeftRight } from 'lucide-react';
+import { Ban, PlayCircle, Check, CheckCircle2, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, Diff, LayoutList, Rows, LayoutGrid, CalendarRange, Sparkles, SlidersHorizontal, CalendarDays, Flag, Repeat2, TrendingUp, ListTodo, CircleAlert, PanelRightOpen, Pin, ArrowLeftRight } from 'lucide-react';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import { useToast } from '../contexts/ToastContext';
 import { IconRenderer } from '../components/IconRenderer';
 import { useBackgroundDisplay } from '../hooks/useBackgroundDisplay';
 import { useCardBackground } from '../hooks/useCardBackground';
 import { FloatingButton } from '../components/FloatingButton';
+import { DesktopViewMenu } from '../components/DesktopViewMenu';
 import { UIIcon } from '../components/UIIcon';
 import {
   TodoDateEntry,
@@ -2387,6 +2389,19 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
     setIsScheduleViewMenuOpen(false);
   };
 
+  const desktopViewMenu = (
+    <DesktopViewMenu label="待办视图" items={[
+      { id: 'list', label: '列表', icon: ListTodo, active: screenMode === 'list', onClick: () => setScreenMode('list') },
+      ...(['week', 'bento', 'month'] as const).map(mode => ({
+        id: mode,
+        label: { week: '周视图', bento: '八宫格', month: '月视图' }[mode],
+        icon: mode === 'bento' ? LayoutGrid : mode === 'week' ? CalendarRange : CalendarDays,
+        active: screenMode === 'week' && scheduleViewMode === mode,
+        onClick: () => { selectScheduleViewMode(mode); setScreenMode('week'); }
+      }))
+    ]} />
+  );
+
   const scheduleViewMenuNode = (
     <div ref={scheduleViewMenuRef} className="relative shrink-0">
       <button
@@ -2438,6 +2453,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
           backgroundColor: hasBackground ? 'transparent' : 'rgb(250, 249, 246)'
         }}
       >
+        {desktopViewMenu}
         {hasBackground && (
           <div
             className="todo-page-background-image absolute inset-0 -z-20"
@@ -2664,7 +2680,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
           onClick={() => setScreenMode('list')}
           title="切换回列表"
           ariaLabel="切换回列表"
-          className="shadow-[0_14px_34px_rgba(15,23,42,0.16)]"
+          className="mobile-only-control shadow-[0_14px_34px_rgba(15,23,42,0.16)]"
         >
           <UIIcon type="email" fallbackIcon={ListTodo} size={24} />
         </FloatingButton>
@@ -2723,6 +2739,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
         backgroundColor: hasBackground ? 'transparent' : '#faf9f6'
       }}
     >
+      {desktopViewMenu}
       {/* 闁煎啿鏈▍娆撳炊閸撗冾暬閻?*/}
       {hasBackground && (
         <div 
@@ -3334,6 +3351,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
       <FloatingButton
         onClick={() => setScreenMode((prev) => prev === 'list' ? 'week' : 'list')}
+        className="mobile-only-control"
         title={screenMode === 'list' ? '切换到排期' : '切换回列表'}
         ariaLabel={screenMode === 'list' ? '切换到排期' : '切换回列表'}
       >

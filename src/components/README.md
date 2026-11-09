@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: `MainLayout` persists desktop navigation collapse state; `DesktopNavigation` supports a 72px icon-only rail with accessible names and native hover titles. `DesktopViewMenu` portals the active page's existing view-switch callbacks into that rail. `CalendarWidget` exposes desktop toolbar/week-strip markers so the timeline header fills both split panes. Desktop timeline actions are inline, and mobile floating controls retain their narrow-screen behavior.
+
 Update 2026-11-09: The settings template offers guided activity-system onboarding. It shows dual-icon and relationship previews, requires a confirm button, restores local operation results, and offers cancel/retry/undo. `TodoDetailModal` displays and retains an existing todo's own emoji/UI icon when saving edits. Isolated renderer checks use real confirmation UI and IndexedDB with a mocked model gateway.
 
 Update 2026-11-08: New chat offers the read-only `设置助手` template. It restores its template identity, routes before ordinary write commands, uses a dedicated cancellable turn adapter, and renders allowlisted help-page links. Its composer offers settings/goal/scene queries. `node scripts/test-settings-assistant-renderer.mjs` verifies the actual dialog/composer/Markdown/turn components in isolated desktop/mobile renderers with synthetic data and a mocked model gateway.

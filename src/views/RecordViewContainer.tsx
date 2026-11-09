@@ -1,5 +1,6 @@
 /**
  * @file RecordViewContainer.tsx
+ * @updated 2026-11-09: Exposes both recording modes in the desktop navigation menu.
  * @updated 2026-11-08: Adds a real-data daily ledger alongside the desktop recording canvas.
  * @description 计时页面容器 - 包含标签视图和场景视图的切换
  * @updated 2026-04-25: Let the floating record-view switcher inherit button theme colors when falling back to Lucide icons under the default UI theme.
@@ -18,6 +19,7 @@ import { useSettings } from '../contexts/SettingsContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { AppView } from '../types';
 import { DesktopTodayPanel } from '../components/DesktopTodayPanel';
+import { DesktopViewMenu } from '../components/DesktopViewMenu';
 
 export type RecordViewMode = 'tags' | 'scenes';
 
@@ -96,6 +98,10 @@ export const RecordViewContainer: React.FC<RecordViewContainerProps> = ({
 
   return (
     <div className="desktop-record-workspace h-full min-h-0 relative">
+      <DesktopViewMenu label="记录视图" items={[
+        { id: 'tags', label: '活动', icon: Grid3x3, active: viewMode === 'tags', onClick: () => setViewMode('tags') },
+        { id: 'scenes', label: '场景', icon: Clock, active: viewMode === 'scenes', onClick: () => setViewMode('scenes') }
+      ]} />
       <div className="desktop-record-main h-full min-h-0 min-w-0 flex-1">
       {/* 主内容区域 */}
       {viewMode === 'tags' ? (
@@ -127,6 +133,7 @@ export const RecordViewContainer: React.FC<RecordViewContainerProps> = ({
 
       {/* 悬浮切换按钮 */}
       <FloatingButton
+        className="mobile-only-control"
         onClick={toggleViewMode}
         ariaLabel={viewMode === 'tags' ? '切换到场景视图' : '切换到标签视图'}
         title={viewMode === 'tags' ? '切换到场景视图' : '切换到标签视图'}

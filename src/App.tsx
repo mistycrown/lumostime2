@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-09: Wires explicit desktop timeline layout selection through existing app state.
  * @updated 2026-11-08: Connects desktop primary navigation and scopes settings overlays to the desktop workspace.
  * @updated 2026-11-04: Persists quick-created tasks from log and active-session association pickers.
  * @updated 2026-11-04: AI shortcut entry explicitly requests composer focus instead of stopping at the AI homepage.
@@ -1130,6 +1131,7 @@ const AppContent: React.FC = () => {
 
         // Misc
         activeTimelineLayout={activeTimelineLayout}
+        onTimelineLayoutChange={setActiveTimelineLayout}
         refreshKey={syncManager.refreshKey}
         isSyncing={syncManager.isSyncing}
         handleQuickSync={syncManager.handleQuickSync}

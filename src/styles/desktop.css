@@ -1,12 +1,15 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-09: Adds compact navigation, in-menu view choices and edge-aligned timeline controls.
  * @input Desktop shell and explicit page layout markers
  * @output Paper-inspired desktop layouts; mobile rules stay in their views
  * @updated 2026-11-08: Adds desktop navigation, primary workspaces and secondary reading surfaces.
  */
 
 .desktop-navigation,
-.desktop-today-panel {
+.desktop-today-panel,
+.desktop-timeline-date,
+.desktop-timeline-actions {
   display: none;
 }
 @media(min-width:1200px) {
@@ -36,6 +39,8 @@
     min-height: 0;
     flex-direction: column;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--desktop-rule) transparent;
     position: relative;
     z-index: 40;
     padding: 36px 18px 20px;
@@ -47,7 +52,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 0 12px 36px;
+    padding: 0 12px 28px;
   }
   .app-workspace .desktop-brand-mark {
     font-family: Georgia,Times New Roman,serif;
@@ -113,8 +118,8 @@
     opacity: .65;
   }
   .app-workspace .desktop-nav-tools {
-    margin-top: 24px;
-    padding-top: 18px;
+    margin-top: 16px;
+    padding-top: 12px;
     border-top: 1px solid var(--desktop-rule);
   }
   .app-workspace .desktop-nav-tool {
@@ -123,11 +128,11 @@
   }
   .app-workspace .desktop-nav-footer {
     margin-top: auto;
-    padding-top: 36px;
+    padding-top: 24px;
   }
   .app-workspace .desktop-colophon {
     display: block;
-    padding: 24px 12px 0;
+    padding: 16px 12px 0;
     color: var(--desktop-muted);
     font: italic 10px/1.6 Georgia,serif;
   }
@@ -213,7 +218,59 @@
     padding: 20px 36px 72px;
   }
   .app-workspace .desktop-timeline-header {
-    padding: 8px max(24px,calc((100% - 1100px)/2)) 0;
+    padding: 0;
+    min-width: 0;
+    width: 100%;
+  }
+  .app-workspace .desktop-timeline-header .calendar-widget-toolbar {
+    min-height: 64px;
+    gap: 16px;
+    padding-inline: 24px;
+  }
+  .app-workspace .desktop-timeline-header .calendar-widget-toolbar > div:last-child {
+    flex-shrink: 0;
+  }
+  .app-workspace .desktop-timeline-header .calendar-widget-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
+    padding-inline: 24px;
+  }
+  .app-workspace .desktop-timeline-header .calendar-widget-week > button {
+    justify-self: center;
+  }
+  .app-workspace .desktop-timeline-date {
+    display: inline-block;
+    flex-shrink: 0;
+    margin-right: 16px;
+    font-size: 14px;
+    color: var(--desktop-ink);
+  }
+  .app-workspace .desktop-timeline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-left: 12px;
+    margin-left: 12px;
+    border-left: 1px solid var(--desktop-rule);
+  }
+  .app-workspace .desktop-timeline-actions > button {
+    display: inline-flex;
+    position: relative;
+    min-height: 36px;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--desktop-ink);
+  }
+  .app-workspace .desktop-timeline-actions > button:hover {
+    background: var(--desktop-hover);
+  }
+  .app-workspace .desktop-timeline-actions > button:focus-visible {
+    outline: 2px solid var(--desktop-muted);
+    outline-offset: 2px;
   }
   .app-workspace #timeline-content {
     padding: 32px max(40px,calc((100% - 1000px)/2)) 88px;
@@ -467,6 +524,77 @@
     grid-template-columns: repeat(2,minmax(0,1fr));
   }
 }
+@media (min-width: 1200px) {
+  .app-workspace .mobile-only-control {
+    display: none;
+  }
+  .app-workspace .desktop-nav-toggle {
+    position: absolute;
+    top: 24px;
+    right: 18px;
+    display: flex;
+    width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    color: var(--desktop-muted);
+  }
+  .app-workspace .desktop-nav-toggle:hover {
+    background: var(--desktop-hover);
+    color: var(--desktop-ink);
+  }
+  .app-workspace #desktop-view-menu:empty,
+  .app-workspace #desktop-view-menu[hidden] {
+    display: none;
+  }
+  .app-workspace .desktop-view-menu-content {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--desktop-rule);
+  }
+  .app-workspace .desktop-view-menu-content > .desktop-nav-caption {
+    padding-bottom: 6px;
+    font-family: var(--font-family);
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .app-workspace .desktop-view-choice[aria-pressed='true'] {
+    color: var(--desktop-ink);
+    background: var(--desktop-selected);
+  }
+  .app-workspace .desktop-view-choice {
+    min-height: 34px;
+    padding-block: 7px;
+  }
+  .app-workspace.app-workspace[data-nav-collapsed='true'] {
+    --desktop-rail-width: 72px;
+  }
+  .app-workspace[data-nav-collapsed='true'] .desktop-navigation {
+    padding: 24px 12px 20px;
+  }
+  .app-workspace[data-nav-collapsed='true'] .desktop-nav-toggle {
+    position: static;
+    width: 44px;
+    height: 36px;
+    flex-shrink: 0;
+    margin: 0 auto 24px;
+  }
+  .app-workspace[data-nav-collapsed='true'] .desktop-brand,
+  .app-workspace[data-nav-collapsed='true'] .desktop-nav-caption,
+  .app-workspace[data-nav-collapsed='true'] .desktop-colophon,
+  .app-workspace[data-nav-collapsed='true'] .desktop-nav-item > span,
+  .app-workspace[data-nav-collapsed='true'] .desktop-nav-tool > span {
+    display: none;
+  }
+  .app-workspace[data-nav-collapsed='true'] .desktop-nav-item,
+  .app-workspace[data-nav-collapsed='true'] .desktop-nav-tool {
+    justify-content: center;
+    padding-inline: 0;
+    gap: 0;
+  }
+}
+
 @media(prefers-reduced-motion:reduce) {
   .app-workspace .desktop-navigation button {
     transition: none;
