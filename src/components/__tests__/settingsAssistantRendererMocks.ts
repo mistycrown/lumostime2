@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-09: Simulates a malformed follow-up reply and preserves its failed exchange during correction.
  * @updated 2026-11-09: Verifies real automatic activity paging before returning a completeness claim.
  * @updated 2026-11-09: Supplies a multi-round time-block proposal using only ids returned by real context readers.
  * @updated 2026-11-09: Adds proposal-only onboarding responses for the real renderer flow.
@@ -21,7 +22,14 @@ export const aiService = {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     }
     let output: unknown;
-    if (input.message === '完整读取活动体系') {
+    if (input.message === '测试回复格式纠正') {
+      if (!input.results.length) output = { kind: 'read', requests: [
+        { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
+      ] };
+      else output = input.outputValidation
+        ? { kind: 'clarify', reply: '回复格式已自动纠正，已保留读取结果，尚未修改配置。' }
+        : { kind: 'clarify', questions: ['有哪些近期项目？'] };
+    } else if (input.message === '完整读取活动体系') {
       if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_context', moduleId: 'setup.structure' }] };
       else {
         const result = input.results[0].result;
@@ -55,6 +63,10 @@ export const aiService = {
         ? { kind: 'reply', reply: `阅读目标是 ${result.items[0].targetValue / 3600} 小时。`, pageIds: ['goals'] }
         : { kind: 'reply', reply: `当前自动补全已${result.items[0].value ? '开启' : '关闭'}。`, pageIds: ['preferences'] };
     }
-    return { result: params.normalizeResult(output), debug: {} };
+    const debug = input.message === '测试回复格式纠正'
+      ? { response: { ok: true, status: 200, body: { choices: [{ message: { content: JSON.stringify(output) } }] } } }
+      : {};
+    try { return { result: params.normalizeResult(output), debug }; }
+    catch (error) { Object.assign(error as object, { debug }); throw error; }
   }
 };

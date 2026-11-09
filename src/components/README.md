@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-09: The isolated settings renderer exercises a malformed clarification after successful skill/structure/icon reads, verifies automatic format correction in the same user turn, and checks that diagnostics retain all three model calls plus the validation failure without modifying setup data.
+
 Update 2026-11-09: `TimerFloating` anchors bounded desktop timers inside the workspace and keeps actions visible across views; icon/detail/cancel/finish controls have keyboard-accessible labels. Tag-duration and cross-day year calendars use the same month columns in color and value modes, preserving day widths while allowing extra label height. The detail renderer checks actual cell widths before and after both toggles.
 
 Update 2026-11-09: `AIBackfillChatModal` waits for review/achievement hydration before activity setup and supplies local filter, goal, achievement, app-rule and review dependencies. The isolated renderer verifies that a name rule added after setup blocks the actual undo button and leaves data and plan status unchanged; removing the dependency allows ordinary undo.

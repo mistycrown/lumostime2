@@ -1,5 +1,7 @@
 # Constants Directory
 
+Update 2026-11-09: Settings profile v5 adds a separate two-attempt output-format repair budget. Protocol guidance gives exact reply/clarify/read/proposal envelopes and keeps questions/statistics inside the reply string; correction feedback never grants additional tools or execution permission.
+
 Update 2026-11-09: The activity-system skill explicitly preserves IDs, parent categories and historical attribute/option metadata. Deletion, merging and cross-category moves require the existing tag-management workflow. Name-rule safety failures must be explained without bypassing checks or claiming a migration happened.
 
 Update 2026-11-09: Settings profile v4 declares bounded automatic structure paging and six allowlisted `kinds`. The activity-system skill distinguishes global counts from view coverage, reads tasks independently when needed, and never asks for separate permission to continue a read-only query.

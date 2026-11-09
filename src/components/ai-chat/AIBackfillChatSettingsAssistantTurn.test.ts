@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.test.ts
+ * @updated 2026-11-09: Keeps invalid model output and validation details in the foreground debug viewer.
  * @updated 2026-11-09: Covers prepared plan references and bounded local proposal history.
  * @input Deferred read-only runtime replies and shared foreground lifecycle state
  * @output Regression coverage for duplicate submission and cancellation/retry races
@@ -41,6 +42,22 @@ beforeEach(() => {
 });
 
 describe('settings assistant foreground lifecycle', () => {
+  it('retains a failed exchange and correction details when the runtime eventually fails', async () => {
+    const { options } = fixture(); options.debugMode = true;
+    const exchange = { response: { ok: true, body: { choices: [{ message: { content: '{"kind":"unknown"}' } }] } } } as never;
+    vi.mocked(runSettingsAssistantTurn).mockImplementationOnce(async (runtime) => {
+      runtime.onExchange!(exchange);
+      runtime.onOutputValidation!({ path: 'kind', expected: '合法类型', attempt: 3, willRetry: false });
+      throw new Error('格式纠正失败');
+    });
+    await runSettingsAssistantChatTurn(options);
+    const result = vi.mocked(options.replacePendingWithResult).mock.calls.at(-1)![3]!;
+    expect(result.tone).toBe('error');
+    expect(result.debugSections).toMatchObject([
+      { label: '设置助手 · 模型调用', exchange },
+      { label: '设置助手 · 回复格式校验', blocks: [{ label: '已停止纠正' }] }
+    ]);
+  });
   it('attaches scene plans and provides local operation status for later scene discussion', async () => {
     const { options } = fixture();
     options.session.messages.unshift({ id: 'scene-old', role: 'assistant', content: '场景方案', createdAt: 1, sceneSetupPlanId: 'previous-scene' });

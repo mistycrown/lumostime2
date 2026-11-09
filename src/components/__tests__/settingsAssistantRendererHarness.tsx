@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-09: Verifies malformed follow-up replies self-correct and retain failed-output diagnostics.
  * @updated 2026-11-09: Verifies the actual undo button rejects a new name-filter dependency without changing data.
  * @updated 2026-11-09: Reproduces a 70-activity structure and verifies later tasks reach the model in the same turn.
  * @updated 2026-11-09: Adds actual time-block preview/confirm/reload/undo and native scene payload verification.
@@ -105,7 +106,7 @@ function Probe() {
       buildRetryConversationHistory: () => [], mutateSession, replacePendingWithResult: replace,
       readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()]) : readSettingsAssistantContext(request, () => snapshot),
-      prepareProposal: activityCommands.prepare, loadProposal: activityCommands.load, platform: 'web', debugMode: false,
+      prepareProposal: activityCommands.prepare, loadProposal: activityCommands.load, platform: 'web', debugMode: text === '测试回复格式纠正',
       prepareSceneProposal: sceneCommands.prepare, loadSceneProposal: sceneCommands.load,
       setActiveRequestId: setRequestId, setInputText: setInput, setIsLoading,
       setIsHistoryPanelOpen: noop, setIsPersonaPanelOpen: noop, getRetryableAIErrorMessage: (error) => String(error)
@@ -180,6 +181,13 @@ void (async () => {
   await until(() => document.body.textContent?.includes('阅读目标是 5 小时'), 'Goal unit conversion failed');
   check(!modelCalls.some((body) => body.includes('PRIVATE_API_KEY') || body.includes('PRIVATE_GOAL_NOTE')), 'Private field reached gateway');
   passed.push('Goal unit conversion and private-field projection');
+  await send('测试回复格式纠正');
+  await until(() => document.body.textContent?.includes('回复格式已自动纠正，已保留读取结果'), 'Malformed reply was not repaired');
+  const protocolDebug = state.messages.at(-1)?.debugSections || [];
+  check(protocolDebug.filter((section) => section.exchange).length === 3, 'Failed model exchange disappeared from diagnostics');
+  check(protocolDebug.some((section) => section.label === '设置助手 · 回复格式校验' && section.blocks?.[0]?.content.includes('"willRetry":true')), 'Validation detail missing from diagnostics');
+  check(setupState.categories.length === 0, 'Format repair modified user configuration');
+  passed.push('Malformed follow-up reply automatically repairs while retaining failed raw output and validation diagnostics');
   const beforePaging = { ...snapshot };
   Object.assign(snapshot, settingsAssistantPaginationFixture(), { settings: beforePaging.settings, goals: beforePaging.goals });
   await send('完整读取活动体系');

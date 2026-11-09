@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-09: Separately bounds strict output-format repairs without consuming context rounds.
  * @updated 2026-11-09: Documents automatic structure pagination and per-kind filtering/counts.
  * @updated 2026-11-09: Advertises confirmed time-block scene plans and paginated scene structure reads.
  * @updated 2026-11-08: Advertises guided activity-system proposals and on-demand structure/icon modules.
@@ -13,10 +14,11 @@ import type { SettingsAssistantHelpTopic } from '../types/settingsAssistant';
 export const SETTINGS_ASSISTANT_PROFILE = {
   id: 'settings_assistant',
   name: '设置助手',
-  version: 4,
+  version: 5,
   confirmationRequired: true,
   maxReadRounds: 4,
   maxRequestsPerRound: 3,
+  maxFormatRepairs: 2,
   maxStructurePages: 12,
   maxStructureChars: 96000,
   historyLimit: 12

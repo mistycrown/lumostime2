@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-09: Retains failed model exchanges and safe validation paths alongside repair attempts.
  * @updated 2026-11-09: Includes paging coverage and kind counts in optional context diagnostics.
  * @updated 2026-11-09: Prepares scene plans and supplies recent local scene operation status for follow-up discussion.
  * @updated 2026-11-08: Attaches prepared plan references while keeping user confirmation out of model execution.
@@ -108,6 +109,10 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
       },
       ...(options.debugMode ? {
         onExchange: (exchange) => debugSections.push({ label: '设置助手 · 模型调用', exchange }),
+        onOutputValidation: (issue) => debugSections.push({
+          label: '设置助手 · 回复格式校验',
+          blocks: [{ label: issue.willRetry ? '自动纠正' : '已停止纠正', content: JSON.stringify(issue) }]
+        }),
         onContext: (request, result) => debugSections.push({
           label: '设置助手 · 上下文读取',
           blocks: [{ label: result.source, content: JSON.stringify({ request, status: result.status, totalCount: result.totalCount, truncated: result.truncated, countsByKind: result.countsByKind, retrievedCount: result.retrievedCount, readPages: result.readPages, paginationStopReason: result.paginationStopReason }) }]
