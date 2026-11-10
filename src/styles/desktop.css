@@ -16,6 +16,7 @@
  * @updated 2026-11-10: Fixes shortcut positions, month planner sizing, nested todo card widths and wide-screen daily-check layouts.
  * @updated 2026-11-10: Extends the month schedule rail across the desktop toolbar and calendar height.
  * @updated 2026-11-10: Reserves the persistent navigation rail beside the main-app AI assistant.
+ * @updated 2026-11-10: Adds stable spacing between groups on the wide-screen settings page.
  */
 
 .desktop-navigation,
@@ -673,7 +674,8 @@
     padding: 36px max(40px,calc((100% - 1120px)/2)) 80px;
   }
   .app-workspace .desktop-settings-groups>* {
-    margin: 0 0 28px;
+    margin: 0;
+    padding-bottom: 32px;
     min-width: 0;
     break-inside: avoid;
   }

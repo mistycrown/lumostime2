@@ -1,5 +1,6 @@
 /**
  * @file SettingsView.tsx
+ * @updated 2026-11-10: Keeps visible vertical spacing between wide-screen settings groups.
  * @updated 2026-11-09: Sends manual storage diagnostics even when this launch has no console errors.
  * @updated 2026-11-08: Adds a desktop two-column settings directory and a shared subpage host.
  * @updated 2026-11-03: Applies missing-image reference removal through the existing local data refresh/persistence path.
