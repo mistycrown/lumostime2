@@ -8,6 +8,8 @@ Update 2026-11-10: Wide-screen todo subtasks use their masonry column width inst
 
 Update 2026-11-10: When a wide-screen todo masonry section contains only one parent tree, its expanded child list keeps the parent's half-column measure instead of spanning the full content area.
 
+Update 2026-11-10: Scheduled date sections keep their heading outside a dedicated two-column task masonry container. Each parent and its expanded subtasks stay together as one column-width item, including when a section contains only one task tree.
+
 Update 2026-11-10: The sponsorship style editor uses a wider desktop canvas, two-column setting groups and stable floating-button background previews. Preset and font tabs use desktop card grids while narrow screens keep the original flow.
 
 Update 2026-11-10: Achievement Bottle uses a wide-screen two-column workspace with a constrained bottle column, a right-side ledger detail pane and a neutral title bar; narrow screens retain the bottle-first flow.

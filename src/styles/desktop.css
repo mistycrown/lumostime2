@@ -23,6 +23,7 @@
  * @updated 2026-11-10: Matches floating-button background option tiles to the compact achievement-pack scale.
  * @updated 2026-11-10: Constrains a lone wide-screen todo tree's child cards to the same half-column measure as its parent.
  * @updated 2026-11-10: Expands the wide-screen gallery masonry from two columns to three.
+ * @updated 2026-11-10: Keeps scheduled parent todos and their subtasks together as one wide-screen masonry item.
  */
 
 .desktop-navigation,
@@ -288,12 +289,22 @@
     columns: 2;
     column-gap: 20px;
   }
+  .app-workspace .desktop-todo-section-entries:has(> .desktop-todo-tree[data-view-mode='loose']) {
+    display: block;
+    columns: 2;
+    column-gap: 20px;
+  }
   .app-workspace .desktop-todo-entries:has(> [data-view-mode='loose']) > :not(.desktop-todo-item):not(.desktop-todo-tree),
   .app-workspace .desktop-todo-entries section:not(.desktop-todo-tree):has(> .desktop-todo-item[data-view-mode='loose']) > :not(.desktop-todo-item) {
     column-span: all;
   }
+  .app-workspace .desktop-todo-section-entries > .desktop-todo-tree[data-view-mode='loose'] {
+    display: inline-block;
+    width: 100%;
+    vertical-align: top;
+  }
   .app-workspace .desktop-todo-item[data-view-mode='loose'] { margin: 0 0 20px; min-width: 0; break-inside: avoid; }
-  .app-workspace .desktop-todo-tree[data-view-mode='loose'] { margin: 0 0 20px; min-width: 0; break-inside: avoid; }
+  .app-workspace .desktop-todo-tree[data-view-mode='loose'] { display: inline-block; width: 100%; margin: 0 0 20px; min-width: 0; vertical-align: top; break-inside: avoid; }
   .app-workspace .desktop-todo-tree > div > .desktop-todo-item[data-view-mode='loose'] + .desktop-todo-item { margin-top: 12px; }
   .app-workspace .desktop-todo-schedule {
     padding: 20px 36px 72px;
@@ -1158,11 +1169,16 @@
   .app-workspace .desktop-month-sidebar-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 18px 16px; scrollbar-width: thin; }
   .app-workspace .desktop-todo-tree > div { min-width: 0; }
   .app-workspace .desktop-todo-tree .desktop-todo-item { width: auto; max-width: 100%; min-width: 0; box-sizing: border-box; }
-  .app-workspace .desktop-todo-tree[data-view-mode='loose']:only-child > .desktop-todo-children {
+  .app-workspace .desktop-todo-entries > .desktop-todo-tree[data-view-mode='loose']:only-child > .desktop-todo-children {
     width: 50%;
     max-width: 100%;
   }
-  .app-workspace .desktop-todo-tree[data-view-mode='loose']:only-child > .desktop-todo-children .desktop-todo-item {
+  .app-workspace .desktop-todo-section-entries > .desktop-todo-tree[data-view-mode='loose'] > .desktop-todo-children {
+    width: 100%;
+    max-width: 100%;
+  }
+  .app-workspace .desktop-todo-entries > .desktop-todo-tree[data-view-mode='loose']:only-child > .desktop-todo-children .desktop-todo-item,
+  .app-workspace .desktop-todo-section-entries > .desktop-todo-tree[data-view-mode='loose'] > .desktop-todo-children .desktop-todo-item {
     width: 100%;
   }
   .app-workspace .desktop-daily-check-overview > main > div { width: 100%; max-width: 1440px; }

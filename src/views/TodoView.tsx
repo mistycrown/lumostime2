@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-10: Wraps scheduled date-section task trees in a dedicated desktop masonry container so subtasks stay inside their parent column.
  * @updated 2026-11-10: Marks expanded child groups for half-column sizing when a desktop masonry list has a single parent tree.
  * @updated 2026-11-09: Exposes todo category management in the desktop-only view menu.
  * @updated 2026-11-09: Adds individual visibility preference keys to desktop todo view switches.
@@ -3109,75 +3110,77 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                   </div>
                   <div className="h-px flex-1 bg-stone-200/80"></div>
                 </div>
-                {section.entries.map((entry, index) => {
-                  const group = virtualScheduleTreeGroups.get(entry.todo.id);
-                  const isExpanded = Boolean(expandedParentIds[entry.todo.id]);
+                <div className="desktop-todo-section-entries">
+                  {section.entries.map((entry, index) => {
+                    const group = virtualScheduleTreeGroups.get(entry.todo.id);
+                    const isExpanded = Boolean(expandedParentIds[entry.todo.id]);
 
-                  return (
-                    <React.Fragment key={entry.todo.id}>
-                      <SwipeableTodoItem
-                        todo={entry.todo}
-                        occurrenceDateKey={entry.occurrenceDateKey}
-                        categories={categories}
-                        activityCategories={activityCategories}
-                        scopes={scopes}
-                        onToggle={onToggleTodo}
-                        onOpenDetail={(todo) => onEditTodo(todos.find((item) => item.id === todo.id) || todo)}
-                        onOpenQuickActions={openQuickActions}
-                        onStartFocus={onStartFocus}
-                        onDuplicate={handleOpenDuplicateModal}
-                        viewMode={viewMode}
-                        scheduleMatchLabels={entry.scheduleMatchLabels}
-                        scheduleLabelStyle="schedule"
-                        hierarchyDepth={entry.hierarchyDepth}
-                        parentTitle={entry.parentTitle}
-                        childSummary={group && group.childCount > 0 ? {
-                          completed: group.completedChildCount,
-                          total: group.childCount
-                        } : entry.childSummary}
-                        isExpanded={isExpanded}
-                        onToggleChildren={group && group.childEntries.length > 0 ? () => {
-                          setExpandedParentIds((prev) => ({
-                            ...prev,
-                            [entry.todo.id]: !prev[entry.todo.id]
-                          }));
-                        } : undefined}
-                        isFirst={index === 0}
-                        isLast={index === section.entries.length - 1 && !(isExpanded && group && group.childEntries.length > 0)}
-                        compactDisplaySettings={compactDisplaySettings}
-                        backgroundIndex={index}
-                      />
+                    return (
+                      <section key={entry.todo.id} data-view-mode={viewMode} className={`desktop-todo-tree ${viewMode === 'compact' ? 'mb-0' : 'mb-3'}`}>
+                        <SwipeableTodoItem
+                          todo={entry.todo}
+                          occurrenceDateKey={entry.occurrenceDateKey}
+                          categories={categories}
+                          activityCategories={activityCategories}
+                          scopes={scopes}
+                          onToggle={onToggleTodo}
+                          onOpenDetail={(todo) => onEditTodo(todos.find((item) => item.id === todo.id) || todo)}
+                          onOpenQuickActions={openQuickActions}
+                          onStartFocus={onStartFocus}
+                          onDuplicate={handleOpenDuplicateModal}
+                          viewMode={viewMode}
+                          scheduleMatchLabels={entry.scheduleMatchLabels}
+                          scheduleLabelStyle="schedule"
+                          hierarchyDepth={entry.hierarchyDepth}
+                          parentTitle={entry.parentTitle}
+                          childSummary={group && group.childCount > 0 ? {
+                            completed: group.completedChildCount,
+                            total: group.childCount
+                          } : entry.childSummary}
+                          isExpanded={isExpanded}
+                          onToggleChildren={group && group.childEntries.length > 0 ? () => {
+                            setExpandedParentIds((prev) => ({
+                              ...prev,
+                              [entry.todo.id]: !prev[entry.todo.id]
+                            }));
+                          } : undefined}
+                          isFirst={index === 0}
+                          isLast={index === section.entries.length - 1 && !(isExpanded && group && group.childEntries.length > 0)}
+                          compactDisplaySettings={compactDisplaySettings}
+                          backgroundIndex={index}
+                        />
 
-                      {isExpanded && group && group.childEntries.length > 0 && (
-                        <div className={`desktop-todo-children ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
-                          {group.childEntries.map((childEntry, childIndex) => (
-                            <SwipeableTodoItem
-                              key={childEntry.todo.id}
-                              todo={childEntry.todo}
-                              occurrenceDateKey={childEntry.occurrenceDateKey}
-                              categories={categories}
-                              activityCategories={activityCategories}
-                              scopes={scopes}
-                              onToggle={onToggleTodo}
-                              onOpenDetail={(todo) => onEditTodo(todos.find((item) => item.id === todo.id) || todo)}
-                              onOpenQuickActions={openQuickActions}
-                              onStartFocus={onStartFocus}
-                              onDuplicate={handleOpenDuplicateModal}
-                              viewMode={viewMode}
-                              scheduleMatchLabels={childEntry.scheduleMatchLabels}
-                              scheduleLabelStyle="schedule"
-                              hierarchyDepth={1}
-                              isFirst={childIndex === 0}
-                              isLast={childIndex === group.childEntries.length - 1}
-                              compactDisplaySettings={compactDisplaySettings}
-                              backgroundIndex={index + childIndex + 1}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
+                        {isExpanded && group && group.childEntries.length > 0 && (
+                          <div className={`desktop-todo-children ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
+                            {group.childEntries.map((childEntry, childIndex) => (
+                              <SwipeableTodoItem
+                                key={childEntry.todo.id}
+                                todo={childEntry.todo}
+                                occurrenceDateKey={childEntry.occurrenceDateKey}
+                                categories={categories}
+                                activityCategories={activityCategories}
+                                scopes={scopes}
+                                onToggle={onToggleTodo}
+                                onOpenDetail={(todo) => onEditTodo(todos.find((item) => item.id === todo.id) || todo)}
+                                onOpenQuickActions={openQuickActions}
+                                onStartFocus={onStartFocus}
+                                onDuplicate={handleOpenDuplicateModal}
+                                viewMode={viewMode}
+                                scheduleMatchLabels={childEntry.scheduleMatchLabels}
+                                scheduleLabelStyle="schedule"
+                                hierarchyDepth={1}
+                                isFirst={childIndex === 0}
+                                isLast={childIndex === group.childEntries.length - 1}
+                                compactDisplaySettings={compactDisplaySettings}
+                                backgroundIndex={index + childIndex + 1}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
               </section>
             ))
             : isVirtualScheduleCategory
@@ -3186,7 +3189,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                 const isExpanded = Boolean(expandedParentIds[entry.todo.id]);
 
                 return (
-                  <React.Fragment key={entry.todo.id}>
+                  <section key={entry.todo.id} data-view-mode={viewMode} className={`desktop-todo-tree ${viewMode === 'compact' ? 'mb-0' : 'mb-3'}`}>
                     <SwipeableTodoItem
                       todo={entry.todo}
                       occurrenceDateKey={entry.occurrenceDateKey}
@@ -3247,7 +3250,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                         ))}
                       </div>
                     )}
-                  </React.Fragment>
+                  </section>
                 );
               })
               : isVirtualQuickCategory
