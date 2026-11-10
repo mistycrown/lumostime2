@@ -14,6 +14,7 @@
  * @updated 2026-08-10: Reuses each daily check's theme color for its progress ring, heatmap, and trend.
  * @updated 2026-08-28: Adds per-item historical recalculation for automatic daily checks.
  * @updated 2026-11-09: Uses native chart responsiveness to avoid unmeasured container warnings while preserving font-scaled chart height.
+ * @updated 2026-11-10: Splits wide-screen daily-check details into progress and history columns.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, LoaderCircle, RefreshCw, Target } from 'lucide-react';
@@ -247,7 +248,7 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
 
   if (!templateItem || !itemId) {
     return (
-      <div className="flex h-full min-h-0 flex-col bg-[#faf9f6] text-stone-900">
+      <div className="desktop-daily-check-detail flex h-full min-h-0 flex-col bg-[#faf9f6] text-stone-900">
         <header className="flex shrink-0 items-center border-b border-stone-200/80 px-4 py-4 sm:px-6">
           <button
             type="button"
@@ -426,7 +427,7 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
       ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#faf9f6] text-stone-900">
+    <div className="desktop-daily-check-detail flex h-full min-h-0 flex-col bg-[#faf9f6] text-stone-900">
       <header className="relative flex shrink-0 items-center justify-center border-b border-stone-200/80 px-5 py-4 sm:px-8">
         <button
           type="button"

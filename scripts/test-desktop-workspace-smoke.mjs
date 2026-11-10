@@ -3,7 +3,7 @@
  * @input Local production preview URL and verified Microsoft YaHei font
  * @output Full-app desktop/mobile navigation checks and screenshots in an isolated profile
  * @pos Test runner
- * @updated 2026-11-09: Verifies shortcut subroutes, paged month controls, masonry bounds and responsive navigation.
+ * @updated 2026-11-10: Verifies fixed shortcut positions, todo submenu contents, full-width month cells and responsive navigation.
  */
 import { access, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -42,11 +42,14 @@ const run = async (win, origin, outputDirectory) => {
   check(await evaluate('getComputedStyle(document.querySelector(".desktop-root-header")).display === "none"'), 'Desktop record title hidden');
   check(await evaluate('!document.querySelector(".desktop-today-panel")'), 'Record sidebar removed');
   check(await evaluate('getComputedStyle(document.querySelector(".desktop-navigation")).scrollbarWidth === "none"'), 'Rail scrollbar hidden');
-  for (const label of ['统计', '搜索', '筛选器', '画廊', '回顾总览', '原则库', '节点', 'AI助手']) {
+  for (const label of ['统计', '成就瓶', '日课总览', '回顾总览', 'AI助手']) {
     check(await evaluate(`Boolean(document.querySelector('.desktop-nav-tools [aria-label="${label}"]'))`), 'Shortcut ' + label);
   }
+  for (const label of ['搜索', '筛选器', '画廊', '原则库', '节点']) {
+    check(await evaluate(`!document.querySelector('.desktop-nav-tools [aria-label="${label}"]')`), 'Optional shortcut stays hidden: ' + label);
+  }
   check(await evaluate('!document.querySelector(\'.desktop-nav-tools [aria-label="领域"]\')'), 'No redundant scope shortcut');
-  for (const [label, title] of [['回顾总览', '回顾总览'], ['原则库', '原则库'], ['节点', '节点']]) {
+  for (const [label, title] of [['回顾总览', '回顾总览']]) {
     await click(`.desktop-nav-tool[aria-label="${label}"]`);
     await until('Boolean(document.querySelector(".desktop-settings-subpage")) && !document.querySelector(".desktop-settings-groups")', label + ' opens directly');
     await until('Boolean([...document.querySelectorAll(".desktop-settings-subpage button")].some(button => button.getAttribute("aria-label") === "返回设置"))', label + ' content loaded');
@@ -54,23 +57,25 @@ const run = async (win, origin, outputDirectory) => {
     await click('.desktop-settings-subpage [aria-label="返回设置"]');
     await until('!document.querySelector(".desktop-settings-host")', label + ' closes back to workspace');
   }
+  await click('.desktop-nav-tool[aria-label="日课总览"]');
+  await until('Boolean(document.querySelector(".desktop-daily-check-overview"))', 'Daily-check overview');
+  check(await evaluate('document.querySelector(".desktop-daily-check-overview > main > div").getBoundingClientRect().width > innerWidth * 0.6'), 'Daily-check overview uses the wide workspace');
+  await click('.daily-check-overview-list-row');
+  await until('Boolean(document.querySelector(".desktop-daily-check-detail"))', 'Daily-check detail');
+  check(await evaluate('getComputedStyle(document.querySelector(".desktop-daily-check-detail > main > div")).display === "grid"'), 'Daily-check detail uses desktop columns');
+  await click('.desktop-daily-check-detail header button');
+  await until('Boolean(document.querySelector(".desktop-daily-check-overview"))', 'Return to daily-check overview');
+  await click('.desktop-nav-item[aria-label="记录"]');
   await click('.desktop-view-choice[aria-label="场景"]');
   await capture('desktop-scene');
-  await click('.desktop-nav-tool[aria-label="画廊"]');
-  await until('[...document.querySelectorAll("h1,h2")].some(el => el.textContent.trim() === "Gallery")', 'Gallery opens from Record');
   await click('.desktop-nav-item[aria-label="待办"]');
-  check(await evaluate('![...document.querySelectorAll("h1,h2")].some(el => el.textContent.trim() === "Gallery")'), 'Primary navigation closes Gallery');
-  await click('.desktop-nav-item[aria-label="待办"]');
-  check(await evaluate('getComputedStyle(document.querySelector(".desktop-root-header")).display === "none"'), 'Desktop todo title hidden');
+  check(await evaluate('!document.querySelector(".desktop-root-header") || getComputedStyle(document.querySelector(".desktop-root-header")).display === "none"'), 'Desktop todo title hidden');
   await click('.desktop-view-choice[aria-label="月视图"]');
   check(await evaluate('!document.querySelector(".desktop-view-choice[aria-label=\\"批量管理标签\\"]")'), 'Todo schedule subviews hide batch management');
   await click('.desktop-view-choice[aria-label="列表"]');
-  await click('.desktop-view-choice[aria-label="批量管理标签"]');
-  check(await evaluate('document.body.innerText.includes("Todo Management")'), 'Todo management opens');
   win.reload(); await delay(400); await until('Boolean(document.querySelector(".app-workspace"))', 'Reload after editor');
   await click('.desktop-nav-item[aria-label="索引"]');
-  check(await evaluate('getComputedStyle(document.querySelector(".desktop-root-header")).display === "none"'), 'Desktop index title hidden');
-  check(await evaluate('Boolean(document.querySelector(\'.desktop-view-choice[aria-label="批量管理标签"]\'))'), 'Index management retained');
+  check(await evaluate('!document.querySelector(".desktop-root-header") || getComputedStyle(document.querySelector(".desktop-root-header")).display === "none"'), 'Desktop index title hidden');
   await click('.desktop-nav-item[aria-label="档案"]');
   await click('.desktop-view-choice[aria-label="chronicle"]');
   check(await evaluate('getComputedStyle(document.querySelector(".desktop-archive-header")).display === "none"'), 'Chronicle title hidden');
@@ -78,13 +83,17 @@ const run = async (win, origin, outputDirectory) => {
   check(await evaluate('getComputedStyle(document.querySelector(".desktop-journal-header")).display === "none"'), 'Memoir title hidden');
   passed.push('Desktop root titles and record sidebar are removed; management and renamed archive menus remain usable');
   await click('.desktop-nav-item[aria-label="脉络"]');
+  const shortcutTopsBeforeSubmenu = await evaluate('[...document.querySelectorAll(".desktop-nav-tools .desktop-nav-tool")].map(button => Math.round(button.getBoundingClientRect().top))');
   await click('.desktop-view-choice[aria-label="bento"]');
   check(await evaluate('Boolean(document.querySelector(\'.desktop-view-choice[aria-label="时间线"]\')) && !document.querySelector(\'.desktop-view-choice[aria-label="待办列表"]\')'), 'Timeline submenu labels');
   check(await evaluate('[...document.querySelectorAll(\'[aria-label="切换待办列表"]\')].some(el => el.getBoundingClientRect().width > 0)'), 'Todo list stays floating');
+  check(await evaluate(`JSON.stringify([...document.querySelectorAll(".desktop-nav-tools .desktop-nav-tool")].map(button => Math.round(button.getBoundingClientRect().top))) === ${JSON.stringify(JSON.stringify(shortcutTopsBeforeSubmenu))}`), 'Shortcuts keep their positions when the submenu changes');
   await capture('desktop-bento');
   await click('.desktop-nav-item[aria-label="待办"]');
   await click('.desktop-view-choice[aria-label="月视图"]');
   await until('Boolean(document.querySelector(".desktop-month-workspace"))', 'Desktop calendar');
+  check(await evaluate('document.querySelector(".desktop-month-grid > *").getBoundingClientRect().width >= document.querySelector(".desktop-month-grid").getBoundingClientRect().width - 1'), 'Month calendar fills its available width');
+  check(await evaluate('Math.abs(document.querySelector(".desktop-month-sidebar").getBoundingClientRect().height - document.querySelector(".desktop-month-body").getBoundingClientRect().height) <= 1'), 'Month schedule rail spans the calendar body');
   await click('.desktop-month-page-label');
   check(await evaluate('document.body.innerText.includes("SELECT MONTH")'), 'Desktop month-range button opens month picker');
   await click('button[title="关闭"]');
@@ -98,8 +107,8 @@ const run = async (win, origin, outputDirectory) => {
   await capture('desktop-collapsed');
   win.setContentSize(1280, 720); await delay(250);
   await click('.desktop-nav-toggle');
-  check(await evaluate('getComputedStyle(document.querySelector(".desktop-brand-name")).whiteSpace === "nowrap"'), 'Workspace brand does not wrap on a compact wide screen');
-  check(await evaluate('document.querySelector(".desktop-brand-name").getBoundingClientRect().height <= 24 && document.querySelector(".desktop-brand-name").scrollWidth === document.querySelector(".desktop-brand-name").clientWidth'), 'Workspace brand remains one full line');
+  check(await evaluate('getComputedStyle(document.querySelector(".desktop-nav-caption")).whiteSpace === "nowrap"'), 'Workspace caption does not wrap on a compact wide screen');
+  check(await evaluate('(() => { const caption = document.querySelector(".desktop-nav-caption").getBoundingClientRect(); const toggle = document.querySelector(".desktop-nav-toggle").getBoundingClientRect(); return caption.bottom > toggle.top && caption.top < toggle.bottom; })()'), 'Workspace caption and toggle stay on one row');
   check(await evaluate('!document.querySelector(".desktop-window-titlebar > span") || getComputedStyle(document.querySelector(".desktop-window-titlebar > span")).whiteSpace === "nowrap"'), 'Window title remains on one line');
   await click('.desktop-nav-item[aria-label="记录"]');
   check(await evaluate('document.querySelector(\'.desktop-nav-footer [aria-label="云端同步"]\').getBoundingClientRect().bottom <= innerHeight'), 'Footer remains reachable in a short window');

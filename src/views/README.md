@@ -1,8 +1,10 @@
 # Views Layer
 
+Update 2026-11-10: Todo desktop submenus no longer expose batch category management. Wide-screen month cells stretch across the available calendar column, nested task cards stay aligned with their parent column, and daily-check overview/detail pages use wider desktop layouts while narrow screens keep the original flow.
+
 Update 2026-11-10: Achievement Bottle uses a wide-screen two-column workspace with a constrained bottle column, a right-side ledger detail pane and a neutral title bar; narrow screens retain the bottle-first flow.
 
-Update 2026-11-09: Wide-screen workspace menus use 时间线/bento and chronicle/memoir. Todo-list selection stays on a floating edge button. Record removes its desktop daily sidebar, and Todo exposes category management only from its list view menu. Below 1200px, the original headers, floating controls, rolling month calendar and date-picker flow remain in use.
+Update 2026-11-09: Wide-screen workspace menus use 时间线/bento and chronicle/memoir. Todo-list selection stays on a floating edge button. Record removes its desktop daily sidebar. Below 1200px, the original headers, floating controls, rolling month calendar and date-picker flow remain in use.
 
 Update 2026-11-09: Desktop scene, loose-todo, archive, index and settings cards use height-aware columns to reduce empty space while keeping each card intact. Todo parent/subtask groups stay together; compact todo mode and phone card layouts retain their existing sizes.
 

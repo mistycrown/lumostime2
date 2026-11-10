@@ -13,6 +13,7 @@
  * @updated 2026-08-10: Reads nightEarliestStart rows from the previous night's review while retaining today for other checks.
  * @updated 2026-08-11: Keeps overview rows transparent in dark mode so the list reads as one continuous surface.
  * @updated 2026-09-08: Restores the overview scroll position after returning from item details.
+ * @updated 2026-11-10: Adds a wider grouped layout for desktop screens.
  */
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
@@ -185,7 +186,7 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
   }, [checkTemplates, currentDate, dailyReviews, filterContext, groups, logs, templateItemColors]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#faf9f6] text-stone-900">
+    <div className="desktop-daily-check-overview flex h-full min-h-0 flex-col bg-[#faf9f6] text-stone-900">
       <header className="grid h-14 shrink-0 grid-cols-[1.5rem_1fr_1.5rem] items-center border-b border-stone-200/80 px-4 sm:px-6">
         <button
           type="button"

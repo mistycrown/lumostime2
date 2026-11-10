@@ -4,6 +4,7 @@
  * @updated 2026-11-09: Applies independent desktop primary and shortcut visibility preferences.
  * @updated 2026-11-10: Keeps desktop navigation switchable over detail surfaces and adds direct collection, achievement and daily-check routes.
  * @updated 2026-11-10: Replaces rail branding with a workspace header and compact always-visible shortcuts.
+ * @updated 2026-11-10: Anchors shortcuts above the footer so secondary menus cannot shift their positions.
  * @input Primary navigation callback, navigation/settings contexts, cloud sync state
  * @output Persistent desktop navigation with safe detail exits and module visibility
  * @pos Component (Navigation)

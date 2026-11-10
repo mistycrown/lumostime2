@@ -50,7 +50,6 @@ import { useBackgroundDisplay } from '../hooks/useBackgroundDisplay';
 import { useCardBackground } from '../hooks/useCardBackground';
 import { FloatingButton } from '../components/FloatingButton';
 import { DesktopViewMenu } from '../components/DesktopViewMenu';
-import { Settings2 } from 'lucide-react';
 import { UIIcon } from '../components/UIIcon';
 import {
   TodoDateEntry,
@@ -1090,7 +1089,7 @@ const WeekTodoLineItem: React.FC<{
   );
 };
 
-export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, onManageCategories, autoLinkRules = [] }) => {
+export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [] }) => {
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
   const normalizedTodoCategories = useMemo(() => ensureQuickTodoCategory(categories), [categories]);
@@ -2406,7 +2405,6 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
         active: screenMode === 'week' && scheduleViewMode === mode,
         onClick: () => { selectScheduleViewMode(mode); setScreenMode('week'); }
       })),
-      ...(screenMode === 'list' && onManageCategories ? [{ id: 'manage', label: '批量管理标签', icon: Settings2, onClick: onManageCategories }] : [])
     ]} />
   );
 
