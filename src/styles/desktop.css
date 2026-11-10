@@ -20,6 +20,7 @@
  * @updated 2026-11-10: Gives the sponsorship style editor a wider desktop canvas, stable preview sizing and tab-specific grids.
  * @updated 2026-11-10: Keeps subtask cards within their parent task column in wide todo masonry layouts.
  * @updated 2026-11-10: Keeps the desktop navigation above the main-app AI overlay and confines AI clicks to the content pane.
+ * @updated 2026-11-10: Matches floating-button background option tiles to the compact achievement-pack scale.
  */
 
 .desktop-navigation,
@@ -714,9 +715,9 @@
     margin-top: 20px;
   }
   .app-workspace .desktop-floating-button-settings .grid {
-    grid-template-columns: repeat(auto-fill, minmax(112px, 136px));
+    grid-template-columns: repeat(auto-fill, minmax(72px, 96px));
     justify-content: start;
-    gap: 20px;
+    gap: 12px;
   }
   .app-workspace .desktop-sponsorship-preset-content {
     display: grid;
