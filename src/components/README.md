@@ -10,6 +10,8 @@ Update 2026-11-10: Desktop primary and shortcut navigation closes the main-app A
 
 Update 2026-11-10: Wide-screen floating-button background options use the same compact tile scale as achievement bottle icon packs; narrow-screen sizing is unchanged.
 
+Update 2026-11-10: Gallery cards keep their chronological DOM order in CSS masonry columns, using three columns on wide screens and the original two-column flow on narrow screens.
+
 Update 2026-11-10: The desktop rail stays clickable above settings and custom-filter surfaces, uses a single-column shortcut list with hidden scrollbars, and defaults to AI, statistics, achievements, daily checks and review overview. Favorites, search, filters, gallery, principles and nodes can be enabled in Preferences.
 
 Update 2026-11-09: Desktop root title bars yield to the workspace rail. Desktop global tools include statistics, search, filters, gallery, review overview, principles, nodes and AI. Shortcut settings routes open their requested subpage directly. The rail hides scrollbars and keeps its brand on one line. `DesktopTodoMonthView` uses the original week-paged desktop calendar, advances one week per wheel gesture, and retains month jumps, color/filter controls and planning/day-detail sidebars. Offscreen calendar and full-app smoke runners verify wide/narrow layouts in disposable profiles.

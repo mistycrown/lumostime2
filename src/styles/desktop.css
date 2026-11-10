@@ -22,6 +22,7 @@
  * @updated 2026-11-10: Keeps the desktop navigation above the main-app AI overlay and confines AI clicks to the content pane.
  * @updated 2026-11-10: Matches floating-button background option tiles to the compact achievement-pack scale.
  * @updated 2026-11-10: Constrains a lone wide-screen todo tree's child cards to the same half-column measure as its parent.
+ * @updated 2026-11-10: Expands the wide-screen gallery masonry from two columns to three.
  */
 
 .desktop-navigation,
@@ -350,6 +351,20 @@
   }
   .app-workspace #timeline-content {
     padding: 32px max(40px,calc((100% - 1000px)/2)) 88px;
+  }
+  .app-workspace .desktop-gallery-grid {
+    display: block;
+    columns: 3;
+    column-gap: 24px;
+    width: 100%;
+    max-width: none;
+  }
+  .app-workspace .desktop-gallery-card {
+    display: inline-block;
+    width: 100%;
+    min-width: 0;
+    break-inside: avoid;
+    margin-bottom: 24px;
   }
   .app-workspace .desktop-archive-header>div,
   .app-workspace .desktop-journal-header>div {

@@ -1,6 +1,7 @@
 /**
  * @file GalleryView.tsx
  * @updated 2026-11-05: Renders clickable node labels in both gallery columns.
+ * @updated 2026-11-10: Marks gallery masonry columns and cards for a three-column wide-screen layout.
  * @description 画廊视图 - 以瀑布流方式展示所有带图片的记录
  * @updated 2026-10-01: Limits shared preview swipe navigation to the clicked record's attachments.
  */
@@ -319,18 +320,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     <div className="px-5 py-6">
                         {/* 按月份分组渲染 */}
                         {monthGroups.map(({ monthKey, items }) => {
-                            // 为每个月份分配左右两栏
-                            const leftItems: GalleryItem[] = [];
-                            const rightItems: GalleryItem[] = [];
-                            
-                            items.forEach((item, index) => {
-                                if (index % 2 === 0) {
-                                    leftItems.push(item);
-                                } else {
-                                    rightItems.push(item);
-                                }
-                            });
-
                             const date = new Date(items[0].log.startTime);
                             const month = date.getMonth() + 1;
 
@@ -350,120 +339,50 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                                     </div>
 
                                     {/* 瀑布流网格 */}
-                                    <div className="flex gap-4 max-w-4xl mx-auto">
-                                        {/* 左栏 */}
-                                        <div className="flex-1 space-y-6">
-                                            {leftItems.map((item, index) => (
+                                    <div className="desktop-gallery-grid mx-auto columns-2 gap-4 max-w-4xl">
+                                        {items.map((item, index) => (
+                                            <div
+                                                key={`${monthKey}-${item.log.id}-${item.image}-${index}`}
+                                                className="desktop-gallery-card mb-6 break-inside-avoid cursor-pointer"
+                                            >
                                                 <div
-                                                    key={`${monthKey}-left-${item.log.id}-${item.image}-${index}`}
-                                                    className="cursor-pointer"
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        setPreviewImage({
+                                                            images: item.log.images || [],
+                                                            index: item.log.images?.indexOf(item.image) ?? 0
+                                                        });
+                                                    }}
+                                                    className="active:opacity-70 transition-opacity"
                                                 >
-                                                    <div 
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setPreviewImage({
-                                                                images: item.log.images || [],
-                                                                index: item.log.images?.indexOf(item.image) ?? 0
-                                                            });
-                                                        }}
-                                                        className="active:opacity-70 transition-opacity"
-                                                    >
-                                                        <GalleryImage 
-                                                            filename={item.image} 
-                                                            refreshKey={refreshKey}
-                                                        />
-                                                    </div>
-                                                    
-                                                    {/* 卡片信息 - 点击进入编辑 */}
-                                                    <div 
-                                                        className="mt-3 space-y-2 active:opacity-70 transition-opacity"
-                                                        onClick={() => onEditLog(item.log)}
-                                                    >
-                                                        {/* 第一行：日期 */}
-                                                        <div className="text-[10px] text-stone-400 font-mono">
-                                                            {formatTime(item.log.startTime)}
-                                                        </div>
-                                                        
-                                                        {/* 第二行：标签（仅显示二级标签） */}
-                                                        {item.activityName && (
-                                                            <div className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded inline-flex items-center gap-1 bg-stone-50/30">
-                                                                <span style={{ color: item.categoryColor }} className="font-bold">#</span>
-                                                                <IconRenderer 
-                                                                    icon={item.activityIcon || ''} 
-                                                                    uiIcon={item.activityUiIcon}
-                                                                    className="text-xs" 
-                                                                />
-                                                                <span>{item.activityName}</span>
-                                                            </div>
-                                                        )}
-
-                                                        {/* 第三行：备注 */}
-                                                        {item.log.note && (
-                                                            <p className="text-xs text-stone-500 line-clamp-2 leading-relaxed font-light">
-                                                                <NodeText text={item.log.note} />
-                                                            </p>
-                                                        )}
-                                                    </div>
+                                                    <GalleryImage filename={item.image} refreshKey={refreshKey} />
                                                 </div>
-                                            ))}
-                                        </div>
-
-                                        {/* 右栏 */}
-                                        <div className="flex-1 space-y-6">
-                                            {rightItems.map((item, index) => (
                                                 <div
-                                                    key={`${monthKey}-right-${item.log.id}-${item.image}-${index}`}
-                                                    className="cursor-pointer"
+                                                    className="mt-3 space-y-2 active:opacity-70 transition-opacity"
+                                                    onClick={() => onEditLog(item.log)}
                                                 >
-                                                    <div 
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setPreviewImage({
-                                                                images: item.log.images || [],
-                                                                index: item.log.images?.indexOf(item.image) ?? 0
-                                                            });
-                                                        }}
-                                                        className="active:opacity-70 transition-opacity"
-                                                    >
-                                                        <GalleryImage 
-                                                            filename={item.image} 
-                                                            refreshKey={refreshKey}
-                                                        />
+                                                    <div className="text-[10px] text-stone-400 font-mono">
+                                                        {formatTime(item.log.startTime)}
                                                     </div>
-                                                    
-                                                    {/* 卡片信息 - 点击进入编辑 */}
-                                                    <div 
-                                                        className="mt-3 space-y-2 active:opacity-70 transition-opacity"
-                                                        onClick={() => onEditLog(item.log)}
-                                                    >
-                                                        {/* 第一行：日期 */}
-                                                        <div className="text-[10px] text-stone-400 font-mono">
-                                                            {formatTime(item.log.startTime)}
+                                                    {item.activityName && (
+                                                        <div className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded inline-flex items-center gap-1 bg-stone-50/30">
+                                                            <span style={{ color: item.categoryColor }} className="font-bold">#</span>
+                                                            <IconRenderer
+                                                                icon={item.activityIcon || ''}
+                                                                uiIcon={item.activityUiIcon}
+                                                                className="text-xs"
+                                                            />
+                                                            <span>{item.activityName}</span>
                                                         </div>
-                                                        
-                                                        {/* 第二行：标签（仅显示二级标签） */}
-                                                        {item.activityName && (
-                                                            <div className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded inline-flex items-center gap-1 bg-stone-50/30">
-                                                                <span style={{ color: item.categoryColor }} className="font-bold">#</span>
-                                                                <IconRenderer 
-                                                                    icon={item.activityIcon || ''} 
-                                                                    uiIcon={item.activityUiIcon}
-                                                                    className="text-xs" 
-                                                                />
-                                                                <span>{item.activityName}</span>
-                                                            </div>
-                                                        )}
-
-                                                        {/* 第三行：备注 */}
-                                                        {item.log.note && (
-                                                            <p className="text-xs text-stone-500 line-clamp-2 leading-relaxed font-light">
-                                                                <NodeText text={item.log.note} />
-                                                            </p>
-                                                        )}
-                                                    </div>
+                                                    )}
+                                                    {item.log.note && (
+                                                        <p className="text-xs text-stone-500 line-clamp-2 leading-relaxed font-light">
+                                                            <NodeText text={item.log.note} />
+                                                        </p>
+                                                    )}
                                                 </div>
-                                            ))}
-                                        </div>
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
                             );
