@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-10: Adds Favorites, Achievement Bottle and Daily Check Overview to the configurable desktop shortcut list.
  * @file PreferencesSettingsView.tsx
  * @updated 2026-11-09: Matches desktop tool options and renamed workspace modes.
  * @updated 2026-11-09: Replaces desktop navigation visibility controls while preserving legacy mobile settings.
@@ -190,7 +191,8 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
     ];
     const desktopShortcutOptions: Array<{ key: DesktopShortcutKey; label: string }> = [
         { key: 'stats', label: '统计' }, { key: 'search', label: '搜索' }, { key: 'filters', label: '筛选器' }, { key: 'gallery', label: '画廊' },
-        { key: 'review_overview', label: '回顾总览' }, { key: 'principle', label: '原则库' }, { key: 'nodes', label: '节点' }, { key: 'ai', label: 'AI助手' }
+        { key: 'review_overview', label: '回顾总览' }, { key: 'principle', label: '原则库' }, { key: 'nodes', label: '节点' }, { key: 'ai', label: 'AI助手' },
+        { key: 'favorites', label: '收藏夹' }, { key: 'achievement', label: '成就瓶' }, { key: 'daily_checks', label: '日课总览' }
     ];
     const setDesktopPrimaryVisibility = (key: NavigationModuleKey, visible: boolean) => {
         setDesktopNavigationVisibility((previous) => ({ ...previous, primary: { ...previous.primary, [key]: visible } }));

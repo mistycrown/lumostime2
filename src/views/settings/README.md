@@ -1,5 +1,7 @@
 # Settings Views
 
+Update 2026-11-10: Desktop navigation preferences include Favorites, Achievement Bottle and Daily Check Overview shortcuts. Newly added shortcuts are hidden by default except for the achievement bottle and daily-check overview; users can toggle each shortcut independently.
+
 Update 2026-11-04: The experimental floating-ball preferences expose four configurable button positions, action/visibility dropdowns, icon choices, reordering and reset. The switch remains default-off and explicitly marked 开发中.
 
 Update 2026-11-03: `PreferencesSettingsView` includes the Android-only floating quick-menu development switch. Classic mode remains the default for both existing and new users; the separate Android floating-ball visibility switch keeps its existing role.

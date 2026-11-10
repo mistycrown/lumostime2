@@ -1,6 +1,7 @@
 /**
  * @file FilterDetailView.tsx
  * @updated 2026-10-06: Adds persisted record-duration/note statistic cards beside the timeline.
+ * @updated 2026-11-10: Marks filter details for the persistent wide-screen navigation rail.
  * @input Filter, Logs, Categories, Scopes, Todos
  * @output Filter detail display with timeline and heatmap
  * @pos View (Detail Page)
@@ -1042,7 +1043,7 @@ export const FilterDetailView: React.FC<FilterDetailViewProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[#fdfbf7] text-stone-800 overflow-hidden select-none font-serif pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]">
+        <div className="desktop-filter-detail-view fixed inset-0 z-50 flex flex-col bg-[#fdfbf7] text-stone-800 overflow-hidden select-none font-serif pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]">
             {/* Header */}
             <header className="h-14 flex items-center justify-between px-5 bg-[#fdfbf7] border-b border-stone-100 shrink-0 z-30">
                 <div className="w-8 flex items-center">

@@ -48,7 +48,7 @@ vi.mock('../../contexts/SettingsContext', () => ({
     desktopNavigationVisibility: {
       primary: { record: true, todo: true, timeline: true, review: true, index: true },
       secondary: {},
-      shortcuts: { scope: true, stats: true, search: true }
+      shortcuts: { scope: true, stats: true, search: true, favorites: true, achievement: true, daily_checks: true }
     },
     setDesktopNavigationVisibility: vi.fn()
   })
@@ -82,6 +82,9 @@ test('shows text autocomplete enabled by default', () => {
 
 test('provides separate desktop navigation groups and keeps the legacy mobile controls', () => {
   const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);
+  expect(html).toContain('收藏夹');
+  expect(html).toContain('成就瓶');
+  expect(html).toContain('日课总览');
   expect(html).toContain('桌面导航显示');
   expect(html).toContain('一级导航');
   expect(html).toContain('二级导航');

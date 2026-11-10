@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-10: Keeps the wide-screen custom-filter surface offset from the persistent navigation rail.
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
  * @updated 2026-11-09: Wires explicit desktop timeline layout selection through existing app state.
@@ -1343,6 +1344,7 @@ const AppContent: React.FC = () => {
 
       {/* Custom Filters Overlay */}
       {isFiltersOpen && (
+        <div className="desktop-filters-host">
         <React.Suspense fallback={<OverlayFallback label="正在加载自定义筛选器..." />}>
           <FiltersSettingsView
             onBack={closeFiltersOverlay}
@@ -1359,6 +1361,7 @@ const AppContent: React.FC = () => {
             onSelectedFilterIdChange={setActiveFilterId}
           />
         </React.Suspense>
+        </div>
       )}
 
       {/* Share View Overlay */}

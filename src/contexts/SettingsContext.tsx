@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-10: Defaults the wide-screen shortcut rail to AI, statistics, achievements, daily checks and review overview while preserving user overrides.
  * @updated 2026-11-09: Stores desktop navigation visibility separately from legacy mobile navigation preferences.
  * @file SettingsContext.tsx
  * @updated 2026-11-09: Adds independent desktop filter/gallery/review/principle/node/AI shortcuts.
@@ -132,7 +133,7 @@ export type DesktopSecondaryNavigationKey =
     | 'timeline:timeline' | 'timeline:schedule' | 'timeline:todo' | 'timeline:color' | 'timeline:todo-list'
     | 'index:tags' | 'index:scopes'
     | 'review:chronicle' | 'review:memoir';
-export type DesktopShortcutKey = 'stats' | 'search' | 'filters' | 'gallery' | 'review_overview' | 'principle' | 'nodes' | 'ai';
+export type DesktopShortcutKey = 'stats' | 'search' | 'filters' | 'gallery' | 'review_overview' | 'principle' | 'nodes' | 'ai' | 'favorites' | 'achievement' | 'daily_checks';
 export interface DesktopNavigationVisibility {
     primary: NavigationModuleVisibility;
     secondary: Record<DesktopSecondaryNavigationKey, boolean>;
@@ -148,7 +149,7 @@ const DEFAULT_DESKTOP_SECONDARY_NAVIGATION: Record<DesktopSecondaryNavigationKey
 export const DEFAULT_DESKTOP_NAVIGATION_VISIBILITY: DesktopNavigationVisibility = {
     primary: { record: true, todo: true, timeline: true, review: true, index: true },
     secondary: DEFAULT_DESKTOP_SECONDARY_NAVIGATION,
-    shortcuts: { stats: true, search: true, filters: true, gallery: true, review_overview: true, principle: true, nodes: true, ai: true }
+    shortcuts: { stats: true, search: false, filters: false, gallery: false, review_overview: true, principle: false, nodes: false, ai: true, favorites: false, achievement: true, daily_checks: true }
 };
 export const DEFAULT_NAVIGATION_MODULE_VISIBILITY: NavigationModuleVisibility = {
     record: true,
