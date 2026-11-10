@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({ useNavigation: () => state.navigation }));
 vi.mock('../contexts/SettingsContext', () => ({ useSettings: () => state.settings }));
-vi.mock('../contexts/AIChatWindowContext', () => ({ useAIChatWindow: () => ({ openAIChat: vi.fn() }) }));
+vi.mock('../contexts/AIChatWindowContext', () => ({ useAIChatWindow: () => ({ openAIChat: vi.fn(), closeAIChat: vi.fn() }) }));
 const render = (collapsed = false) => renderToStaticMarkup(<DesktopNavigation collapsed={collapsed} onToggleCollapsed={() => {}} onViewChange={() => {}} isSyncing={false} onQuickSync={() => {}} />);
 
 describe('desktop navigation', () => {

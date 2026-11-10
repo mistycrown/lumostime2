@@ -19,6 +19,7 @@
  * @updated 2026-11-10: Adds stable spacing between groups on the wide-screen settings page.
  * @updated 2026-11-10: Gives the sponsorship style editor a wider desktop canvas, stable preview sizing and tab-specific grids.
  * @updated 2026-11-10: Keeps subtask cards within their parent task column in wide todo masonry layouts.
+ * @updated 2026-11-10: Keeps the desktop navigation above the main-app AI overlay and confines AI clicks to the content pane.
  */
 
 .desktop-navigation,
@@ -60,7 +61,7 @@
     overflow: hidden;
     scrollbar-width: none;
     position: relative;
-    z-index: 40;
+    z-index: 80;
     padding: 20px 18px 16px;
     border-right: 1px solid var(--desktop-rule);
     background: var(--desktop-paper);
@@ -957,12 +958,13 @@
     top: 0;
     right: 0;
     bottom: 0;
-    left: var(--desktop-rail-width, 196px);
-    width: calc(100% - var(--desktop-rail-width, 196px));
+    left: var(--desktop-rail-width, 196px) !important;
+    width: calc(100% - var(--desktop-rail-width, 196px)) !important;
+    z-index: 30;
   }
   body:has(.app-workspace[data-nav-collapsed='true']) .ai-chat-shell[data-display-mode='modal'] {
-    left: 72px;
-    width: calc(100% - 72px);
+    left: 72px !important;
+    width: calc(100% - 72px) !important;
   }
   .app-workspace .mobile-only-control {
     display: none;

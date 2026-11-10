@@ -6,6 +6,8 @@ Update 2026-11-10: `DesktopTodoMonthView` places the schedule rail in a full-hei
 
 Update 2026-11-10: The main-app AI chat shell is inset beside the persistent desktop navigation and tracks the expanded/collapsed rail width; phone chat and the separate desktop AI widget retain their existing viewport bounds.
 
+Update 2026-11-10: Desktop primary and shortcut navigation closes the main-app AI overlay before switching views, so the newly selected page is immediately visible and clickable.
+
 Update 2026-11-10: The desktop rail stays clickable above settings and custom-filter surfaces, uses a single-column shortcut list with hidden scrollbars, and defaults to AI, statistics, achievements, daily checks and review overview. Favorites, search, filters, gallery, principles and nodes can be enabled in Preferences.
 
 Update 2026-11-09: Desktop root title bars yield to the workspace rail. Desktop global tools include statistics, search, filters, gallery, review overview, principles, nodes and AI. Shortcut settings routes open their requested subpage directly. The rail hides scrollbars and keeps its brand on one line. `DesktopTodoMonthView` uses the original week-paged desktop calendar, advances one week per wheel gesture, and retains month jumps, color/filter controls and planning/day-detail sidebars. Offscreen calendar and full-app smoke runners verify wide/narrow layouts in disposable profiles.

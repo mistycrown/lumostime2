@@ -5,6 +5,7 @@
  * @updated 2026-11-10: Keeps desktop navigation switchable over detail surfaces and adds direct collection, achievement and daily-check routes.
  * @updated 2026-11-10: Replaces rail branding with a workspace header and compact always-visible shortcuts.
  * @updated 2026-11-10: Anchors shortcuts above the footer so secondary menus cannot shift their positions.
+ * @updated 2026-11-10: Closes the main-app AI overlay before desktop navigation changes view.
  * @input Primary navigation callback, navigation/settings contexts, cloud sync state
  * @output Persistent desktop navigation with safe detail exits and module visibility
  * @pos Component (Navigation)
@@ -28,7 +29,7 @@ interface DesktopNavigationProps {
 
 export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed = false, onToggleCollapsed, onViewChange, isSyncing, onQuickSync }) => {
   const navigation = useNavigation();
-  const { openAIChat } = useAIChatWindow();
+  const { openAIChat, closeAIChat } = useAIChatWindow();
   const { desktopNavigationVisibility, defaultIndexView } = useSettings();
   const { currentView, isSettingsOpen, settingsSubmenu } = navigation;
   const items = [
@@ -51,6 +52,7 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
   };
 
   const openView = (view: AppView) => {
+    closeAIChat();
     closeReviewSurfaces();
     navigation.setIsSearchOpen(false);
     navigation.setIsGalleryViewOpen(false);
@@ -78,6 +80,7 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
   );
 
   const openSettingsPage = (submenu: SettingsSubmenu) => {
+    closeAIChat();
     closeReviewSurfaces();
     navigation.setIsSearchOpen(false);
     navigation.setIsFiltersOpen(false);
@@ -90,11 +93,11 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
   const shortcuts = [
     { key: 'ai' as const, label: 'AI助手', icon: Sparkles, onClick: () => { closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsFiltersOpen(false); navigation.setIsSearchOpen(false); openAIChat({ targetDate: navigation.currentDate }); } },
     { key: 'stats' as const, label: '统计', icon: ChartNoAxesCombined, active: isActive(AppView.STATS), onClick: () => openView(AppView.STATS) },
-    { key: 'achievement' as const, label: '成就瓶', icon: Award, active: navigation.isAchievementOpen, onClick: () => { closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsFiltersOpen(false); navigation.setIsSearchOpen(false); navigation.setIsGalleryViewOpen(false); navigation.setIsAchievementOpen(true); } },
-    { key: 'daily_checks' as const, label: '日课总览', icon: Clock3, active: currentView === AppView.DAILY_CHECKS, onClick: () => { closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsFiltersOpen(false); navigation.setIsSearchOpen(false); navigation.setDailyChecksReturnTarget('timeline'); navigation.setCurrentView(AppView.DAILY_CHECKS); } },
+    { key: 'achievement' as const, label: '成就瓶', icon: Award, active: navigation.isAchievementOpen, onClick: () => { closeAIChat(); closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsFiltersOpen(false); navigation.setIsSearchOpen(false); navigation.setIsGalleryViewOpen(false); navigation.setIsAchievementOpen(true); } },
+    { key: 'daily_checks' as const, label: '日课总览', icon: Clock3, active: currentView === AppView.DAILY_CHECKS, onClick: () => { closeAIChat(); closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsFiltersOpen(false); navigation.setIsSearchOpen(false); navigation.setDailyChecksReturnTarget('timeline'); navigation.setCurrentView(AppView.DAILY_CHECKS); } },
     { key: 'review_overview' as const, label: '回顾总览', icon: BookOpen, active: isSettingsOpen && settingsSubmenu === 'review_overview', onClick: () => openSettingsPage('review_overview') },
-    { key: 'search' as const, label: '搜索', icon: Search, active: navigation.isSearchOpen, onClick: () => { closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsFiltersOpen(false); navigation.setIsSearchOpenedFromSettings(false); navigation.setIsSearchOpen(true); } },
-    { key: 'filters' as const, label: '筛选器', icon: Filter, active: navigation.isFiltersOpen, onClick: () => { closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsSearchOpen(false); navigation.setIsGalleryViewOpen(false); navigation.setActiveFilterId(null); navigation.setIsFiltersOpen(true); } },
+    { key: 'search' as const, label: '搜索', icon: Search, active: navigation.isSearchOpen, onClick: () => { closeAIChat(); closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsFiltersOpen(false); navigation.setIsSearchOpenedFromSettings(false); navigation.setIsSearchOpen(true); } },
+    { key: 'filters' as const, label: '筛选器', icon: Filter, active: navigation.isFiltersOpen, onClick: () => { closeAIChat(); closeReviewSurfaces(); navigation.setIsSettingsOpen(false); navigation.setIsSearchOpen(false); navigation.setIsGalleryViewOpen(false); navigation.setActiveFilterId(null); navigation.setIsFiltersOpen(true); } },
     { key: 'gallery' as const, label: '画廊', icon: Image, active: navigation.isGalleryViewOpen, onClick: () => { openView(AppView.TIMELINE); navigation.setIsGalleryViewOpen(true); } },
     { key: 'principle' as const, label: '原则库', icon: Scale, active: isSettingsOpen && settingsSubmenu === 'principle', onClick: () => openSettingsPage('principle') },
     { key: 'nodes' as const, label: '节点', icon: Network, active: isSettingsOpen && settingsSubmenu === 'nodes', onClick: () => openSettingsPage('nodes') },
