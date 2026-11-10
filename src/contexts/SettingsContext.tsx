@@ -2,6 +2,7 @@
  * @updated 2026-11-10: Defaults the wide-screen shortcut rail to AI, statistics, achievements, daily checks and review overview while preserving user overrides.
  * @updated 2026-11-09: Stores desktop navigation visibility separately from legacy mobile navigation preferences.
  * @file SettingsContext.tsx
+ * @updated 2026-11-10: Makes the multi-day timeline entry configurable in desktop navigation.
  * @updated 2026-11-09: Adds independent desktop filter/gallery/review/principle/node/AI shortcuts.
  * @updated 2026-11-05: Persists and restores the default-enabled text autocomplete preference.
  * @updated 2026-11-01: Persists and restores the default-enabled simultaneous timing preference.
@@ -130,7 +131,7 @@ export type NavigationModuleVisibility = Record<NavigationModuleKey, boolean>;
 export type DesktopSecondaryNavigationKey =
     | 'record:tags' | 'record:scenes'
     | 'todo:list' | 'todo:week' | 'todo:bento' | 'todo:month'
-    | 'timeline:timeline' | 'timeline:schedule' | 'timeline:todo' | 'timeline:color' | 'timeline:todo-list'
+    | 'timeline:timeline' | 'timeline:schedule' | 'timeline:multi-day' | 'timeline:todo' | 'timeline:color' | 'timeline:todo-list'
     | 'index:tags' | 'index:scopes'
     | 'review:chronicle' | 'review:memoir';
 export type DesktopShortcutKey = 'stats' | 'search' | 'filters' | 'gallery' | 'review_overview' | 'principle' | 'nodes' | 'ai' | 'favorites' | 'achievement' | 'daily_checks';
@@ -142,7 +143,7 @@ export interface DesktopNavigationVisibility {
 const DEFAULT_DESKTOP_SECONDARY_NAVIGATION: Record<DesktopSecondaryNavigationKey, boolean> = {
     'record:tags': true, 'record:scenes': true,
     'todo:list': true, 'todo:week': true, 'todo:bento': true, 'todo:month': true,
-    'timeline:timeline': true, 'timeline:schedule': true, 'timeline:todo': true, 'timeline:color': true, 'timeline:todo-list': true,
+    'timeline:timeline': true, 'timeline:schedule': true, 'timeline:multi-day': true, 'timeline:todo': true, 'timeline:color': true, 'timeline:todo-list': true,
     'index:tags': true, 'index:scopes': true,
     'review:chronicle': true, 'review:memoir': true
 };

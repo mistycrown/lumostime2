@@ -1,6 +1,7 @@
 /**
  * @updated 2026-11-10: Adds Favorites, Achievement Bottle and Daily Check Overview to the configurable desktop shortcut list.
  * @file PreferencesSettingsView.tsx
+ * @updated 2026-11-10: Adds the multi-day timeline default and navigation visibility choice.
  * @updated 2026-11-09: Matches desktop tool options and renamed workspace modes.
  * @updated 2026-11-09: Replaces desktop navigation visibility controls while preserving legacy mobile settings.
  * @updated 2026-11-05: Adds the global text autocomplete switch under record preferences.
@@ -185,7 +186,7 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
     const desktopSecondaryOptions: Array<{ key: DesktopSecondaryNavigationKey; label: string }> = [
         { key: 'record:tags', label: '活动' }, { key: 'record:scenes', label: '场景' },
         { key: 'todo:list', label: '列表' }, { key: 'todo:week', label: '周视图' }, { key: 'todo:bento', label: '八宫格' }, { key: 'todo:month', label: '月视图' },
-        { key: 'timeline:timeline', label: '时间线' }, { key: 'timeline:schedule', label: 'bento' }, { key: 'timeline:todo', label: '待办栏' }, { key: 'timeline:color', label: '快速着色' },
+        { key: 'timeline:timeline', label: '时间线' }, { key: 'timeline:schedule', label: 'bento' }, { key: 'timeline:multi-day', label: '多日视图' }, { key: 'timeline:todo', label: '待办栏' }, { key: 'timeline:color', label: '快速着色' },
         { key: 'index:tags', label: '标签' }, { key: 'index:scopes', label: '领域' },
         { key: 'review:chronicle', label: 'chronicle' }, { key: 'review:memoir', label: 'memoir' }
     ];

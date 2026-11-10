@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-10: `TimelineMultiDayView` combines dated todo columns with embedded `TimelineScheduleCanvas` instances under one vertical scroller and shared zoom. `CalendarWidget` supports a toolbar-only header for this layout. Custom day counts keep dates, todos and time columns horizontally aligned.
+
 Update 2026-11-10: Wide-screen navigation keeps its configurable shortcut group anchored above the footer, so changes to page-specific secondary menus do not move shortcut controls. The desktop month calendar fills the available grid beside a translucent schedule rail, while nested todo cards keep their parent column width.
 
 Update 2026-11-10: `DesktopTodoMonthView` places the schedule rail in a full-height right grid column spanning the month toolbar and calendar rows; collapsing the rail restores the single-column calendar layout.

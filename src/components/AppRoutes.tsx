@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-10: Completes recurring tasks for the explicit multi-day column date.
  * @updated 2026-11-09: Wires desktop todo-menu management to the existing category editor.
  * @updated 2026-11-09: Passes explicit desktop timeline layout selection to the current timeline page.
  * @updated 2026-11-04: Exposes independent subtask promotion in timeline quick actions.
@@ -501,9 +502,9 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         return quickColorLog;
     };
 
-    const handleToggleTimelineTodoCompletion = (todo: TodoItem) => {
+    const handleToggleTimelineTodoCompletion = (todo: TodoItem, dateKey?: string) => {
         const liveTodo = todos.find((item) => item.id === todo.id) || todo;
-        handleSaveTodo(toggleTodoCompletion(liveTodo, liveTodo.recurrenceRule ? getLocalDateStr(currentDate) : undefined));
+        handleSaveTodo(toggleTodoCompletion(liveTodo, liveTodo.recurrenceRule ? dateKey || getLocalDateStr(currentDate) : undefined));
     };
 
     const handleDeleteTimelinePlannedLog = (log: Log) => {

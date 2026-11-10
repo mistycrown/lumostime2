@@ -1,5 +1,6 @@
 /**
  * @file CalendarWidget.tsx
+ * @updated 2026-11-10: Supports a toolbar-only header for the multi-day timeline.
  * @updated 2026-11-09: Marks toolbar and week strip for full-width desktop timeline alignment.
  * @input currentDate, logs, viewMode
  * @output Interactive Calendar / Heatmap with animated expand/collapse
@@ -32,12 +33,14 @@ interface CalendarWidgetProps {
     staticMode?: boolean;
     renderCustomDay?: (date: Date, isSelected: boolean, isToday: boolean) => React.ReactNode;
     hideTopBar?: boolean; // 隐藏顶部栏（用于详情页面）
+    hideDateStrip?: boolean;
+    headerNavigation?: React.ReactNode;
     galleryMode?: boolean; // 画廊模式：显示每天的第一张图片
     todos?: any[]; // 待办列表（用于获取 Cover Image）
     onDayClick?: (date: Date) => void; // 点击日期时的回调（用于跳转到时间轴）
 }
 
-export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onDateChange, logs = [], isExpanded, onExpandToggle, extraHeaderControls, disableSelection, customScale, heatmapMode, staticMode, preventCollapse, onResetView, renderCustomDay, hideTopBar = false, galleryMode = false, todos = [], onDayClick }) => {
+export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onDateChange, logs = [], isExpanded, onExpandToggle, extraHeaderControls, disableSelection, customScale, heatmapMode, staticMode, preventCollapse, onResetView, renderCustomDay, hideTopBar = false, hideDateStrip = false, headerNavigation, galleryMode = false, todos = [], onDayClick }) => {
     const [viewMode, setViewMode] = useState<'calendar' | 'month_year'>('calendar');
     const countableLogs = useMemo(() => filterCountableLogs(logs), [logs]);
     const calendarAreaTransition = {
@@ -142,7 +145,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onD
 
                     {/* 右侧：Today和展开/收缩按钮 */}
                     <div className="flex items-center gap-1">
-                        {!staticMode && (
+                        {headerNavigation ?? (!staticMode && (
                             <>
                                 {!disableSelection && (
                                     <button
@@ -170,13 +173,13 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onD
                                     {isExpanded ? <X size={16} /> : <CalendarIcon size={16} />}
                                 </button>
                             </>
-                        )}
+                        ))}
                     </div>
                 </div>
             )}
 
             {/* 隐藏的日期按钮 - 保留功能但不显示 */}
-            <button
+            {!hideDateStrip && <button
                 onClick={() => {
                     if (isExpanded) {
                         setViewMode(viewMode === 'calendar' ? 'month_year' : 'calendar');
@@ -187,10 +190,10 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onD
                 }}
                 className="hidden"
                 aria-label="Switch to month/year selector"
-            />
+            />}
 
             {/* Calendar Area */}
-            <motion.div
+            {!hideDateStrip && <motion.div
                 initial={false}
                 animate={{ height: isExpanded ? 'auto' : 75 }}
                 transition={calendarAreaTransition}
@@ -548,7 +551,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ currentDate, onD
                     </motion.div>
                 )}
                 </AnimatePresence>
-            </motion.div>
+            </motion.div>}
         </div>
     );
 };

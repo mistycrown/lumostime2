@@ -366,3 +366,5 @@ The views are designed as "dumb" or "presentational" components where possible, 
 - Update 2026-10-02: `SponsorshipView.tsx` adds tag-specific sticker groups, ZIP imports, and tag associations through the existing category/tag picker. `TagDetailView.tsx` configures the tag sticker switch and per-keyword sticker assignments for the detail calendar.
 
 - Update 2026-10-14: `TodoView.tsx` includes Plan-only dates in schedule filters and displays full Plan labels in list/week entries.
+
+Update 2026-11-10: `TimelineView` adds 多日视图 with 1–14 adjustable days, separately remembered for desktop (default 7) and mobile (default 3). The existing calendar date strip is hidden in this mode; toolbar actions, date paging, today navigation, todo details and dated recurring completion remain available.

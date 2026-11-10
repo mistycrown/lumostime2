@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-10: Adds embedded day columns with shared zoom and an external overview scroller.
  * @updated 2026-11-05: Renders node links in actual and planned block notes without starting block gestures.
  * @updated 2026-11-03: Adds guarded plan time editing with delay presets and numeric date/time entry.
  * @input Selected date, logs, categories, scopes, todos, quick-color selection, and record mutation callbacks
@@ -63,7 +64,7 @@ export const isPlanActionInteractionGuardActive = (
   now = Date.now()
 ): boolean => openedAt > 0 && now - openedAt < PLAN_ACTION_INTERACTION_GUARD_MS;
 
-interface TimelineScheduleCanvasProps {
+export interface TimelineScheduleCanvasProps {
   currentDate: Date;
   logs: Log[];
   categories: Category[];
@@ -80,6 +81,9 @@ interface TimelineScheduleCanvasProps {
   onCreateQuickColorLog: (target: TimelineQuickColorActivity, startTime: number, endTime: number) => Log;
   onStartPlannedTodo: (todo: TodoItem) => void;
   onDeletePlannedLog: (log: Log) => void;
+  embedded?: boolean;
+  sharedHourHeight?: number;
+  onHourHeightChange?: (height: number) => void;
 }
 
 export interface TimelineQuickColorActivity {
@@ -318,7 +322,10 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   onStartPlannedTodo,
   onDeletePlannedLog,
   isDarkMode,
-  isPrivacyMode
+  isPrivacyMode,
+  embedded = false,
+  sharedHourHeight,
+  onHourHeightChange
 }, ref) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pinchRef = useRef<{ distance: number; hourHeight: number } | null>(null);
@@ -336,7 +343,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   } | null>(null);
   const quickColorRangeRef = useRef<QuickColorRangeSession | null>(null);
   const timeOverridesRef = useRef<Record<string, TimeOverride>>({});
-  const [hourHeight, setHourHeight] = useState(DEFAULT_HOUR_HEIGHT);
+  const [localHourHeight, setHourHeight] = useState(DEFAULT_HOUR_HEIGHT);
+  const hourHeight = sharedHourHeight ?? localHourHeight;
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [planActionLogId, setPlanActionLogId] = useState<string | null>(null);
@@ -560,14 +568,14 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   }, [dateKey, quickColorSelection?.activityId, quickColorSelection?.categoryId]);
 
   useEffect(() => {
-    if (!scrollRef.current || initializedDateRef.current === dateKey) return;
+    if (embedded || !scrollRef.current || initializedDateRef.current === dateKey) return;
     initializedDateRef.current = dateKey;
     requestAnimationFrame(() => {
       if (scrollRef.current) {
         scrollRef.current.scrollTop = isToday ? TIMELINE_TOP_PADDING + (currentMinutes / 60) * hourHeight : 0;
       }
     });
-  }, [dateKey, hourHeight, isToday, currentMinutes]);
+  }, [dateKey, hourHeight, isToday, currentMinutes, embedded]);
 
   useEffect(() => () => {
     if (createdPlanTimerRef.current !== null) window.clearTimeout(createdPlanTimerRef.current);
@@ -580,6 +588,10 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
 
   const setCanvasScale = (nextHourHeight: number) => {
     const next = clamp(nextHourHeight, MIN_HOUR_HEIGHT, MAX_HOUR_HEIGHT);
+    if (onHourHeightChange) {
+      onHourHeightChange(next);
+      return;
+    }
     const scrollContainer = scrollRef.current;
     const visibleMinute = scrollContainer ? Math.max(0, ((scrollContainer.scrollTop - TIMELINE_TOP_PADDING) / hourHeight) * 60) : 0;
     setHourHeight(next);
@@ -1083,10 +1095,10 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   }), [dayStart, hourHeight, onCreatePlannedLog, onCreateQuickColorLog]);
 
   return (
-    <section className={`relative min-h-0 min-w-0 flex-1 overflow-hidden border-t ${surfaceClassName}`} aria-label="全天时间轴">
+    <section className={`relative min-h-0 min-w-0 flex-1 overflow-hidden ${embedded ? '' : 'border-t'} ${surfaceClassName}`} aria-label="全天时间轴">
       <div
         ref={scrollRef}
-        className={`h-full overflow-y-auto overscroll-contain pb-28 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${quickColorSelection ? 'touch-none' : 'touch-pan-y'}`}
+        className={`h-full ${embedded ? 'overflow-visible' : 'overflow-y-auto overscroll-contain pb-28'} [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${quickColorSelection ? 'touch-none' : embedded ? '[touch-action:pan-x_pan-y]' : 'touch-pan-y'}`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -1110,15 +1122,15 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
             return (
               <React.Fragment key={hour}>
                 <div className={`absolute left-0 right-0 border-t ${hourLineClassName}`} style={{ top }} />
-                {hour < 24 && <div className={`absolute left-10 right-0 border-t border-dashed ${halfHourLineClassName}`} style={{ top: top + hourHeight / 2 }} />}
-                <span className={`absolute left-0 w-8 -translate-y-1/2 pr-1 text-right text-[10px] font-bold tabular-nums ${timeLabelClassName}`} style={{ top }}>
+                {hour < 24 && <div className={`absolute ${embedded ? 'left-0' : 'left-10'} right-0 border-t border-dashed ${halfHourLineClassName}`} style={{ top: top + hourHeight / 2 }} />}
+                {!embedded && <span className={`absolute left-0 w-8 -translate-y-1/2 pr-1 text-right text-[10px] font-bold tabular-nums ${timeLabelClassName}`} style={{ top }}>
                   {formatTimelineHourLabel(hour)}
-                </span>
+                </span>}
               </React.Fragment>
             );
           })}
 
-          <div className="absolute inset-y-0 left-10 right-1">
+          <div className={`absolute inset-y-0 ${embedded ? 'left-1' : 'left-10'} right-1`}>
             {idleGaps.map((gap) => {
               const startMinutes = (gap.startTime - dayStart.getTime()) / 60000;
               const endMinutes = (gap.endTime - dayStart.getTime()) / 60000;
@@ -1134,7 +1146,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                     event.stopPropagation();
                     onAddLog(gap.startTime, gap.endTime);
                   }}
-                  className="absolute z-0 w-full overflow-hidden rounded-[4px] border border-dashed border-stone-300/70 bg-stone-100/20 px-3 py-2 text-left transition-colors hover:border-stone-400 hover:bg-stone-100/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400/50 disabled:pointer-events-none dark:border-stone-700/80 dark:bg-stone-900/15 dark:hover:border-stone-500 dark:hover:bg-stone-800/35"
+                  className={`absolute z-0 w-full overflow-hidden rounded-[4px] text-left transition-colors hover:bg-stone-100/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400/50 disabled:pointer-events-none dark:hover:bg-stone-800/35 ${embedded ? '' : 'border border-dashed border-stone-300/70 bg-stone-100/20 px-3 py-2 hover:border-stone-400 dark:border-stone-700/80 dark:bg-stone-900/15 dark:hover:border-stone-500'}`}
                   style={{
                     top: `${TIMELINE_TOP_PADDING + (startMinutes / 60) * hourHeight}px`,
                     height: `${getScheduleBlockHeight(endMinutes - startMinutes, hourHeight)}px`,
@@ -1142,7 +1154,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                   }}
                   aria-label={`添加空闲时段活动 ${formatTime(new Date(gap.startTime))} 至 ${formatTime(new Date(gap.endTime))}`}
                 >
-                  {durationMinutes >= 20 && <>
+                  {!embedded && durationMinutes >= 20 && <>
                     <span className="block truncate text-[10px] font-bold tabular-nums text-stone-400 dark:text-stone-500">
                       {formatTime(new Date(gap.startTime))} - {formatTime(new Date(gap.endTime))}
                     </span>
@@ -1220,7 +1232,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                       }
                     }
                   }}
-                  className={`absolute rounded-[4px] text-left shadow-[0_1px_2px_rgba(28,25,23,0.06)] transition-shadow hover:shadow-[0_5px_16px_rgba(28,25,23,0.14)] ${isEditing ? 'overflow-visible ring-1 ring-stone-300/80 dark:ring-stone-600 cursor-grab select-none touch-none active:cursor-grabbing' : 'overflow-hidden'} ${isCompact ? 'px-1.5 py-0.5' : 'px-3 py-2'} ${isPlanned ? 'border border-dashed bg-stone-50/70 dark:bg-stone-900/50' : 'border-l-[3px]'}`}
+                  className={`absolute rounded-[4px] text-left shadow-[0_1px_2px_rgba(28,25,23,0.06)] transition-shadow hover:shadow-[0_5px_16px_rgba(28,25,23,0.14)] ${isEditing ? 'overflow-visible ring-1 ring-stone-300/80 dark:ring-stone-600 cursor-grab select-none touch-none active:cursor-grabbing' : 'overflow-hidden'} ${isCompact ? 'px-1.5 py-0.5' : embedded ? 'px-1.5 py-2' : 'px-3 py-2'} ${isPlanned ? 'border border-dashed bg-stone-50/70 dark:bg-stone-900/50' : 'border-l-[3px]'}`}
                   style={{
                     top: `${top}px`,
                     height: `${height}px`,
@@ -1277,13 +1289,13 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
             })}
           </div>
           {isToday && (
-            <div className="pointer-events-none absolute left-10 right-1 z-10 flex items-center" style={{ top: `${TIMELINE_TOP_PADDING + (currentMinutes / 60) * hourHeight}px` }}>
+            <div className={`pointer-events-none absolute ${embedded ? 'left-1' : 'left-10'} right-1 z-10 flex items-center`} style={{ top: `${TIMELINE_TOP_PADDING + (currentMinutes / 60) * hourHeight}px` }}>
               <span className="h-2 w-2 shrink-0 -translate-x-1/2 rounded-full" style={{ backgroundColor: isDarkMode ? '#ffffff' : 'var(--accent-color, #1c1917)' }} />
               <span className="h-px flex-1" style={{ backgroundColor: isDarkMode ? '#ffffff' : 'var(--accent-color, #1c1917)' }} />
             </div>
           )}
         </div>
-        <div className={`flex justify-end border-t px-3 py-3 ${hourLineClassName}`}>
+        {!embedded && <div className={`flex justify-end border-t px-3 py-3 ${hourLineClassName}`}>
           <div className={`flex overflow-hidden rounded-lg border shadow-sm ${zoomControlClassName}`}>
             <button type="button" onClick={() => setCanvasScale(hourHeight - 16)} className="p-2 transition-colors" aria-label="缩小时间轴">
               <Minus size={15} />
@@ -1292,7 +1304,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
               <Plus size={15} />
             </button>
           </div>
-        </div>
+        </div>}
       </div>
       {activePlanLog && typeof document !== 'undefined' && createPortal(
         isPlanTimeEditing && !isActivePlanDeleteLocked ? (

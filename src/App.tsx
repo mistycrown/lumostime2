@@ -2,6 +2,7 @@
  * @updated 2026-11-10: Keeps the wide-screen custom-filter surface offset from the persistent navigation rail.
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-10: Includes multi-day view in the repeated Timeline navigation cycle.
  * @updated 2026-11-09: Wires explicit desktop timeline layout selection through existing app state.
  * @updated 2026-11-08: Connects desktop primary navigation and scopes settings overlays to the desktop workspace.
  * @updated 2026-11-04: Persists quick-created tasks from log and active-session association pickers.
@@ -189,7 +190,7 @@ import {
 } from './constants';
 import { DEFAULT_PRINCIPLE_PRESETS } from './constants/principlePresets';
 import { DEFAULT_SCENE_PRESETS } from './constants/scenePresets';
-import type { TimelineLayoutMode } from './services/timelineLayoutService';
+import { getNextTimelineLayout, type TimelineLayoutMode } from './services/timelineLayoutService';
 
 const OverlayFallback: React.FC<{ label: string }> = ({ label }) => (
   <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#fdfbf7]">
@@ -388,7 +389,7 @@ const AppContent: React.FC = () => {
   const handlePrimaryViewChange = useCallback((view: AppView) => {
     if (view === AppView.TIMELINE) {
       if (currentView === AppView.TIMELINE) {
-        setActiveTimelineLayout((layout) => layout === 'timeline' ? 'timeline-todo' : 'timeline');
+        setActiveTimelineLayout(getNextTimelineLayout);
         return;
       }
       setActiveTimelineLayout(defaultTimelineLayout);

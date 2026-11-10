@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-10: Adds adjustable multi-day timelines with separate desktop/mobile counts and a toolbar-only calendar header.
  * @updated 2026-11-09: Renames desktop modes to 时间线/bento and keeps todo-list selection floating.
  * @updated 2026-11-09: Adds individual visibility preference keys to desktop timeline switches.
  * @updated 2026-11-09: Adds desktop layout/sidebar menus and inline add/mark/AI actions above the full-width calendar.
@@ -86,6 +87,9 @@ import { TimelineTodoSidebar } from '../components/TimelineTodoSidebar';
 import { TimelineScheduleCanvas, TimelineScheduleCanvasHandle, type TimelineQuickColorActivity } from '../components/TimelineScheduleCanvas';
 import { TimelineQuickColorSidebar } from '../components/TimelineQuickColorSidebar';
 import { TimelineReviewStack } from '../components/TimelineReviewStack';
+import { TimelineMultiDayView } from '../components/TimelineMultiDayView';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { getTimelineOverviewDates, normalizeTimelineDayCount, shiftTimelineOverviewDate } from '../utils/timelineMultiDayUtils';
 import { ActivityAttributeSummary } from '../components/ActivityAttributeSummary';
 import { getLocalDateStr } from '../utils/dateUtils';
 import { hasAutoCheckItemCompletionChanges, updateAutoCheckItems } from '../utils/autoCheckUtils';
@@ -198,7 +202,7 @@ interface TimelineViewProps {
     refreshKey?: number; // 添加refreshKey用于强制刷新图片
     activeSessions?: any[]; // 新增：正在进行的会话
     onNavigateToTodo?: (todo: TodoItem) => void; // 修改：直接传递待办对象
-    onToggleTodoCompletion?: (todo: TodoItem) => void;
+    onToggleTodoCompletion?: (todo: TodoItem, dateKey?: string) => void;
     onNavigateToGoal?: (goal: Goal) => void; // 新增：导航到目标详情
     // Daily Review
     dailyReview?: DailyReview;
@@ -310,6 +314,19 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
         setTimelineStyleAdjusterOpen
     } = useSettings();
     const timelineLayout = timelineLayoutMode;
+    const isOverviewDesktop = useMediaQuery('(min-width: 1024px)');
+    const [overviewDayCounts, setOverviewDayCounts] = useState(() => ({
+        desktop: normalizeTimelineDayCount(localStorage.getItem('lumostime_timeline_desktop_days'), 7),
+        mobile: normalizeTimelineDayCount(localStorage.getItem('lumostime_timeline_mobile_days'), 3)
+    }));
+    const overviewDayCount = isOverviewDesktop ? overviewDayCounts.desktop : overviewDayCounts.mobile;
+    const handleOverviewDayCountChange = (count: number) => {
+        const next = normalizeTimelineDayCount(count, isOverviewDesktop ? 7 : 3);
+        const device = isOverviewDesktop ? 'desktop' : 'mobile';
+        setOverviewDayCounts((previous) => ({ ...previous, [device]: next }));
+        localStorage.setItem(`lumostime_timeline_${device}_days`, String(next));
+    };
+    const overviewDates = useMemo(() => getTimelineOverviewDates(currentDate, overviewDayCount), [currentDate, overviewDayCount]);
     const timelineEntityLogs = useMemo(() => logs.filter((log) => log.isPlanned !== true), [logs]);
     const calendarLogs = timelineLayout === 'timeline-todo' ? logs : timelineEntityLogs;
     const timelineDateString = getLocalDateStr(currentDate);
@@ -867,7 +884,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     }, [startDateTransition]);
 
     const onTouchStart = (e: React.TouchEvent) => {
-        if (timelineLayout === 'timeline-todo' || isDateTransitioning) {
+        if (timelineLayout !== 'timeline' || isDateTransitioning) {
             return;
         }
 
@@ -876,7 +893,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     };
 
     const onTouchMove = (e: React.TouchEvent) => {
-        if (timelineLayout === 'timeline-todo' || isDateTransitioning) {
+        if (timelineLayout !== 'timeline' || isDateTransitioning) {
             return;
         }
 
@@ -884,7 +901,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     };
 
     const onTouchEnd = () => {
-        if (timelineLayout === 'timeline-todo' || isDateTransitioning) {
+        if (timelineLayout !== 'timeline' || isDateTransitioning) {
             setTouchStart(null);
             setTouchEnd(null);
             return;
@@ -1476,6 +1493,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                 <DesktopViewMenu label="脉络视图" items={[
                     { id: 'timeline', visibilityKey: 'timeline:timeline', label: '时间线', icon: Clock, active: timelineLayout === 'timeline', onClick: () => onLayoutChange?.('timeline') },
                     { id: 'schedule', visibilityKey: 'timeline:schedule', label: 'bento', icon: CalendarDays, active: timelineLayout === 'timeline-todo', onClick: () => onLayoutChange?.('timeline-todo') },
+                    { id: 'multi-day', visibilityKey: 'timeline:multi-day', label: '多日视图', icon: CalendarDays, active: timelineLayout === 'multi-day', onClick: () => onLayoutChange?.('multi-day') },
                     ...(timelineLayout === 'timeline-todo' ? [
                         { id: 'todo', visibilityKey: 'timeline:todo' as const, label: '待办栏', icon: PanelRightOpen, active: isTimelineTodoSidebarOpen, onClick: handleToggleTimelineTodoSidebar },
                         { id: 'color', visibilityKey: 'timeline:color' as const, label: '快速着色', icon: Paintbrush, active: isQuickColorSidebarOpen, onClick: handleToggleQuickColorSidebar }
@@ -1483,6 +1501,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                 ]} />
 
                 <CalendarWidget
+                    hideDateStrip={timelineLayout === 'multi-day'}
+                    headerNavigation={timelineLayout === 'multi-day' ? <>
+                        <button type="button" aria-label={`前${overviewDayCount}日`} onClick={() => onDateChange(shiftTimelineOverviewDate(currentDate, overviewDayCount, -1))} className="rounded-full p-1.5 text-stone-500 hover:bg-stone-100 focus-visible:outline focus-visible:outline-stone-400"><ChevronLeft size={16} /></button>
+                        <button type="button" onClick={() => onDateChange(new Date())} className="rounded-full border border-stone-300 px-2 py-1.5 text-xs font-bold text-stone-500 hover:bg-stone-100">今天</button>
+                        <button type="button" aria-label={`后${overviewDayCount}日`} onClick={() => onDateChange(shiftTimelineOverviewDate(currentDate, overviewDayCount, 1))} className="rounded-full p-1.5 text-stone-500 hover:bg-stone-100 focus-visible:outline focus-visible:outline-stone-400"><ChevronRight size={16} /></button>
+                    </> : undefined}
                     currentDate={currentDate}
                     onDateChange={handleCalendarDateChange}
                     logs={calendarLogs}
@@ -1492,7 +1516,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                     todos={todos}
                     extraHeaderControls={
                         <>
-                            <span className="desktop-timeline-date">{currentDate.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                            <span className="desktop-timeline-date">{timelineLayout === 'multi-day' ? '多日视图' : currentDate.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
                             <div className="relative">
                                 <button
                                     type="button"
@@ -1594,7 +1618,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
             {/* Timeline List */}
             <div 
                 ref={scrollContainerRef}
-                className={timelineLayout === 'timeline-todo' ? 'hidden' : 'flex-1 overflow-y-auto overflow-x-hidden px-7 py-6 pb-24 no-scrollbar'}
+                className={timelineLayout !== 'timeline' ? 'hidden' : 'flex-1 overflow-y-auto overflow-x-hidden px-7 py-6 pb-24 no-scrollbar'}
                 id="timeline-content"
             >
                 <div
@@ -2420,6 +2444,17 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                     </div>
                 )}
             </div>
+
+            {timelineLayout === 'multi-day' && <TimelineMultiDayView
+                dates={overviewDates}
+                onDayCountChange={handleOverviewDayCountChange}
+                logs={logs} categories={categories} scopes={scopes} todos={todos}
+                isDarkMode={isDarkMode} isPrivacyMode={isPrivacyMode} minIdleTimeThreshold={minIdleTimeThreshold}
+                onAddLog={onAddLog} onEditLog={onEditLog} onUpdateLog={onUpdateLog}
+                onCreatePlannedLog={onCreatePlannedLog} onCreateQuickColorLog={handleCreateQuickColorLog}
+                onStartPlannedTodo={(todo) => onStartTodoFocus?.(todo)} onDeletePlannedLog={(log) => onDeletePlannedLog?.(log)}
+                onSelectTodo={onNavigateToTodo} onToggleTodoCompletion={onToggleTodoCompletion}
+            />}
 
             {timelineLayout === 'timeline-todo' && (
                 <div ref={timelineWorkspaceRef} className="min-h-0 flex flex-1 overflow-hidden">

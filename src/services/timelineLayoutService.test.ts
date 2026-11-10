@@ -1,5 +1,6 @@
 /**
  * @file timelineLayoutService.test.ts
+ * @updated 2026-11-10: Covers the multi-day preference and the three-mode mobile cycle.
  * @input Timeline layout validation cases
  * @output Regression coverage for persisted Chronicle layout values
  * @pos Test
@@ -10,7 +11,8 @@ import { describe, expect, test } from 'vitest';
 import {
   DEFAULT_TIMELINE_LAYOUT_MODE,
   TIMELINE_LAYOUT_OPTIONS,
-  isTimelineLayoutMode
+  isTimelineLayoutMode,
+  getNextTimelineLayout
 } from './timelineLayoutService';
 
 describe('timeline layout preferences', () => {
@@ -19,11 +21,18 @@ describe('timeline layout preferences', () => {
   });
 
   test('accepts only the supported persisted layout values', () => {
-    expect(TIMELINE_LAYOUT_OPTIONS.map((option) => option.value)).toEqual(['timeline', 'timeline-todo']);
+    expect(TIMELINE_LAYOUT_OPTIONS.map((option) => option.value)).toEqual(['timeline', 'timeline-todo', 'multi-day']);
     expect(isTimelineLayoutMode('timeline')).toBe(true);
     expect(isTimelineLayoutMode('timeline-todo')).toBe(true);
+    expect(isTimelineLayoutMode('multi-day')).toBe(true);
     expect(isTimelineLayoutMode('unknown')).toBe(false);
     expect(isTimelineLayoutMode(null)).toBe(false);
+  });
+
+  test('cycles through every layout and returns to the timeline', () => {
+    expect(getNextTimelineLayout('timeline')).toBe('timeline-todo');
+    expect(getNextTimelineLayout('timeline-todo')).toBe('multi-day');
+    expect(getNextTimelineLayout('multi-day')).toBe('timeline');
   });
 
 });
