@@ -3,7 +3,7 @@
  * @input Visible dates, dated todos, timeline data and existing record/plan callbacks
  * @output An adjustable multi-day agenda with a todo strip and aligned time columns
  * @pos Component (Timeline)
- * @updated 2026-11-10: Shares vertical scrolling and zoom across the existing interactive day canvases.
+ * @updated 2026-11-10: Shares scrolling/zoom and keeps the time ruler aligned through horizontal panning and responsive range changes.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Minus, Plus, Repeat2 } from 'lucide-react';
@@ -28,6 +28,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
 }) => {
   const { todos, logs, categories } = canvasProps;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const horizontalRef = useRef<HTMLDivElement>(null);
   const [hourHeight, setHourHeight] = useState(88);
   const dateKeys = dates.map(formatDateKey);
   const rangeKey = dateKeys.join(',');
@@ -38,6 +39,8 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
+      const horizontal = horizontalRef.current;
+      horizontal?.style.setProperty('--overview-scroll-left', `${horizontal.scrollLeft}px`);
       if (!scrollRef.current) return;
       const now = new Date();
       const hour = dateKeys.includes(formatDateKey(now)) ? Math.max(0, now.getHours() - 1) : 8;
@@ -62,7 +65,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
         <span className="text-xs tabular-nums text-stone-500 dark:text-stone-400">{dates[0].toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' })}{dates.length > 1 && ` – ${dates[dates.length - 1].toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })}`}</span>
         <CustomSelect ariaLabel="展示天数" value={String(dates.length)} options={Array.from({ length: 14 }, (_, index) => ({ value: String(index + 1), label: `${index + 1}天` }))} onChange={(value) => onDayCountChange(Number(value))} className="w-20 shrink-0" renderDropdownInPortal />
       </div>
-      <div className="min-h-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-overview-horizontal
+      <div ref={horizontalRef} className="min-h-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-overview-horizontal
         onScroll={(event) => event.currentTarget.style.setProperty('--overview-scroll-left', `${event.currentTarget.scrollLeft}px`)}>
         <div className="flex h-full min-h-0 flex-col" style={{ minWidth: 32 + dates.length * 96 }}>
           <div className="grid shrink-0 border-b border-stone-200/80 dark:border-stone-700" style={gridStyle}>

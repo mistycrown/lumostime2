@@ -129,6 +129,7 @@ const run = async (win, url, output, seedFunction) => {
   await until('document.querySelectorAll("[data-overview-date]").length === 3', 'Mobile default three days');
   await showNine();
   check(await aligned(), 'Mobile alignment');
+  check(await evaluate('Math.abs(document.querySelector("[data-overview-scroll] > div > div").getBoundingClientRect().left - document.querySelector("[data-overview-horizontal]").getBoundingClientRect().left) < 1'), 'Time ruler resets after switching to fewer days');
   check(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'No page-wide horizontal overflow');
   await capture('mobile-default-three');
   await setCount(7);
