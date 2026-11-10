@@ -1,5 +1,6 @@
 /**
  * @file assistantLocalSearchService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Marks Plan query hits and exposes their linked todo ids for rescheduling.
  * @updated 2026-10-26: Includes todo reminder settings in query digests for tasks outside the initial dictionary.
  * @input Assistant local-query requests plus local logs, todos, categories, scopes, reviews, principles, and self-beliefs
@@ -30,6 +31,9 @@ import type {
 } from '../types/assistant';
 import { matchesFilter, matchesTodoFilter, parseFilterExpression } from '../utils/filterUtils';
 import { runSearchAll } from '../utils/searchAllUtils';
+import { assistantMemoryRetrievalService } from './assistantMemoryRetrievalService';
+import { aiChatStorageService } from './aiChatStorageService';
+import { lexicalMemoryScore } from './assistantMemoryRetrievalService';
 
 interface AssistantLocalSearchContext {
   logs: Log[];
@@ -531,6 +535,14 @@ const runKeywordSearchQuery = (
 
   return [
     ...plannedItems,
+    ...(targets.includes('memories') ? (() => {
+      const exact = assistantMemoryRetrievalService.readMemoryEntry(request.query.trim());
+      const hits = exact ? [{ entry: exact }] : assistantMemoryRetrievalService.searchMemory(request.query);
+      return hits.map(({ entry }) => ({ itemType: 'memory' as const, id: entry.id, title: `${entry.folderId} · revision=${entry.revision}`,
+        summary: `${entry.content.slice(0, 4000)}\n来源：${JSON.stringify(entry.sourceRefs.map(ref => ({ id: ref.id, version: ref.version, occurredAt: ref.occurredAt, label: ref.label?.slice(0, 120) }))).slice(0, 1000)}`, metadata: { revision: entry.revision, sourceRefs: entry.sourceRefs } }));
+    })() : []),
+    ...(targets.includes('conversationHistory') ? (aiChatStorageService.getSessions() as any[]).flatMap(session => (session.messages || []).filter((message: any) => message.role === 'user' && lexicalMemoryScore(message.content || '', request.query) > 0)
+      .map((message: any) => ({ itemType: 'conversation' as const, id: message.id, title: session.title || '用户对话', summary: String(message.content).slice(0, 2000), metadata: { sessionId: session.id, createdAt: message.createdAt } }))).slice(-20) : []),
     ...(searchResults
       ? [
         ...searchResults.records.map(({ log }) => buildLogItem(log, context)),

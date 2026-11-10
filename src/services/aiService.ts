@@ -1,5 +1,6 @@
 /**
  * @file aiService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Flushes/retries chat persistence before structured AI requests so unsaved local edits cannot be overlooked.
  * @updated 2026-11-04: Reports sanitized AI failures, preserves native transport errors and rejects HTTP errors before normalization.
  * @updated 2026-10-26: Preserves validated application todo reminder create/update/cancel payloads.
@@ -24,6 +25,7 @@
  * @updated 2026-05-14: Added named AI preset storage with current-preset switching, migration from older single-config/profile keys, and preset CRUD helpers for multi-provider quick switching in settings.
  Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { normalizeMemoryOperations } from '../utils/assistantMemoryOperations';
 import { Scope, TodoKind, TodoRecurrenceRule, TodoReminders } from '../types';
 import type {
     AssistantLocalQueryRequest,
@@ -1276,6 +1278,8 @@ const ASSISTANT_LOCAL_QUERY_TARGETS: AssistantLocalQueryTarget[] = [
     'scopes',
     'principles',
     'selfBeliefs',
+    'memories',
+    'conversationHistory',
     'all'
 ];
 
@@ -1340,6 +1344,8 @@ const normalizeAssistantMemoryPatch = (value: unknown): AssistantMemoryPatch | u
 
     const candidate = value as Record<string, unknown>;
     const normalized: AssistantMemoryPatch = {};
+    const operations = normalizeMemoryOperations(candidate.operations);
+    if (operations) normalized.operations = operations;
 
     const profileMemory = normalizeFlexibleStringList(candidate.profileMemory);
     if (profileMemory.length > 0) {
@@ -2468,7 +2474,7 @@ Output:
                 normalized.reminderActions = reminderActions;
             }
 
-            const normalizedMemoryPatch = normalizeAssistantMemoryPatch(rawOutput?.memoryPatch);
+            const normalizedMemoryPatch = normalizeAssistantMemoryPatch(rawOutput?.memoryOperations ? { ...rawOutput?.memoryPatch, operations: rawOutput.memoryOperations } : rawOutput?.memoryPatch);
             if (normalizedMemoryPatch) {
                 normalized.memoryPatch = normalizedMemoryPatch;
             }

@@ -201,7 +201,8 @@ describe('assistantBackupService AI chat state', () => {
     const payload = assistantBackupService.buildBackupPayload();
 
     expect(payload.chat.personas).toEqual(personas);
-    expect(payload.assistant.memory).toEqual(memory);
+    expect(payload.assistant.memory).toBeUndefined();
+    expect(payload.memoryLibrary?.version).toBe(2);
   });
 
   it('includes chat sessions and background history by default', () => {

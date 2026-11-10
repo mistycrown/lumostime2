@@ -1,5 +1,6 @@
 /**
  * @file assistantTurnService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-10-26: Supplies live todo notification/calendar permissions to foreground AI turns.
  * @input Unified assistant-turn input including prompt layers, memory, conversation, state context, and dictionary context
  * @output Structured unified assistant-turn result plus request/response debug exchange
@@ -30,6 +31,10 @@ import type { AIDebugExchange, AIRequestOptions } from './aiService';
 import { aiService } from './aiService';
 import { assistantContextBuilder } from './assistantContextBuilder';
 import { assistantPromptService } from './assistantPromptService';
+import { assistantMemoryRetrievalService } from './assistantMemoryRetrievalService';
+import { assistantReminderQueueService } from './assistantReminderQueueService';
+import { assistantRuntimeStateService } from './assistantRuntimeStateService';
+import reminderRules from '../prompts/assistant/reminder-rules.md?raw';
 import { buildAssistantTodoReminderPermissionPrompt, getAssistantTodoReminderStatus } from './assistantTodoReminderService';
 import { formatAssistantDateTimeForDisplay } from '../utils/assistantTime';
 import type {
@@ -199,6 +204,8 @@ const buildPromptCacheKeySeed = (systemPrompt: string, userPrompt: string, mode:
 
 const buildSystemPrompt = async (input: AssistantUnifiedTurnInput): Promise<string> => {
   const memoryEnabled = input.memoryEnabled !== false;
+  const memoryContext = memoryEnabled ? (input.memoryContext || await assistantMemoryRetrievalService.buildMemoryContext(input.trigger.text)) : undefined;
+  const runtimeState = memoryEnabled ? assistantRuntimeStateService.getActive() : undefined;
   const [toolSchemaPrompt, memoryRulesPrompt] = await Promise.all([
     buildToolSchemaPrompt(input),
     memoryEnabled ? assistantPromptService.getMemoryRulesPrompt() : Promise.resolve(undefined)
@@ -298,8 +305,10 @@ const buildSystemPrompt = async (input: AssistantUnifiedTurnInput): Promise<stri
       ? ['', '=== Volatile State Anchors ===', stringifyJson(volatileStateContext)]
       : []),
     ...(todoReminderPermissionPrompt ? ['', todoReminderPermissionPrompt] : []),
-    ...(memoryEnabled ? ['', '=== Memory Snapshot ===', stringifyJson(buildPromptMemorySnapshot(input.memory))] : []),
-    ...(input.dreamContext?.trim() ? ['', '=== Dream Context ===', input.dreamContext.trim()] : [])
+    '=== Reminder Rules ===', reminderRules,
+    '=== Reminder Context ===', stringifyJson(assistantReminderQueueService.listReminders().filter(item => item.status === 'pending').map(buildPromptReminder)),
+    ...(memoryContext ? ['', '=== Memory Context ===', stringifyJson({ libraryEpoch: memoryContext.libraryEpoch, entries: memoryContext.entries, estimatedTokens: memoryContext.estimatedTokens, syncedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 24 * 3600000).toISOString() })] : []),
+    ...(runtimeState ? ['', '=== Runtime State ===', stringifyJson(runtimeState)] : [])
   ].filter(Boolean).join('\n');
 };
 
@@ -320,6 +329,7 @@ export const assistantTurnService = {
     input: AssistantUnifiedTurnInput,
     options: AIRequestOptions = {}
   ): Promise<AssistantUnifiedTurnResult> {
+    if (input.memoryEnabled !== false) input = { ...input, memoryContext: await assistantMemoryRetrievalService.buildMemoryContext(input.trigger.text) };
     const systemPrompt = await buildSystemPrompt(input);
     const userPrompt = buildUserPrompt(input);
     const { output, debug } = await aiService.requestAssistantUnifiedTurnWithDebug({
@@ -331,6 +341,9 @@ export const assistantTurnService = {
         scope: 'assistant_unified_turn'
       }
     }, options);
+
+    if (output.memoryPatch) output.memoryPatch = { ...output.memoryPatch, libraryEpoch: input.memoryContext?.libraryEpoch,
+      operationId: `${input.trigger.createdAt}:${input.trigger.text}` };
 
     return {
       output,

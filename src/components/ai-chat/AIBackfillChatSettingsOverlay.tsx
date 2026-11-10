@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsOverlay.tsx
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Settings overlay visibility, active tab, theme tokens, and tab content nodes
  * @output Shared AI settings overlay shell with tab switching
  * @pos Component Support (AI Integration)
@@ -16,11 +17,13 @@ interface AIChatSettingsOverlayTheme {
   panelBg: string;
   panelBorder: string;
   textMuted: string;
+  textPrimary?: string;
 }
 
 interface AIBackfillChatSettingsOverlayProps {
   activeTab: AISettingsMainTab;
   callContent: React.ReactNode;
+  memoryContent?: React.ReactNode;
   isOpen: boolean;
   onClose: () => void;
   onTabChange: (tab: AISettingsMainTab) => void;
@@ -31,6 +34,7 @@ interface AIBackfillChatSettingsOverlayProps {
 export const AIBackfillChatSettingsOverlay: React.FC<AIBackfillChatSettingsOverlayProps> = ({
   activeTab,
   callContent,
+  memoryContent,
   isOpen,
   onClose,
   onTabChange,
@@ -40,6 +44,11 @@ export const AIBackfillChatSettingsOverlay: React.FC<AIBackfillChatSettingsOverl
   if (!isOpen) {
     return null;
   }
+  const canLeaveMemory = () => {
+    if (activeTab !== 'memory') return true;
+    const event = new Event('lumostime:memory-before-leave', { cancelable: true });
+    window.dispatchEvent(event); return !event.defaultPrevented;
+  };
 
   return (
     <div className="absolute inset-0 z-10 backdrop-blur-[10px]" style={{ backgroundColor: theme.overlayLight }}>
@@ -57,9 +66,9 @@ export const AIBackfillChatSettingsOverlay: React.FC<AIBackfillChatSettingsOverl
             backgroundColor: theme.panelBg
           }}
         >
-          <h3 className="font-serif text-lg font-bold leading-none text-stone-800">AI 设置</h3>
+          <h3 className="font-serif text-lg font-bold leading-none" style={{ color: theme.textPrimary }}>AI 设置</h3>
           <button
-            onClick={onClose}
+            onClick={() => { if (canLeaveMemory()) onClose(); }}
             className="flex h-9 w-9 items-center justify-center rounded-[0.8rem] border transition-colors"
             style={{
               borderColor: theme.chipBorder,
@@ -76,11 +85,13 @@ export const AIBackfillChatSettingsOverlay: React.FC<AIBackfillChatSettingsOverl
             <div className="mb-5 flex gap-6 overflow-x-auto border-b border-stone-200 no-scrollbar">
               {([
                 { id: 'persona', label: '人设设置' },
-                { id: 'call', label: '调用设置' }
+                { id: 'call', label: '调用设置' },
+                { id: 'memory', label: '记忆' }
               ] as Array<{ id: AISettingsMainTab; label: string }>).map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => onTabChange(tab.id)}
+                  onClick={() => { if (tab.id === activeTab || canLeaveMemory()) onTabChange(tab.id); }}
+                  style={{ color: activeTab === tab.id ? theme.textPrimary : theme.textMuted, borderColor: activeTab === tab.id ? theme.textPrimary : 'transparent' }}
                   className={`pb-3 text-sm font-serif tracking-wide whitespace-nowrap transition-colors ${
                     activeTab === tab.id
                       ? 'border-b-2 border-stone-900 font-bold text-stone-900'
@@ -92,7 +103,7 @@ export const AIBackfillChatSettingsOverlay: React.FC<AIBackfillChatSettingsOverl
               ))}
             </div>
 
-            {activeTab === 'persona' ? personaContent : callContent}
+            {activeTab === 'persona' ? personaContent : activeTab === 'memory' ? memoryContent : callContent}
           </div>
         </div>
       </div>

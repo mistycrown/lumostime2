@@ -124,9 +124,9 @@ describe('assistantTurnService', () => {
     expect(request?.systemPrompt).toContain('=== Memory Update Rules ===');
     expect(request?.systemPrompt).toContain('memory rules prompt');
     expect(request?.systemPrompt).toContain('=== Volatile State Anchors ===');
-    expect(request?.systemPrompt).toContain('=== Memory Snapshot ===');
-    expect(request?.systemPrompt).toContain('"profileMemory": [');
-    expect(request?.systemPrompt).toContain('"updatedAt": "2026-04-27T17:00:00+08:00"');
+    expect(request?.systemPrompt).toContain('=== Memory Context ===');
+    expect(request?.systemPrompt).not.toContain('"profileMemory": [');
+    expect(request?.systemPrompt).toContain('=== Reminder Context ===');
     expect(request?.systemPrompt).not.toContain('"updatedAt": "2026-04-27T09:00:00.000Z"');
     expect(request?.systemPrompt).not.toContain('=== Recent Logs Digest ===');
     expect(request?.systemPrompt).toContain('"currentLocalDate": "2026-04-27"');

@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-10: Keeps the persistent desktop navigation visible beside the main-app assistant.
  * @updated 2026-11-09: Does not persist placeholder sessions after an unread chat database fails to initialize.
  * @updated 2026-11-09: Supplies hydrated rule/review dependencies to protect historical statistics during setup edits.
@@ -224,7 +225,8 @@ import {
   PERSONA_EMOJI_CHOICES,
   USER_PROFILE_KEY
 } from './ai-chat/AIBackfillChatInitialization';
-import { AIBackfillChatMemoryOverlay } from './ai-chat/AIBackfillChatMemoryOverlay';
+import { AIBackfillChatReminderOverlay } from './ai-chat/AIBackfillChatReminderOverlay';
+import { AIBackfillChatMemorySettingsSection } from './ai-chat/AIBackfillChatMemorySettingsSection';
 import { AIBackfillChatPersonaSettingsSection } from './ai-chat/AIBackfillChatPersonaSettingsSection';
 import { AIChatShortcutSettingsOverlay } from './ai-chat/AIChatShortcutSettingsOverlay';
 import { AIBackfillChatSettingsOverlay } from './ai-chat/AIBackfillChatSettingsOverlay';
@@ -2963,6 +2965,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
               isOpen={isPersonaPanelOpen}
               onClose={() => setIsPersonaPanelOpen(false)}
               onTabChange={setActiveSettingsMainTab}
+              memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} />}
               personaContent={(
                 <AIBackfillChatPersonaSettingsSection
                   accentMix={accentMix}
@@ -3075,48 +3078,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
               theme={AI_CHAT_THEME}
             />
 
-            {isDreamViewerOpen && (
-          <AIBackfillChatDreamOverlay
-            activeDreamEntries={activeDreamEntries}
-            activeDreamTopic={activeDreamTopic}
-            dreamSnapshot={dreamSnapshot}
-            dreamEntryDeleteTargetId={dreamEntryDeleteTargetId}
-            dreamEntryDrafts={dreamEntryDrafts}
-            dreamTopicDeleteTargetId={dreamTopicDeleteTargetId}
-            dreamTopicDrafts={dreamTopicDrafts}
-            editingDreamEntryId={editingDreamEntryId}
-            editingDreamTopicId={editingDreamTopicId}
-            isDreamResetConfirmOpen={isDreamResetConfirmOpen}
-            isDreamTopicComposerOpen={isDreamTopicComposerOpen}
-            isDreamTopicNoteExpanded={isDreamTopicNoteExpanded}
-            theme={AI_CHAT_THEME}
-            onCancelDreamEntryDelete={handleCancelDreamEntryDelete}
-            onCancelDreamEntryEditor={handleCancelDreamEntryEditor}
-            onCancelDreamReset={handleCancelDreamReset}
-            onCancelDreamTopicComposer={handleCancelDreamTopicComposer}
-            onCancelDreamTopicDelete={handleCancelDreamTopicDelete}
-            onClose={handleCloseDreamViewer}
-            onConfirmDreamEntryDelete={handleConfirmDreamEntryDelete}
-            onConfirmDreamReset={handleConfirmDreamReset}
-            onConfirmDreamTopicDelete={handleConfirmDreamTopicDelete}
-            onOpenDreamEntryEditor={handleOpenDreamEntryEditor}
-            onOpenDreamTopicComposer={handleOpenDreamTopicComposer}
-            onRunDream={handleRunDreamFromViewer}
-            onSaveDreamEntry={handleSaveDreamEntry}
-            onSaveDreamTopic={handleSaveDreamTopic}
-            onSelectDreamTopic={handleSelectDreamTopic}
-            onToggleDreamEntryDelete={handleToggleDreamEntryDelete}
-            onToggleDreamResetConfirm={handleToggleDreamResetConfirm}
-            onToggleDreamTopicDelete={handleToggleDreamTopicDelete}
-            onToggleDreamTopicEnabled={handleToggleDreamTopicEnabled}
-            onToggleTopicNoteExpanded={handleToggleDreamTopicNoteExpanded}
-            onUpdateDreamEntryDraft={handleUpdateDreamEntryDraft}
-            onUpdateDreamTopicDraft={updateDreamTopicDraft}
-          />
-            )}
-
             {isAssistantMemoryViewerOpen && (
-          <AIBackfillChatMemoryOverlay
+          <AIBackfillChatReminderOverlay
             assistantMemorySnapshot={assistantMemorySnapshot}
             assistantReminderSnapshot={assistantReminderSnapshot}
             assistantEditableMemoryComposerKey={assistantEditableMemoryComposerKey}

@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatBackgroundDispatch.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-10-11: Uses completed reply destinations for toast names and refreshes persona callbacks after settings changes.
  * @input Native snapshot, assistant letter, and reminder dispatch dependencies
  * @output Background dispatch callbacks
@@ -10,11 +11,12 @@
  * @updated 2026-10-04: Allows due reminders to run without a surviving conversation so delivery can create one.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 
 import type { AssistantReminder, AssistantSystemTrigger } from '../../types/assistant';
 
 export function useAIBackfillChatBackgroundDispatch(options: Record<string, any>) {
+  const snapshotGeneration = useRef(0);
   const {
     AssistantAgent,
     assistantAgentConfig,
@@ -53,6 +55,7 @@ export function useAIBackfillChatBackgroundDispatch(options: Record<string, any>
   } = options;
 
     const syncNativeBackgroundExecutionSnapshot = useCallback(async () => {
+      const generation = ++snapshotGeneration.current;
       if (!isAssistantBackgroundContextReady) {
         return;
       }
@@ -121,6 +124,7 @@ export function useAIBackfillChatBackgroundDispatch(options: Record<string, any>
           dictionaryContext: buildAssistantDictionaryContext()
         });
   
+        if (generation !== snapshotGeneration.current) return;
         await AssistantAgent.syncNativeBackgroundSnapshot({
           systemPrompt,
           conversation: assistantContextBuilder.buildConversationContext(
@@ -132,6 +136,12 @@ export function useAIBackfillChatBackgroundDispatch(options: Record<string, any>
         });
       } catch (error) {
         console.error('[AIBackfillChatModal] Failed to sync native background snapshot', error);
+        if (generation === snapshotGeneration.current) {
+          await AssistantAgent.syncNativeBackgroundSnapshot({
+            systemPrompt: 'Memory is unavailable or disabled. Do not use or update memory. Pending reminders:\n' + JSON.stringify(assistantReminderQueueService.listReminders()),
+            conversation: { recentTurns: [] }
+          }).catch(() => undefined);
+        }
       }
     }, [
       assistantAgentConfig.longTermMemoryEnabled,

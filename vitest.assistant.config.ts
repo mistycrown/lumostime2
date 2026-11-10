@@ -1,23 +1,7 @@
-/**
- * @file vitest.assistant.config.ts
- * @input Assistant reminder, native lifecycle contract, and background delivery tests
- * @output Focused Node regression runner without Electron startup plugins
- * @pos Test configuration
- * @updated 2026-11-02: Adds a dedicated assistant background reminder regression suite.
- */
+/** @file vitest.assistant.config.ts @input Assistant/memory regression suites @output Node tests without Electron startup @updated 2026-11-10: Preserves background lifecycle coverage and adds unified memory suites. */
 import { defineConfig } from 'vitest/config';
-
-export default defineConfig({
-  test: {
-    environment: 'node',
-    setupFiles: ['src/utils/__tests__/todoTestSetup.ts'],
-    include: [
-      'scripts/assistant-background-reminder.test.ts',
-      'src/services/assistantReminderQueueService.test.ts',
-      'src/services/assistantScheduledTaskService.test.ts',
-      'src/services/assistantOrchestratorService.test.ts',
-      'src/components/ai-chat/AIBackfillChatBackgroundRecovery.test.ts',
-      'src/utils/assistantTime.test.ts'
-    ]
-  }
-});
+export default defineConfig({ test: {
+  environment: 'node',
+  setupFiles: ['src/utils/__tests__/todoTestSetup.ts'],
+  include: ['src/services/syncBackupStability.test.ts', 'src/components/ai-chat/AIBackfillChatForegroundTurn.test.ts', 'scripts/assistant-background-reminder.test.ts', 'src/components/ai-chat/AIBackfillChatBackgroundRecovery.test.ts', 'src/utils/assistantTime.test.ts', 'src/services/assistant*.test.ts', 'src/services/dream*.test.ts', 'src/services/aiService*.test.ts', 'src/utils/assistantMemory*.test.ts', 'src/components/ai-chat/*Memory*.test.tsx', 'src/components/ai-chat/*Retry*.test.ts*']
+} });

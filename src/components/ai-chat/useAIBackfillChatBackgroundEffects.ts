@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatBackgroundEffects.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Assistant agent lifecycle callbacks and background synchronization state
  * @output Background agent lifecycle effects
  * @pos Component Support (AI Integration)
@@ -113,6 +114,12 @@ export function useAIBackfillChatBackgroundEffects(options: Record<string, any>)
     isAssistantBackgroundContextReady,
     syncNativeBackgroundExecutionSnapshot
   ]);
+
+  useEffect(() => {
+    const refresh = () => { void syncNativeBackgroundExecutionSnapshot(); };
+    window.addEventListener('lumostime:memory-library-changed', refresh);
+    return () => window.removeEventListener('lumostime:memory-library-changed', refresh);
+  }, [syncNativeBackgroundExecutionSnapshot]);
 
   useEffect(() => {
     if (!assistantAgentConfig.enabled || !isAssistantBackgroundContextReady) return;

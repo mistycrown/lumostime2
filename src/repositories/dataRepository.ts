@@ -1,5 +1,6 @@
 ﻿/**
  * @file dataRepository.ts
+ * @updated 2026-11-11: Exposes persisted-source flags so Dream excludes first-install samples.
  * @updated 2026-11-08: Retries failed initialization and releases legacy copies after migration, retaining conflicting versions in IndexedDB.
  * @updated 2026-10-07: Persists node categories alongside node metadata and log transactions.
  * @updated 2026-10-06: Hydrates and persists lightweight wiki-link node metadata.
@@ -129,6 +130,7 @@ export interface DataContextSnapshot {
   nodes: NoteNode[];
   nodeCategories: NodeCategory[];
   hasStoredLogs: boolean;
+  hasStoredTodos: boolean;
   todos: TodoItem[];
   todoCategories: TodoCategory[];
   collections: DataCollection[];
@@ -138,6 +140,7 @@ export interface DataContextSnapshot {
 
 export interface ReviewEntriesSnapshot {
   dailyReviews: DailyReview[];
+  hasStoredDailyReviews: boolean;
   weeklyReviews: WeeklyReview[];
   monthlyReviews: MonthlyReview[];
   onThisDayEntries: OnThisDayEntry[];
@@ -348,6 +351,7 @@ export class DataRepository {
       nodes: storedNodes ?? [],
       nodeCategories: storedNodeCategories ?? [],
       hasStoredLogs: storedLogs !== null,
+      hasStoredTodos: storedTodos !== null,
       todos,
       todoCategories,
       collections,
@@ -383,6 +387,7 @@ export class DataRepository {
 
     return {
       dailyReviews,
+      hasStoredDailyReviews: storedDailyReviews !== null,
       weeklyReviews: normalizedWeeklyReviews,
       monthlyReviews: normalizedMonthlyReviews,
       onThisDayEntries: onThisDayEntries ?? []

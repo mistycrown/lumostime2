@@ -1,5 +1,6 @@
 /**
  * @file assistant.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Identifies planned blocks in assistant log dictionaries.
  * @updated 2026-10-29: Exposes structured todo execution tags to assistant dictionary contexts.
  * @updated 2026-10-26: Defines todo reminder patches independently of assistant reminder drafts.
@@ -104,6 +105,7 @@ export interface AssistantScheduledTask {
 }
 
 export interface AssistantMemory {
+  memoryChangeSet?: import('./assistantMemory').MemoryApplyResult;
   version: 1;
   updatedAt: string;
   profileMemory: string[];
@@ -116,6 +118,9 @@ export interface AssistantMemory {
 }
 
 export interface AssistantMemoryPatch {
+  operations?: import('./assistantMemory').MemoryOperation[];
+  libraryEpoch?: string;
+  operationId?: string;
   profileMemory?: string[];
   preferenceMemory?: string[];
   lastKnownState?: string | null;
@@ -319,6 +324,8 @@ export type AssistantTurnMode = 'foreground' | 'background';
 export type AssistantTurnOutcome = 'reply' | 'clarify' | 'silent';
 
 export type AssistantLocalQueryTarget =
+  | 'memories'
+  | 'conversationHistory'
   | 'logs'
   | 'todos'
   | 'reviews'
@@ -474,7 +481,7 @@ export interface AssistantLocalQueryRequest {
 }
 
 export interface AssistantLocalQueryResultItem {
-  itemType: 'log' | 'todo' | 'review' | 'category' | 'activity' | 'scope' | 'principle' | 'selfBelief';
+  itemType: 'log' | 'todo' | 'review' | 'category' | 'activity' | 'scope' | 'principle' | 'selfBelief' | 'memory' | 'conversation';
   id: string;
   title: string;
   summary: string;
@@ -492,6 +499,7 @@ export interface AssistantLocalQueryResult {
 }
 
 export interface AssistantUnifiedTurnInput {
+  memoryContext?: import('./assistantMemory').MemoryContextPack;
   mode: AssistantTurnMode;
   trigger: AssistantTurnTrigger;
   promptLayers: AssistantPromptLayers;

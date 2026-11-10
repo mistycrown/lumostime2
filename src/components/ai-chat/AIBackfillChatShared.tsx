@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatShared.tsx
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-09: Stores local time-block scene plan references separately from activity plans.
  * @updated 2026-11-08: Persists activity-system proposal references on assistant messages.
  * @updated 2026-11-08: Adds the read-only settings-assistant template discriminant.
@@ -284,7 +285,7 @@ export interface AssistantBackgroundTurnRequestOptions {
   logsOverride?: Log[];
 }
 
-export type AISettingsMainTab = 'persona' | 'call';
+export type AISettingsMainTab = 'persona' | 'call' | 'memory';
 
 export type AssistantAgentIntervalField = 'minCheckinMinutes' | 'maxCheckinMinutes';
 

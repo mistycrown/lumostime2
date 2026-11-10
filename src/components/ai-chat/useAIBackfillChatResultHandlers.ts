@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatResultHandlers.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-09: Preserves scene plan references through actual message replacement.
  * @updated 2026-11-09: Preserves locally prepared setup plan references in assistant results.
  * @updated 2026-10-09: Surfaces failed node writebacks instead of claiming the biography was saved.
@@ -169,7 +170,7 @@ export const useAIBackfillChatResultHandlers = ({
       const after = assistantMemoryService.applyPatch(patch);
       refreshAssistantMemorySnapshot();
       return {
-        before,
+        before: { ...before, ...(after.memoryChangeSet ? { memoryChangeSet: after.memoryChangeSet } : {}) },
         updates: buildMemoryUpdateSections(before, after)
       };
     };

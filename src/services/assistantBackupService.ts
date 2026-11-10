@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Local AI chat, assistant-agent, Dream, and preset storage state
  * @output Unified AI backup payloads plus restore helpers for export/import/cloud sync
  * @pos Service (AI Backup)
@@ -28,6 +29,9 @@ import {
 import { aiService, type AIConfig, type AIPreset } from './aiService';
 import { assistantAgentConfigService } from './assistantAgentConfigService';
 import { assistantMemoryService } from './assistantMemoryService';
+import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
+import type { MemoryLibrary } from '../types/assistantMemory';
+import type { MemoryDreamRun } from '../types/assistantMemory';
 import { assistantLetterService } from './assistantLetterService';
 import { assistantOrchestratorService } from './assistantOrchestratorService';
 import { assistantReminderQueueService } from './assistantReminderQueueService';
@@ -66,7 +70,7 @@ interface AIBackupChatState {
 
 interface AIBackupAssistantState {
   agentConfig: unknown;
-  memory: unknown;
+  memory?: unknown;
   reminders: unknown[];
   scheduledTasks: unknown[];
   backgroundCallHistory: unknown[];
@@ -74,6 +78,9 @@ interface AIBackupAssistantState {
 }
 
 export interface AIBackupPayload {
+  memoryLibrary?: MemoryLibrary;
+  memoryMigrationSnapshot?: unknown;
+  memoryDreamRuns?: MemoryDreamRun[];
   version: 1;
   exportedAt: string;
   chat: AIBackupChatState;
@@ -237,6 +244,9 @@ export const assistantBackupService = {
     const currentPreset = aiService.getCurrentPreset();
     return {
       version: 1,
+      memoryLibrary: assistantMemoryLibraryService.getLibrary(),
+      memoryMigrationSnapshot: assistantMemoryLibraryService.getMigrationSnapshot(),
+      memoryDreamRuns: dreamService.listRuns?.() || [],
       exportedAt: new Date().toISOString(),
       chat: {
         sessions: isChatSyncEnabled() ? aiChatStorageService.getSessions() : [],
@@ -254,7 +264,6 @@ export const assistantBackupService = {
       },
       assistant: {
         agentConfig: assistantAgentConfigService.getSyncableConfig(),
-        memory: assistantMemoryService.getMemory(),
         reminders: assistantReminderQueueService.listReminders(),
         scheduledTasks: assistantScheduledTaskService.listTasks(),
         backgroundCallHistory: isChatSyncEnabled()
@@ -262,16 +271,22 @@ export const assistantBackupService = {
           : [],
         letters: assistantLetterService.listLetters()
       },
-      dream: dreamService.getState()
+      dream: { ...dreamService.getState(), entries: [] }
     };
   },
 
-  async applyBackupPayload(value: unknown): Promise<void> {
+  async applyBackupPayload(value: unknown, options: { mode?: 'merge' | 'replace' } = {}): Promise<void> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return;
     }
 
     const payload = value as Partial<AIBackupPayload>;
+    if (payload.memoryLibrary) {
+      if (options.mode === 'replace') assistantMemoryLibraryService.replaceLibrary(payload.memoryLibrary);
+      else assistantMemoryLibraryService.mergeLibrary(payload.memoryLibrary);
+    }
+    if (payload.memoryMigrationSnapshot) assistantMemoryLibraryService.restoreMigrationSnapshot(payload.memoryMigrationSnapshot);
+    if (Array.isArray(payload.memoryDreamRuns)) dreamService.restoreRuns?.(payload.memoryDreamRuns);
     let restoredCustomPromptBlocks: unknown[] | null = null;
     let restoredShortcuts: unknown[] | null = null;
     let restoredPersonas: unknown[] | null = null;

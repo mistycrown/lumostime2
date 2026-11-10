@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatAssistantSettingsSection.tsx
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Assistant agent config state, interval and quiet-hours drafts/errors, scheduled-task state, theme tokens, and event handlers
  * @output Reusable background-assistant settings section for the AI chat settings panel
  * @pos Component Support (AI Integration)
@@ -368,29 +369,6 @@ export const AIBackfillChatAssistantSettingsSection: React.FC<AIBackfillChatAssi
         </div>
       </div>
 
-      <div className="flex items-start justify-between gap-4 border-t pt-4" style={{ borderColor: theme.panelBorder }}>
-        <div>
-          <p className="text-sm font-semibold" style={{ color: theme.textPrimary }}>开启长期记忆</p>
-        </div>
-        <button
-          onClick={() => onUpdateAgentConfig({ longTermMemoryEnabled: !assistantAgentConfig.longTermMemoryEnabled })}
-          className="inline-flex min-w-[72px] items-center justify-center rounded-[0.75rem] border px-3 py-1.5 text-xs font-medium transition-colors"
-          style={assistantAgentConfig.longTermMemoryEnabled
-            ? {
-              borderColor: theme.activeBorder,
-              backgroundColor: theme.activeBg,
-              color: theme.textPrimary
-            }
-            : {
-              borderColor: theme.chipBorder,
-              backgroundColor: theme.inputBg,
-              color: theme.textMuted
-            }}
-        >
-          {assistantAgentConfig.longTermMemoryEnabled ? '已开启' : '未开启'}
-        </button>
-      </div>
-
       <div className="border-t pt-4" style={{ borderColor: theme.panelBorder }}>
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -631,17 +609,6 @@ export const AIBackfillChatAssistantSettingsSection: React.FC<AIBackfillChatAssi
 
       <div className="flex flex-wrap gap-2 pt-1">
         <button
-          onClick={onOpenDreamViewer}
-          className="rounded-[0.75rem] border px-3 py-2 text-xs font-medium transition-colors hover:bg-white"
-          style={{
-            borderColor: theme.chipBorder,
-            backgroundColor: theme.panelBg,
-            color: theme.textSecondary
-          }}
-        >
-          打开 Dream
-        </button>
-        <button
           onClick={onOpenAssistantMemoryViewer}
           className="rounded-[0.75rem] border px-3 py-2 text-xs font-medium transition-colors hover:bg-white"
           style={{
@@ -650,7 +617,7 @@ export const AIBackfillChatAssistantSettingsSection: React.FC<AIBackfillChatAssi
             color: theme.textSecondary
           }}
         >
-          查看长期记忆
+          管理提醒
         </button>
         <button
           onClick={onOpenAssistantBackgroundHistoryViewer}

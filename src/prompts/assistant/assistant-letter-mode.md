@@ -24,12 +24,8 @@
   "content": "string",
   "memoryAction": "no_update | update_memory",
   "memoryPatch": {
-    "profileMemory": ["string"],
-    "preferenceMemory": ["string"],
-    "lastKnownState": "string | null",
-    "workingMemorySummary": "string | null",
-    "recentDecisions": ["string"],
-    "lastAgentRunAt": "ISO datetime | null"
+    "libraryEpoch": "exact Memory Context libraryEpoch",
+    "operations": []
   },
   "decisionSummary": "string"
 }

@@ -1,5 +1,7 @@
 /**
  * @file assistantMemoryService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
+ * @updated 2026-11-10: Compatibility facade delegates durable facts to the unified folder library; no item limit.
  * @updated 2026-11-04: Keeps memory reads usable under storage pressure and reports failed writes without losing saved values.
  * @updated 2026-10-02: Persists normalized defaults once so repeated backup reads keep stable timestamps.
  * @input Local storage state plus optional assistant memory patches and decision summaries
@@ -25,10 +27,13 @@ import type {
 } from '../types/assistant';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import { reportAIStorageFailure } from './aiErrorReporting';
+import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
+import { assistantRuntimeStateService } from './assistantRuntimeStateService';
+import { assistantMemoryConfigService } from './assistantMemoryConfigService';
 
 const ASSISTANT_MEMORY_KEY = 'lumostime_assistant_memory_v1';
 
-const MAX_MEMORY_ITEMS = 24;
+const MAX_MEMORY_ITEMS = Infinity;
 const MAX_DECISIONS = 1;
 
 const normalizeStringArray = (value: unknown, limit = MAX_MEMORY_ITEMS): string[] => {
@@ -193,6 +198,8 @@ export const assistantMemoryService = {
 
   getMemory(): AssistantMemory {
     const raw = localStorage.getItem(ASSISTANT_MEMORY_KEY);
+    // Snapshot raw legacy JSON before normalization can alter any source field.
+    try { assistantMemoryLibraryService.getLibrary(); } catch (error) { reportAIStorageFailure(error, 'initialize_memory_library'); }
     const memory = normalizeMemory(safeParseJson<unknown>(raw, null));
     const serialized = JSON.stringify(memory);
     // Persist generated defaults/migrations once; a read must not invent a new backup version.
@@ -203,6 +210,13 @@ export const assistantMemoryService = {
         reportAIStorageFailure(error, 'normalize_memory');
       }
     }
+    try {
+      const library = assistantMemoryLibraryService.getLibrary();
+      memory.updatedAt = library.updatedAt;
+      const active = library.entries.filter(entry => !entry.deletedAt && !entry.archived);
+      memory.profileMemory = active.filter(entry => entry.legacyGroup === 'profileMemory').map(entry => entry.content);
+      memory.preferenceMemory = active.filter(entry => entry.legacyGroup === 'preferenceMemory').map(entry => entry.content);
+    } catch (error) { reportAIStorageFailure(error, 'read_memory_library'); }
     return memory;
   },
 
@@ -223,10 +237,23 @@ export const assistantMemoryService = {
       throw failure;
     }
     notifyAIBackupDataChanged();
+    assistantMemoryLibraryService.importLegacy(next);
     return next;
   },
 
   applyPatch(patch: AssistantMemoryPatch): AssistantMemory {
+    if (!assistantMemoryConfigService.isEnabled()) throw new Error('记忆已关闭，本轮修改未保存。');
+    if (patch.operations) {
+      if (typeof patch.lastKnownState === 'string') assistantRuntimeStateService.setState({ text: patch.lastKnownState });
+      else if (patch.lastKnownState === null) assistantRuntimeStateService.clear();
+      const result = assistantMemoryLibraryService.applyOperations(patch.operations, {
+        actor: 'assistant', epoch: patch.libraryEpoch || '', operationId: patch.operationId
+      });
+      return { ...assistantMemoryService.getMemory(), memoryChangeSet: result };
+    }
+    if (patch.libraryEpoch && assistantMemoryLibraryService.getLibrary().epoch !== patch.libraryEpoch) {
+      throw new Error('记忆库已重置，本轮旧记忆修改未保存。');
+    }
     const current = assistantMemoryService.getMemory();
     const next: AssistantMemory = {
       ...current,
@@ -245,8 +272,10 @@ export const assistantMemoryService = {
 
     if (patch.lastKnownState === null) {
       delete next.lastKnownState;
+      assistantRuntimeStateService.clear();
     } else if (typeof patch.lastKnownState === 'string' && patch.lastKnownState.trim()) {
       next.lastKnownState = patch.lastKnownState.trim();
+      assistantRuntimeStateService.setState({ text: patch.lastKnownState });
     }
 
     if (patch.workingMemorySummary === null) {
@@ -278,9 +307,13 @@ export const assistantMemoryService = {
       return assistantMemoryService.getMemory();
     }
 
-    return assistantMemoryService.applyPatch({
+    const result = assistantMemoryService.applyPatch({
       [key]: [trimmed]
     } as AssistantMemoryPatch);
+    const library = assistantMemoryLibraryService.getLibrary();
+    const entry = library.entries.find(item => !item.deletedAt && item.legacyGroup === key && item.content === trimmed);
+    if (entry) assistantMemoryLibraryService.applyOperations([{ type: 'update', id: entry.id, expectedRevision: entry.revision }], { actor: 'user', epoch: library.epoch });
+    return result;
   },
 
   removeEditableListEntry(key: AssistantEditableMemoryListKey, value: string): AssistantMemory {
@@ -290,6 +323,9 @@ export const assistantMemoryService = {
     }
 
     const current = assistantMemoryService.getMemory();
+    const library = assistantMemoryLibraryService.getLibrary();
+    const entry = library.entries.find(item => !item.deletedAt && item.legacyGroup === key && item.content === trimmed);
+    if (entry) assistantMemoryLibraryService.applyOperations([{ type: 'delete', id: entry.id, expectedRevision: entry.revision }], { actor: 'user', epoch: library.epoch });
     const nextList = current[key].filter((item) => item !== trimmed);
     if (nextList.length === current[key].length) {
       return current;
@@ -314,7 +350,10 @@ export const assistantMemoryService = {
   },
 
   clearMemory(): void {
-    localStorage.removeItem(ASSISTANT_MEMORY_KEY);
+    assistantMemoryLibraryService.clearLibrary();
+    const memory = assistantMemoryService.getMemory();
+    localStorage.setItem(ASSISTANT_MEMORY_KEY, JSON.stringify({ ...memory, profileMemory: [], preferenceMemory: [], workingMemorySummary: undefined, lastKnownState: undefined, recentDecisions: [] }));
+    assistantRuntimeStateService.clear();
     notifyAIBackupDataChanged();
   }
 };

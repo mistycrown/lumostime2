@@ -1,0 +1,16 @@
+/** @file assistantMemoryOperations.test.ts @input Untrusted model JSON @output Version/restore permission parsing regressions @updated 2026-11-10 */
+import { expect, it } from 'vitest';
+import { normalizeMemoryOperations } from './assistantMemoryOperations';
+it('requires exact target revision for updates and deletes, excluding model restores', () => {
+  expect(normalizeMemoryOperations([
+    { type: 'update', id: 'a', content: 'no revision' },
+    { type: 'delete', id: 'a' },
+    { type: 'restore', id: 'a', expectedRevision: 1 },
+    { type: 'delete', id: 'a', expectedRevision: 1 },
+    { type: 'update', id: 'b', expectedRevision: 2, folderId: 'past' }
+  ])).toEqual([{ type: 'delete', id: 'a', expectedRevision: 1 }, { type: 'update', id: 'b', expectedRevision: 2, folderId: 'past' }]);
+});
+it('does not accept model-selected IDs, protection or fabricated sources for new entries', () => {
+  expect(normalizeMemoryOperations([{ type: 'create', id: 'forged', folderId: 'ongoing', content: 'fact', userProtected: true, sourceRefs: [{ id: 'fake' }] }]))
+    .toEqual([{ type: 'create', folderId: 'ongoing', content: 'fact' }]);
+});

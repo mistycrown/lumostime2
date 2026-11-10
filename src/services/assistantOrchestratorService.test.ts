@@ -204,9 +204,7 @@ describe('assistantOrchestratorService', () => {
       '更新了当前状态摘要',
       '记录了最近决策摘要'
     ]);
-    expect(assistantMemoryService.appendDecisionSummary).toHaveBeenCalledWith(
-      '这次先不打扰：用户可能仍在专注。已处理：更新了当前状态摘要；记录了最近决策摘要。'
-    );
+    expect(assistantMemoryService.appendDecisionSummary).not.toHaveBeenCalled();
 
     const history = assistantOrchestratorService.listBackgroundCallHistory();
     expect(history).toHaveLength(1);
@@ -1070,7 +1068,7 @@ describe('assistantOrchestratorService', () => {
       workingMemorySummary: '需要重新接续中断前的任务。',
       recentDecisions: ['优先帮助用户恢复上下文']
     });
-    expect(assistantMemoryService.appendDecisionSummary).toHaveBeenCalledWith('记录了用户刚恢复电脑、当前在重连工作流。');
+    expect(assistantMemoryService.appendDecisionSummary).not.toHaveBeenCalled();
 
     const persistedSessions = JSON.parse(localStorage.getItem('lumostime_ai_chat_sessions_v1') || '[]');
     expect(persistedSessions[0].messages).toHaveLength(1);
@@ -1130,6 +1128,6 @@ describe('assistantOrchestratorService', () => {
     expect(assistantMemoryService.applyPatch).toHaveBeenCalledWith({
       lastKnownState: '用户可能已经休息了'
     });
-    expect(assistantMemoryService.appendDecisionSummary).toHaveBeenCalledWith('确认当前仍应视为休息时段。');
+    expect(assistantMemoryService.appendDecisionSummary).not.toHaveBeenCalled();
   });
 });

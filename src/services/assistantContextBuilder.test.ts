@@ -254,8 +254,7 @@ describe('assistantContextBuilder', () => {
       content: '下周二帮我安排讲座',
       createdAt: '2026-05-13T21:47:00+08:00'
     });
-    expect(context.summary).toContain('User @ 2026-05-13T21:47:00+08:00: 下周二帮我安排讲座');
-    expect(context.summary).toContain('Assistant @ 2026-05-13T21:47:10+08:00: 我先记下时间。');
+    expect(context.summary).toBeUndefined();
   });
 
   it('buildRecentLogsDigest excludes the state context date and keeps log lines compact', () => {

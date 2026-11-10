@@ -16,6 +16,22 @@ import java.util.TimeZone;
 import static org.junit.Assert.*;
 
 public class AssistantNativePromptBuilderTest {
+    @Test
+    public void dropsExpiredUnifiedMemoryAndRuntimeState() throws Exception {
+        String snapshot = "=== Memory Context ===\n{\"entries\":[\"old\"],\"expiresAt\":\"2026-11-10T10:00:00Z\"}"
+            + "\n=== Runtime State ===\n{\"text\":\"old state\",\"expiresAt\":\"2026-11-10T09:00:00Z\"}"
+            + "\n=== Reminder Context ===\n[]";
+        String prompt = AssistantNativePromptBuilder.buildSystemPrompt(snapshot, "2026-11-10T11:00:00Z");
+        assertFalse(prompt.contains("=== Memory Context ==="));
+        assertFalse(prompt.contains("=== Runtime State ==="));
+        assertTrue(prompt.contains("=== Reminder Context ==="));
+    }
+
+    @Test
+    public void keepsUnexpiredUnifiedMemory() throws Exception {
+        String prompt = AssistantNativePromptBuilder.buildSystemPrompt("=== Memory Context ===\n{\"entries\":[],\"expiresAt\":\"2026-11-11T00:00:00Z\"}", "2026-11-10T11:00:00Z");
+        assertTrue(prompt.contains("=== Memory Context ==="));
+    }
     private TimeZone originalZone;
 
     @Before

@@ -1,5 +1,6 @@
 /**
  * @file assistantOrchestratorService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-06: Keeps failed native attempts out of delivered-reply deduplication so successful retries can surface.
  * @updated 2026-10-14: Preserves completion timestamps, repairs retained native message times, and orders delayed background replies chronologically.
  * @updated 2026-10-11: Waits for chat storage readiness and persists native reply deduplication independently of the capped debug history.
@@ -38,7 +39,7 @@
  * @updated 2026-04-26: Unified background turns around the shared turn-output schema so reminders, memory decisions, persona prompts, and dictionary context no longer collapse back into the older single-action path.
  * @updated 2026-04-26: Added the first-pass assistant orchestrator for background system turns, including memory updates, reminder queue writes, and persisted AI-chat message surfacing.
  */
-
+import { buildMemoryChangeSections } from '../utils/assistantMemoryDisplay';
 import {
   type AssistantMemory,
   type AssistantMemoryPatch,
@@ -540,6 +541,7 @@ const buildPersistedMemoryUpdateSections = (
   before: AssistantMemory,
   after: AssistantMemory
 ): PersistedAIChatMemoryUpdateSection[] => {
+  if (after.memoryChangeSet) return buildMemoryChangeSections(after.memoryChangeSet);
   const sections: PersistedAIChatMemoryUpdateSection[] = [];
 
   const addedProfile = after.profileMemory.filter((item) => !before.profileMemory.includes(item));
@@ -960,10 +962,6 @@ export const assistantOrchestratorService = {
               ? `这次原生后台请求返回了一条消息：${assistantReply}`
               : '这次原生后台请求已完成'
           );
-        if (assistantConfig.longTermMemoryEnabled && finalDecisionSummary) {
-          assistantMemoryService.appendDecisionSummary(finalDecisionSummary);
-          didUpdateMemory = true;
-        }
 
         const baseHistoryEntry: AssistantBackgroundCallHistoryEntry = {
           id: buildNativeHydratedHistoryId(triggerId),
@@ -1237,9 +1235,6 @@ export const assistantOrchestratorService = {
       decision.silentSideEffects = sideEffects;
     }
 
-    if (assistantConfig.longTermMemoryEnabled) {
-      updatedMemory = assistantMemoryService.appendDecisionSummary(decisionSummary);
-    }
 
     upsertBackgroundCallHistory({
       id: backgroundCallId,

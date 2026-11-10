@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatDreamFlow.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Dream month selections, conversation history, and modal orchestration callbacks
  * @output Shared Dream month parsing helpers plus the main Dream execution flow
  * @pos Component Support (AI Integration)
@@ -183,7 +184,7 @@ export const runDreamCommand = async ({
           ? {
             id: pendingMessageId,
             role: 'assistant',
-            content: `我先按${selectedMonth.label}整理一下 Dream。`,
+            content: '正在整理记忆。',
             createdAt: now,
             tone: 'pending'
           }
@@ -201,14 +202,14 @@ export const runDreamCommand = async ({
             : [{
               id: nextUserMessageId,
               role: 'user' as const,
-              content: `dream · ${selectedMonth.label}`,
+              content: 'dream',
               createdAt: now
             }]
         ),
         {
           id: pendingMessageId,
           role: 'assistant',
-          content: `我先按${selectedMonth.label}整理一下 Dream。`,
+          content: '正在整理记忆。',
           createdAt: now + 1,
           tone: 'pending'
         }
@@ -229,34 +230,17 @@ export const runDreamCommand = async ({
   };
 
   try {
-    const currentTurnDate = new Date(now);
-    const dreamResult = await dreamService.runDreamWorkflow({
-      rangeLabel: selectedMonth.label,
-      rangeStartDate: selectedMonth.startDate,
-      rangeEndDate: selectedMonth.endDate,
-      currentDateTime: formatCurrentDateTime(currentTurnDate),
-      currentDate: selectedMonth.endDate,
-      conversationSummary: buildConversationSummary(historyBeforeCurrent),
-      stateContextText: buildStateContextText(selectedMonth, currentTurnDate),
-      dictionaryDigestText: buildDictionaryDigestText(selectedMonth)
-    });
-
-    if (controller.signal.aborted || activeRequestRef.current?.pendingMessageId !== pendingMessageId) {
-      return;
-    }
-
-    if (
-      (dreamResult.patch.createdEntries && dreamResult.patch.createdEntries.length > 0)
-      || (dreamResult.patch.updatedEntries && dreamResult.patch.updatedEntries.length > 0)
-      || (dreamResult.patch.deletedEntryIds && dreamResult.patch.deletedEntryIds.length > 0)
-    ) {
-      dreamService.applyPatch(dreamResult.patch);
-      refreshDreamSnapshot();
-      const firstUpdatedTopicId = dreamResult.cards[0]?.topicId;
-      if (firstUpdatedTopicId) {
-        setSelectedDreamTopicId(firstUpdatedTopicId);
-      }
-    }
+    const run = await dreamService.organizeMemory({ reason: 'manual', signal: controller.signal });
+    if (controller.signal.aborted || activeRequestRef.current?.pendingMessageId !== pendingMessageId) return;
+    if (run.status === 'failed') throw new Error(run.error || 'Dream failed');
+    refreshDreamSnapshot();
+    const dreamResult = {
+      assistantReply: run.status === 'no_evidence' ? '暂无新材料。' : run.status === 'busy' ? '正在整理中。' : run.status === 'disabled' ? '请先在 AI 设置中开启记忆。' : `记忆已整理，共 ${run.changes.length} 项变更。`,
+      debug: undefined,
+      cards: run.changes.map(change => ({ topicId: change.after.folderId, topicTitle: change.after.folderId,
+        action: (change.after.deletedAt ? 'deleted' : change.before ? 'updated' : 'created') as 'created' | 'updated' | 'deleted',
+        content: change.after.content, updatedAt: change.after.updatedAt }))
+    };
 
     replacePendingWithResult(sessionId, pendingMessageId, dreamResult.assistantReply, {
       ...(debugMode && dreamResult.debug

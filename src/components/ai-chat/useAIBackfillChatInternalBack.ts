@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatInternalBack.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Layered modal state and close/reset handlers
  * @output Android/native back-navigation callback
  * @pos Component Support (AI Integration)
@@ -254,6 +255,9 @@ export function useAIBackfillChatInternalBack({
     }
 
     if (isPersonaPanelOpen) {
+      const memoryBack = new Event('lumostime:memory-back', { cancelable: true });
+      window.dispatchEvent(memoryBack);
+      if (memoryBack.defaultPrevented) return true;
       if (deleteConfirmPersonaId) {
         setDeleteConfirmPersonaId(null);
         return true;

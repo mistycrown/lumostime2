@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('react', () => ({ useCallback: (callback: unknown) => callback }));
+vi.mock('react', () => ({ useCallback: (callback: unknown) => callback, useRef: (value: unknown) => ({ current: value }) }));
 
 import { useAIBackfillChatBackgroundDispatch } from './useAIBackfillChatBackgroundDispatch';
 import { useAIBackfillChatBackgroundTriggers } from './useAIBackfillChatBackgroundTriggers';

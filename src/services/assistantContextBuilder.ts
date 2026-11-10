@@ -1,5 +1,6 @@
 ﻿/**
  * @file assistantContextBuilder.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Exposes Plan markers and bounded cross-date foreground Plan candidates for rescheduling.
  * @updated 2026-10-29: Includes structured todo execution tags in compact and JSON assistant dictionaries.
  * @updated 2026-10-26: Exposes application reminder settings in JSON and compact todo dictionaries.
@@ -301,7 +302,7 @@ export const assistantContextBuilder = {
 
     return {
       recentTurns: trimmedTurns.slice(-limit),
-      ...(trimmedTurns.length > 0 ? { summary: assistantContextBuilder.summarizeConversationTurns(trimmedTurns, limit) } : {})
+        ...(trimmedTurns.length > limit ? { summary: assistantContextBuilder.summarizeConversationTurns(trimmedTurns.slice(0, -limit), limit) } : {})
     };
   },
 

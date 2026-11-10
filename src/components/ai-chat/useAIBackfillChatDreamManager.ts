@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatDreamManager.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Dream state, editor drafts, chat-session mutation commands, and the Dream turn runner
  * @output Dream viewer/editor handlers plus month-selection handlers
  * @pos Component Support Hook (AI Dream Workflow)
@@ -244,20 +245,13 @@ export const useAIBackfillChatDreamManager = ({
   const handleToggleDreamTopicNoteExpanded = useCallback(() => setIsDreamTopicNoteExpanded((current) => !current), [setIsDreamTopicNoteExpanded]);
 
   const handleStartDreamMonthSelection = useCallback((sessionId: string) => {
-    const now = Date.now();
-    mutateSession(sessionId, (currentSession) => ({
-      ...currentSession,
-      messages: [
-        ...currentSession.messages,
-        { id: crypto.randomUUID(), role: 'user', content: 'dream', createdAt: now },
-        { id: crypto.randomUUID(), role: 'assistant', content: DREAM_MONTH_SELECTION_PROMPT, createdAt: now + 1, tone: 'system' }
-      ]
-    }));
-    setDreamMonthSelectionState({ sessionId });
-    setInputText('');
-    setIsHistoryPanelOpen(false);
-    setIsPersonaPanelOpen(false);
-  }, [mutateSession, setDreamMonthSelectionState, setInputText, setIsHistoryPanelOpen, setIsPersonaPanelOpen]);
+    const session = activeSession;
+    if (!session || session.id !== sessionId) return;
+    const date = new Date();
+    const selectedMonth = parseDreamMonthSelection(`${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}`, getLocalDateStr)!;
+    setDreamMonthSelectionState(null);
+    void handleDreamCommand(session, selectedMonth);
+  }, [activeSession, handleDreamCommand, setDreamMonthSelectionState]);
 
   const handleRunDreamFromViewer = useCallback(() => {
     if (!isLoading && activeSession) {

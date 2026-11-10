@@ -1,5 +1,6 @@
 /**
  * @file assistantReminderQueueService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Preserves queued reminders on quota failure and isolates memory mirror failures from durable queue writes.
  * @input Assistant reminder definitions and current time
  * @output Persistent reminder queue operations for the background AI agent
@@ -20,6 +21,7 @@ import type { AssistantReminder } from '../types/assistant';
 import { Capacitor } from '@capacitor/core';
 import AssistantAgent from '../plugins/AssistantAgentPlugin';
 import { assistantMemoryService } from './assistantMemoryService';
+import { LEGACY_MEMORY_KEY } from '../constants/assistantMemoryStorageKeys';
 import { reportAIStorageFailure } from './aiErrorReporting';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import {
@@ -191,9 +193,8 @@ const dedupePendingReminders = (reminders: AssistantReminder[]): AssistantRemind
   return deduped;
 };
 
-const syncRemindersToMemory = (reminders: AssistantReminder[]) => {
-  assistantMemoryService.replaceActiveReminders(reminders.filter((reminder) => reminder.status === 'pending'));
-};
+// Reminders have a separate canonical store; legacy mirroring is deliberately retired.
+const syncRemindersToMemory = (_reminders: AssistantReminder[]) => {};
 
 const syncRemindersToNative = (reminders: AssistantReminder[]) => {
   if (!Capacitor.isNativePlatform()) {
@@ -211,6 +212,12 @@ export const assistantReminderQueueService = {
   },
 
   listReminders(): AssistantReminder[] {
+    if (localStorage.getItem(ASSISTANT_REMINDER_QUEUE_KEY) === null) {
+      const legacy = safeParseJson<any>(localStorage.getItem(LEGACY_MEMORY_KEY), {});
+      const pending = (Array.isArray(legacy.activeReminders) ? legacy.activeReminders : [])
+        .map(normalizeReminder).filter((item: AssistantReminder | null): item is AssistantReminder => Boolean(item && item.status === 'pending' && Date.parse(item.dueAt) > Date.now()));
+      localStorage.setItem(ASSISTANT_REMINDER_QUEUE_KEY, JSON.stringify(pending));
+    }
     const raw = safeParseJson<unknown[]>(localStorage.getItem(ASSISTANT_REMINDER_QUEUE_KEY), []);
     return sortReminders(raw.map(normalizeReminder).filter((item): item is AssistantReminder => Boolean(item)));
   },

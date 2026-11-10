@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatForegroundTurn.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Preserves Plan keyword/date lookups instead of rewriting them into actual-log tag filters.
  * @updated 2026-11-04: Preserves replies, applied actions and retry snapshots when memory/reminder writes fail.
  * @updated 2026-10-26: Routes named todo reminders to application tools and reports permission limitations.
@@ -16,7 +17,7 @@
  * @updated 2026-05-15: Added foreground turn preparation plus unified-turn execution helpers.
  * @updated 2026-09-23: Preserves the assistant local-query target union during route normalization.
  */
-
+import { memoryFingerprint } from '../../utils/assistantMemoryMigration';
 import type { AIConversationTurn } from '../../services/aiService';
 import type { AppliedChatAction } from '../../services/assistantActionExecutor';
 import { assistantLocalSearchService } from '../../services/assistantLocalSearchService';
@@ -625,6 +626,13 @@ export const runOrdinaryForegroundTurn = async ({
         });
       }
 
+      const memoryPatch = unifiedTurnResult.output.memoryPatch;
+      if (memoryPatch) {
+        memoryPatch.operationId = `chat:${sessionId}:${userMessageId}`;
+        if (memoryPatch.operations) memoryPatch.operations = memoryPatch.operations.map(operation => operation.type === 'create' || operation.type === 'update'
+          ? { ...operation, sourceRefs: [{ id: `chat:${sessionId}:${userMessageId}:0`, version: memoryFingerprint(trimmedText), occurredAt: new Date(now).toISOString(), label: '用户对话' }] }
+          : operation);
+      }
       return unifiedTurnResult.output;
     };
 
@@ -745,6 +753,7 @@ export const runOrdinaryForegroundTurn = async ({
     }
     const reminderUpdates = reminderResult.updates;
     const memoryUpdates = memoryResult?.updates || [];
+    if (memoryUpdates.some(section => section.label === '未应用的记忆修改')) memorySaveNotice = '部分记忆修改未应用，请查看本轮记忆更新记录。';
 
     const rawUnifiedContent = resolveAssistantReplyContent(
       outputForReply,

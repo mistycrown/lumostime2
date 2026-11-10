@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatHelpers.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Reports otherwise unhandled AI result failures through sanitized diagnostics.
  * @input AI debug exchanges, assistant memory/reminder snapshots, background history entries, and lightweight chat formatting values
  * @output Reusable formatter/debug/helper functions for AIBackfillChatModal
@@ -12,6 +13,7 @@
  * @updated 2026-05-16: Extended persona prompt assembly so labeled custom prompt blocks are appended into the AI request alongside the base persona prompt.
  * @updated 2026-05-15: Extracted chat formatting, debug block generation, background-history labels, and retry/debug helpers from AIBackfillChatModal.
  */
+import { buildMemoryChangeSections } from '../../utils/assistantMemoryDisplay';
 import type { AIDebugExchange } from '../../services/aiService';
 import { aiService } from '../../services/aiService';
 import { reportAIRequestFailure } from '../../services/aiErrorReporting';
@@ -201,6 +203,7 @@ export const buildMemoryUpdateSections = (
   before: AssistantMemory,
   after: AssistantMemory
 ): AIChatMemoryUpdateSection[] => {
+  if (after.memoryChangeSet) return buildMemoryChangeSections(after.memoryChangeSet);
   const sections: AIChatMemoryUpdateSection[] = [];
 
   const addedProfile = after.profileMemory.filter((item) => !before.profileMemory.includes(item));

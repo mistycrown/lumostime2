@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatRetry.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-10-27: Imports the Dream month parser directly so retries cannot omit this dependency.
  * @updated 2026-10-09: Rolls node metadata back atomically with logs before resending.
  * @updated 2026-10-09: Resends from a post-commit effect so the send callback sees restored data.
@@ -78,9 +79,10 @@ export function useAIBackfillChatRetry(options: Record<string, any>) {
         if (message.remindersBefore) {
           assistantReminderQueueService.saveReminders(message.remindersBefore);
         }
-        if (message.memoryBefore) {
-          assistantMemoryService.saveMemory(message.memoryBefore);
-        }
+        // Legacy whole-library snapshots are read-only history. Replaying one would
+        // resurrect facts the user edited/deleted after this message.
+        // Successful memory writes survive a reply retry. The original user-message
+        // operation ID prevents a second write, including paraphrased recreation.
         if (message.remindersBefore || message.memoryBefore) {
           refreshAssistantReminderSnapshot();
           refreshAssistantMemorySnapshot();

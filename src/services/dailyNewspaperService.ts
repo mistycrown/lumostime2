@@ -1,5 +1,6 @@
 /**
  * @file dailyNewspaperService.ts
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Current-day logs/todos/reviews plus optional existing daily newspaper content
  * @output Structured daily-newspaper context text, strict writeback prompts, and local Daily Review newspaper helpers
  * @pos Service (Daily Review Newspaper)
@@ -8,7 +9,7 @@
  * @updated 2026-05-16: Mirrored foreground-chat prompt assembly for daily newspaper writeback by adding the shared base prompt plus stable/volatile state, long-term memory, Dream, and conversation-summary sections.
  * @updated 2026-05-16: Added the first daily newspaper service for AI chat writeback and full-screen newspaper rendering.
  */
-
+import { assistantMemoryRetrievalService } from './assistantMemoryRetrievalService';
 import type {
   Category,
   DailyNewspaper,
@@ -499,11 +500,8 @@ export const dailyNewspaperService = {
         ? ['', '=== Volatile State Anchors ===', stringifyJson(volatileStateContext)]
         : []),
       ...(params.memorySnapshot
-        ? ['', '=== Memory Snapshot ===', stringifyJson(buildPromptMemorySnapshot(params.memorySnapshot))]
+        ? ['', '=== Memory Context ===', stringifyJson(await assistantMemoryRetrievalService.buildMemoryContext())]
         : []),
-      ...(params.dreamContext?.trim()
-        ? ['', '=== Dream Context ===', params.dreamContext.trim()]
-        : [])
     ].filter(Boolean).join('\n\n');
 
     const existingSection = params.existingNewspaper

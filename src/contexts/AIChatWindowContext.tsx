@@ -1,5 +1,6 @@
 /**
  * @file AIChatWindowContext.tsx
+ * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Carries explicit composer-focus requests through shortcut navigation and repeated opens.
  * @description Keeps the shared AI chat window mounted at the app level so closing the modal only hides UI and does not interrupt in-flight AI execution.
  * @updated 2026-04-30: Added a shared hardware-back bridge so Android back presses can unwind AI subpages before closing the root chat window.
@@ -10,6 +11,8 @@
  */
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AIBackfillChatModal } from '../components/AIBackfillChatModal';
+import { useData } from './DataContext';
+import { useAssistantMemoryMaintenance } from '../hooks/useAssistantMemoryMaintenance';
 
 interface OpenAIChatOptions {
   focusInput?: boolean;
@@ -52,6 +55,8 @@ export const useAIChatWindow = (): AIChatWindowContextValue => {
 };
 
 export const AIChatWindowProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { isReady } = useData();
+  useAssistantMemoryMaintenance(isReady);
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [targetDate, setTargetDate] = useState<Date | undefined>(undefined);

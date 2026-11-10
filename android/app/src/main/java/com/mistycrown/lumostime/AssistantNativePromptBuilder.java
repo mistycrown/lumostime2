@@ -38,9 +38,27 @@ public final class AssistantNativePromptBuilder {
         JSONObject clock = new JSONObject().put("currentDateTime", requestedAt);
         String prompt = refreshPromptSection(snapshotPrompt, "Stable State Context", calendar);
         prompt = refreshPromptSection(prompt, "Volatile State Anchors", clock);
+        prompt = removeExpiredSection(prompt, "Memory Context", requestedAt);
+        prompt = removeExpiredSection(prompt, "Runtime State", requestedAt);
         return prompt + "\n=== Native Execution Time ===\n" + stringifyJson(clock)
             + "\nThis is the current device-local time. Date-based app summaries still refer to stateContextDate;"
             + " active-session and memory snapshots describe the last synced state, not a live observation.";
+    }
+
+    // @updated 2026-11-10: Stale synchronized memory/state must not become current facts.
+    private static String removeExpiredSection(String prompt, String label, String requestedAt) {
+        String marker = "=== " + label + " ===\n";
+        int start = prompt.indexOf(marker);
+        if (start < 0) return prompt;
+        int content = start + marker.length();
+        int end = prompt.indexOf("\n=== ", content);
+        if (end < 0) end = prompt.length();
+        try {
+            JSONObject value = new JSONObject(prompt.substring(content, end).trim());
+            String expiry = value.optString("expiresAt", "");
+            if (!expiry.isEmpty() && OffsetDateTime.parse(expiry).toInstant().isAfter(OffsetDateTime.parse(requestedAt).toInstant())) return prompt;
+        } catch (Exception ignored) { }
+        return prompt.substring(0, start) + prompt.substring(end);
     }
 
     private static String refreshPromptSection(String prompt, String label, JSONObject updates) throws JSONException {
