@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-10: Marks expanded child groups for half-column sizing when a desktop masonry list has a single parent tree.
  * @updated 2026-11-09: Exposes todo category management in the desktop-only view menu.
  * @updated 2026-11-09: Adds individual visibility preference keys to desktop todo view switches.
  * @updated 2026-11-09: Marks loose desktop cards and parent groups for a taller two-column layout.
@@ -3148,7 +3149,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                       />
 
                       {isExpanded && group && group.childEntries.length > 0 && (
-                        <div className={`ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
+                        <div className={`desktop-todo-children ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
                           {group.childEntries.map((childEntry, childIndex) => (
                             <SwipeableTodoItem
                               key={childEntry.todo.id}
@@ -3220,7 +3221,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                     />
 
                     {isExpanded && group && group.childEntries.length > 0 && (
-                      <div className={`ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
+                        <div className={`desktop-todo-children ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
                         {group.childEntries.map((childEntry, childIndex) => (
                           <SwipeableTodoItem
                             key={childEntry.todo.id}
@@ -3307,7 +3308,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                     />
 
                     {isExpanded && group.childEntries.length > 0 && (
-                      <div className={`ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
+                      <div className={`desktop-todo-children ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
                         {group.childEntries.map((entry, childIndex) => (
                           <SwipeableTodoItem
                             key={entry.todo.id}

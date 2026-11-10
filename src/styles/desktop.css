@@ -21,6 +21,7 @@
  * @updated 2026-11-10: Keeps subtask cards within their parent task column in wide todo masonry layouts.
  * @updated 2026-11-10: Keeps the desktop navigation above the main-app AI overlay and confines AI clicks to the content pane.
  * @updated 2026-11-10: Matches floating-button background option tiles to the compact achievement-pack scale.
+ * @updated 2026-11-10: Constrains a lone wide-screen todo tree's child cards to the same half-column measure as its parent.
  */
 
 .desktop-navigation,
@@ -1142,6 +1143,13 @@
   .app-workspace .desktop-month-sidebar-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 18px 16px; scrollbar-width: thin; }
   .app-workspace .desktop-todo-tree > div { min-width: 0; }
   .app-workspace .desktop-todo-tree .desktop-todo-item { width: auto; max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .app-workspace .desktop-todo-tree[data-view-mode='loose']:only-child > .desktop-todo-children {
+    width: 50%;
+    max-width: 100%;
+  }
+  .app-workspace .desktop-todo-tree[data-view-mode='loose']:only-child > .desktop-todo-children .desktop-todo-item {
+    width: 100%;
+  }
   .app-workspace .desktop-daily-check-overview > main > div { width: 100%; max-width: 1440px; }
   .app-workspace .desktop-daily-check-overview > main > div > div:not(.border-y) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 36px; }
   .app-workspace .desktop-daily-check-overview > main > div > div:not(.border-y) > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
