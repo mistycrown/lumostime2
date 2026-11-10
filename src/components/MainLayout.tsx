@@ -1,6 +1,7 @@
 /**
  * @file MainLayout.tsx
  * @updated 2026-11-09: Hides desktop root headers and moves index management into the rail menu.
+ * @updated 2026-11-10: Marks achievement pages so wide-screen title bars stay on the neutral workspace surface.
  * @updated 2026-11-09: Persists compact desktop navigation and places index/archive switches in its menu.
  * @updated 2026-11-08: Adds the responsive desktop rail and workspace stage while preserving mobile layout.
  * @input children, navigation state, handlers
@@ -196,7 +197,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     );
 
     return (
-        <div data-view={currentView} data-nav-collapsed={isDesktopNavCollapsed} className={`app-workspace h-screen w-screen flex flex-col text-stone-800 overflow-hidden select-none font-serif relative pb-[env(safe-area-inset-bottom)] ${shouldUseTransparentTitleBar ? 'transparent-title-bar-active' : ''} ${shouldUseTransparentIndexSurface ? 'transparent-index-surface' : ''}`}>
+        <div data-view={currentView} data-nav-collapsed={isDesktopNavCollapsed} className={`app-workspace h-screen w-screen flex flex-col text-stone-800 overflow-hidden select-none font-serif relative pb-[env(safe-area-inset-bottom)] ${isAchievementOpen ? 'achievement-page-active' : ''} ${shouldUseTransparentTitleBar ? 'transparent-title-bar-active' : ''} ${shouldUseTransparentIndexSurface ? 'transparent-index-surface' : ''}`}>
 
             <DesktopNavigation collapsed={isDesktopNavCollapsed} onToggleCollapsed={toggleDesktopNavigation} onViewChange={onPrimaryViewChange} isSyncing={isSyncing} onQuickSync={onQuickSync} />
             <div className="app-workspace-stage flex min-h-0 flex-1 flex-col">

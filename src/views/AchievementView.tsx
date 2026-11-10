@@ -1,5 +1,6 @@
 ﻿/**
  * @file AchievementView.tsx
+ * @updated 2026-11-10: Opens the ledger expanded on wide screens so the bottle and achievement details form a two-column workspace.
  * @input Achievement context state, categories for rule editing
  * @output Full-screen achievement bottle experience with a bottle-first collapsed state and a ledger-first expanded state
  * @pos View (Achievement Overlay)
@@ -80,13 +81,26 @@ export const AchievementView: React.FC = () => {
   const { checkTemplates } = useReview();
   const { achievementBottleStyle, achievementBottleIconPack } = useSettings();
   const [activeTab, setActiveTab] = useState<AchievementTab>('records');
-  const [isDetailExpanded, setIsDetailExpanded] = useState(false);
+  const [isWideScreen, setIsWideScreen] = useState(() => (
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(min-width: 1200px)').matches)
+  ));
+  const [isDetailExpanded, setIsDetailExpanded] = useState(isWideScreen);
   const [pendingTab, setPendingTab] = useState<AchievementTab | null>(null);
   const [isDetailContentVisible, setIsDetailContentVisible] = useState(false);
   const [hasEnsuredSnapshots, setHasEnsuredSnapshots] = useState(false);
   const [topPanelMode, setTopPanelMode] = useState<'bottle' | 'character'>('bottle');
   const [isAttributeSettingsOpen, setIsAttributeSettingsOpen] = useState(false);
   const renderedBottleStars = getAchievementRenderableStarCount(availableStars);
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1200px)');
+    const handleBreakpointChange = (event: MediaQueryListEvent) => {
+      setIsWideScreen(event.matches);
+      setIsDetailExpanded(event.matches);
+    };
+    media.addEventListener('change', handleBreakpointChange);
+    return () => media.removeEventListener('change', handleBreakpointChange);
+  }, []);
 
   useEffect(() => {
     if (!isReady || hasEnsuredSnapshots) {
@@ -220,7 +234,7 @@ export const AchievementView: React.FC = () => {
   ]);
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-[#faf9f6] text-stone-900">
+    <div className="achievement-view relative flex h-full flex-col overflow-hidden bg-[#faf9f6] text-stone-900">
       <section
         className={`${topPanelMode === 'character' ? 'pointer-events-auto' : 'pointer-events-none'} absolute inset-x-0 top-0 px-4 pb-3 pt-4 transition-all ${
           isDetailExpanded ? 'translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
@@ -229,7 +243,7 @@ export const AchievementView: React.FC = () => {
           bottom: COLLAPSED_DETAIL_HEIGHT,
           transitionDuration: `${DETAIL_EXPAND_DURATION_MS}ms`
         }}
-        aria-hidden={isDetailExpanded}
+        aria-hidden={isDetailExpanded && !isWideScreen}
       >
         <div className={`absolute right-4 top-3 z-30 ${isDetailExpanded ? 'pointer-events-none' : 'pointer-events-auto'}`}>
           <button

@@ -12,6 +12,7 @@
  * @updated 2026-11-10: Places statistics donut charts beside their details and densifies daily-check cards on wide screens.
  * @updated 2026-11-10: Keeps the rail interactive above wide-screen filters and compacts its expanded shortcut grid.
  * @updated 2026-11-10: Removes the timeline date label and keeps filters beside the persistent rail.
+ * @updated 2026-11-10: Gives the achievement bottle a constrained left column and keeps its ledger in a right-side detail pane.
  */
 
 .desktop-navigation,
@@ -581,6 +582,72 @@
   }
   .app-workspace .desktop-filters-host>.desktop-filters-view,
   .app-workspace .desktop-filters-host>.desktop-filter-detail-view { right: 0; width: auto; }
+  .app-workspace.achievement-page-active .app-workspace-stage>header {
+    border-color: var(--desktop-rule) !important;
+    background: var(--desktop-paper) !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
+  }
+  .app-workspace .achievement-view {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    background: var(--desktop-paper);
+  }
+  .app-workspace .achievement-view > section:first-child {
+    position: relative;
+    inset: auto;
+    bottom: auto !important;
+    z-index: 1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    grid-column: 1;
+    grid-row: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px;
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+  .app-workspace .achievement-view > section:first-child > div.absolute {
+    pointer-events: auto !important;
+  }
+  .app-workspace .achievement-view > section:first-child > div.absolute > button {
+    pointer-events: auto !important;
+  }
+  .app-workspace .achievement-view > section:first-child > .achievement-bottle-shell,
+  .app-workspace .achievement-view > section:first-child .achievement-bottle-shell {
+    width: min(100%, 400px);
+    max-width: 400px;
+    height: min(100%, 680px);
+    max-height: 680px;
+  }
+  .app-workspace .achievement-view > section:nth-child(2) {
+    position: relative;
+    z-index: 2;
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    height: auto !important;
+    margin: 0;
+    border-top: 0;
+    border-left: 1px solid var(--desktop-rule);
+    background: var(--desktop-paper);
+  }
+  .app-workspace .achievement-view > section:nth-child(2) > button:first-child { display: none; }
+  .app-workspace .achievement-view > section:nth-child(2) > div:last-child {
+    min-height: 0;
+  }
+  .app-workspace .achievement-view > section:nth-child(2) .overflow-y-auto {
+    padding: 24px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--desktop-muted) transparent;
+  }
   .app-workspace .desktop-search-page > .flex-1 {
     padding: 32px max(40px, calc((100% - 1040px) / 2)) 88px;
   }
