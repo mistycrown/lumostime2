@@ -4,6 +4,7 @@
  * @output UI (Emoji Statistics)
  * @pos Component (Statistics - Emoji)
  * @description Emoji 统计视图 - 显示不同时间段的情绪 emoji/sticker 统计
+ * @updated 2026-11-10: Adds desktop layout hooks for month notes and yearly mood calendars.
  */
 import React, { useMemo, useState, useEffect } from 'react';
 import ReactDOM from 'react-dom';
@@ -39,7 +40,7 @@ export const EmojiStatsView: React.FC<EmojiStatsViewProps> = ({
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="desktop-emoji-stats space-y-6">
         {emojiRange === 'month' && (
           <MonthEmojiView dailyReviews={dailyReviews} currentDate={currentDate} />
         )}
@@ -127,9 +128,9 @@ const MonthEmojiView: React.FC<{ dailyReviews: DailyReview[]; currentDate: Date 
   }
 
   return (
-    <div className="space-y-0">
+    <div className="desktop-mood-month-list space-y-0">
       {monthData.map((item, index) => (
-        <div key={item.date}>
+        <div key={item.date} className="desktop-mood-month-row">
           {/* 分割线 */}
           {index > 0 && <div className="border-t border-stone-200" />}
 
@@ -234,7 +235,7 @@ const YearEmojiView: React.FC<{ dailyReviews: DailyReview[]; currentDate: Date }
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div className="desktop-mood-year-grid grid grid-cols-1 sm:grid-cols-2 gap-4">
       {yearData.map(monthData => (
         <MonthCard key={monthData.month} {...monthData} />
       ))}

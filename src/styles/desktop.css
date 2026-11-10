@@ -10,6 +10,7 @@
  * @output Paper-inspired desktop layouts; mobile rules stay in their views
  * @updated 2026-11-08: Adds desktop navigation, primary workspaces and secondary reading surfaces.
  * @updated 2026-11-10: Places statistics donut charts beside their details and densifies daily-check cards on wide screens.
+ * @updated 2026-11-10: Adds side-by-side line-trend details and denser mood-calendar columns on wide screens.
  */
 
 .desktop-navigation,
@@ -444,6 +445,115 @@
   .app-workspace .desktop-check-category {
     min-width: 0;
   }
+  .app-workspace .desktop-line-sections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 32px;
+  }
+  .app-workspace .desktop-line-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(230px, .85fr);
+    align-items: start;
+    gap: 28px;
+    min-width: 0;
+    margin: 0;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--desktop-rule);
+  }
+  .app-workspace .desktop-line-section:first-child {
+    grid-column: 1 / -1;
+  }
+  .app-workspace .desktop-line-chart {
+    min-width: 0;
+  }
+  .app-workspace .desktop-line-legend {
+    display: none;
+  }
+  .app-workspace .desktop-line-details {
+    min-width: 0;
+    padding-top: 8px;
+  }
+  .app-workspace .desktop-line-details h4 {
+    margin-bottom: 12px;
+    color: var(--desktop-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .app-workspace .desktop-line-details ul {
+    display: grid;
+    gap: 4px;
+  }
+  .app-workspace .desktop-line-details li {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--desktop-rule);
+  }
+  .app-workspace .desktop-line-detail-name,
+  .app-workspace .desktop-line-detail-values {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+  }
+  .app-workspace .desktop-line-detail-name {
+    gap: 8px;
+    color: var(--desktop-ink);
+    font-size: 12px;
+  }
+  .app-workspace .desktop-line-detail-name > span:last-child {
+    overflow-wrap: anywhere;
+  }
+  .app-workspace .desktop-line-detail-swatch {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 9px;
+    border-radius: 50%;
+  }
+  .app-workspace .desktop-line-detail-values {
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    color: var(--desktop-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .app-workspace .desktop-line-detail-values strong {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .app-workspace .desktop-line-detail-values small {
+    color: var(--desktop-muted);
+    font-size: 10px;
+  }
+  .app-workspace .desktop-line-divider {
+    display: none;
+  }
+  .app-workspace .desktop-line-filters {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding: 0 0 12px;
+  }
+  .app-workspace .desktop-mood-year-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .app-workspace .desktop-mood-year-grid > * {
+    min-width: 0;
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .app-workspace .desktop-mood-month-list {
+    display: block;
+    columns: 2;
+    column-gap: 32px;
+  }
+  .app-workspace .desktop-mood-month-row {
+    break-inside: avoid;
+  }
   .app-workspace .desktop-settings-host>.fixed,
   .app-workspace .desktop-search-page {
     left: var(--desktop-rail-width);
@@ -501,6 +611,12 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .app-workspace .desktop-check-year-grid {
+    columns: 3;
+  }
+  .app-workspace .desktop-mood-year-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .app-workspace .desktop-mood-month-list {
     columns: 3;
   }
 }

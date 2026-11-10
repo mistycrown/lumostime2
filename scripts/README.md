@@ -50,7 +50,7 @@
 
 2026-10-11：`node scripts/check-note-autocomplete-smoke.mjs` 同时验证回顾引导回答的历史补全、真实回答更新、Tab/点击/原生触屏接受、输入法、展开、节点括号及阅读/选择题模式，输出桌面和手机截图。
 
-2026-11-10：`node scripts/test-check-stats-renderer.mjs` 在隔离的 Electron 窗口中验证日课月/周/年统计和饼图的手机/1600px 宽屏布局，并覆盖年视图原生横向触屏滚动、年份箭头和缓存更新。运行前执行 `npm run build`；截图明确加载微软雅黑字体，输出到临时目录。
+2026-11-10：`node scripts/test-check-stats-renderer.mjs` 在隔离的 Electron 窗口中验证日课、饼图、趋势详情和心情月/年视图的手机/1600px 宽屏布局，并覆盖日课年视图原生横向触屏滚动、年份箭头和缓存更新。运行前执行 `npm run build`；截图明确加载微软雅黑字体，输出到临时目录。
 
 2026-10-10：个人词典浏览器验证还使用真实 DataProvider/NodeProvider 检查节点名称和未使用过的别名参与补全、节点词保留完整分词、改名/别名变更/删除即时刷新，以及节点词不显示或存入手动词典。
 

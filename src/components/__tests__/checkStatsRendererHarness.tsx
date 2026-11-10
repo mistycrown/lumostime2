@@ -4,7 +4,7 @@
  * @output Mobile/desktop checks for scrolling, date navigation, rendering and fresh data
  * @pos Test (Statistics Renderer)
  * @updated 2026-10-11: Exercises annual check gestures and inactive-view performance regressions.
- * @updated 2026-11-10: Verifies wide-screen statistics columns and retained phone layouts.
+ * @updated 2026-11-10: Verifies wide-screen statistics columns, trend details and mood calendars.
  */
 import React, { Profiler, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -40,6 +40,7 @@ for (let year = 2025; year <= 2027; year++) {
     const date = `${year}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
     reviews.push({
       id: date, date, createdAt: 1, updatedAt: 1, answers: [],
+      moodEmoji: day.getDate() % 2 ? '🙂' : '🌱', summary: `第${day.getDate()}天的心情记录`,
       checkItems: templates[0].items.map((item, i) => ({
         id: item.id, content: item.content, category: '日常', type: 'manual', manualMode: i === 1 ? 'count' : 'binary',
         isCompleted: i === 0 ? true : day.getDate() % 2 === 0, currentCount: 2, targetCount: 3
@@ -183,6 +184,32 @@ async function run() {
   await syntheticSwipe(main, 0, 200, 250, 200);
   check(dateChanges === beforeDates + 2, 'Swipe starting at x=0 was ignored');
   passed.push('Other views retain horizontal navigation without move rerenders; vertical/canceled gestures are ignored');
+
+  const lineButton = host.querySelector<HTMLButtonElement>('button:has(svg.lucide-trending-up)');
+  check(lineButton, 'Trend view switch missing');
+  lineButton!.click(); await delay();
+  check(host.querySelector('.desktop-line-details')?.textContent?.includes('日均'), 'Trend details are missing totals or averages');
+  await capture('line-mobile');
+  check(getComputedStyle(host.querySelector('.desktop-line-section')!).display === 'block', 'Phone trend layout changed');
+  await capture('line-desktop');
+  check(getComputedStyle(host.querySelector('.desktop-line-section')!).display === 'grid', 'Wide trend details are not beside the chart');
+
+  const moodButton = host.querySelector<HTMLButtonElement>('button:has(svg.lucide-smile)');
+  check(moodButton, 'Mood view switch missing');
+  moodButton!.click(); await delay();
+  const moodRangeButton = (label: string) => Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.trim() === label)!;
+  check(host.querySelector('.desktop-mood-month-list'), 'Monthly mood notes are missing');
+  await capture('mood-month-mobile');
+  check(getComputedStyle(host.querySelector('.desktop-mood-month-list')!).columnCount === 'auto', 'Phone mood notes layout changed');
+  await capture('mood-month-desktop');
+  check(getComputedStyle(host.querySelector('.desktop-mood-month-list')!).columnCount === '3', 'Wide mood notes are not in three columns');
+  moodRangeButton('年').click(); await delay();
+  check(host.querySelectorAll('.desktop-mood-year-grid > *').length > 0, 'Year mood calendars are missing');
+  await capture('mood-year-mobile');
+  check(columnCount(getComputedStyle(host.querySelector('.desktop-mood-year-grid')!).gridTemplateColumns) === 1, 'Phone mood calendar layout changed');
+  await capture('mood-year-desktop');
+  check(columnCount(getComputedStyle(host.querySelector('.desktop-mood-year-grid')!).gridTemplateColumns) === 4, 'Wide mood calendars are not in four columns');
+  passed.push('Trend details and mood month/year views preserve phone layouts and use wide-screen columns');
   root.unmount();
   window.__checkStatsResult = { passed, initialRenderMs };
 }

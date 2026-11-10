@@ -4,6 +4,7 @@
  * @output UI (Line Charts), Events (toggleExclusion)
  * @pos Component (Statistics - Line Chart)
  * @description 折线图统计视图 - 显示时间趋势
+ * @updated 2026-11-10: Adds per-series totals and daily averages beside desktop trend charts.
  * 
  * 包含三个独立的折线图：
  * 1. Tags (活动趋势)
@@ -101,13 +102,14 @@ export const LineChartView: React.FC<LineChartViewProps> = ({
       height - padding.bottom - (value / maxY) * chartHeight;
 
     return (
-      <div className="mb-4">
-        <h3 className="text-lg font-bold text-stone-900 mb-4 px-2 text-center">
-          <span>{title}</span>
-        </h3>
+      <section className="desktop-line-section mb-4">
+        <div className="desktop-line-chart">
+          <h3 className="text-lg font-bold text-stone-900 mb-4 px-2 text-center">
+            <span>{title}</span>
+          </h3>
 
-        <div className="relative w-full aspect-[16/9] sm:aspect-[2/1]">
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full text-xs">
+          <div className="relative w-full aspect-[16/9] sm:aspect-[2/1]">
+            <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full text-xs">
             {/* Y-Axis Labels */}
             {Array.from({ length: yTicks + 1 }).map((_, i) => {
               const val = (maxY / yTicks) * i;
@@ -174,27 +176,57 @@ export const LineChartView: React.FC<LineChartViewProps> = ({
                 </g>
               );
             })}
-          </svg>
+            </svg>
+          </div>
+
+          {/* Legend */}
+          <div className="desktop-line-legend flex flex-wrap gap-x-4 gap-y-2 mt-2 px-4 justify-center">
+            {seriesMeta.map((meta, i) => {
+              const color = getStrokeColor(meta.color);
+              return (
+                <div key={i} className="flex items-center gap-1.5">
+                  <div
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: color }}
+                  />
+                  <span className="text-xs font-medium text-stone-600">
+                    {meta.name}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Legend */}
-        <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2 px-4 justify-center">
-          {seriesMeta.map((meta, i) => {
+        <aside className="desktop-line-details" aria-label={`${title}详情`}>
+          <h4>{title} · 详情</h4>
+          <ul>
+            {seriesMeta.map((meta, i) => {
             const color = getStrokeColor(meta.color);
+            const totalHours = meta.total ?? seriesData[i].reduce((sum, value) => sum + value, 0);
+            const totalMinutes = Math.round(totalHours * 60);
+            const averageMinutes = Math.round(totalMinutes / Math.max(daysOfRange.length, 1));
+            const formatMinutes = (minutes: number) => {
+              const hours = Math.floor(minutes / 60);
+              const remainingMinutes = minutes % 60;
+              return hours ? `${hours}小时${remainingMinutes}分` : `${remainingMinutes}分钟`;
+            };
             return (
-              <div key={i} className="flex items-center gap-1.5">
-                <div
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: color }}
-                />
-                <span className="text-xs font-medium text-stone-600">
-                  {meta.name}
+              <li key={`${title}-${meta.id}-${i}`}>
+                <span className="desktop-line-detail-name">
+                  <span className="desktop-line-detail-swatch" style={{ backgroundColor: color }} />
+                  <span>{meta.name}</span>
                 </span>
-              </div>
+                <span className="desktop-line-detail-values">
+                  <strong>{formatMinutes(totalMinutes)}</strong>
+                  <small>日均 {formatMinutes(averageMinutes)}</small>
+                </span>
+              </li>
             );
-          })}
-        </div>
-      </div>
+            })}
+          </ul>
+        </aside>
+      </section>
     );
   };
 
@@ -203,13 +235,13 @@ export const LineChartView: React.FC<LineChartViewProps> = ({
   const scopeChart = renderChart('SCOPES', scopeSeries, topScopes);
 
   return (
-    <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300 pb-20 relative">
-      <div className="flex flex-col">
+    <div className="desktop-line-stats space-y-6 animate-in fade-in zoom-in-95 duration-300 pb-20 relative">
+      <div className="desktop-line-sections flex flex-col">
         {/* Activity Trends */}
         {tagsChart}
 
         {/* Category Filters */}
-        <div className="flex flex-wrap justify-center gap-2 pt-2 -mt-2 mb-2 px-2">
+        <div className="desktop-line-filters flex flex-wrap justify-center gap-2 pt-2 -mt-2 mb-2 px-2">
           {categories.map(cat => {
             const isExcluded = excludedCategoryIds.includes(cat.id);
             return (
@@ -231,13 +263,13 @@ export const LineChartView: React.FC<LineChartViewProps> = ({
 
         {/* TODO Trends */}
         {todoChart && (
-          <div className="w-full flex flex-col items-center pt-2 border-t border-stone-100 mt-6 mb-6" />
+          <div className="desktop-line-divider w-full flex flex-col items-center pt-2 border-t border-stone-100 mt-6 mb-6" />
         )}
         {todoChart}
 
         {/* Scope Trends */}
         {scopeChart && (
-          <div className="w-full flex flex-col items-center pt-2 border-t border-stone-100 mt-6 mb-6" />
+          <div className="desktop-line-divider w-full flex flex-col items-center pt-2 border-t border-stone-100 mt-6 mb-6" />
         )}
         {scopeChart}
       </div>
