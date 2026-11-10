@@ -4,6 +4,8 @@ Update 2026-11-10: Todo desktop submenus no longer expose batch category managem
 
 Update 2026-11-10: Wide-screen settings homepage groups have consistent vertical breathing room between each section; inner rows and phone settings spacing are unchanged.
 
+Update 2026-11-10: The sponsorship style editor uses a wider desktop canvas, two-column setting groups and stable floating-button background previews. Preset and font tabs use desktop card grids while narrow screens keep the original flow.
+
 Update 2026-11-10: Achievement Bottle uses a wide-screen two-column workspace with a constrained bottle column, a right-side ledger detail pane and a neutral title bar; narrow screens retain the bottle-first flow.
 
 Update 2026-11-09: Wide-screen workspace menus use 时间线/bento and chronicle/memoir. Todo-list selection stays on a floating edge button. Record removes its desktop daily sidebar. Below 1200px, the original headers, floating controls, rolling month calendar and date-picker flow remain in use.

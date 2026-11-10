@@ -1,6 +1,7 @@
 /**
  * @file FontSelector.tsx
  * @description 字体选择器组件，支持上传本地字体、切换应用字体，并删除已上传字体及其本地存储文件
+ * @updated 2026-11-10: Adds desktop layout markers for the sponsorship font tab.
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -199,8 +200,8 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
   const builtInFonts = fonts.filter((font) => font.source !== 'uploaded');
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-4">
+    <div className="desktop-font-selector space-y-4">
+      <div className="desktop-font-upload rounded-2xl border border-dashed border-stone-300 bg-white p-4">
         <input
           ref={fileInputRef}
           type="file"
@@ -223,13 +224,13 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
       </div>
 
       {uploadedFonts.length > 0 && (
-        <div className="space-y-3">
+        <div className="desktop-font-group space-y-3">
           <h4 className="text-xs font-bold tracking-wide text-stone-500 uppercase">我的字体</h4>
           {uploadedFonts.map(renderFontCard)}
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className={`desktop-font-group space-y-3 ${uploadedFonts.length === 0 ? 'desktop-font-group-full' : ''}`}>
         <h4 className="text-xs font-bold tracking-wide text-stone-500 uppercase">内置字体</h4>
         {builtInFonts.map(renderFontCard)}
       </div>

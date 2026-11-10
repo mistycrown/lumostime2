@@ -17,6 +17,7 @@
  * @updated 2026-11-10: Extends the month schedule rail across the desktop toolbar and calendar height.
  * @updated 2026-11-10: Reserves the persistent navigation rail beside the main-app AI assistant.
  * @updated 2026-11-10: Adds stable spacing between groups on the wide-screen settings page.
+ * @updated 2026-11-10: Gives the sponsorship style editor a wider desktop canvas, stable preview sizing and tab-specific grids.
  */
 
 .desktop-navigation,
@@ -666,6 +667,97 @@
   }
   .app-workspace .desktop-settings-host>.fixed>:first-child {
     padding-inline: 32px;
+  }
+  .app-workspace .desktop-sponsorship-view {
+    left: var(--desktop-rail-width) !important;
+    width: auto !important;
+    background: var(--desktop-paper) !important;
+  }
+  .app-workspace .desktop-sponsorship-header {
+    height: 64px;
+    flex-shrink: 0;
+    padding-inline: clamp(28px, 4vw, 64px) !important;
+    background: var(--desktop-paper) !important;
+    backdrop-filter: none;
+  }
+  .app-workspace .desktop-sponsorship-header > span {
+    font-size: 20px;
+  }
+  .app-workspace .desktop-sponsorship-content {
+    padding: 28px max(48px, calc((100% - 1320px) / 2)) 88px !important;
+  }
+  .app-workspace .desktop-sponsorship-unlocked,
+  .app-workspace .desktop-sponsorship-tab-content {
+    width: 100%;
+    max-width: 1320px;
+    margin-inline: auto;
+  }
+  .app-workspace .desktop-sponsorship-hero {
+    margin-bottom: 28px !important;
+  }
+  .app-workspace .desktop-sponsorship-style-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 20px;
+    row-gap: 20px;
+  }
+  .app-workspace .desktop-sponsorship-style-content > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+  .app-workspace .desktop-floating-button-settings {
+    padding: 20px;
+  }
+  .app-workspace .desktop-floating-button-settings > .mt-4 {
+    margin-top: 20px;
+  }
+  .app-workspace .desktop-floating-button-settings .grid {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 136px));
+    justify-content: start;
+    gap: 20px;
+  }
+  .app-workspace .desktop-sponsorship-preset-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px;
+  }
+  .app-workspace .desktop-sponsorship-preset-content > :first-child,
+  .app-workspace .desktop-sponsorship-preset-content > .desktop-sponsorship-preset-save,
+  .app-workspace .desktop-sponsorship-preset-content > .desktop-sponsorship-preset-note {
+    grid-column: 1 / -1;
+  }
+  .app-workspace .desktop-sponsorship-preset-content > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+  .app-workspace .desktop-sponsorship-font-content {
+    width: 100%;
+  }
+  .app-workspace .desktop-font-selector {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px;
+  }
+  .app-workspace .desktop-font-selector > .desktop-font-upload {
+    grid-column: 1 / -1;
+  }
+  .app-workspace .desktop-font-selector > :not([hidden]) ~ :not([hidden]),
+  .app-workspace .desktop-font-group > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+  .app-workspace .desktop-font-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 12px;
+    min-width: 0;
+  }
+  .app-workspace .desktop-font-group-full {
+    grid-column: 1 / -1;
+  }
+  .app-workspace .desktop-font-group > h4 {
+    grid-column: 1 / -1;
   }
   .app-workspace .desktop-settings-groups {
     display: block;

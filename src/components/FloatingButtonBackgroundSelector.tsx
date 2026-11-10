@@ -6,6 +6,7 @@
  * @description Lets users manage reusable circular image schemes shared by every FloatingButton.
  * @updated 2026-09-29: Reworked the single-image control into a selectable scheme gallery.
  * @updated 2026-10-05: Keeps selection badges outside the circular preview clipping layer.
+ * @updated 2026-11-10: Adds a desktop marker for stable wide-screen preview sizing.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -76,7 +77,7 @@ export const FloatingButtonBackgroundSelector: React.FC<FloatingButtonBackground
   };
 
   return (
-    <section className="rounded-2xl bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+    <section className="desktop-floating-button-settings rounded-2xl bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
       <h4 className="font-bold text-stone-700">悬浮按钮背景</h4>
       <div className="mt-4 grid grid-cols-5 gap-2">
         <button type="button" onClick={() => floatingButtonBackgroundService.selectScheme(null)} aria-label="使用默认悬浮按钮背景" aria-pressed={!currentId} className={`relative aspect-square overflow-visible rounded-full border-2 bg-[var(--floating-button-bg)] text-lg text-[var(--floating-button-icon)] ${!currentId ? 'border-stone-500 ring-2 ring-stone-200' : 'border-stone-200 hover:border-stone-300'}`}>

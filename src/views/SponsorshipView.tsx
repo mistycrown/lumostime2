@@ -6,6 +6,7 @@
  * @pos View
  * @description 投喂功能页面 - 包含兑换码验证、专属徽章、应用图标、背景图片、导航栏样式等功能
  * @updated 2026-04-19: Switched custom sticker set management to a centered modal editor with fixed 16-slot uploads, small-square tiles, and direct delete confirmations.
+ * @updated 2026-11-10: Adds explicit wide-screen markers for the sponsorship settings layout.
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  * @updated 2026-07-21: Added the synchronized month-calendar number style selector to the style tab.
@@ -1531,9 +1532,9 @@ export const SponsorshipView: React.FC<SponsorshipViewProps> = ({ onBack, onToas
     const iconOptions = ICON_OPTIONS;
 
     return (
-        <div className="fixed inset-0 z-50 bg-[#fdfbf7] flex flex-col font-serif animate-in slide-in-from-right duration-300 pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]">
+        <div className="desktop-sponsorship-view fixed inset-0 z-50 bg-[#fdfbf7] flex flex-col font-serif animate-in slide-in-from-right duration-300 pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]">
             {/* Header */}
-            <div className="flex items-center gap-3 px-4 h-14 border-b border-stone-100 bg-[#fdfbf7]/80 backdrop-blur-md sticky top-0 z-10">
+            <div className="desktop-sponsorship-header flex items-center gap-3 px-4 h-14 border-b border-stone-100 bg-[#fdfbf7]/80 backdrop-blur-md sticky top-0 z-10">
                 <button
                     onClick={onBack}
                     className="text-stone-400 hover:text-stone-600 p-1"
@@ -1544,7 +1545,7 @@ export const SponsorshipView: React.FC<SponsorshipViewProps> = ({ onBack, onToas
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto px-5 py-6 pb-40">
+            <div className="desktop-sponsorship-content flex-1 overflow-y-auto px-5 py-6 pb-40">
                 {!isRedeemed ? (
                     /* 兑换码输入界面 */
                     <div className="space-y-6 max-w-lg mx-auto mt-6">
@@ -1614,9 +1615,9 @@ export const SponsorshipView: React.FC<SponsorshipViewProps> = ({ onBack, onToas
                     </div>
                 ) : (
                     /* 已解锁功能界面 */
-                    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="desktop-sponsorship-unlocked animate-in fade-in slide-in-from-bottom-4 duration-500">
                         {/* 专属徽章 + Tab 导航 - 统一背景 */}
-                        <div className="relative rounded-2xl overflow-hidden mb-6">
+                        <div className="desktop-sponsorship-hero relative rounded-2xl overflow-hidden mb-6">
                             {/* 背景图片 - 覆盖整个区域 */}
                             <div 
                                 className="absolute inset-0 bg-cover bg-center opacity-20"
@@ -1693,11 +1694,11 @@ export const SponsorshipView: React.FC<SponsorshipViewProps> = ({ onBack, onToas
                         </div>
 
                         {/* Tab 内容 - 直接渲染在背景上 */}
-                        <div className="animate-in fade-in duration-300 pb-20">
+                        <div className="desktop-sponsorship-tab-content animate-in fade-in duration-300 pb-20">
                             {activeTab === 'preset' && (
                                 /* 方案预设 */
-                                <div className="space-y-3">
-                                    <div className="rounded-2xl border border-dashed border-stone-200 bg-white p-4">
+                                <div className="desktop-sponsorship-preset-content space-y-3">
+                                    <div className="desktop-sponsorship-preset-import rounded-2xl border border-dashed border-stone-200 bg-white p-4">
                                         <input
                                             ref={themePackageInputRef}
                                             type="file"
@@ -1773,14 +1774,14 @@ export const SponsorshipView: React.FC<SponsorshipViewProps> = ({ onBack, onToas
                                     {/* 保存当前设置按钮 */}
                                     <button
                                         onClick={() => setIsNameModalOpen(true)}
-                                        className="w-full rounded-2xl border border-dashed border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all p-4 flex items-center justify-center gap-2 text-stone-600 font-medium"
+                                        className="desktop-sponsorship-preset-save w-full rounded-2xl border border-dashed border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all p-4 flex items-center justify-center gap-2 text-stone-600 font-medium"
                                     >
                                         <span className="text-lg">+</span>
                                         <span>保存当前设置为方案</span>
                                     </button>
 
                                     {/* 提示信息 */}
-                                    <div className="sponsorship-info-note mt-4 p-2.5 bg-blue-50 border border-blue-200 rounded-xl">
+                                    <div className="desktop-sponsorship-preset-note sponsorship-info-note mt-4 p-2.5 bg-blue-50 border border-blue-200 rounded-xl">
                                         <p className="text-xs text-blue-800 text-center">
                                             💡 首次应用需要打开导航栏调试，调整导航栏的位置
                                         </p>
@@ -2270,11 +2271,13 @@ export const SponsorshipView: React.FC<SponsorshipViewProps> = ({ onBack, onToas
 
                             {activeTab === 'font' && (
                                 /* 字体切换 */
-                                <FontSelector onToast={onToast} />
+                                <div className="desktop-sponsorship-font-content">
+                                    <FontSelector onToast={onToast} />
+                                </div>
                             )}
 
                             {activeTab === 'style' && (
-                                <div className="space-y-5 pt-2">
+                                <div className="desktop-sponsorship-style-content space-y-5 pt-2">
                                     <FloatingButtonBackgroundSelector onToast={onToast} />
                                     <AchievementBottleIconPackSelector />
                                     <AchievementBottleStyleSelector />
