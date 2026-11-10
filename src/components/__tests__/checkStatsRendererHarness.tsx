@@ -4,6 +4,7 @@
  * @output Mobile/desktop checks for scrolling, date navigation, rendering and fresh data
  * @pos Test (Statistics Renderer)
  * @updated 2026-10-11: Exercises annual check gestures and inactive-view performance regressions.
+ * @updated 2026-11-10: Verifies wide-screen statistics columns and retained phone layouts.
  */
 import React, { Profiler, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -60,14 +61,14 @@ const Probe = () => {
   refreshReviews = () => setReviews(items => items.map(item => item.date === '2026-01-01'
     ? { ...item, checkItems: item.checkItems.map((checkItem, i) => i === 0 ? { ...checkItem, isCompleted: false } : checkItem) }
     : item));
-  return <Profiler id="stats" onRender={(_, phase, duration) => { commits++; if (phase === 'mount') initialRenderMs = duration; }}>
+  return <main className="app-workspace" style={{ display: 'block' }}><Profiler id="stats" onRender={(_, phase, duration) => { commits++; if (phase === 'mount') initialRenderMs = duration; }}>
     <StatsView
       logs={logs} categories={categories} dailyReviews={dailyReviews} checkTemplates={templates}
       todos={[]} todoCategories={[]} scopes={[]} currentDate={date} onBack={noop} onToggleFullScreen={noop}
       onDateChange={value => { dateChanges++; setDate(value); }} isFullScreen={false} forcedView="check" forcedRange="year"
     />
     <span id="current-year">{date.getFullYear()}</span>
-  </Profiler>;
+  </Profiler></main>;
 };
 const click = async (label: string) => {
   const button = Array.from(host.querySelectorAll('button')).find(item => item.getAttribute('aria-label') === label || item.textContent?.trim() === label);
@@ -80,6 +81,7 @@ const capture = async (name: string) => {
   window.__checkStatsCapture = name;
   while (window.__checkStatsCapture) await delay();
 };
+const columnCount = (value: string) => value.split(' ').filter(Boolean).length;
 const nativeSwipe = async (element: Element) => {
   const rect = element.getBoundingClientRect();
   const right = Math.min(rect.right - 12, window.innerWidth - 20);
@@ -134,18 +136,32 @@ async function run() {
 
   await click('月');
   check(host.querySelectorAll('.daily-check-month-cell').length === 12 * 30, 'Month cells changed');
+  await capture('month-mobile');
+  check(columnCount(getComputedStyle(host.querySelector('.desktop-check-month-grid')!).gridTemplateColumns) === 2, 'Phone month layout changed');
+  await capture('month-desktop');
+  check(columnCount(getComputedStyle(host.querySelector('.desktop-check-month-grid')!).gridTemplateColumns) === 4, 'Wide month cards are not in four columns');
   await click('周');
   check(host.querySelectorAll('.daily-check-week-cell').length === 12 * 7, 'Week cells changed');
   await capture('week-mobile');
+  check(columnCount(getComputedStyle(host.querySelector('.desktop-check-week')!).gridTemplateColumns) === 1, 'Phone week layout changed');
+  await capture('week-desktop');
+  check(columnCount(getComputedStyle(host.querySelector('.desktop-check-week')!).gridTemplateColumns) === 2, 'Wide week categories are not in two columns');
   await click('年');
+  await capture('year-mobile');
+  check(getComputedStyle(host.querySelector('.desktop-check-year-grid')!).columnCount === 'auto', 'Phone year layout changed');
   await capture('year-desktop');
-  passed.push('Month, week and desktop annual layouts retain their grids and counts');
+  check(getComputedStyle(host.querySelector('.desktop-check-year-grid')!).columnCount === '3', 'Wide year cards are not in three columns');
+  passed.push('Month, week and year views retain phone layouts and use wide-screen columns');
 
   const pieButton = host.querySelector('button svg.lucide-chart-pie, button svg.lucide-pie-chart')?.closest('button');
   check(pieButton, 'Pie view switch missing');
   pieButton!.click();
   await delay();
-  const main = host.firstElementChild!;
+  await capture('pie-mobile');
+  check(getComputedStyle(host.querySelector('.desktop-pie-section')!).display === 'flex', 'Phone donut layout changed');
+  await capture('pie-desktop');
+  check(getComputedStyle(host.querySelector('.desktop-pie-section')!).display === 'grid', 'Wide donut chart is not beside its details');
+  const main = host.querySelector<HTMLElement>('.app-workspace > div')!;
   const beforeSwipeCommits = commits;
   const beforeDates = dateChanges;
   const movement = (type: string, x: number) => {

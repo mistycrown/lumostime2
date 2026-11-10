@@ -3,6 +3,7 @@
  * @updated 2026-10-17: Opens category/activity log details across day/week/month/year ranges.
  * @updated 2026-10-17: Adds the same drilldown to todo categories, individual tasks and scopes, including yearly tasks.
  * @updated 2026-09-09: Added category/activity color modes for the tags chart and its progress bars.
+ * @updated 2026-11-10: Adds semantic desktop layout hooks for side-by-side donut charts and details.
  * @input stats, todoStats, scopeStats, pieRange, categories, excludedCategoryIds, optional logDetails
  * @output UI (Pie Charts, hierarchical log dialog), Events (toggleExclusion, onExport)
  * @pos Component (Statistics - Pie Chart)
@@ -251,10 +252,10 @@ export const PieChartView: React.FC<PieChartViewProps> = ({
   const { h: totalScopeH, m: totalScopeM } = secondsToHoursMinutes(scopeStats.totalDuration);
 
   return (
-    <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+    <div className="desktop-pie-stats space-y-6 animate-in fade-in zoom-in-95 duration-300">
       {/* Tags Chart */}
-      <div className="flex flex-col items-center">
-        <div className="relative mt-2 mb-8 w-full">
+      <div className="desktop-pie-section flex flex-col items-center">
+        <div className="desktop-pie-chart-wrap relative mt-2 mb-8 w-full">
           <div className="absolute right-0 top-0 z-10 flex w-fit rounded-lg bg-stone-100/50 p-0.5">
             <button
               type="button"
@@ -275,7 +276,7 @@ export const PieChartView: React.FC<PieChartViewProps> = ({
               二级
             </button>
           </div>
-          <div className="relative mx-auto h-56 w-56">
+          <div className="desktop-pie-chart relative mx-auto h-56 w-56">
             <ReactECharts
               option={tagsChartOption}
               style={{ height: '100%', width: '100%' }}
@@ -293,7 +294,7 @@ export const PieChartView: React.FC<PieChartViewProps> = ({
           </div>
         </div>
 
-        <div className="w-full space-y-4">
+        <div className="desktop-pie-details w-full space-y-4">
           {stats.categoryStats.map(cat => (
             <div key={cat.id} className="group">
               <StatRow
@@ -394,25 +395,27 @@ export const PieChartView: React.FC<PieChartViewProps> = ({
 
       {/* Todo Stats Chart */}
       {todoStats.totalDuration > 0 && (
-        <div className="flex flex-col items-center pt-8 border-t border-stone-100 mt-8">
-          <div className="relative w-56 h-56 mb-8 mt-2">
-            <ReactECharts 
-              option={todosChartOption} 
-              style={{ height: '100%', width: '100%' }}
-              opts={{ renderer: 'svg' }}
-            />
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-xs font-bold text-stone-300 uppercase">Todos</span>
-              <div className="flex items-baseline gap-0.5 text-stone-800">
-                <span className="text-3xl font-bold font-mono">{totalTodoH}</span>
-                <span className="text-xs text-stone-400">h</span>
-                <span className="text-xl font-bold font-mono">{totalTodoM}</span>
-                <span className="text-xs text-stone-400">m</span>
+        <div className="desktop-pie-section flex flex-col items-center pt-8 border-t border-stone-100 mt-8">
+          <div className="desktop-pie-chart-wrap relative w-56 h-56 mb-8 mt-2">
+            <div className="desktop-pie-chart relative mx-auto h-56 w-56">
+              <ReactECharts
+                option={todosChartOption}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'svg' }}
+              />
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-xs font-bold text-stone-300 uppercase">Todos</span>
+                <div className="flex items-baseline gap-0.5 text-stone-800">
+                  <span className="text-3xl font-bold font-mono">{totalTodoH}</span>
+                  <span className="text-xs text-stone-400">h</span>
+                  <span className="text-xl font-bold font-mono">{totalTodoM}</span>
+                  <span className="text-xs text-stone-400">m</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="w-full space-y-4">
+          <div className="desktop-pie-details w-full space-y-4">
             {todoStats.categoryStats.map(cat => (
               <div key={cat.id} className="group">
                 <StatRow
@@ -484,25 +487,27 @@ export const PieChartView: React.FC<PieChartViewProps> = ({
 
       {/* Scope Stats Chart */}
       {scopeStats.totalDuration > 0 && (
-        <div className="flex flex-col items-center pt-8 border-t border-stone-100 mt-8">
-          <div className="relative w-56 h-56 mb-8 mt-2">
-            <ReactECharts 
-              option={scopesChartOption} 
-              style={{ height: '100%', width: '100%' }}
-              opts={{ renderer: 'svg' }}
-            />
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-xs font-bold text-stone-300 uppercase">Scopes</span>
-              <div className="flex items-baseline gap-0.5 text-stone-800">
-                <span className="text-3xl font-bold font-mono">{totalScopeH}</span>
-                <span className="text-xs text-stone-400">h</span>
-                <span className="text-xl font-bold font-mono">{totalScopeM}</span>
-                <span className="text-xs text-stone-400">m</span>
+        <div className="desktop-pie-section flex flex-col items-center pt-8 border-t border-stone-100 mt-8">
+          <div className="desktop-pie-chart-wrap relative w-56 h-56 mb-8 mt-2">
+            <div className="desktop-pie-chart relative mx-auto h-56 w-56">
+              <ReactECharts
+                option={scopesChartOption}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'svg' }}
+              />
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-xs font-bold text-stone-300 uppercase">Scopes</span>
+                <div className="flex items-baseline gap-0.5 text-stone-800">
+                  <span className="text-3xl font-bold font-mono">{totalScopeH}</span>
+                  <span className="text-xs text-stone-400">h</span>
+                  <span className="text-xl font-bold font-mono">{totalScopeM}</span>
+                  <span className="text-xs text-stone-400">m</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="w-full space-y-4">
+          <div className="desktop-pie-details w-full space-y-4">
             {scopeStats.categoryStats.map(scope => (
               <div key={scope.id} className="group">
                 <StatRow

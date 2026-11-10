@@ -11,6 +11,7 @@
  * - 2026-07-22: Added semantic hooks for dark-mode weekly, monthly, and yearly habit-stat grids.
  * - 2026-08-09: Applied custom daily-check template colors across week, month, and year views.
  * - 2026-10-11: Memoized check rendering and shared annual week layout; deferred offscreen annual card layout.
+ * - 2026-11-10: Adds desktop-only month, year and weekly grouping hooks for dense wide-screen layouts.
  */
 
 import React, { memo, useMemo } from 'react';
@@ -83,9 +84,9 @@ export const CheckView = memo(function CheckView({
     <div className="daily-check-stats space-y-6 animate-in fade-in zoom-in-95 duration-300">
       {/* Week View */}
       {pieRange === 'week' && (
-        <div className="space-y-8">
+        <div className="desktop-check-week space-y-8">
           {checkStats.categories.map(cat => (
-            <div key={cat.name} className="space-y-3">
+            <div key={cat.name} className="desktop-check-category space-y-3">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-stone-900">
                   {cat.name === '默认' ? '日常习惯' : cat.name}
@@ -155,7 +156,7 @@ export const CheckView = memo(function CheckView({
 
       {/* Month View */}
           {pieRange === 'month' && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="desktop-check-month-grid grid grid-cols-2 gap-3">
               {checkStats.categories.flatMap(cat => cat.items.map(habit => {
                 const style = getMonthYearColorStyle(habit.name);
                 const customColor = getDailyCheckColorValues(habit.color);
@@ -262,7 +263,7 @@ export const CheckView = memo(function CheckView({
 
       {/* Year View */}
           {pieRange === 'year' && (
-            <div className="space-y-4">
+            <div className="desktop-check-year-grid space-y-4">
               {checkStats.categories.flatMap(cat => cat.items.map(habit => {
                 const style = getMonthYearColorStyle(habit.name);
                 const customColor = getDailyCheckColorValues(habit.color);

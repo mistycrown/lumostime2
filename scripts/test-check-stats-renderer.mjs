@@ -3,7 +3,7 @@
  * @input Statistics renderer fixture and production CSS
  * @output Native touch regression checks and screenshots with a verified Chinese font
  * @pos Test Runner
- * @updated 2026-10-11: Verifies annual check scrolling and navigation in a hidden disposable Electron window.
+ * @updated 2026-11-10: Captures actual 1600px wide-screen layouts and 390px phone layouts.
  */
 import { build } from 'esbuild';
 import { access, copyFile, mkdtemp, readdir, writeFile } from 'node:fs/promises';
@@ -56,7 +56,8 @@ app.whenReady().then(async () => {
     }
     const capture = await win.webContents.executeJavaScript('window.__checkStatsCapture');
     if (capture) {
-      if (capture.endsWith('-desktop')) win.setSize(1100, 900);
+      win.setSize(capture.endsWith('-desktop') ? 1600 : 390, capture.endsWith('-desktop') ? 1000 : 844);
+      await new Promise(resolve => setTimeout(resolve, 120));
       await win.webContents.executeJavaScript('document.fonts.ready.then(() => true)');
       win.webContents.invalidate();
       await new Promise(resolve => setTimeout(resolve, 100));

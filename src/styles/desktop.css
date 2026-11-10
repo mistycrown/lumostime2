@@ -9,6 +9,7 @@
  * @input Desktop shell and explicit page layout markers
  * @output Paper-inspired desktop layouts; mobile rules stay in their views
  * @updated 2026-11-08: Adds desktop navigation, primary workspaces and secondary reading surfaces.
+ * @updated 2026-11-10: Places statistics donut charts beside their details and densifies daily-check cards on wide screens.
  */
 
 .desktop-navigation,
@@ -384,6 +385,65 @@
     max-width: 1180px;
     padding: 24px 40px 88px;
   }
+  .app-workspace .desktop-pie-section {
+    display: grid;
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+    align-items: start;
+    gap: 36px;
+    padding-block: 24px;
+  }
+  .app-workspace .desktop-pie-section:first-child {
+    padding-top: 8px;
+  }
+  .app-workspace .desktop-pie-chart-wrap {
+    width: 100%;
+    height: auto;
+    margin: 0;
+  }
+  .app-workspace .desktop-pie-chart-wrap > .desktop-pie-chart {
+    margin-inline: auto;
+  }
+  .app-workspace .desktop-pie-details {
+    min-width: 0;
+    padding-top: 8px;
+  }
+  .app-workspace .desktop-pie-details > .group {
+    break-inside: avoid;
+  }
+  .app-workspace .desktop-pie-stats > .flex.flex-wrap {
+    justify-content: flex-start;
+    padding-block: 8px 20px;
+  }
+  .app-workspace .desktop-check-month-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .app-workspace .desktop-check-month-grid .daily-check-stat-card {
+    min-width: 0;
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .app-workspace .desktop-check-month-grid .daily-check-month-cell {
+    min-width: 0;
+  }
+  .app-workspace .desktop-check-year-grid {
+    display: block;
+    columns: 2;
+    column-gap: 20px;
+  }
+  .app-workspace .desktop-check-year-grid .daily-check-stat-card {
+    margin: 0 0 20px;
+    break-inside: avoid;
+  }
+  .app-workspace .desktop-check-week {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 28px 40px;
+  }
+  .app-workspace .desktop-check-category {
+    min-width: 0;
+  }
   .app-workspace .desktop-settings-host>.fixed,
   .app-workspace .desktop-search-page {
     left: var(--desktop-rail-width);
@@ -436,6 +496,12 @@
   .app-workspace .desktop-category-rail[data-expanded=true] {
     width: 200px;
     min-width: 200px;
+  }
+  .app-workspace .desktop-check-month-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .app-workspace .desktop-check-year-grid {
+    columns: 3;
   }
 }
 @media(min-width:1440px) {

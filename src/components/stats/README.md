@@ -18,6 +18,10 @@ Run `npm run build` then `node scripts/check-cross-day-statistics-smoke.mjs` to 
 
 `PieChartView.tsx` displays category/activity, todo and scope duration distributions.
 
+Update 2026-11-10: Desktop statistics place each duration donut beside its detail rows. Daily-check month cards use three columns from 1200px and four from 1600px; year cards use two and three masonry columns at the same breakpoints. Week categories use two columns. These rules are scoped to the desktop workspace and leave phone layouts unchanged.
+
+Run `npm run build` then `node scripts/test-check-stats-renderer.mjs` to capture and assert phone and 1600px wide-screen daily-check layouts, plus the corresponding pie-chart orientations.
+
 `StatsView` enables log details by default for every pie range; callers can explicitly opt out with `enableLogDetails={false}`. Category, activity, todo-category, individual-todo and scope rows open their matching records. The entire summary row and its progress bar share the same action; yearly todo statistics also expose individual tasks.
 
 Tag details receive `useStatsCalculation.filteredLogs`. Todo/scope details receive the independent log source and apply the same inclusive period boundaries and planned-log exclusion as their own hooks. Tag category exclusions therefore affect only tag details. `statsLogDetailsUtils.ts` resolves entities by ID, selects todo-category records through the category's current task IDs, and matches scopes through normalized `scopeIds`. Records across different tag categories retain their own activity identity.
