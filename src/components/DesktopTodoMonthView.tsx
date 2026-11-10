@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoMonthView.tsx
+ * @updated 2026-11-10: Lets the wide-screen schedule rail span the toolbar and calendar rows.
  * @input Live month-view data, shared settings, date navigation and scheduling callbacks
  * @output Week-paged desktop calendar with planning/day-detail sidebars
  * @pos Component (Todo scheduling)
@@ -154,7 +155,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
   };
 
   return (
-    <section className="desktop-month-workspace" aria-label="桌面月历排期">
+    <section className="desktop-month-workspace" data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} aria-label="桌面月历排期">
       <header className="desktop-month-toolbar">
         <div className="desktop-month-page-navigation">
           <button type="button" aria-label="上一页" onClick={() => setPageStartDate(value => subWeeks(value, rowsPerPage))}><ChevronLeft size={17} /></button>

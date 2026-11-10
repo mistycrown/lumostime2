@@ -93,7 +93,7 @@ const run = async (win, origin, outputDirectory) => {
   await click('.desktop-view-choice[aria-label="月视图"]');
   await until('Boolean(document.querySelector(".desktop-month-workspace"))', 'Desktop calendar');
   check(await evaluate('document.querySelector(".desktop-month-grid > *").getBoundingClientRect().width >= document.querySelector(".desktop-month-grid").getBoundingClientRect().width - 1'), 'Month calendar fills its available width');
-  check(await evaluate('Math.abs(document.querySelector(".desktop-month-sidebar").getBoundingClientRect().height - document.querySelector(".desktop-month-body").getBoundingClientRect().height) <= 1'), 'Month schedule rail spans the calendar body');
+  check(await evaluate('(() => { const sidebar = document.querySelector(".desktop-month-sidebar").getBoundingClientRect(); const workspace = document.querySelector(".desktop-month-workspace").getBoundingClientRect(); return Math.abs(sidebar.top - workspace.top) <= 1 && Math.abs(sidebar.bottom - workspace.bottom) <= 1; })()'), 'Month schedule rail spans the full workspace');
   await click('.desktop-month-page-label');
   check(await evaluate('document.body.innerText.includes("SELECT MONTH")'), 'Desktop month-range button opens month picker');
   await click('button[title="关闭"]');
