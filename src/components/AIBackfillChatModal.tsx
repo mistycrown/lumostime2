@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-10: Keeps the persistent desktop navigation visible beside the main-app assistant.
  * @updated 2026-11-09: Does not persist placeholder sessions after an unread chat database fails to initialize.
  * @updated 2026-11-09: Supplies hydrated rule/review dependencies to protect historical statistics during setup edits.
  * @updated 2026-11-09: Connects live time-block scene commands in the main app.
@@ -2766,6 +2767,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   return (
     <div
       className={`ai-chat-shell fixed inset-0 z-[60] overflow-hidden ${isDesktopWidgetMode ? 'p-[4px]' : ''}`}
+      data-display-mode={displayMode}
       data-ai-chat-theme={isDarkAIChatTheme ? 'dark' : 'light'}
       style={{
         backgroundColor: isDesktopWidgetMode ? 'transparent' : AI_CHAT_THEME.shellBg,

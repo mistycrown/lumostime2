@@ -15,6 +15,7 @@
  * @updated 2026-11-10: Gives the achievement bottle a constrained left column and keeps its ledger in a right-side detail pane.
  * @updated 2026-11-10: Fixes shortcut positions, month planner sizing, nested todo card widths and wide-screen daily-check layouts.
  * @updated 2026-11-10: Extends the month schedule rail across the desktop toolbar and calendar height.
+ * @updated 2026-11-10: Reserves the persistent navigation rail beside the main-app AI assistant.
  */
 
 .desktop-navigation,
@@ -857,6 +858,17 @@
   }
 }
 @media (min-width: 1200px) {
+  .ai-chat-shell[data-display-mode='modal'] {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: var(--desktop-rail-width, 196px);
+    width: calc(100% - var(--desktop-rail-width, 196px));
+  }
+  body:has(.app-workspace[data-nav-collapsed='true']) .ai-chat-shell[data-display-mode='modal'] {
+    left: 72px;
+    width: calc(100% - 72px);
+  }
   .app-workspace .mobile-only-control {
     display: none;
   }

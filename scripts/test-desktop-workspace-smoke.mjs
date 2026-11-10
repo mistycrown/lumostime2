@@ -3,7 +3,7 @@
  * @input Local production preview URL and verified Microsoft YaHei font
  * @output Full-app desktop/mobile navigation checks and screenshots in an isolated profile
  * @pos Test runner
- * @updated 2026-11-10: Verifies fixed shortcut positions, todo submenu contents, full-width month cells and responsive navigation.
+ * @updated 2026-11-10: Verifies fixed shortcut positions, AI navigation visibility, todo submenu contents, full-width month cells and responsive navigation.
  */
 import { access, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -49,6 +49,14 @@ const run = async (win, origin, outputDirectory) => {
     check(await evaluate(`!document.querySelector('.desktop-nav-tools [aria-label="${label}"]')`), 'Optional shortcut stays hidden: ' + label);
   }
   check(await evaluate('!document.querySelector(\'.desktop-nav-tools [aria-label="领域"]\')'), 'No redundant scope shortcut');
+  await click('.desktop-nav-tool[aria-label="AI助手"]');
+  await until('Boolean(document.querySelector(".ai-chat-shell"))', 'AI assistant opens');
+  check(await evaluate('Math.abs(document.querySelector(".ai-chat-shell").getBoundingClientRect().left - document.querySelector(".desktop-navigation").getBoundingClientRect().right) <= 1'), 'AI assistant leaves the persistent navigation visible');
+  await click('.desktop-nav-toggle');
+  check(await evaluate('Math.abs(document.querySelector(".ai-chat-shell").getBoundingClientRect().left - document.querySelector(".desktop-navigation").getBoundingClientRect().right) <= 1'), 'AI assistant tracks the collapsed navigation width');
+  await click('.desktop-nav-toggle');
+  await click('.ai-chat-shell button[title="关闭"]');
+  await until('!document.querySelector(".ai-chat-shell")', 'AI assistant closes');
   for (const [label, title] of [['回顾总览', '回顾总览']]) {
     await click(`.desktop-nav-tool[aria-label="${label}"]`);
     await until('Boolean(document.querySelector(".desktop-settings-subpage")) && !document.querySelector(".desktop-settings-groups")', label + ' opens directly');
