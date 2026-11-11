@@ -3,7 +3,7 @@
  * @input Daily newspaper service public methods
  * @output Regression coverage for the ordinary-chat daily newspaper writeback flow
  * @description Verifies that strict newspaper tool-call parsing preserves the expected local date/mode and that daily newspaper prompts include the shared foreground context layers now used by the writeback flow.
- * @updated 2026-06-13: Added coverage for local daily-newspaper comment reply prompts, parsing, append behavior, and overwrite preservation.
+ * @updated 2026-11-11: Expects the canonical four-section memory context instead of legacy snapshot and Dream prose.
  * @updated 2026-05-16: Added prompt-assembly coverage for base prompt, conversation summary, state context, memory snapshot, and Dream context in the daily newspaper writeback flow.
  * @updated 2026-05-16: Added initial coverage for the new ordinary-chat `小报` writeback service.
  */
@@ -55,10 +55,9 @@ describe('dailyNewspaperService', () => {
     expect(result.systemPrompt).toContain('timelineSummaryForDate');
     expect(result.systemPrompt).toContain('=== Volatile State Anchors ===');
     expect(result.systemPrompt).toContain('currentDateTime');
-    expect(result.systemPrompt).toContain('=== Memory Snapshot ===');
-    expect(result.systemPrompt).toContain('Prefers concrete feedback');
-    expect(result.systemPrompt).toContain('=== Dream Context ===');
-    expect(result.systemPrompt).toContain('execution rhythm stays fragile after lunch');
+    expect(result.systemPrompt).toContain('=== Memory Context ===');
+    expect(result.systemPrompt).toContain('"catalog"');
+    expect(result.systemPrompt).not.toContain('=== Dream Context ===');
     expect(result.userPrompt).toContain('=== Conversation Context ===');
     expect(result.userPrompt).toContain('User wants the newspaper to feel sharp and specific.');
     expect(result.userPrompt).toContain('date: 2026-05-16');

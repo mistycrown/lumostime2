@@ -1,5 +1,6 @@
 /**
  * @file dreamService.ts
+ * @updated 2026-11-11: Exposes per-day organizer coverage through the compatibility facade.
  * @input Organizer invocation and legacy Dream topic configuration
  * @output Unified memory maintenance; compatibility facade for historical topic APIs
  * @updated 2026-11-10: Dream no longer owns a second memory store or month-based workflow.
@@ -14,6 +15,7 @@ import type { DreamPatch, DreamState, DreamTopic, DreamUpdateCard } from '../typ
 export interface DreamWorkflowResult { assistantReply: string; patch: DreamPatch; cards: DreamUpdateCard[]; debug?: AIDebugExchange }
 export const dreamService = {
   organizeMemory: assistantMemoryDreamService.organizeMemory.bind(assistantMemoryDreamService),
+  getCoverage: assistantMemoryDreamService.getCoverage.bind(assistantMemoryDreamService),
   listRuns: assistantMemoryDreamService.listRuns.bind(assistantMemoryDreamService),
   restoreRuns: assistantMemoryDreamService.restoreRuns.bind(assistantMemoryDreamService),
   revertRun: assistantMemoryDreamService.revertRun.bind(assistantMemoryDreamService),

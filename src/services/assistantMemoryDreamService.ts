@@ -2,20 +2,20 @@
  * @file assistantMemoryDreamService.ts
  * @input Incremental verified evidence and versioned canonical entries
  * @output Actual applied Dream changes, checkpoint and reversible run history
- * @updated 2026-11-11: Includes enabled attention topics even before the settings page initializes defaults.
+ * @updated 2026-11-11: Organizes four file-like sections with historical ranges and coverage dates.
  * @updated 2026-11-10: Shared manual/automatic organizer with lease and conflict protection.
  */
 import { aiService } from './aiService';
 import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
 import { assistantMemoryConfigService } from './assistantMemoryConfigService';
-import { assistantMemoryEvidenceService } from './assistantMemoryEvidenceService';
+import { assistantMemoryEvidenceService, collectAllMemoryEvidence, evidenceLocalDate, type MemoryEvidenceRange } from './assistantMemoryEvidenceService';
 import { normalizeMemoryOperations } from '../utils/assistantMemoryOperations';
 import type { MemoryDreamRun, MemoryOperation, MemorySourceRef } from '../types/assistantMemory';
-import { LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
 import { lexicalMemoryScore } from './assistantMemoryRetrievalService';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import { DREAM_MODE_SYSTEM_PROMPT } from '../constants/dreamModePrompt';
 import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
+import { memoryDate } from '../utils/assistantMemoryStructure';
 
 const CHECKPOINT = '{{SECRET_ekfuzwy4}}';
 const HISTORY = '{{SECRET_hhyfv7oi}}';
@@ -24,19 +24,37 @@ let running = false;
 const abortIfNeeded = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException('已停止整理', 'AbortError'); };
 export const assistantMemoryDreamService = {
   listRuns(): MemoryDreamRun[] { return JSON.parse(localStorage.getItem(HISTORY) || '[]'); },
+  async getCoverage(): Promise<Array<{ date: string; total: number; processed: number }>> {
+    const checkpoint: Record<string, string> = JSON.parse(localStorage.getItem(CHECKPOINT) || '{}');
+    const dates = new Map<string, { date: string; total: number; processed: number }>();
+    for (const item of await collectAllMemoryEvidence()) {
+      const date = evidenceLocalDate(item.occurredAt);
+      const bucket = dates.get(date) || { date, total: 0, processed: 0 };
+      bucket.total++;
+      if (checkpoint[item.id] === item.version) bucket.processed++;
+      dates.set(date, bucket);
+    }
+    return [...dates.values()].sort((a, b) => a.date.localeCompare(b.date));
+  },
   restoreRuns(runs: MemoryDreamRun[]): void {
     const current = this.listRuns();
     const map = new Map<string, MemoryDreamRun>(current.map(run => [run.id, run]));
     for (const run of runs) if (run?.id && Array.isArray(run.changes) && (!map.has(run.id) || run.revertedAt)) map.set(run.id, run);
     localStorage.setItem(HISTORY, JSON.stringify([...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))));
   },
-  async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean }): Promise<MemoryDreamRun> {
+  async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false, range }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean; range?: MemoryEvidenceRange }): Promise<MemoryDreamRun> {
     if (!lockHeld && typeof navigator !== 'undefined' && navigator.locks) {
       return navigator.locks.request('lumostime-memory-dream', { ifAvailable: true }, lock => lock
-        ? this.organizeMemory({ reason, signal, maxBatches, lockHeld: true })
+        ? this.organizeMemory({ reason, signal, maxBatches, lockHeld: true, range })
         : Promise.resolve({ id: crypto.randomUUID(), status: 'busy', startedAt: new Date().toISOString(), changes: [], conflicts: [] }));
     }
-    const run: MemoryDreamRun = { id: crypto.randomUUID(), status: 'completed', startedAt: new Date().toISOString(), changes: [], conflicts: [] };
+    const run: MemoryDreamRun = { id: crypto.randomUUID(), status: 'completed', startedAt: new Date().toISOString(), changes: [], conflicts: [],
+      rangeStart: range?.start, rangeEnd: range?.end, evidenceDates: [] };
+    if (range && (!/^\d{4}-\d{2}-\d{2}$/.test(range.start) || !/^\d{4}-\d{2}-\d{2}$/.test(range.end)
+      || memoryDate(range.start) !== range.start || memoryDate(range.end) !== range.end
+      || range.start > range.end || Date.parse(range.end) - Date.parse(range.start) > 31 * 86400000)) {
+      return { ...run, status: 'failed', error: '整理范围需为有效且不超过 31 天的日期' };
+    }
     if (!assistantMemoryConfigService.isEnabled()) return { ...run, status: 'disabled' };
     const lease = JSON.parse(localStorage.getItem(LEASE) || 'null');
     if (running || (lease && lease.expiresAt > Date.now())) return { ...run, status: 'busy' };
@@ -45,28 +63,28 @@ export const assistantMemoryDreamService = {
     renew();
     const renewal = setInterval(renew, 60000);
     const processed: Record<string, string> = JSON.parse(localStorage.getItem(CHECKPOINT) || '{}');
+    const runProcessed: Record<string, string> = range ? {} : processed;
     const asOf = Date.now();
     try {
       for (let index = 0; index < Math.min(3, maxBatches); index++) {
         abortIfNeeded(signal);
         if (!assistantMemoryConfigService.isEnabled() || (reason === 'scheduled' && !assistantMemoryConfigService.getConfig().autoDreamEnabled)) throw new DOMException('已停止整理', 'AbortError');
-        const batch = await assistantMemoryEvidenceService.collectMemoryEvidence(processed, asOf);
+        const batch = await assistantMemoryEvidenceService.collectMemoryEvidence(runProcessed, asOf, 200, range);
         if (!batch.items.length) { if (index === 0) run.status = 'no_evidence'; break; }
         const library = assistantMemoryLibraryService.getLibrary();
         if (run.libraryEpoch && run.libraryEpoch !== library.epoch) throw new Error('记忆库已重置，已停止整理');
         run.libraryEpoch = library.epoch;
         const evidenceText = batch.items.map(item => item.content).join('\n');
         const related = library.entries.filter(entry => !entry.deletedAt && !entry.archived)
-          .sort((a, b) => lexicalMemoryScore(b.content, evidenceText) - lexicalMemoryScore(a.content, evidenceText));
+          .sort((a, b) => lexicalMemoryScore(`${b.title} ${(b.keywords || []).join(' ')} ${b.content}`, evidenceText) - lexicalMemoryScore(`${a.title} ${(a.keywords || []).join(' ')} ${a.content}`, evidenceText));
         let used = 0;
         const selected = related.filter(entry => { used += entry.content.length + 200; return used < 16000; });
-        const topicState = JSON.parse(localStorage.getItem(LEGACY_DREAM_KEY) || '{}');
-        const topics = Array.isArray(topicState.topics)
-          ? topicState.topics.filter((topic: { enabled?: boolean }) => topic.enabled)
-          : DREAM_TOPIC_PRESETS.map(topic => ({ ...topic, enabled: true }));
+        const topics = library.entries.filter(entry => entry.folderId === 'aspects' && !entry.deletedAt && entry.attentionEnabled !== false)
+          .map(entry => ({ id: entry.id, title: entry.title, note: entry.content, keywords: entry.keywords }));
+        if (!topics.length) topics.push(...DREAM_TOPIC_PRESETS.map(topic => ({ ...topic, keywords: [topic.title] })));
         const { result } = await aiService.requestStructuredJsonWithDebug<{ operations: MemoryOperation[] }>({
           systemPrompt: DREAM_MODE_SYSTEM_PROMPT,
-          userPrompt: JSON.stringify({ reason, folders: library.folders, topics,
+          userPrompt: JSON.stringify({ reason, range, lastOrganizedAt: this.listRuns().find(item => item.status === 'completed')?.completedAt, folders: library.folders, topics,
             entries: selected, evidence: batch.items }),
           normalizeResult: (raw: any) => {
             if (!Array.isArray(raw?.operations)) throw new Error('整理结果格式无效，原记忆已保留。');
@@ -92,8 +110,21 @@ export const assistantMemoryDreamService = {
         // Persist the actual change log before acknowledging evidence. Retry-safe operation IDs are retained.
         this.saveRun(run);
         for (const ref of refs) processed[ref.id] = ref.version;
+        for (const ref of refs) runProcessed[ref.id] = ref.version;
+        run.evidenceDates = [...new Set([...(run.evidenceDates || []), ...refs.map(ref => evidenceLocalDate(ref.occurredAt))])].sort();
         localStorage.setItem(CHECKPOINT, JSON.stringify(processed));
         if (!batch.hasMore) break;
+      }
+      // Inactivity is a state transition, not a new fact. It needs no model call.
+      const latest = assistantMemoryLibraryService.getLibrary();
+      const stale = (range ? [] : latest.entries).filter(entry => !entry.deletedAt && !entry.userProtected && entry.folderId === 'events'
+        && entry.eventStatus === 'active' && Date.parse(entry.lastEvidenceAt) < asOf - 21 * 86400000)
+        .map(entry => ({ type: 'update' as const, id: entry.id, expectedRevision: entry.revision, eventStatus: 'paused' as const }));
+      if (stale.length) {
+        run.libraryEpoch = latest.epoch;
+        const applied = assistantMemoryLibraryService.applyOperations(stale, { actor: 'dream', epoch: latest.epoch, operationId: `${run.id}:stale` });
+        run.changes.push(...applied.changes); run.conflicts.push(...applied.conflicts);
+        if (run.status === 'no_evidence' && applied.changes.length) run.status = 'completed';
       }
     } catch (error) {
       run.status = 'failed';

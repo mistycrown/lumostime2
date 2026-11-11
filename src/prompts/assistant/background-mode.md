@@ -60,11 +60,9 @@ Background schemas：
   ],
   "memoryAction": "update_memory | no_update",
   "memoryPatch": {
-    "profileMemory": ["string"],
-    "preferenceMemory": ["string"],
+    "libraryEpoch": "exact Memory Context libraryEpoch",
+    "operations": [{ "type": "create | update | delete", "folderId": "about-me | events | entities | aspects", "title": "string", "keywords": ["string"], "content": "string", "writtenAt": "YYYY-MM-DD" }],
     "lastKnownState": "string | null",
-    "workingMemorySummary": "string | null",
-    "recentDecisions": ["string"],
     "lastAgentRunAt": "ISO datetime | null"
   },
   "decisionSummary": "string",
@@ -105,7 +103,8 @@ Background schemas：
   ],
   "memoryAction": "update_memory",
   "memoryPatch": {
-    "workingMemorySummary": "string"
+    "libraryEpoch": "exact Memory Context libraryEpoch",
+    "operations": [{ "type": "update", "id": "exact file id", "expectedRevision": 1, "content": "updated body" }]
   },
   "decisionSummary": "string",
   "silentReason": "followup_already_scheduled",

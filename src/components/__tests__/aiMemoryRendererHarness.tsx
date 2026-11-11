@@ -40,8 +40,8 @@ async function fill(selector: string, text: string) {
 async function capture(name: string) { window.__aiMemoryCapture = name; while (window.__aiMemoryCapture) await pause(); }
 async function run() {
   await pause(); await pause();
-  check(service.getLibrary().entries.length === 32, 'lossless 30+ migration');
-  check(document.body.textContent?.includes('关于我') && document.body.textContent?.includes('发现的规律'), 'default folders');
+  check(service.getLibrary().entries.length === 33, 'lossless 30+ migration and old topic');
+  check(document.body.textContent?.includes('关于我') && document.body.textContent?.includes('方面'), 'four fixed sections');
   check(!document.body.textContent?.includes('活跃 reminders'), 'reminders separate');
   passed.push('four folders / 30+ migration / independent reminders');
   await capture('memory-directory-desktop-light');
@@ -57,33 +57,49 @@ async function run() {
   await click('关于我'); check(document.querySelectorAll('article').length === 30, 'all 30 memories visible');
   check(!document.querySelector('input[aria-label="搜索记忆"]'), 'folder has no search field');
   passed.push('directory-only search / one-click clear');
-  await clickLabel('新建记忆'); await fill('textarea[aria-label="记忆内容"]', '新增记忆：我正在研究个人智能助手。'); await click('保存');
+  await clickLabel('新建记忆'); await fill('input[aria-label="记忆标题"]', '个人智能助手研究'); await fill('textarea[aria-label="记忆内容"]', '我正在研究个人智能助手。'); await click('保存');
   check(service.getLibrary().entries.some(entry => entry.content.includes('个人智能助手') && entry.userProtected), 'manual creation protected');
   await clickLabel('编辑记忆'); await fill('textarea[aria-label="记忆内容"]', '修改后的记忆：正在完善论文实验。'); await click('保存');
   check(service.getLibrary().entries.some(entry => entry.content.includes('修改后的记忆')), 'edit persisted');
   await clickLabel('删除记忆'); await click('确认删除');
   check(service.getLibrary().entries.some(entry => entry.content.includes('修改后的记忆') && entry.deletedAt), 'deletion tombstone');
   service.importLegacy(JSON.parse(localStorage.getItem(LEGACY_MEMORY_KEY)!));
-  check(service.getLibrary().entries.filter(entry => !entry.deletedAt).length === 32, 'old restore does not duplicate');
+  check(service.getLibrary().entries.filter(entry => !entry.deletedAt).length === 33, 'old restore does not duplicate');
   passed.push('create / protected edit / delete / legacy retry');
   await capture('memory-folder-mobile-light');
-  await clickLabel('返回文件夹'); await clickLabel('新建文件夹'); await fill('input[aria-label="文件夹名称"]', '自定义的长期关注与近期研究'); await click('保存');
-  check(service.getLibrary().folders.length === 5, 'custom folder');
-  await click('正在做的事'); await clickLabel('新建记忆'); await fill('textarea', '未保存的草稿');
+  await clickLabel('返回文件夹'); await clickLabel('新增方面'); await fill('input[aria-label="记忆标题"]', '长期关注与近期研究'); await fill('textarea[aria-label="记忆内容"]', '关注论文实验的实际进展'); await click('保存');
+  check(service.getLibrary().folders.length === 4 && service.getLibrary().entries.some(entry => entry.folderId === 'aspects' && entry.title === '长期关注与近期研究'), 'custom concern stays in aspects');
+  await clickLabel('返回文件夹'); await click('事件'); await clickLabel('新建记忆'); await fill('textarea', '未保存的草稿');
   const back = new Event('lumostime:memory-back', { cancelable: true }); window.dispatchEvent(back); await pause();
   check(back.defaultPrevented && document.body.textContent?.includes('放弃未保存的修改'), 'native back guards unsaved edits');
   await click('放弃修改'); await clickLabel('返回文件夹');
-  passed.push('custom folder / native back / unsaved draft');
+  passed.push('fixed folders / custom aspect / native back / unsaved draft');
+  await click('事件'); await clickLabel('新建记忆');
+  await fill('input[aria-label="记忆标题"]', '论文实验'); await fill('input[aria-label="记忆关键词"]', '论文，实验');
+  await fill('textarea[aria-label="记忆内容"]', '论文实验正在推进。'); await click('添加时间点');
+  await fill('input[aria-label="时间点1日期"]', '20261101'); await fill('textarea[aria-label="时间点1描述"]', '开始初步验证');
+  await capture('memory-event-editor-mobile-light'); await click('保存');
+  check(service.getLibrary().entries.some(entry => entry.title === '论文实验' && entry.timeline?.[0]?.description === '开始初步验证'), 'event metadata and timeline persisted');
+  await clickLabel('返回文件夹');
+  passed.push('event title / keywords / written date / timeline');
   await click('立即整理'); await pause(); await pause();
   check(dreamService.listRuns()[0]?.status === 'completed', 'manual Dream');
   check(service.getLibrary().entries.some(entry => entry.content.includes('整理后的进展')), 'Dream canonical write');
   passed.push('manual Dream uses shared library');
+  const calendar = [...document.querySelectorAll('summary')].find(item => item.textContent?.includes('整理日历'))!;
+  check(calendar, 'coverage calendar exists'); calendar.click(); await pause();
+  check(document.querySelectorAll('[aria-label="六周整理覆盖情况"] [aria-label]').length === 42, 'six weeks of dates');
+  await fill('input[aria-label="整理开始日期"]', '20261101'); await fill('input[aria-label="整理结束日期"]', '20261111');
+  await click('整理选定日期'); await pause();
+  check(dreamService.listRuns()[0]?.rangeStart === '2026-11-01', 'selected historical date range applied');
+  calendar.scrollIntoView(); await capture('memory-calendar-mobile-light');
+  passed.push('coverage calendar / historical range');
   const time = Date.now(); assistantMemoryDreamScheduler.getRuntime(time);
   check(await assistantMemoryDreamScheduler.runDueDream(time) === 'not_due', 'first-day no model');
   check(await assistantMemoryDreamScheduler.runDueDream(time + 86400000) === 'no_evidence', 'automatic catchup/no new evidence');
   passed.push('automatic catchup / no redundant request');
   window.__setMemoryDark!(true); await pause(); await capture('memory-directory-mobile-dark');
-  await click('发现的规律'); await capture('memory-folder-desktop-dark');
+  await click('方面'); await capture('memory-folder-desktop-dark');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'no horizontal overflow');
   passed.push('390px and desktop / light-dark / no overflow');
   window.__setMemoryDark!(false); await pause();
@@ -99,7 +115,7 @@ async function run() {
     onOpenHistory={() => {}} onOpenSettings={() => {}} onFocusChat={() => {}} onSendShortcut={() => {}}
     onQuickAddTodo={() => {}} onQuickAddNote={() => {}} onQuickAddBackfill={() => {}}
   /></div>); await pause();
-  check(document.querySelectorAll('[aria-label="记忆文件夹"] button').length === 5, 'home uses five canonical folders');
+  check(document.querySelectorAll('[aria-label="记忆文件夹"] button').length === 4, 'home uses four canonical folders');
   await capture('memory-home-desktop-light');
   await clickLabel('打开关于我文件夹'); check(openedFolder === 'about-me', 'home opens canonical folder');
   await click('查看全部'); check(openedFolder === undefined, 'home opens memory directory');

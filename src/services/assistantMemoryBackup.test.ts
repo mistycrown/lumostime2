@@ -2,16 +2,16 @@
 import { beforeEach, expect, it } from 'vitest';
 import { assistantMemoryLibraryService as service } from './assistantMemoryLibraryService';
 beforeEach(() => localStorage.clear());
-it('round-trips folders, protected text, sources and tombstones', () => {
-  const folder = service.createFolder('自定义文件夹').folders.at(-1)!;
+it('round-trips fixed sections, protected metadata, sources and tombstones', () => {
+  const folder = service.getLibrary().folders.find(item => item.id === 'aspects')!;
   const epoch = service.getLibrary().epoch;
-  const created = service.applyOperations([{ type: 'create', folderId: folder.id, content: '完整文本', pinned: true, sourceRefs: [{ id: 's', version: '1', occurredAt: '2026-11-10' }] }], { actor: 'user', epoch });
+  const created = service.applyOperations([{ type: 'create', folderId: folder.id, title: '长期关注', keywords: ['研究'], writtenAt: '2026-11-10', content: '完整文本', pinned: true, sourceRefs: [{ id: 's', version: '1', occurredAt: '2026-11-10' }] }], { actor: 'user', epoch });
   service.applyOperations([{ type: 'delete', id: created.changes[0].after.id, expectedRevision: 1 }], { actor: 'user', epoch });
   const exported = JSON.parse(JSON.stringify(service.getLibrary()));
   localStorage.clear(); const restored = service.mergeLibrary(exported);
-  expect(restored.entries[0]).toMatchObject({ content: '完整文本', userProtected: true, pinned: true, sourceRefs: [{ id: 's', version: '1', occurredAt: '2026-11-10' }] });
+  expect(restored.entries[0]).toMatchObject({ title: '长期关注', keywords: ['研究'], writtenAt: '2026-11-10', content: '完整文本', userProtected: true, pinned: true, sourceRefs: [{ id: 's', version: '1', occurredAt: '2026-11-10' }] });
   expect(restored.entries[0].deletedAt).toBeTruthy();
-  expect(restored.folders.some(item => item.id === folder.id)).toBe(true);
+  expect(restored.folders.map(item => item.id)).toEqual(['about-me', 'events', 'entities', 'aspects']);
 });
 it('permits only a restore referring to the exact deletion and ignores its obsolete tombstone', () => {
   const result = service.applyOperations([{ type: 'create', folderId: 'about-me', content: 'fact' }], { actor: 'user', epoch: service.getLibrary().epoch });

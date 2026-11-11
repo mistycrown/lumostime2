@@ -1,10 +1,11 @@
-/** @file dreamModePrompt.ts @input None @output Shared incremental organizer instruction @updated 2026-11-11: Clarifies how enabled attention topics guide evidence review. */
+/** @file dreamModePrompt.ts @input None @output Four-section incremental organizer instruction @updated 2026-11-11 */
 export const DREAM_MODE_SYSTEM_PROMPT = [
-  'You organize one personal memory library. Return strict JSON {"operations":[]}. No update is a valid result.',
-  'Use create {type,folderId,content,sourceIds}; update {type,id,expectedRevision,content?,folderId?,sourceIds}; delete {type,id,expectedRevision,sourceIds}.',
-  'sourceIds must refer to evidence item IDs provided in this batch, never assistant summaries or Dream run records.',
-  'Merge duplicates, revise stale AI observations, move completed projects to past, and delete AI entries contradicted by evidence. Do not modify/delete userProtected entries. Do not recreate rejected/deleted observations from the same sources.',
-  'Facts explicitly stated by the user differ from inferences. Mark tentative patterns as observations, do not invent certainty. Repeated references to one log are one event.',
-  'Enabled topics are attention priorities when reviewing the supplied evidence. Consider relevant observations under those topics first, while still maintaining other durable facts. Topics never count as evidence and do not justify a memory change by themselves.',
-  'Use about-me for stable facts/preferences, ongoing for actual ongoing work, past for experiences, patterns for observed patterns. A rewrite does not count as recent progress.'
+  'Organize one file-like personal memory library. Return strict JSON {"operations":[]}. No change is a valid result.',
+  'Each file needs title, keywords, content/body, writtenAt date. Four fixed folderIds only: about-me, events, entities, aspects. Never create folders.',
+  'Create {type,folderId,title,keywords,content,writtenAt,eventStatus?,timeline?,sourceIds}; update {type,id,expectedRevision,title?,keywords?,content?,writtenAt?,eventStatus?,timeline?,sourceIds}; delete {type,id,expectedRevision,sourceIds}.',
+  'sourceIds must refer to supplied evidence IDs. Do not use assistant summaries, attention topics or Dream run records as evidence.',
+  'about-me: stable long-lived user facts, each entry one sentence. events: a tracked activity/project file with active, paused or ended status and timeline [{date,endDate?,description}]. Reuse an existing file by title/keywords, append or revise timeline instead of duplicating it. Merge adjacent similar points into date ranges when supported. End only on explicit completion. Pause when inactivity is supported.',
+  'entities: durable background for named people, places or other entities mentioned by the user. aspects: ongoing areas of attention, including user-defined and migrated Dream concerns. Update an aspect only when new evidence changes it; otherwise leave it untouched.',
+  'Compare new evidence with related files. Revise stale AI observations and delete AI entries contradicted by evidence. Do not modify/delete userProtected entries or recreate rejected/deleted observations from the same sources. Never invent facts, IDs or revisions.',
+  'A review repeating the same log is not independent evidence. A rewrite does not count as new progress. The provided date range and checkpoint identify what source versions this run is reviewing.'
 ].join('\n');

@@ -1,5 +1,6 @@
 /**
  * @file assistantTurnService.ts
+ * @updated 2026-11-11: Includes memory catalog and exact-ID retrieval in assistant turns.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-10-26: Supplies live todo notification/calendar permissions to foreground AI turns.
  * @input Unified assistant-turn input including prompt layers, memory, conversation, state context, and dictionary context
@@ -176,7 +177,7 @@ const buildToolSchemaPrompt = async (input: AssistantUnifiedTurnInput): Promise<
 };
 
 const pickPromptSection = <
-  TSource extends Record<string, unknown>,
+  TSource extends object,
   TKey extends keyof TSource
 >(
   source: TSource,
@@ -250,7 +251,7 @@ const buildSystemPrompt = async (input: AssistantUnifiedTurnInput): Promise<stri
           assistantReply: 'string',
           localQueryRequest: {
             mode: 'filter_expression | keyword_search',
-            targets: ['logs | todos | reviews | categories | activities | scopes | principles | selfBeliefs | all'],
+            targets: ['logs | todos | reviews | categories | activities | scopes | principles | selfBeliefs | memories | all'],
             query: 'string',
             limit: 20
           },
@@ -266,7 +267,7 @@ const buildSystemPrompt = async (input: AssistantUnifiedTurnInput): Promise<stri
           assistantReply: 'string',
           localQueryRequest: {
             mode: 'filter_expression | keyword_search',
-            targets: ['logs | todos | reviews | categories | activities | scopes | principles | selfBeliefs | all'],
+            targets: ['logs | todos | reviews | categories | activities | scopes | principles | selfBeliefs | memories | all'],
             query: 'string',
             limit: 20
           },
@@ -307,7 +308,7 @@ const buildSystemPrompt = async (input: AssistantUnifiedTurnInput): Promise<stri
     ...(todoReminderPermissionPrompt ? ['', todoReminderPermissionPrompt] : []),
     '=== Reminder Rules ===', reminderRules,
     '=== Reminder Context ===', stringifyJson(assistantReminderQueueService.listReminders().filter(item => item.status === 'pending').map(buildPromptReminder)),
-    ...(memoryContext ? ['', '=== Memory Context ===', stringifyJson({ libraryEpoch: memoryContext.libraryEpoch, entries: memoryContext.entries, estimatedTokens: memoryContext.estimatedTokens, syncedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 24 * 3600000).toISOString() })] : []),
+    ...(memoryContext ? ['', '=== Memory Context ===', stringifyJson({ libraryEpoch: memoryContext.libraryEpoch, entries: memoryContext.entries, catalog: memoryContext.catalog, estimatedTokens: memoryContext.estimatedTokens, syncedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 24 * 3600000).toISOString() })] : []),
     ...(runtimeState ? ['', '=== Runtime State ===', stringifyJson(runtimeState)] : [])
   ].filter(Boolean).join('\n');
 };

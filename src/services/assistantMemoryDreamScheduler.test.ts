@@ -6,7 +6,7 @@ import { assistantMemoryDreamScheduler as service } from './assistantMemoryDream
 import { assistantMemoryConfigService as config } from './assistantMemoryConfigService';
 import { assistantAgentConfigService } from './assistantAgentConfigService';
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: true }); });
-it.each([24, 72, 168] as const)('starts after 24h, then follows %s hour cadence', async hours => {
+it.each([24, 72, 168, 336] as const)('starts after 24h, then follows %s hour cadence', async hours => {
   const now = Date.now(); config.saveConfig({ dreamIntervalHours: hours });
   expect(await service.runDueDream(now)).toBe('not_due');
   expect(await service.runDueDream(now + 24 * 3600000 - 1)).toBe('not_due');

@@ -2,7 +2,7 @@
  * @file assistantMemoryEvidenceService.ts
  * @input Persisted chat and repository records plus processed source versions
  * @output Stable, bounded evidence batches; edits of old records are reprocessed
- * @updated 2026-11-10: Cross-session incremental evidence, excluding assistant and Dream prose.
+ * @updated 2026-11-11: Supports bounded historical date-range reorganization and coverage reporting.
  */
 import { aiChatStorageService } from './aiChatStorageService';
 import { dataRepository } from '../repositories/dataRepository';
@@ -10,6 +10,11 @@ import { memoryFingerprint } from '../utils/assistantMemoryMigration';
 import type { MemorySourceRef } from '../types/assistantMemory';
 export interface MemoryEvidence extends MemorySourceRef { content: string }
 export interface MemoryEvidenceBatch { items: MemoryEvidence[]; hasMore: boolean }
+export interface MemoryEvidenceRange { start: string; end: string }
+export const evidenceLocalDate = (value: string): string => {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
 export async function collectAllMemoryEvidence(): Promise<MemoryEvidence[]> {
   await aiChatStorageService.initialize();
   const [data, reviews] = await Promise.all([dataRepository.loadDataContextSnapshot(), dataRepository.loadReviewEntriesSnapshot()]);
@@ -40,8 +45,9 @@ export async function collectAllMemoryEvidence(): Promise<MemoryEvidence[]> {
   return result.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
 }
 export const assistantMemoryEvidenceService = {
-  async collectMemoryEvidence(processed: Record<string, string>, asOf = Date.now(), maxItems = 200): Promise<MemoryEvidenceBatch> {
-    const pending = (await collectAllMemoryEvidence()).filter(item => processed[item.id] !== item.version && Date.parse(item.occurredAt) <= asOf);
+  async collectMemoryEvidence(processed: Record<string, string>, asOf = Date.now(), maxItems = 200, range?: MemoryEvidenceRange): Promise<MemoryEvidenceBatch> {
+    const pending = (await collectAllMemoryEvidence()).filter(item => processed[item.id] !== item.version
+      && Date.parse(item.occurredAt) <= asOf && (!range || (evidenceLocalDate(item.occurredAt) >= range.start && evidenceLocalDate(item.occurredAt) <= range.end)));
     const items: MemoryEvidence[] = [];
     let chars = 0;
     for (const item of pending) {

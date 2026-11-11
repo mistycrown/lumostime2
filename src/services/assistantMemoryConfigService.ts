@@ -1,8 +1,8 @@
-/** @file assistantMemoryConfigService.ts @input Device settings @output Local maintenance and optional embedding config @updated 2026-11-10 */
+/** @file assistantMemoryConfigService.ts @input Device settings @output Local maintenance and optional embedding config @updated 2026-11-11: Two-week default maintenance cadence. */
 import { assistantAgentConfigService } from './assistantAgentConfigService';
 export interface MemoryConfig {
   autoDreamEnabled: boolean;
-  dreamIntervalHours: 24 | 72 | 168;
+  dreamIntervalHours: 24 | 72 | 168 | 336;
   embedding: { enabled: boolean; baseUrl: string; model: string; apiKey: string };
 }
 const KEY = 'lumostime_memory_settings_v2';
@@ -13,7 +13,7 @@ export const assistantMemoryConfigService = {
     let stored: Partial<MemoryConfig> = {};
     try { stored = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* Preserve unreadable raw configuration until an explicit save. */ }
     return { autoDreamEnabled: stored.autoDreamEnabled !== false,
-      dreamIntervalHours: [24, 72, 168].includes(stored.dreamIntervalHours) ? stored.dreamIntervalHours : 24,
+      dreamIntervalHours: [24, 72, 168, 336].includes(stored.dreamIntervalHours) ? stored.dreamIntervalHours : 336,
       embedding: { enabled: false, baseUrl: '', model: '', apiKey: '', ...stored.embedding } };
   },
   saveConfig(patch: Partial<MemoryConfig>): MemoryConfig {

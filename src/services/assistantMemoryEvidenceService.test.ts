@@ -51,3 +51,12 @@ it('splits long source texts without losing their tails', async () => {
   const batch = await service.collectMemoryEvidence({});
   expect(batch.items.map(item => item.content).join('')).toBe('中'.repeat(12001));
 });
+it('revisits only the selected local date range for a historical run', async () => {
+  vi.mocked(aiChatStorageService.getSessions).mockReturnValue([{ id: 's', messages: [
+    { id: 'old', role: 'user', content: 'old', createdAt: '2026-10-31T12:00:00Z' },
+    { id: 'selected', role: 'user', content: 'selected', createdAt: '2026-11-05T12:00:00Z' },
+    { id: 'new', role: 'user', content: 'new', createdAt: '2026-11-10T12:00:00Z' }
+  ] }] as any);
+  const range = { start: '2026-11-01', end: '2026-11-07' };
+  expect((await service.collectMemoryEvidence({}, Date.now(), 200, range)).items.map(item => item.content)).toEqual(['selected']);
+});

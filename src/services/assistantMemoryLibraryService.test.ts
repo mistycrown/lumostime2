@@ -25,7 +25,7 @@ describe('unified memory repository', () => {
     const moved = service.applyOperations([{ type: 'update', id: entry.id, expectedRevision: 1, folderId: 'ongoing' }], { actor: 'assistant', epoch });
     expect(moved.changes[0].after.id).toBe(entry.id);
     expect(service.applyOperations([{ type: 'delete', id: entry.id, expectedRevision: 1 }], { actor: 'assistant', epoch }).conflicts).toHaveLength(1);
-    expect(service.getLibrary().entries[0].folderId).toBe('ongoing');
+    expect(service.getLibrary().entries[0].folderId).toBe('events');
   });
   it('protects manual content from automatic updates and deletes', () => {
     const entry = create('manual').changes[0].after;
@@ -72,29 +72,57 @@ describe('unified memory repository', () => {
     expect(service.revertChanges(result).changes).toHaveLength(0);
     expect(service.getLibrary().entries[0].deletedAt).toBeTruthy();
   });
-  it('deletes custom folders by moving entries and retains built-ins', () => {
-    const library = service.createFolder('custom'); const folder = library.folders.at(-1)!;
-    const entry = create('custom entry', 'user', folder.id).changes[0].after;
-    service.moveAndDeleteFolder(folder.id, 'past');
-    expect(service.getLibrary().entries.find(item => item.id === entry.id)?.folderId).toBe('past');
-    expect(() => service.moveAndDeleteFolder('about-me', 'past')).toThrow();
+  it('keeps exactly four fixed sections and places custom concerns under aspects', () => {
+    expect(service.getLibrary().folders.map(folder => folder.id)).toEqual(['about-me', 'events', 'entities', 'aspects']);
+    expect(() => service.createFolder('custom')).toThrow();
+    expect(() => service.renameFolder('events', 'custom')).toThrow();
+    expect(() => service.moveAndDeleteFolder('events', 'aspects')).toThrow();
+    const entry = create('custom concern', 'user', 'aspects').changes[0].after;
+    expect(entry.folderId).toBe('aspects');
+    expect(entry.title).toBeTruthy(); expect(entry.writtenAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it('tracks one event file, appends dated states and coalesces adjacent identical days', () => {
+    const epoch = service.getLibrary().epoch;
+    const first = service.applyOperations([{ type: 'create', folderId: 'events', title: '论文', keywords: ['论文'], content: '正在写论文',
+      eventStatus: 'active', timeline: [{ date: '2026-11-01', description: '写第一章' }] }], { actor: 'assistant', epoch }).changes[0].after;
+    expect(service.applyOperations([{ type: 'create', folderId: 'events', title: '论文', content: '继续写论文' }], { actor: 'assistant', epoch }).conflicts).toHaveLength(1);
+    const updated = service.applyOperations([{ type: 'update', id: first.id, expectedRevision: 1,
+      timeline: [{ date: '2026-11-02', description: '写第一章' }, { date: '2026-11-03', description: '写第二章' }] }], { actor: 'dream', epoch }).changes[0].after;
+    expect(updated.timeline).toEqual([{ date: '2026-11-01', endDate: '2026-11-02', description: '写第一章' }, { date: '2026-11-03', description: '写第二章' }]);
   });
 });
 describe('lossless legacy migration', () => {
+  it('upgrades the existing v2 library without losing custom-folder text or old event history', () => {
+    const original = service.getLibrary();
+    const legacy = { ...original, schemaVersion: undefined,
+      folders: [...original.folders, { id: 'ongoing', name: '正在做的事', updatedAt: '2026-01-01' }, { id: 'custom', name: '研究方向', updatedAt: '2026-01-01' }],
+      entries: [
+        { ...create('论文推进', 'assistant', 'events').changes[0].after, folderId: 'ongoing', title: undefined, keywords: undefined, timeline: undefined },
+        { ...create('关注实验', 'assistant', 'aspects').changes[0].after, folderId: 'custom', title: undefined, keywords: undefined }
+      ] };
+    localStorage.setItem(service.getStorageKey(), JSON.stringify(legacy));
+    const upgraded = service.getLibrary();
+    expect(upgraded.folders.map(folder => folder.id)).toEqual(['about-me', 'events', 'entities', 'aspects']);
+    expect(upgraded.entries[0]).toMatchObject({ folderId: 'events', title: '论文推进', eventStatus: 'active' });
+    expect(upgraded.entries[0].timeline).toHaveLength(1);
+    expect(upgraded.entries[1].keywords).toContain('研究方向');
+    expect(localStorage.getItem(`${service.getStorageKey()}:v2-snapshot`)).toContain('研究方向');
+  });
   it('migrates 30 facts, long strings, summary and Dream provenance but no stale state or decisions', () => {
     const memory = { profileMemory: Array.from({ length: 30 }, (_, i) => `profile-${i}`), preferenceMemory: ['x'.repeat(9000)], workingMemorySummary: 'old work', lastKnownState: 'stale state', recentDecisions: ['agent decision'], updatedAt: '2026-01-01T00:00:00Z' };
     const dream = { topics: [{ id: 'custom', title: '自定义主题' }], entries: [{ id: 'd', topicId: 'custom', content: 'old pattern', status: 'archived', observedRangeStart: '2025-01-01', observedRangeEnd: '2025-02-01' }] };
     localStorage.setItem(LEGACY_MEMORY_KEY, JSON.stringify(memory)); localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify(dream));
     const library = service.getLibrary();
-    expect(library.entries).toHaveLength(33);
+    expect(library.entries).toHaveLength(34);
     expect(library.entries.find(item => item.content.startsWith('xxx'))?.content.length).toBe(9000);
     expect(library.entries.find(item => item.content === 'old work')?.lastEvidenceAt).toContain('1970');
     const pattern = library.entries.find(item => item.content === 'old pattern')!;
-    expect(pattern.folderId).toBe('patterns'); expect(pattern.archived).toBe(true);
+    expect(pattern.folderId).toBe('aspects'); expect(pattern.archived).toBe(true);
+    expect(library.entries.find(item => item.title === '自定义主题')?.folderId).toBe('aspects');
     expect(pattern.sourceRefs[0].label).toContain('自定义主题');
     expect(library.entries.some(item => item.content === 'stale state' || item.content === 'agent decision')).toBe(false);
     expect(localStorage.getItem(`${service.getStorageKey()}:legacy-snapshot`)).toContain('old work');
-    service.importLegacy(memory, dream); expect(service.getLibrary().entries).toHaveLength(33);
+    service.importLegacy(memory, dream); expect(service.getLibrary().entries).toHaveLength(34);
   });
   it('does not revive a deleted legacy source after old backup import or clear', () => {
     const memory = { profileMemory: ['legacy'] };

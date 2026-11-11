@@ -1,13 +1,14 @@
 /** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-11: Verifies attention topics in model input. */
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.fn() } }));
-vi.mock('./assistantMemoryEvidenceService', () => ({ assistantMemoryEvidenceService: { collectMemoryEvidence: vi.fn(), validateEvidenceRefs: vi.fn(async () => true) } }));
+vi.mock('./assistantMemoryEvidenceService', () => ({ evidenceLocalDate: (value: string) => value.slice(0, 10), collectAllMemoryEvidence: vi.fn(async () => []),
+  assistantMemoryEvidenceService: { collectMemoryEvidence: vi.fn(), validateEvidenceRefs: vi.fn(async () => true) } }));
 import { aiService } from './aiService';
 import { assistantMemoryEvidenceService as evidence } from './assistantMemoryEvidenceService';
+import { collectAllMemoryEvidence } from './assistantMemoryEvidenceService';
 import { assistantMemoryLibraryService as library } from './assistantMemoryLibraryService';
 import { assistantMemoryDreamService as service } from './assistantMemoryDreamService';
 import { assistantAgentConfigService } from './assistantAgentConfigService';
-import { LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
 import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
 const item = { id: 'chat:1', version: 'v1', occurredAt: '2026-11-10T00:00:00Z', content: '论文进展', label: '用户对话' };
 beforeEach(() => {
@@ -22,25 +23,25 @@ it('does not call a model when no evidence changed', async () => {
   expect((await service.organizeMemory({ reason: 'manual' })).status).toBe('no_evidence');
   expect(aiService.requestStructuredJsonWithDebug).not.toHaveBeenCalled();
 });
-it('passes default or enabled custom topics as attention priorities, without disabled topics', async () => {
+it('passes aspect files as attention priorities, excluding disabled files', async () => {
   await service.organizeMemory({ reason: 'manual' });
   const firstInput = JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0][0].userPrompt);
   expect(firstInput.topics).toHaveLength(DREAM_TOPIC_PRESETS.length);
-  localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify({ topics: [
-    { id: 'active', title: 'Research progress', note: 'Look for actual progress', enabled: true },
-    { id: 'disabled', title: 'Ignored', enabled: false }
-  ] }));
+  library.applyOperations([
+    { type: 'create', folderId: 'aspects', title: 'Research progress', keywords: ['research'], content: 'Look for actual progress', attentionEnabled: true },
+    { type: 'create', folderId: 'aspects', title: 'Ignored', keywords: ['ignored'], content: 'Do not focus', attentionEnabled: false }
+  ], { actor: 'user', epoch: library.getLibrary().epoch });
   await service.organizeMemory({ reason: 'manual' });
   const secondInput = JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[1][0].userPrompt);
-  expect(secondInput.topics.map((topic: { id: string }) => topic.id)).toEqual(['active']);
+  expect(secondInput.topics.map((topic: { title: string }) => topic.title)).toEqual(['Research progress']);
 });
 it('creates, updates, moves and soft-deletes actual AI entries, and logs only committed changes', async () => {
-  vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'create', content: '论文第一章', folderId: 'ongoing', sourceIds: [item.id] }] } } as any);
+  vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'create', title: '论文', keywords: ['论文'], content: '论文第一章', folderId: 'events', eventStatus: 'active', timeline: [{ date: '2026-11-10', description: '开始第一章' }], sourceIds: [item.id] }] } } as any);
   const created = await service.organizeMemory({ reason: 'manual' });
   expect(created.changes).toHaveLength(1);
   const entry = library.getLibrary().entries[0];
-  vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'update', id: entry.id, expectedRevision: 1, content: '论文已完成', folderId: 'past', sourceIds: [item.id] }] } } as any);
-  expect((await service.organizeMemory({ reason: 'manual' })).changes[0].after.folderId).toBe('past');
+  vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'update', id: entry.id, expectedRevision: 1, content: '论文已完成', eventStatus: 'ended', timeline: [{ date: '2026-11-10', description: '开始第一章' }, { date: '2026-11-11', description: '已经完成' }], sourceIds: [item.id] }] } } as any);
+  expect((await service.organizeMemory({ reason: 'manual' })).changes[0].after.eventStatus).toBe('ended');
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'delete', id: entry.id, expectedRevision: 2, sourceIds: [item.id] }] } } as any);
   expect((await service.organizeMemory({ reason: 'manual' })).changes[0].after.deletedAt).toBeTruthy();
   expect(service.listRuns()).toHaveLength(3);
@@ -75,7 +76,8 @@ it('retains checkpoint after source deletion or model failure', async () => {
 });
 it('processes at most three batches and resumes from acknowledged source versions', async () => {
   vi.mocked(evidence.collectMemoryEvidence).mockImplementation(async processed => ({ items: [{ ...item, id: `source-${Object.keys(processed).length}` }], hasMore: true }));
-  await service.organizeMemory({ reason: 'manual' });
+  const firstRun = await service.organizeMemory({ reason: 'manual' });
+  expect(firstRun.error).toBeUndefined();
   expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(3);
   expect(Object.keys(vi.mocked(evidence.collectMemoryEvidence).mock.calls[2][0])).toHaveLength(3);
   // The checkpoint object is persisted and the next invocation continues beyond the first 3 batches.
@@ -100,4 +102,33 @@ it('reverts only unchanged organizer entries, preserving subsequent user deletio
   library.applyOperations([{ type: 'delete', id: entry.id, expectedRevision: entry.revision }], { actor: 'user', epoch: library.getLibrary().epoch });
   expect((await service.revertRun(run.id)).changes).toHaveLength(0);
   expect(library.getLibrary().entries[0].deletedAt).toBeTruthy();
+});
+it('reprocesses a chosen date range and records per-day checkpoint coverage', async () => {
+  const range = { start: '2026-11-01', end: '2026-11-14' };
+  const run = await service.organizeMemory({ reason: 'manual', range });
+  expect(run.status).toBe('completed');
+  expect(run.evidenceDates).toEqual(['2026-11-10']);
+  vi.mocked(collectAllMemoryEvidence).mockResolvedValue([item]);
+  expect(await service.getCoverage()).toEqual([{ date: '2026-11-10', total: 1, processed: 1 }]);
+  expect(vi.mocked(evidence.collectMemoryEvidence).mock.calls[0][3]).toEqual(range);
+  expect(JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0][0].userPrompt).range).toEqual(range);
+  const second = await service.organizeMemory({ reason: 'manual', range });
+  expect(second.status).toBe('completed');
+  expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(2);
+});
+it('rejects impossible historical dates before collecting evidence', async () => {
+  const run = await service.organizeMemory({ reason: 'manual', range: { start: '2026-02-30', end: '2026-03-10' } });
+  expect(run.status).toBe('failed');
+  expect(evidence.collectMemoryEvidence).not.toHaveBeenCalled();
+});
+it('pauses an inactive AI event without a model request', async () => {
+  vi.mocked(evidence.collectMemoryEvidence).mockResolvedValue({ items: [], hasMore: false });
+  const epoch = library.getLibrary().epoch;
+  const event = library.applyOperations([{ type: 'create', folderId: 'events', title: '旧项目', content: '曾在推进', eventStatus: 'active',
+    sourceRefs: [{ id: 'old', version: '1', occurredAt: '2026-01-01T00:00:00Z' }] }], { actor: 'assistant', epoch }).changes[0].after;
+  const run = await service.organizeMemory({ reason: 'scheduled' });
+  expect(run.status).toBe('completed');
+  expect(run.changes[0].after.eventStatus).toBe('paused');
+  expect(library.getLibrary().entries.find(entry => entry.id === event.id)?.eventStatus).toBe('paused');
+  expect(aiService.requestStructuredJsonWithDebug).not.toHaveBeenCalled();
 });

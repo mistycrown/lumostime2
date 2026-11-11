@@ -1,5 +1,6 @@
 /**
  * @file assistantLetterOrchestratorService.ts
+ * @updated 2026-11-11: Includes the compact memory catalog in letter prompts.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Assistant-letter due triggers, background context snapshots, and current assistant memory/config state
  * @output Generated assistant-letter records, optional surfaced chat summary messages, and post-send scheduling/memory updates
@@ -220,7 +221,7 @@ const buildSystemPrompt = async (
       ...(request.overdueTodoSummary ? { overdueTodoSummary: request.overdueTodoSummary } : {}),
       ...(request.reminderSummary ? { reminderSummary: request.reminderSummary } : {})
     }, null, 2),
-    ...(memoryEnabled ? ['', '=== Memory Update Rules ===', memoryRulesPrompt, '', '=== Memory Context ===', JSON.stringify(memoryContext && { libraryEpoch: memoryContext.libraryEpoch, entries: memoryContext.entries, estimatedTokens: memoryContext.estimatedTokens })] : [])
+    ...(memoryEnabled ? ['', '=== Memory Update Rules ===', memoryRulesPrompt, '', '=== Memory Context ===', JSON.stringify(memoryContext && { libraryEpoch: memoryContext.libraryEpoch, entries: memoryContext.entries, catalog: memoryContext.catalog, estimatedTokens: memoryContext.estimatedTokens })] : [])
   ].filter(Boolean).join('\n');
 };
 

@@ -15,7 +15,7 @@ await build({ entryPoints: ['src/components/__tests__/aiMemoryRendererHarness.ts
     builder.onResolve({ filter: /\/assistantMemoryEvidenceService$/ }, () => ({ path: 'evidence', namespace: 'offline' }));
     builder.onLoad({ filter: /.*/, namespace: 'offline' }, ({ path: name }) => ({ contents: name === 'model'
       ? `export const aiService = { requestStructuredJsonWithDebug: async () => ({ result: { operations: [{ type:'create', folderId:'ongoing', content:'整理后的进展：论文实验已完成初步验证。', sourceIds:['synthetic'] }] } }) };`
-      : `export const assistantMemoryEvidenceService = { collectMemoryEvidence: async processed => ({ items: processed.synthetic ? [] : [{id:'synthetic',version:'v1',occurredAt:'2026-11-10T00:00:00Z',content:'论文实验完成初步验证'}],hasMore:false }), validateEvidenceRefs: async () => true };`, loader: 'js' }));
+      : `export const evidenceLocalDate = value => value.slice(0,10); export const collectAllMemoryEvidence = async () => [{id:'synthetic',version:'v1',occurredAt:'2026-11-10T00:00:00Z',content:'论文实验完成初步验证'}]; export const assistantMemoryEvidenceService = { collectMemoryEvidence: async processed => ({ items: processed.synthetic ? [] : [{id:'synthetic',version:'v1',occurredAt:'2026-11-10T00:00:00Z',content:'论文实验完成初步验证'}],hasMore:false }), validateEvidenceRefs: async () => true };`, loader: 'js' }));
   } }]
 });
 const css = (await readdir('dist/assets')).find(file => file.startsWith('index-') && file.endsWith('.css'));
