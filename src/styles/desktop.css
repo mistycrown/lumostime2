@@ -24,6 +24,7 @@
  * @updated 2026-11-10: Constrains a lone wide-screen todo tree's child cards to the same half-column measure as its parent.
  * @updated 2026-11-10: Expands the wide-screen gallery masonry from two columns to three.
  * @updated 2026-11-10: Keeps scheduled parent todos and their subtasks together as one wide-screen masonry item.
+ * @updated 2026-11-11: Shares the responsive navigation width with the AI pane so its header stays inside the visible area.
  */
 
 .desktop-navigation,
@@ -37,8 +38,10 @@
 }
 .focus-detail-desktop-title { display: none; }
 @media(min-width:1200px) {
-  .app-workspace.app-workspace {
+  html {
     --desktop-rail-width: 196px;
+  }
+  .app-workspace.app-workspace {
     --desktop-paper: #faf9f6;
     --desktop-ink: #44403c;
     --desktop-muted: #78716c;
@@ -815,7 +818,7 @@
   }
 }
 @media(min-width:1600px) {
-  .app-workspace.app-workspace {
+  html {
     --desktop-rail-width: 220px;
   }
   .app-workspace .desktop-navigation {
@@ -1034,7 +1037,7 @@
     min-height: 30px;
     padding-block: 5px;
   }
-  .app-workspace.app-workspace[data-nav-collapsed='true'] {
+  html:has(.app-workspace[data-nav-collapsed='true']) {
     --desktop-rail-width: 72px;
   }
   .app-workspace[data-nav-collapsed='true'] .desktop-navigation {
