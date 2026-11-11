@@ -1,5 +1,6 @@
 /**
  * @file AIChatHome.tsx
+ * @updated 2026-11-11: Shortens homepage memory folder cards while retaining the folder layout.
  * @updated 2026-11-11: Shows recent canonical memory folders and routes reminders to inline call settings.
  * @input Active AI persona, persisted sessions, letters, reminders, memory, and prompt shortcuts
  * @output The AI assistant landing workspace with entry points into chat and assistant tools
@@ -344,7 +345,7 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
             <section className="py-3">
               <SectionHeading index="04" icon={Brain} title="记忆" theme={theme} action={<button type="button" onClick={() => onOpenMemory()} className="inline-flex items-center gap-1 text-xs" style={{ color: theme.textSecondary }}>查看全部 <ChevronRight size={13} /></button>} />
               <div className="no-scrollbar -mx-1 mt-3 flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 pt-3" aria-label="记忆文件夹">
-                {memoryFolders.map(({ folder, count }) => <button key={folder.id} type="button" onClick={() => onOpenMemory(folder.id)} aria-label={`打开${folder.name}文件夹`} className="relative flex h-28 w-40 shrink-0 snap-start flex-col items-start justify-between rounded-b-xl rounded-tr-xl border px-4 pb-3 pt-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400" style={{ backgroundColor: theme.panelBg, borderColor: theme.panelBorder, color: theme.textPrimary }}>
+                {memoryFolders.map(({ folder, count }) => <button key={folder.id} type="button" onClick={() => onOpenMemory(folder.id)} aria-label={`打开${folder.name}文件夹`} className="relative flex h-24 w-40 shrink-0 snap-start flex-col items-start justify-between rounded-b-xl rounded-tr-xl border px-4 pb-3 pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400" style={{ backgroundColor: theme.panelBg, borderColor: theme.panelBorder, color: theme.textPrimary }}>
                   <span className="absolute -top-2 left-[-1px] h-2 w-16 rounded-t-md border border-b-0" style={{ backgroundColor: theme.panelBg, borderColor: theme.panelBorder }} />
                   <Folder size={20} strokeWidth={1.25} style={{ color: theme.textSecondary }} />
                   <span className="flex w-full items-end justify-between gap-2"><span className="min-w-0 break-words font-serif text-sm leading-5">{folder.name}</span><span className="shrink-0 text-[10px] tabular-nums" style={{ color: theme.textMuted }}>{count}</span></span>
