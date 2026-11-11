@@ -1,4 +1,4 @@
-/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-10 */
+/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-11: Verifies attention topics in model input. */
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.fn() } }));
 vi.mock('./assistantMemoryEvidenceService', () => ({ assistantMemoryEvidenceService: { collectMemoryEvidence: vi.fn(), validateEvidenceRefs: vi.fn(async () => true) } }));
@@ -7,6 +7,8 @@ import { assistantMemoryEvidenceService as evidence } from './assistantMemoryEvi
 import { assistantMemoryLibraryService as library } from './assistantMemoryLibraryService';
 import { assistantMemoryDreamService as service } from './assistantMemoryDreamService';
 import { assistantAgentConfigService } from './assistantAgentConfigService';
+import { LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
+import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
 const item = { id: 'chat:1', version: 'v1', occurredAt: '2026-11-10T00:00:00Z', content: '论文进展', label: '用户对话' };
 beforeEach(() => {
   localStorage.clear(); vi.clearAllMocks();
@@ -19,6 +21,18 @@ it('does not call a model when no evidence changed', async () => {
   vi.mocked(evidence.collectMemoryEvidence).mockResolvedValue({ items: [], hasMore: false });
   expect((await service.organizeMemory({ reason: 'manual' })).status).toBe('no_evidence');
   expect(aiService.requestStructuredJsonWithDebug).not.toHaveBeenCalled();
+});
+it('passes default or enabled custom topics as attention priorities, without disabled topics', async () => {
+  await service.organizeMemory({ reason: 'manual' });
+  const firstInput = JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0][0].userPrompt);
+  expect(firstInput.topics).toHaveLength(DREAM_TOPIC_PRESETS.length);
+  localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify({ topics: [
+    { id: 'active', title: 'Research progress', note: 'Look for actual progress', enabled: true },
+    { id: 'disabled', title: 'Ignored', enabled: false }
+  ] }));
+  await service.organizeMemory({ reason: 'manual' });
+  const secondInput = JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[1][0].userPrompt);
+  expect(secondInput.topics.map((topic: { id: string }) => topic.id)).toEqual(['active']);
 });
 it('creates, updates, moves and soft-deletes actual AI entries, and logs only committed changes', async () => {
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'create', content: '论文第一章', folderId: 'ongoing', sourceIds: [item.id] }] } } as any);

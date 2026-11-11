@@ -2,6 +2,7 @@
  * @file assistantMemoryDreamService.ts
  * @input Incremental verified evidence and versioned canonical entries
  * @output Actual applied Dream changes, checkpoint and reversible run history
+ * @updated 2026-11-11: Includes enabled attention topics even before the settings page initializes defaults.
  * @updated 2026-11-10: Shared manual/automatic organizer with lease and conflict protection.
  */
 import { aiService } from './aiService';
@@ -14,6 +15,7 @@ import { LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
 import { lexicalMemoryScore } from './assistantMemoryRetrievalService';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import { DREAM_MODE_SYSTEM_PROMPT } from '../constants/dreamModePrompt';
+import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
 
 const CHECKPOINT = '{{SECRET_ekfuzwy4}}';
 const HISTORY = '{{SECRET_hhyfv7oi}}';
@@ -59,9 +61,12 @@ export const assistantMemoryDreamService = {
         let used = 0;
         const selected = related.filter(entry => { used += entry.content.length + 200; return used < 16000; });
         const topicState = JSON.parse(localStorage.getItem(LEGACY_DREAM_KEY) || '{}');
+        const topics = Array.isArray(topicState.topics)
+          ? topicState.topics.filter((topic: { enabled?: boolean }) => topic.enabled)
+          : DREAM_TOPIC_PRESETS.map(topic => ({ ...topic, enabled: true }));
         const { result } = await aiService.requestStructuredJsonWithDebug<{ operations: MemoryOperation[] }>({
           systemPrompt: DREAM_MODE_SYSTEM_PROMPT,
-          userPrompt: JSON.stringify({ reason, folders: library.folders, topics: topicState.topics?.filter((topic: any) => topic.enabled),
+          userPrompt: JSON.stringify({ reason, folders: library.folders, topics,
             entries: selected, evidence: batch.items }),
           normalizeResult: (raw: any) => {
             if (!Array.isArray(raw?.operations)) throw new Error('整理结果格式无效，原记忆已保留。');
