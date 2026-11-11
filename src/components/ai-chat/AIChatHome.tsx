@@ -1,5 +1,6 @@
 /**
  * @file AIChatHome.tsx
+ * @updated 2026-11-11: Shows recent canonical memory folders and routes reminders to inline call settings.
  * @input Active AI persona, persisted sessions, letters, reminders, memory, and prompt shortcuts
  * @output The AI assistant landing workspace with entry points into chat and assistant tools
  * @pos Component (AI Integration)
@@ -20,6 +21,7 @@ import {
   ChevronRight,
   Clock3,
   FileText,
+  Folder,
   History,
   Mail,
   Plus,
@@ -30,7 +32,10 @@ import {
   Zap,
   type LucideIcon
 } from 'lucide-react';
-import type { AssistantLetter, AssistantMemory, AssistantReminder } from '../../types/assistant';
+import type { AssistantLetter, AssistantReminder } from '../../types/assistant';
+import type { MemoryLibrary } from '../../types/assistantMemory';
+import { assistantMemoryLibraryService } from '../../services/assistantMemoryLibraryService';
+import { getHomeMemoryFolders } from '../../utils/assistantMemoryHome';
 import type { AIChatPersona, AIChatSession, AIChatShortcut } from './AIBackfillChatShared';
 import { PersonaAvatar } from './AIBackfillChatShared';
 
@@ -79,7 +84,6 @@ interface AIChatHomeTheme {
 }
 
 interface AIChatHomeProps {
-  assistantMemory: AssistantMemory;
   assistantReminders: AssistantReminder[];
   assistantLetters: AssistantLetter[];
   newspapers: AIChatNewspaperItem[];
@@ -95,7 +99,8 @@ interface AIChatHomeProps {
   onOpenNewspapers: () => void;
   onOpenLetter: (letterId: string) => void;
   onOpenNewspaper: (item: AIChatNewspaperItem) => void;
-  onOpenMemory: () => void;
+  onOpenMemory: (folderId?: string) => void;
+  onOpenReminders: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
   onFocusChat: (text: string) => void;
@@ -130,7 +135,6 @@ const SectionHeading: React.FC<{
 );
 
 export const AIChatHome: React.FC<AIChatHomeProps> = ({
-  assistantMemory,
   assistantReminders,
   assistantLetters,
   newspapers,
@@ -147,6 +151,7 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
   onOpenLetter,
   onOpenNewspaper,
   onOpenMemory,
+  onOpenReminders,
   onOpenHistory,
   onOpenSettings,
   onFocusChat,
@@ -156,6 +161,9 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
   onQuickAddBackfill,
 }) => {
   const [quickChatText, setQuickChatText] = useState('');
+  const [memoryLibrary, setMemoryLibrary] = useState<MemoryLibrary | null>(() => {
+    try { return assistantMemoryLibraryService.getLibrary(); } catch { return null; }
+  });
   const [isQuickInputMenuOpen, setIsQuickInputMenuOpen] = useState(false);
   const [dismissedFeedIds, setDismissedFeedIds] = useState<string[]>([]);
   const [draggedLetterId, setDraggedLetterId] = useState<string | null>(null);
@@ -164,7 +172,11 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
   const letterDragRef = useRef<{ id: string; startX: number } | null>(null);
   const suppressLetterClickRef = useRef(false);
   const composerMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => assistantMemoryLibraryService.subscribe(() => {
+    try { setMemoryLibrary(assistantMemoryLibraryService.getLibrary()); } catch { setMemoryLibrary(null); }
+  }), []);
   const pendingReminders = assistantReminders.filter((reminder) => reminder.status === 'pending');
+  const memoryFolders = useMemo(() => memoryLibrary ? getHomeMemoryFolders(memoryLibrary) : [], [memoryLibrary]);
   const feedItems = useMemo<AIChatFeedItem[]>(() => [
     ...assistantLetters.map((letter) => ({
       id: `letter:${letter.id}`,
@@ -187,8 +199,6 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
   ].sort((left, right) => right.updatedAt - left.updatedAt), [assistantLetters, newspapers]);
   const visibleFeedItems = feedItems.filter((item) => !dismissedFeedIds.includes(item.id)).slice(0, 3);
   const visibleSessions = sortedSessions.slice(0, 3);
-  const memoryItems = [...assistantMemory.profileMemory, ...assistantMemory.preferenceMemory].slice(0, 4);
-  const memoryLabels = ['偏好', '研究', '写作', '状态'];
   const defaultShortcuts = useMemo(() => [
     { id: 'quick-todo', title: '+待办', text: '', icon: Zap },
     { id: 'quick-note', title: '+备注', text: '', icon: StickyNote },
@@ -328,14 +338,17 @@ export const AIChatHome: React.FC<AIChatHomeProps> = ({
 
             <section className="py-3">
               <SectionHeading index="03" icon={Bell} title="提醒" theme={theme} action={<span className="text-[11px]" style={{ color: theme.textMuted }}>{pendingReminders.length} 条</span>} />
-              {pendingReminders.length ? <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">{pendingReminders.slice(0, 3).map((reminder) => <button key={reminder.id} type="button" onClick={onOpenMemory} className="inline-flex max-w-full items-center gap-2 text-left text-xs" style={{ color: theme.textPrimary }}><Clock3 size={14} className="shrink-0" style={{ color: theme.textSecondary }} /><span className="line-clamp-1">{reminder.text}</span><span className="shrink-0 text-[10px]" style={{ color: theme.textMuted }}>{formatShortDate(reminder.dueAt)}</span></button>)}</div> : <p className="mt-2 text-sm" style={{ color: theme.textMuted }}>暂无待处理提醒</p>}
+              {pendingReminders.length ? <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">{pendingReminders.slice(0, 3).map((reminder) => <button key={reminder.id} type="button" onClick={onOpenReminders} className="inline-flex max-w-full items-center gap-2 text-left text-xs" style={{ color: theme.textPrimary }}><Clock3 size={14} className="shrink-0" style={{ color: theme.textSecondary }} /><span className="line-clamp-1">{reminder.text}</span><span className="shrink-0 text-[10px]" style={{ color: theme.textMuted }}>{formatShortDate(reminder.dueAt)}</span></button>)}</div> : <p className="mt-2 text-sm" style={{ color: theme.textMuted }}>暂无待处理提醒</p>}
             </section>
 
             <section className="py-3">
-              <SectionHeading index="04" icon={Brain} title="长期记忆" theme={theme} action={<button type="button" onClick={onOpenMemory} className="inline-flex items-center gap-1 text-xs" style={{ color: theme.textSecondary }}>查看全部 <ChevronRight size={13} /></button>} />
-              <div className="mt-3 space-y-2">
-                {memoryItems.map((item, index) => <button key={item} type="button" onClick={onOpenMemory} className="flex w-full items-center gap-3 text-left"><span className="w-12 shrink-0 rounded-[0.35rem] px-2 py-1 text-center text-xs" style={{ backgroundColor: theme.panelBgSoft, color: theme.primaryButtonBg }}>{memoryLabels[index] || '记忆'}</span><span className="line-clamp-1 text-sm" style={{ color: theme.textPrimary }}>{item}</span></button>)}
-                {memoryItems.length === 0 && <p className="text-sm" style={{ color: theme.textMuted }}>还没有形成长期记忆</p>}
+              <SectionHeading index="04" icon={Brain} title="记忆" theme={theme} action={<button type="button" onClick={() => onOpenMemory()} className="inline-flex items-center gap-1 text-xs" style={{ color: theme.textSecondary }}>查看全部 <ChevronRight size={13} /></button>} />
+              <div className="no-scrollbar -mx-1 mt-3 flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 pt-3" aria-label="记忆文件夹">
+                {memoryFolders.map(({ folder, count }) => <button key={folder.id} type="button" onClick={() => onOpenMemory(folder.id)} aria-label={`打开${folder.name}文件夹`} className="relative flex h-28 w-40 shrink-0 snap-start flex-col items-start justify-between rounded-b-xl rounded-tr-xl border px-4 pb-3 pt-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400" style={{ backgroundColor: theme.panelBg, borderColor: theme.panelBorder, color: theme.textPrimary }}>
+                  <span className="absolute -top-2 left-[-1px] h-2 w-16 rounded-t-md border border-b-0" style={{ backgroundColor: theme.panelBg, borderColor: theme.panelBorder }} />
+                  <Folder size={20} strokeWidth={1.25} style={{ color: theme.textSecondary }} />
+                  <span className="flex w-full items-end justify-between gap-2"><span className="min-w-0 break-words font-serif text-sm leading-5">{folder.name}</span><span className="shrink-0 text-[10px] tabular-nums" style={{ color: theme.textMuted }}>{count}</span></span>
+                </button>)}
               </div>
             </section>
 

@@ -1,6 +1,6 @@
 /**
  * @file AIBackfillChatMainView.tsx
- * @updated 2026-11-11: Forwards goal and achievement rule commands to the conversation.
+ * @updated 2026-11-11: Routes home folders and reminders into the unified settings pages.
  * @updated 2026-11-09: Passes explicit scene confirmation commands to the conversation pane.
  * @updated 2026-11-08: Forwards confirmed activity-system commands to persisted proposal previews.
  * @updated 2026-11-04: Connects full and Plan-only reply rollback controls.
@@ -32,7 +32,6 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
     goalSetupCommands,
     achievementSetupCommands,
     assistantLetterSnapshot,
-    assistantMemorySnapshot,
     assistantNewspaperSnapshot,
     assistantReminderSnapshot,
     createDefaultSession,
@@ -55,7 +54,8 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
     handleOpenMonthlyNewspaper,
     handleOpenMonthlyReviewNarrative,
     handleOpenNewspaperHistoryViewer,
-    handleOpenAssistantMemoryViewer,
+    openHomeMemory,
+    openHomeReminders,
     handleOpenWeeklyNewspaper,
     handleOpenWeeklyReviewNarrative,
     handleRetryMessage,
@@ -107,7 +107,6 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
   return (
     isHomeView ? (
             <AIChatHome
-              assistantMemory={assistantMemorySnapshot}
               assistantReminders={assistantReminderSnapshot}
               assistantLetters={assistantLetterSnapshot}
               newspapers={assistantNewspaperSnapshot}
@@ -131,7 +130,8 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
                   handleOpenMonthlyNewspaper(item.startDate, item.endDate);
                 }
               }}
-              onOpenMemory={handleOpenAssistantMemoryViewer}
+              onOpenMemory={openHomeMemory}
+              onOpenReminders={openHomeReminders}
               onOpenHistory={() => setIsHistoryPanelOpen(true)}
               onOpenSettings={() => setIsShortcutSettingsOpen(true)}
               onFocusChat={(text) => {

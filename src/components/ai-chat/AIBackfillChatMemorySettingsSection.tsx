@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-11: Supports opening a home-page folder directly.
  * @input Existing theme and shared memory switch
  * @output Unified folder library, manual CRUD, semantic config and Dream controls
  * @updated 2026-11-11: Keeps search in the directory, adds one-click clearing, and uses a neutral focus border.
@@ -18,11 +19,11 @@ import { AIBackfillChatMemoryDreamHistory } from './AIBackfillChatMemoryDreamHis
 import { AIBackfillChatMemoryTopics } from './AIBackfillChatMemoryTopics';
 import { selectMemoryContext } from '../../services/assistantMemoryRetrievalService';
 
-export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledChange }: { theme: MemoryTheme; enabled: boolean; onEnabledChange: (value: boolean) => void }) {
+export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledChange, initialFolderId }: { theme: MemoryTheme; enabled: boolean; onEnabledChange: (value: boolean) => void; initialFolderId?: string | null }) {
   const [library, setLibrary] = useState<MemoryLibrary | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [folderId, setFolderId] = useState<string | null>(null);
+  const [folderId, setFolderId] = useState<string | null>(initialFolderId || null);
   const [editor, setEditor] = useState<MemoryEntry | 'new' | null>(null);
   const [query, setQuery] = useState('');
   const [config, setConfig] = useState(() => assistantMemoryConfigService.getConfig());
@@ -41,6 +42,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     const refresh = () => { try { setLibrary(libraryService.getLibrary()); setRuns(dreamService.listRuns()); } catch (e) { setError(String(e)); } };
     refresh(); return libraryService.subscribe(refresh);
   }, []);
+  useEffect(() => setFolderId(initialFolderId || null), [initialFolderId]);
   const cancelEditor = () => { if (dirty.current) setDiscardConfirm(true); else setEditor(null); };
   const back = () => {
     if (discardConfirm) { setDiscardConfirm(false); return true; }

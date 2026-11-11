@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-11: Opens canonical home memory folders and shows reminders within call settings.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-10: Keeps the persistent desktop navigation visible beside the main-app assistant.
  * @updated 2026-11-09: Does not persist placeholder sessions after an unread chat database fails to initialize.
@@ -229,7 +230,6 @@ import {
   PERSONA_EMOJI_CHOICES,
   USER_PROFILE_KEY
 } from './ai-chat/AIBackfillChatInitialization';
-import { AIBackfillChatReminderOverlay } from './ai-chat/AIBackfillChatReminderOverlay';
 import { AIBackfillChatMemorySettingsSection } from './ai-chat/AIBackfillChatMemorySettingsSection';
 import { AIBackfillChatPersonaSettingsSection } from './ai-chat/AIBackfillChatPersonaSettingsSection';
 import { AIChatShortcutSettingsOverlay } from './ai-chat/AIChatShortcutSettingsOverlay';
@@ -471,6 +471,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     assistantNativeDiagnostics, setAssistantNativeDiagnostics
   } = useAIBackfillChatAssistantState();
   const [isAssistantBackgroundHistoryViewerOpen, setIsAssistantBackgroundHistoryViewerOpen] = useState(false);
+  const [homeMemoryFolderId, setHomeMemoryFolderId] = useState<string | null>(null);
   const dreamUiHandlersRef = useRef({
     resetDreamEntryUi: () => undefined,
     resetDreamTopicUi: () => undefined,
@@ -1888,7 +1889,6 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleConfirmAssistantReminderDelete,
     handleConfirmAssistantScheduledTaskDelete,
     handleOpenAssistantEditableMemoryComposer,
-    handleOpenAssistantMemoryViewer,
     handleOpenAssistantReminderComposer,
     handleOpenAssistantScheduledTaskComposer,
     handleSaveAssistantEditableMemoryEntry,
@@ -2420,7 +2420,6 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     resetDreamTopicUi,
     resetDreamEntryUi,
     updateDreamTopicDraft,
-    handleOpenDreamViewer,
     handleCloseDreamViewer,
     handleOpenDreamTopicComposer,
     handleCancelDreamTopicComposer,
@@ -2784,6 +2783,20 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     || editingSelfBeliefId
   );
 
+  const openHomeMemory = (folderId?: string) => {
+    setHomeMemoryFolderId(folderId || null);
+    setActiveSettingsMainTab('memory');
+    setIsPersonaPanelOpen(true);
+  };
+  const openHomeReminders = () => {
+    setHomeMemoryFolderId(null);
+    setActiveSettingsMainTab('call');
+    setIsPersonaPanelOpen(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById('assistant-active-reminders')?.scrollIntoView({ block: 'start' });
+    }));
+  };
+
   return (
     <div
       className={`ai-chat-shell fixed inset-0 z-[60] overflow-hidden ${isDesktopWidgetMode ? 'p-[4px]' : ''}`}
@@ -2847,7 +2860,6 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
           activeSession={activeSession}
           plannedLogIds={plannedLogIds}
           assistantLetterSnapshot={assistantLetterSnapshot}
-          assistantMemorySnapshot={assistantMemorySnapshot}
           assistantNewspaperSnapshot={assistantNewspaperSnapshot}
           assistantReminderSnapshot={assistantReminderSnapshot}
           createDefaultSession={createDefaultSession}
@@ -2870,7 +2882,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
           handleOpenMonthlyNewspaper={handleOpenMonthlyNewspaper}
           handleOpenMonthlyReviewNarrative={handleOpenMonthlyReviewNarrative}
           handleOpenNewspaperHistoryViewer={handleOpenNewspaperHistoryViewer}
-          handleOpenAssistantMemoryViewer={handleOpenAssistantMemoryViewer}
+          openHomeMemory={openHomeMemory}
+          openHomeReminders={openHomeReminders}
           handleOpenWeeklyNewspaper={handleOpenWeeklyNewspaper}
           handleOpenWeeklyReviewNarrative={handleOpenWeeklyReviewNarrative}
           handleRetryMessage={handleRetryMessage}
@@ -2983,9 +2996,9 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
             <AIBackfillChatSettingsOverlay
               activeTab={activeSettingsMainTab}
               isOpen={isPersonaPanelOpen}
-              onClose={() => setIsPersonaPanelOpen(false)}
+              onClose={() => { setIsPersonaPanelOpen(false); setHomeMemoryFolderId(null); }}
               onTabChange={setActiveSettingsMainTab}
-              memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} />}
+              memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} initialFolderId={homeMemoryFolderId} />}
               personaContent={(
                 <AIBackfillChatPersonaSettingsSection
                   accentMix={accentMix}
@@ -3058,6 +3071,9 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
                     assistantScheduledTaskSnapshot={assistantScheduledTaskSnapshot}
                     assistantScheduledTaskDeleteTarget={assistantScheduledTaskDeleteTarget}
                     assistantReminderSnapshot={assistantReminderSnapshot}
+                    assistantReminderDrafts={assistantReminderDrafts}
+                    isAssistantReminderComposerOpen={isAssistantReminderComposerOpen}
+                    assistantReminderDeleteTarget={assistantReminderDeleteTarget}
                     theme={AI_CHAT_THEME}
                     onUpdateAgentConfig={handleUpdateAssistantAgentConfig}
                     onIntervalDraftChange={handleAssistantAgentIntervalDraftChange}
@@ -3077,8 +3093,13 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
                     onToggleScheduledTaskDelete={handleToggleAssistantScheduledTaskDelete}
                     onCancelScheduledTaskDelete={() => setAssistantScheduledTaskDeleteTarget(null)}
                     onConfirmScheduledTaskDelete={handleConfirmAssistantScheduledTaskDelete}
-                    onOpenDreamViewer={handleOpenDreamViewer}
-                    onOpenAssistantMemoryViewer={handleOpenAssistantMemoryViewer}
+                    onOpenReminderComposer={handleOpenAssistantReminderComposer}
+                    onUpdateReminderDraft={updateAssistantReminderDraft}
+                    onCancelReminderComposer={handleCancelAssistantReminderComposer}
+                    onSaveReminder={handleSaveAssistantReminder}
+                    onToggleReminderDelete={handleToggleAssistantReminderDelete}
+                    onCancelReminderDelete={() => setAssistantReminderDeleteTarget(null)}
+                    onConfirmReminderDelete={handleConfirmAssistantReminderDelete}
                     onOpenAssistantBackgroundHistoryViewer={handleOpenAssistantBackgroundHistoryViewer}
                     onOpenAssistantLetterHistoryViewer={() => handleOpenAssistantLetterHistoryViewer()}
                   />
@@ -3097,36 +3118,6 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
               onUpdateShortcut={handleUpdateShortcut}
               theme={AI_CHAT_THEME}
             />
-
-            {isAssistantMemoryViewerOpen && (
-          <AIBackfillChatReminderOverlay
-            assistantMemorySnapshot={assistantMemorySnapshot}
-            assistantReminderSnapshot={assistantReminderSnapshot}
-            assistantEditableMemoryComposerKey={assistantEditableMemoryComposerKey}
-            assistantEditableMemoryDrafts={assistantEditableMemoryDrafts}
-            assistantEditableMemoryDeleteTarget={assistantEditableMemoryDeleteTarget}
-            assistantReminderDrafts={assistantReminderDrafts}
-            isAssistantReminderComposerOpen={isAssistantReminderComposerOpen}
-            assistantReminderDeleteTarget={assistantReminderDeleteTarget}
-            theme={AI_CHAT_THEME}
-            onClearMemory={handleClearAssistantMemory}
-            onClose={handleCloseAssistantMemoryViewer}
-            onOpenEditableMemoryComposer={handleOpenAssistantEditableMemoryComposer}
-            onUpdateEditableMemoryDraft={updateAssistantEditableMemoryDraft}
-            onCancelEditableMemoryComposer={handleCancelAssistantEditableMemoryComposer}
-            onSaveEditableMemoryEntry={handleSaveAssistantEditableMemoryEntry}
-            onToggleEditableMemoryDelete={handleToggleAssistantEditableMemoryDelete}
-            onCancelEditableMemoryDelete={() => setAssistantEditableMemoryDeleteTarget(null)}
-            onConfirmEditableMemoryDelete={handleConfirmAssistantEditableMemoryDelete}
-            onOpenReminderComposer={handleOpenAssistantReminderComposer}
-            onUpdateReminderDraft={updateAssistantReminderDraft}
-            onCancelReminderComposer={handleCancelAssistantReminderComposer}
-            onSaveReminder={handleSaveAssistantReminder}
-            onToggleReminderDelete={handleToggleAssistantReminderDelete}
-            onCancelReminderDelete={() => setAssistantReminderDeleteTarget(null)}
-            onConfirmReminderDelete={handleConfirmAssistantReminderDelete}
-          />
-            )}
 
             {isAssistantLetterHistoryViewerOpen && (
           <AssistantLetterHistoryOverlay

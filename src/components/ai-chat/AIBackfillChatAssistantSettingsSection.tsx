@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatAssistantSettingsSection.tsx
+ * @updated 2026-11-11: Shows active reminders and their controls directly in call settings.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Assistant agent config state, interval and quiet-hours drafts/errors, scheduled-task state, theme tokens, and event handlers
  * @output Reusable background-assistant settings section for the AI chat settings panel
@@ -16,6 +17,7 @@ import type { Category } from '../../types';
 import type { AssistantAgentConfig, AssistantReminder, AssistantScheduledTask } from '../../types/assistant';
 import { TagMultipleAssociation } from '../TagMultipleAssociation';
 import { AIBackfillChatScheduledTaskSection } from './AIBackfillChatScheduledTaskSection';
+import { AIBackfillChatActiveReminders } from './AIBackfillChatActiveReminders';
 import type {
   AssistantAgentIntervalDrafts,
   AssistantAgentIntervalErrors,
@@ -26,7 +28,9 @@ import type {
   AssistantLetterDraftErrors,
   AssistantLetterDrafts,
   AssistantScheduledTaskDeleteTarget,
-  AssistantScheduledTaskDrafts
+  AssistantScheduledTaskDrafts,
+  AssistantReminderDeleteTarget,
+  AssistantReminderDrafts
 } from './AIBackfillChatShared';
 
 interface AIChatAssistantSettingsTheme {
@@ -57,6 +61,9 @@ interface AIBackfillChatAssistantSettingsSectionProps {
   assistantScheduledTaskSnapshot: AssistantScheduledTask[];
   assistantScheduledTaskDeleteTarget: AssistantScheduledTaskDeleteTarget | null;
   assistantReminderSnapshot: AssistantReminder[];
+  assistantReminderDrafts: AssistantReminderDrafts;
+  isAssistantReminderComposerOpen: boolean;
+  assistantReminderDeleteTarget: AssistantReminderDeleteTarget | null;
   theme: AIChatAssistantSettingsTheme;
   onUpdateAgentConfig: (patch: Partial<AssistantAgentConfig>) => void;
   onIntervalDraftChange: (field: AssistantAgentIntervalField, value: string) => void;
@@ -79,8 +86,13 @@ interface AIBackfillChatAssistantSettingsSectionProps {
   onToggleScheduledTaskDelete: (id: string) => void;
   onCancelScheduledTaskDelete: () => void;
   onConfirmScheduledTaskDelete: (id: string) => void;
-  onOpenDreamViewer: () => void;
-  onOpenAssistantMemoryViewer: () => void;
+  onOpenReminderComposer: () => void;
+  onUpdateReminderDraft: (key: keyof AssistantReminderDrafts, value: string) => void;
+  onCancelReminderComposer: () => void;
+  onSaveReminder: () => void;
+  onToggleReminderDelete: (id: string) => void;
+  onCancelReminderDelete: () => void;
+  onConfirmReminderDelete: (id: string) => void;
   onOpenAssistantBackgroundHistoryViewer: () => void;
   onOpenAssistantLetterHistoryViewer: () => void;
 }
@@ -100,6 +112,9 @@ export const AIBackfillChatAssistantSettingsSection: React.FC<AIBackfillChatAssi
   assistantScheduledTaskSnapshot,
   assistantScheduledTaskDeleteTarget,
   assistantReminderSnapshot,
+  assistantReminderDrafts,
+  isAssistantReminderComposerOpen,
+  assistantReminderDeleteTarget,
   theme,
   onUpdateAgentConfig,
   onIntervalDraftChange,
@@ -119,8 +134,13 @@ export const AIBackfillChatAssistantSettingsSection: React.FC<AIBackfillChatAssi
   onToggleScheduledTaskDelete,
   onCancelScheduledTaskDelete,
   onConfirmScheduledTaskDelete,
-  onOpenDreamViewer,
-  onOpenAssistantMemoryViewer,
+  onOpenReminderComposer,
+  onUpdateReminderDraft,
+  onCancelReminderComposer,
+  onSaveReminder,
+  onToggleReminderDelete,
+  onCancelReminderDelete,
+  onConfirmReminderDelete,
   onOpenAssistantBackgroundHistoryViewer,
   onOpenAssistantLetterHistoryViewer
 }) => (
@@ -607,18 +627,22 @@ export const AIBackfillChatAssistantSettingsSection: React.FC<AIBackfillChatAssi
         onConfirmDelete={onConfirmScheduledTaskDelete}
       />
 
+      <AIBackfillChatActiveReminders
+        reminders={assistantReminderSnapshot}
+        drafts={assistantReminderDrafts}
+        composerOpen={isAssistantReminderComposerOpen}
+        deleteTarget={assistantReminderDeleteTarget}
+        theme={theme}
+        onOpenComposer={onOpenReminderComposer}
+        onUpdateDraft={onUpdateReminderDraft}
+        onCancelComposer={onCancelReminderComposer}
+        onSave={onSaveReminder}
+        onToggleDelete={onToggleReminderDelete}
+        onCancelDelete={onCancelReminderDelete}
+        onConfirmDelete={onConfirmReminderDelete}
+      />
+
       <div className="flex flex-wrap gap-2 pt-1">
-        <button
-          onClick={onOpenAssistantMemoryViewer}
-          className="rounded-[0.75rem] border px-3 py-2 text-xs font-medium transition-colors hover:bg-white"
-          style={{
-            borderColor: theme.chipBorder,
-            backgroundColor: theme.panelBg,
-            color: theme.textSecondary
-          }}
-        >
-          管理提醒
-        </button>
         <button
           onClick={onOpenAssistantBackgroundHistoryViewer}
           className="rounded-[0.75rem] border px-3 py-2 text-xs font-medium transition-colors"

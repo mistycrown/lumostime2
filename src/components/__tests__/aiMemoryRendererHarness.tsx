@@ -1,8 +1,10 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-11: Checks directory-only search and clear control. */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-11: Checks home folder navigation and inline reminders. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
 import { AIBackfillChatMemorySettingsSection } from '../ai-chat/AIBackfillChatMemorySettingsSection';
+import { AIBackfillChatActiveReminders } from '../ai-chat/AIBackfillChatActiveReminders';
+import { AIChatHome } from '../ai-chat/AIChatHome';
 import { assistantMemoryLibraryService as service } from '../../services/assistantMemoryLibraryService';
 import { assistantAgentConfigService } from '../../services/assistantAgentConfigService';
 import { dreamService } from '../../services/dreamService';
@@ -84,6 +86,33 @@ async function run() {
   await click('发现的规律'); await capture('memory-folder-desktop-dark');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'no horizontal overflow');
   passed.push('390px and desktop / light-dark / no overflow');
+  window.__setMemoryDark!(false); await pause();
+  let openedFolder: string | undefined = 'unopened';
+  let openedReminders = false;
+  const reminder = { id: 'reminder-1', status: 'pending', text: '查看论文进展', dueAt: '2026-11-20T08:00:00Z' } as any;
+  root.render(<div className="relative h-screen"><AIChatHome
+    assistantReminders={[reminder]} assistantLetters={[]} newspapers={[]} shortcuts={[]} sortedSessions={[]}
+    theme={getAIChatTheme(true, false)} isLoading={false} isOverlayOpen={false}
+    formatConversationTime={() => ''} getSessionPersona={() => ({} as any)}
+    onOpenChat={() => {}} onOpenLetters={() => {}} onOpenNewspapers={() => {}} onOpenLetter={() => {}} onOpenNewspaper={() => {}}
+    onOpenMemory={id => { openedFolder = id; }} onOpenReminders={() => { openedReminders = true; }}
+    onOpenHistory={() => {}} onOpenSettings={() => {}} onFocusChat={() => {}} onSendShortcut={() => {}}
+    onQuickAddTodo={() => {}} onQuickAddNote={() => {}} onQuickAddBackfill={() => {}}
+  /></div>); await pause();
+  check(document.querySelectorAll('[aria-label="记忆文件夹"] button').length === 5, 'home uses five canonical folders');
+  await capture('memory-home-desktop-light');
+  await clickLabel('打开关于我文件夹'); check(openedFolder === 'about-me', 'home opens canonical folder');
+  await click('查看全部'); check(openedFolder === undefined, 'home opens memory directory');
+  await click('查看论文进展'); check(openedReminders, 'home reminder opens call settings');
+  passed.push('home canonical folders / direct folder and reminder routing');
+  root.render(<div className="mx-auto max-w-xl p-5"><AIBackfillChatActiveReminders
+    reminders={[reminder]} drafts={{ text: '', date: '', hour: '' }} composerOpen={false} deleteTarget={null}
+    theme={getAIChatTheme(true, false)} onOpenComposer={() => {}} onUpdateDraft={() => {}}
+    onCancelComposer={() => {}} onSave={() => {}} onToggleDelete={() => {}} onCancelDelete={() => {}} onConfirmDelete={() => {}}
+  /></div>); await pause();
+  check(document.querySelector('#assistant-active-reminders')?.textContent?.includes('查看论文进展'), 'active reminder visible inline');
+  await capture('memory-inline-reminders-mobile-light');
+  passed.push('inline active reminder UI');
   window.__aiMemoryResult = { passed };
 }
 run().catch(error => { window.__aiMemoryResult = { passed, error: error.stack || String(error) }; });
