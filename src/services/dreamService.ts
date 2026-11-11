@@ -2,14 +2,13 @@
  * @file dreamService.ts
  * @updated 2026-11-11: Exposes per-day organizer coverage through the compatibility facade.
  * @input Organizer invocation and legacy Dream topic configuration
- * @output Unified memory maintenance; compatibility facade for historical topic APIs
- * @updated 2026-11-10: Dream no longer owns a second memory store or month-based workflow.
+ * @output Unified memory maintenance; compatibility facade backed by aspect categories
+ * @updated 2026-11-11: Reads and edits canonical aspect categories instead of writing a second Dream topic store.
  */
 import { assistantMemoryDreamService } from './assistantMemoryDreamService';
 import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
 import { LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
 import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
-import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import type { AIDebugExchange } from './aiService';
 import type { DreamPatch, DreamState, DreamTopic, DreamUpdateCard } from '../types/assistant';
 export interface DreamWorkflowResult { assistantReply: string; patch: DreamPatch; cards: DreamUpdateCard[]; debug?: AIDebugExchange }
@@ -21,35 +20,40 @@ export const dreamService = {
   revertRun: assistantMemoryDreamService.revertRun.bind(assistantMemoryDreamService),
   getStorageKey: () => LEGACY_DREAM_KEY,
   getState(): DreamState {
-    assistantMemoryLibraryService.getLibrary();
-    const raw = localStorage.getItem(LEGACY_DREAM_KEY);
-    if (raw) return { ...JSON.parse(raw), entries: [] };
-    const time = new Date().toISOString();
-    const state: DreamState = { version: 1, updatedAt: time, topics: DREAM_TOPIC_PRESETS.map(topic => ({ ...topic, enabled: true, createdAt: time, updatedAt: time })), entries: [] };
-    localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify(state));
-    return state;
+    const library = assistantMemoryLibraryService.getLibrary();
+    return { version: 1, updatedAt: library.updatedAt,
+      topics: (library.aspects || []).filter(aspect => !aspect.deletedAt).map(aspect => ({
+        id: aspect.id, title: aspect.title, note: aspect.note, enabled: aspect.enabled,
+        createdAt: aspect.createdAt, updatedAt: aspect.updatedAt
+      })), entries: [] };
   },
   saveState(state: DreamState): DreamState {
     assistantMemoryLibraryService.importLegacy(undefined, state);
-    const next: DreamState = { ...state, version: 1, updatedAt: new Date().toISOString(), entries: [] };
-    localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify(next));
-    notifyAIBackupDataChanged(); return next;
+    return this.getState();
   },
   createTopic(input: { title: string; note?: string }): DreamState {
-    if (!input.title.trim()) throw new Error('请输入整理主题');
-    const state = this.getState(); const time = new Date().toISOString();
-    return this.saveState({ ...state, topics: [...state.topics, { id: crypto.randomUUID(), title: input.title.trim(), note: input.note, enabled: true, createdAt: time, updatedAt: time }] });
+    assistantMemoryLibraryService.createAspect(input);
+    return this.getState();
   },
   updateTopic(id: string, patch: Partial<Pick<DreamTopic, 'title' | 'note' | 'enabled'>>): DreamState {
-    const state = this.getState();
-    return this.saveState({ ...state, topics: state.topics.map(topic => topic.id === id ? { ...topic, ...patch, updatedAt: new Date().toISOString() } : topic) });
+    assistantMemoryLibraryService.updateAspect(id, patch);
+    return this.getState();
   },
   deleteTopic(id: string): DreamState {
-    const state = this.getState(); return this.saveState({ ...state, topics: state.topics.filter(topic => topic.id !== id) });
+    assistantMemoryLibraryService.deleteAspect(id);
+    return this.getState();
   },
   resetState(): DreamState {
-    const state = this.getState(); const time = new Date().toISOString();
-    return this.saveState({ ...state, topics: DREAM_TOPIC_PRESETS.map(topic => ({ ...topic, enabled: true, createdAt: time, updatedAt: time })) });
+    for (const aspect of this.getState().topics) {
+      const preset = DREAM_TOPIC_PRESETS.find(item => item.id === aspect.id);
+      if (preset) assistantMemoryLibraryService.updateAspect(aspect.id, { title: preset.title, note: preset.note, enabled: true });
+      else if (!assistantMemoryLibraryService.getLibrary().entries.some(entry => !entry.deletedAt && entry.aspectId === aspect.id)) assistantMemoryLibraryService.deleteAspect(aspect.id);
+      else assistantMemoryLibraryService.updateAspect(aspect.id, { enabled: false });
+    }
+    for (const preset of DREAM_TOPIC_PRESETS) {
+      if (!this.getState().topics.some(topic => topic.id === preset.id)) assistantMemoryLibraryService.createAspect({ title: preset.title, note: preset.note });
+    }
+    return this.getState();
   },
   listEntriesByTopic(_id: string) { return []; },
   updateEntry(_id: string, _patch: { content: string }): DreamState { throw new Error('请在记忆文件夹中编辑'); },

@@ -1,7 +1,8 @@
 /**
  * @file syncBackupStability.test.ts
  * @input Fresh and legacy AI memory/Dream storage under advancing clocks
- * @output Stable backup-read regression checks without hiding real user timestamps
+ * @output Stable backup-read regression checks without writing a second Dream store
+ * @updated 2026-11-11: Dream topic reads use canonical aspect categories.
  * @pos Test (Cloud Sync)
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -31,7 +32,7 @@ test('fresh memory and Dream snapshots stay identical across later reads', () =>
   expect(assistantMemoryService.getMemory()).toEqual(memory);
   expect(dreamService.getState()).toEqual(dream);
   expect(notifyAIBackupDataChanged).not.toHaveBeenCalled();
-  expect(JSON.parse(localStorage.getItem(dreamService.getStorageKey())!)).toEqual(dream);
+  expect(localStorage.getItem(dreamService.getStorageKey())).toBeNull();
 });
 
 test('legacy data missing timestamps normalizes once while retaining its content', () => {

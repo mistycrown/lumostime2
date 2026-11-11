@@ -2,7 +2,7 @@
  * @file assistantMemoryRetrievalService.ts
  * @input Conversation query and canonical file-like memory library
  * @output Always-on identity/active events, keyword hits and compact catalog
- * @updated 2026-11-11: Includes aspect category IDs alongside retrieved files.
+ * @updated 2026-11-11: Keeps the complete title/keyword catalog available even when full-body budget is exhausted.
  */
 import type { MemoryContextPack, MemoryEntry, MemoryLibrary } from '../types/assistantMemory';
 import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
@@ -56,7 +56,6 @@ export function selectMemoryContext(library: MemoryLibrary, query = '', tokenBud
     const record = { id: entry.id, revision: entry.revision, folderId: entry.folderId, aspectId: entry.aspectId,
       title: entry.title || entry.content.slice(0, 40), keywords: entry.keywords || [] };
     const cost = estimateMemoryTokens(JSON.stringify(record));
-    if (estimatedTokens + cost > tokenBudget) continue;
     catalog.push(record); included.add(entry.id); estimatedTokens += cost;
   }
   return { libraryEpoch: library.epoch, aspects: (library.aspects || []).filter(aspect => !aspect.deletedAt).map(({ id, title }) => ({ id, title })), entries, catalog, estimatedTokens,

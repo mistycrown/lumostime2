@@ -198,7 +198,6 @@ import {
   prepareForegroundTurn,
   runOrdinaryForegroundTurn
 } from './ai-chat/AIBackfillChatForegroundTurn';
-import { AIBackfillChatDreamOverlay } from './ai-chat/AIBackfillChatDreamOverlay';
 import { buildAssistantBackgroundTimeline } from './ai-chat/AIBackfillChatBackgroundTimeline';
 import { buildAssistantBackgroundTurnRequest } from './ai-chat/AIBackfillChatBackgroundRequest';
 import { useAIBackfillChatSessionMutations } from './ai-chat/useAIBackfillChatSessionMutations';

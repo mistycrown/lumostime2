@@ -1,4 +1,4 @@
-/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-11: Verifies attention topics in model input. */
+/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-11: Verifies attention topics and rejects writes to paused categories. */
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.fn() } }));
 vi.mock('./assistantMemoryEvidenceService', () => ({ evidenceLocalDate: (value: string) => value.slice(0, 10), collectAllMemoryEvidence: vi.fn(async () => []),
@@ -44,6 +44,20 @@ it('writes evidence-backed content inside an existing aspect category', async ()
   const run = await service.organizeMemory({ reason: 'manual' });
   expect(run.changes[0].after).toMatchObject({ folderId: 'aspects', aspectId: aspect.id, title: '修改习惯' });
   expect(library.getLibrary().aspects?.find(item => item.id === aspect.id)?.note).toBe('观察用户写作时的变化');
+});
+it('rejects an update that moves an existing aspect file into a paused category without naming its folder', async () => {
+  const active = library.createAspect({ title: '写作方式' }).aspects!.find(aspect => aspect.title === '写作方式')!;
+  const paused = library.createAspect({ title: '暂停关注' }).aspects!.find(aspect => aspect.title === '暂停关注')!;
+  library.updateAspect(paused.id, { enabled: false });
+  const entry = library.applyOperations([{ type: 'create', folderId: 'aspects', aspectId: active.id, title: '修改习惯', content: '晚上修改' }],
+    { actor: 'assistant', epoch: library.getLibrary().epoch }).changes[0].after;
+  vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [
+    { type: 'update', id: entry.id, expectedRevision: entry.revision, aspectId: paused.id, content: '新的描述', sourceIds: [item.id] }
+  ] } } as any);
+  const run = await service.organizeMemory({ reason: 'manual' });
+  expect(run.changes).toHaveLength(0);
+  expect(run.conflicts).toContain('方面记忆缺少有效分类');
+  expect(library.getLibrary().entries.find(candidate => candidate.id === entry.id)?.aspectId).toBe(active.id);
 });
 it('creates, updates, moves and soft-deletes actual AI entries, and logs only committed changes', async () => {
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'create', title: '论文', keywords: ['论文'], content: '论文第一章', folderId: 'events', eventStatus: 'active', timeline: [{ date: '2026-11-10', description: '开始第一章' }], sourceIds: [item.id] }] } } as any);

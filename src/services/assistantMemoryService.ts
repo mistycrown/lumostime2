@@ -1,5 +1,7 @@
 /**
  * @file assistantMemoryService.ts
+ * @updated 2026-11-11: Prevents versioned model turns from writing legacy durable-memory fields.
+ * @updated 2026-11-11: Rejects stale versioned writes before updating short-lived runtime state.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-10: Compatibility facade delegates durable facts to the unified folder library; no item limit.
  * @updated 2026-11-04: Keeps memory reads usable under storage pressure and reports failed writes without losing saved values.
@@ -244,15 +246,21 @@ export const assistantMemoryService = {
   applyPatch(patch: AssistantMemoryPatch): AssistantMemory {
     if (!assistantMemoryConfigService.isEnabled()) throw new Error('记忆已关闭，本轮修改未保存。');
     if (patch.operations) {
+      if (!patch.libraryEpoch || assistantMemoryLibraryService.getLibrary().epoch !== patch.libraryEpoch) {
+        throw new Error('记忆库已重置，本轮修改未保存。');
+      }
+      const result = assistantMemoryLibraryService.applyOperations(patch.operations, {
+        actor: 'assistant', epoch: patch.libraryEpoch, operationId: patch.operationId
+      });
       if (typeof patch.lastKnownState === 'string') assistantRuntimeStateService.setState({ text: patch.lastKnownState });
       else if (patch.lastKnownState === null) assistantRuntimeStateService.clear();
-      const result = assistantMemoryLibraryService.applyOperations(patch.operations, {
-        actor: 'assistant', epoch: patch.libraryEpoch || '', operationId: patch.operationId
-      });
       return { ...assistantMemoryService.getMemory(), memoryChangeSet: result };
     }
     if (patch.libraryEpoch && assistantMemoryLibraryService.getLibrary().epoch !== patch.libraryEpoch) {
       throw new Error('记忆库已重置，本轮旧记忆修改未保存。');
+    }
+    if (patch.libraryEpoch && (patch.profileMemory?.length || patch.preferenceMemory?.length || patch.workingMemorySummary !== undefined)) {
+      throw new Error('旧版记忆字段已停用，请使用记忆库操作新增或修改。');
     }
     const current = assistantMemoryService.getMemory();
     const next: AssistantMemory = {

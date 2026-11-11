@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.test.ts
+ * @updated 2026-11-11: Covers canonical backup precedence over stale legacy memory and Dream copies.
  * @input Mocked AI storage and unified AI backup payloads
  * @output Regression coverage for AI persona, prompt block, shortcut, and memory backup and live restore notifications
  * @pos Test (AI Backup)
@@ -100,6 +101,7 @@ import { assistantMemoryService } from './assistantMemoryService';
 import { assistantAgentConfigService } from './assistantAgentConfigService';
 import { assistantBackupService } from './assistantBackupService';
 import { assistantOrchestratorService } from './assistantOrchestratorService';
+import { dreamService } from './dreamService';
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -203,6 +205,18 @@ describe('assistantBackupService AI chat state', () => {
     expect(payload.chat.personas).toEqual(personas);
     expect(payload.assistant.memory).toBeUndefined();
     expect(payload.memoryLibrary?.version).toBe(2);
+    expect(payload.dream).toBeUndefined();
+  });
+
+  it('does not reimport legacy memory or deleted Dream categories when a canonical backup is restored', async () => {
+    const library = assistantBackupService.buildBackupPayload().memoryLibrary!;
+    await assistantBackupService.applyBackupPayload({
+      memoryLibrary: library,
+      assistant: { memory: { version: 1, profileMemory: ['已删除的旧记忆'] } },
+      dream: { version: 1, topics: [{ id: 'deleted-topic', title: '已删除的旧方面' }], entries: [] }
+    });
+    expect(assistantMemoryService.saveMemory).not.toHaveBeenCalled();
+    expect(dreamService.saveState).not.toHaveBeenCalled();
   });
 
   it('includes chat sessions and background history by default', () => {

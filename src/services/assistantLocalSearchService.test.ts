@@ -1,6 +1,6 @@
 /**
  * @file assistantLocalSearchService.test.ts
- * @updated 2026-11-04: Finds virtual Plan blocks by task/date without real activity dictionaries.
+ * @updated 2026-11-11: Verifies exact-ID memory follow-up after canonical create/update/delete.
  * @updated 2026-10-26: Verifies reminder settings survive lookup and digest serialization.
  * @input Synthetic local assistant-query requests plus lightweight logs/todos/categories/reviews fixtures
  * @output Regression coverage for foreground local-query matching and digest formatting
@@ -11,6 +11,8 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { assistantLocalSearchService } from './assistantLocalSearchService';
+import { assistantMemoryService } from './assistantMemoryService';
+import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
 
 const installLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -43,6 +45,27 @@ describe('assistantLocalSearchService', () => {
 
   beforeEach(() => {
     installLocalStorageMock();
+  });
+
+  it('queries the latest memory file by keyword or exact ID after create and edit, then hides deletion', () => {
+    const epoch = assistantMemoryLibraryService.getLibrary().epoch;
+    const created = assistantMemoryService.applyPatch({ libraryEpoch: epoch, operations: [
+      { type: 'create', folderId: 'entities', title: '导师', keywords: ['导师'], content: '导师建议先检查实验设计。' }
+    ] }).memoryChangeSet!.changes[0].after;
+    const query = (text: string) => assistantLocalSearchService.runQuery({ round: 1,
+      request: { mode: 'keyword_search', targets: ['memories'], query: text },
+      logs: [], categories: [], todos: [], todoCategories: [], scopes: [], dailyReviews: [], weeklyReviews: [], monthlyReviews: []
+    });
+    expect(query('导师').items[0]).toMatchObject({ id: created.id, metadata: { revision: 1 } });
+    assistantMemoryService.applyPatch({ libraryEpoch: epoch, operations: [
+      { type: 'update', id: created.id, expectedRevision: 1, content: '导师建议先复核样本量。' }
+    ] });
+    expect(query(created.id).items[0]?.summary).toContain('复核样本量');
+    expect(query(created.id).items[0]?.metadata?.revision).toBe(2);
+    assistantMemoryService.applyPatch({ libraryEpoch: epoch, operations: [
+      { type: 'delete', id: created.id, expectedRevision: 2 }
+    ] });
+    expect(query(created.id).items).toHaveLength(0);
   });
 
   it('returns existing reminder settings so later AI turns can edit calendar sync', () => {

@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryDreamService.ts
+ * @updated 2026-11-11: Validates the target aspect category for updates that omit folderId.
  * @input Incremental verified evidence and versioned canonical entries
  * @output Actual applied Dream changes, checkpoint and reversible run history
  * @updated 2026-11-11: Uses enabled aspect categories to guide writes inside each category.
@@ -100,8 +101,11 @@ export const assistantMemoryDreamService = {
           const [operation] = normalizeMemoryOperations([raw]) || [];
           const sourceRefs: MemorySourceRef[] = Array.isArray(raw.sourceIds) ? refs.filter(ref => raw.sourceIds.includes(ref.id)) : [];
           if (!operation || !sourceRefs.length) { run.conflicts.push('跳过缺少有效操作或来源的修改'); continue; }
-          if ((operation.type === 'create' || operation.type === 'update') && operation.folderId === 'aspects'
-            && (!operation.aspectId || !library.aspects?.some(aspect => aspect.id === operation.aspectId && aspect.enabled && !aspect.deletedAt))) {
+          const existing = operation.type === 'update' ? selected.find(entry => entry.id === operation.id) : undefined;
+          const targetFolder = operation.type === 'create' || operation.type === 'update' ? operation.folderId || existing?.folderId : undefined;
+          const targetAspectId = operation.type === 'create' || operation.type === 'update' ? operation.aspectId || existing?.aspectId : undefined;
+          if (targetFolder === 'aspects'
+            && (!targetAspectId || !library.aspects?.some(aspect => aspect.id === targetAspectId && aspect.enabled && !aspect.deletedAt))) {
             run.conflicts.push('方面记忆缺少有效分类'); continue;
           }
           if (operation.type !== 'create' && !selected.some(entry => entry.id === operation.id && entry.revision === operation.expectedRevision)) { run.conflicts.push('修改目标不在本次读取版本中'); continue; }

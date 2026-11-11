@@ -17,14 +17,15 @@ it('always sends identity and active events, expands keyword hits and catalogs t
   expect(ordinary.catalog?.map(entry => entry.title)).toContain('青岛旅行');
   expect(selectMemoryContext(service.getLibrary(), '导师怎么说').entries.map(entry => entry.title)).toContain('导师');
 });
-it('obligatory records survive a small budget; optional bodies remain bounded', () => {
+it('obligatory records survive a small budget and every other title remains queryable', () => {
   const epoch = service.getLibrary().epoch;
   service.applyOperations(Array.from({ length: 20 }, (_, i) => ({ type: 'create' as const, folderId: 'about-me', content: `${i}:` + '中'.repeat(100) })), { actor: 'user', epoch });
   service.applyOperations([{ type: 'create', folderId: 'aspects', title: '写作', keywords: ['写作'], content: '写作规律' }], { actor: 'assistant', epoch });
   const pack = selectMemoryContext(service.getLibrary(), '', 500);
   expect(pack.entries).toHaveLength(20);
-  expect(pack.catalog).toHaveLength(0);
-  expect(pack.omittedIds).toHaveLength(1);
+  expect(pack.catalog).toHaveLength(1);
+  expect(pack.catalog?.[0].title).toBe('写作');
+  expect(pack.omittedIds).toHaveLength(0);
   expect(pack.estimatedTokens).toBeGreaterThan(500);
 });
 it('excludes deleted records and honors semantic matches', () => {

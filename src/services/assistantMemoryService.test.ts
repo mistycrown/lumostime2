@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryService.test.ts
+ * @updated 2026-11-11: Covers versioned create/update and stale-patch isolation.
  * @input Memory edits and unavailable local persistence
  * @output Memory normalization, editing and quota regression coverage
  * @pos Service test
@@ -7,6 +8,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assistantMemoryService } from './assistantMemoryService';
+import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
+import { assistantRuntimeStateService } from './assistantRuntimeStateService';
 
 type LocalStorageMock = {
   getItem: (key: string) => string | null;
@@ -146,5 +149,26 @@ describe('assistantMemoryService', () => {
     expect(assistantMemoryService.getMemory().recentDecisions).toEqual([
       'keep the next reminder lightweight'
     ]);
+  });
+
+  it('applies a versioned create and update, and rejects a stale patch before changing runtime state', () => {
+    const epoch = assistantMemoryLibraryService.getLibrary().epoch;
+    const created = assistantMemoryService.applyPatch({ libraryEpoch: epoch, operations: [
+      { type: 'create', folderId: 'events', title: '论文', keywords: ['论文'], content: '开始写论文', eventStatus: 'active' }
+    ] });
+    const entry = created.memoryChangeSet!.changes[0].after;
+    assistantMemoryService.applyPatch({ libraryEpoch: epoch, operations: [
+      { type: 'update', id: entry.id, expectedRevision: entry.revision, content: '完成初稿', eventStatus: 'ended' }
+    ] });
+    expect(assistantMemoryLibraryService.getLibrary().entries.find(item => item.id === entry.id)).toMatchObject({ content: '完成初稿', eventStatus: 'ended', revision: 2 });
+    assistantMemoryLibraryService.clearLibrary();
+    expect(() => assistantMemoryService.applyPatch({ libraryEpoch: epoch, operations: [], lastKnownState: '过期状态' })).toThrow('记忆库已重置');
+    expect(assistantRuntimeStateService.getActive()).toBeUndefined();
+  });
+
+  it('rejects legacy durable fields in a model turn without creating a second memory entry', () => {
+    const epoch = assistantMemoryLibraryService.getLibrary().epoch;
+    expect(() => assistantMemoryService.applyPatch({ libraryEpoch: epoch, profileMemory: ['旧字段写入'] })).toThrow('旧版记忆字段已停用');
+    expect(assistantMemoryLibraryService.getLibrary().entries).toHaveLength(0);
   });
 });

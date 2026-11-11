@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.ts
+ * @updated 2026-11-11: Exports only canonical memory and imports old memory/Dream payloads only when no canonical library exists in the backup.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Local AI chat, assistant-agent, Dream, and preset storage state
  * @output Unified AI backup payloads plus restore helpers for export/import/cloud sync
@@ -86,7 +87,7 @@ export interface AIBackupPayload {
   chat: AIBackupChatState;
   presets: AIBackupPresetState;
   assistant: AIBackupAssistantState;
-  dream: unknown;
+  dream?: unknown;
 }
 
 const safeParseJson = <T,>(raw: string | null, fallback: T): T => {
@@ -270,8 +271,7 @@ export const assistantBackupService = {
           ? assistantOrchestratorService.listBackgroundCallHistory()
           : [],
         letters: assistantLetterService.listLetters()
-      },
-      dream: { ...dreamService.getState(), entries: [] }
+      }
     };
   },
 
@@ -339,7 +339,7 @@ export const assistantBackupService = {
           enabled: assistantAgentConfigService.getConfig().enabled
         });
       }
-      if (hasOwn(assistant, 'memory') && assistant.memory && typeof assistant.memory === 'object') {
+      if (!payload.memoryLibrary && hasOwn(assistant, 'memory') && assistant.memory && typeof assistant.memory === 'object') {
         assistantMemoryService.saveMemory(assistant.memory as any);
         restoredMemory = assistantMemoryService.getMemory();
       }
@@ -362,7 +362,7 @@ export const assistantBackupService = {
       }
     }
 
-    if (hasOwn(payload, 'dream') && payload.dream && typeof payload.dream === 'object') {
+    if (!payload.memoryLibrary && hasOwn(payload, 'dream') && payload.dream && typeof payload.dream === 'object') {
       dreamService.saveState(payload.dream as any);
     }
 
