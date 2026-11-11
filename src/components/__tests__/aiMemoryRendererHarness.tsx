@@ -1,4 +1,4 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-10 */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-11: Checks directory-only search and clear control. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
@@ -43,7 +43,18 @@ async function run() {
   check(!document.body.textContent?.includes('活跃 reminders'), 'reminders separate');
   passed.push('four folders / 30+ migration / independent reminders');
   await capture('memory-directory-desktop-light');
+  const search = document.querySelector<HTMLInputElement>('input[aria-label="搜索记忆"]')!;
+  search.focus();
+  check(getComputedStyle(search).outlineColor === 'rgba(0, 0, 0, 0)', 'search focus outline is transparent');
+  await fill('input[aria-label="搜索记忆"]', '上午更适合写作');
+  check(document.querySelectorAll('article').length === 1, 'directory searches across folders');
+  await capture('memory-search-focused-mobile-light');
+  check(document.querySelector('button[aria-label="清空搜索"]'), 'clear search control');
+  await clickLabel('清空搜索');
+  check(!document.querySelectorAll('article').length && document.body.textContent?.includes('关于我'), 'clearing search restores folders');
   await click('关于我'); check(document.querySelectorAll('article').length === 30, 'all 30 memories visible');
+  check(!document.querySelector('input[aria-label="搜索记忆"]'), 'folder has no search field');
+  passed.push('directory-only search / one-click clear');
   await clickLabel('新建记忆'); await fill('textarea[aria-label="记忆内容"]', '新增记忆：我正在研究个人智能助手。'); await click('保存');
   check(service.getLibrary().entries.some(entry => entry.content.includes('个人智能助手') && entry.userProtected), 'manual creation protected');
   await clickLabel('编辑记忆'); await fill('textarea[aria-label="记忆内容"]', '修改后的记忆：正在完善论文实验。'); await click('保存');

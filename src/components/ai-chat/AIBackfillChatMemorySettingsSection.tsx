@@ -2,10 +2,11 @@
  * @file AIBackfillChatMemorySettingsSection.tsx
  * @input Existing theme and shared memory switch
  * @output Unified folder library, manual CRUD, semantic config and Dream controls
+ * @updated 2026-11-11: Keeps search in the directory, adds one-click clearing, and uses a neutral focus border.
  * @updated 2026-11-10: Editorial directory UI and independent maintenance settings.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Folder, Plus, Pencil, Trash2, Pin, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Folder, Plus, Pencil, Trash2, Pin, Search, X } from 'lucide-react';
 import { CustomSelect } from '../CustomSelect';
 import { assistantMemoryLibraryService as libraryService } from '../../services/assistantMemoryLibraryService';
 import { assistantMemoryConfigService } from '../../services/assistantMemoryConfigService';
@@ -72,7 +73,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     } catch (e) { setError(String(e)); } finally { setBusy(false); }
   };
   const folder = library?.folders.find(item => item.id === folderId);
-  const entries = library?.entries.filter(entry => !entry.deletedAt && (!folderId || entry.folderId === folderId) && (!query || entry.content.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+  const entries = library?.entries.filter(entry => !entry.deletedAt && (!folderId || entry.folderId === folderId) && (folderId || !query || entry.content.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) || [];
   return <section className="memory-settings min-w-0 space-y-6 pb-8" style={{ color: theme.textPrimary }}>
     {error && <p role="alert" className="break-words border-l-2 border-stone-400 pl-3 text-sm" style={{ color: theme.dangerText }}>{error}</p>}
@@ -96,7 +97,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
         <button className={control} type="submit">{folderAction === 'delete' ? '移动并删除' : '保存'}</button><button type="button" className={control} onClick={() => setFolderAction(null)}>取消</button>
       </form>}
       {editor ? <AIBackfillChatMemoryEntryEditor key={editor === 'new' ? 'new' : editor.id} entry={editor === 'new' ? undefined : editor} folderId={folderId || 'about-me'} folders={library.folders} theme={theme} onSave={save} onCancel={cancelEditor} onDirty={value => { dirty.current = value; }} /> : <>
-        {true && <label className="flex items-center gap-2 border-b pb-2" style={{ borderColor: theme.panelBorder }}><Search size={15} /><input aria-label="搜索记忆" className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-stone-400" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索记忆" /></label>}
+        {!folderId && <div className="flex items-center gap-2 border-b pb-2 focus-within:border-b-2" style={{ borderColor: theme.panelBorder }}><Search size={15} /><input aria-label="搜索记忆" className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索记忆" />{query && <button type="button" aria-label="清空搜索" className="rounded p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400" onClick={() => setQuery('')}><X size={15} /></button>}</div>}
         {!folderId && !query ? <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">{library.folders.map((item, index) => <button key={item.id} onClick={() => setFolderId(item.id)} className="group flex min-w-0 items-center gap-4 border-b py-6 text-left focus-visible:outline-stone-400" style={{ borderColor: theme.panelBorder }}>
           <Folder size={27} strokeWidth={1.2} className="shrink-0 opacity-60" /><div className="min-w-0 flex-1"><span className="mb-1 block text-[10px] tabular-nums tracking-widest opacity-40">{String(index + 1).padStart(2, '0')}</span><span className="block break-words font-serif text-lg">{item.name}</span></div><span className="text-xs tabular-nums opacity-50">{library.entries.filter(entry => entry.folderId === item.id && !entry.deletedAt).length}</span><ChevronRight size={15} className="shrink-0 opacity-40" />
         </button>)}</div> : <div className="divide-y" style={{ borderColor: theme.panelBorder }}>
