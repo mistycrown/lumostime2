@@ -2,10 +2,19 @@
  * @file assistantMemoryStructure.ts
  * @input Legacy or current canonical memory records
  * @output Four-section file-like records without losing their original text or provenance
- * @updated 2026-11-11: Preserves empty keywords while migrating old folders and file metadata.
+ * @updated 2026-11-11: Separates aspect categories from their memory entries.
  */
 import { MEMORY_FOLDER_DEFAULTS } from '../constants/assistantMemoryDefaults';
-import type { MemoryEntry, MemoryLibrary, MemoryTimelinePoint } from '../types/assistantMemory';
+import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
+import { memoryFingerprint } from './assistantMemoryMigration';
+import type { MemoryAspect, MemoryEntry, MemoryLibrary, MemoryTimelinePoint } from '../types/assistantMemory';
+
+export const UNFILED_ASPECT_ID = 'aspect-unfiled';
+const OLD_DATE = '1970-01-01T00:00:00.000Z';
+const presetAspects = (): MemoryAspect[] => DREAM_TOPIC_PRESETS.map(topic => ({ id: topic.id, title: topic.title,
+  note: topic.note, enabled: true, createdAt: OLD_DATE, updatedAt: OLD_DATE }));
+const legacyAspectId = (topicId: string): string => DREAM_TOPIC_PRESETS.some(topic => topic.id === topicId)
+  ? topicId : `legacy-aspect-${memoryFingerprint(`dream-topic:${topicId}`)}`;
 
 export const memoryDate = (value: string | undefined): string => {
   const parsed = value ? new Date(value) : new Date(Number.NaN);
@@ -56,16 +65,37 @@ export function normalizeMemoryEntry(entry: MemoryEntry): MemoryEntry {
     writtenAt,
     eventStatus: folderId === 'events' ? (entry.eventStatus || (entry.folderId === 'past' ? 'ended' : 'active')) : undefined,
     timeline: folderId === 'events' ? timeline : undefined,
-    attentionEnabled: folderId === 'aspects' ? entry.attentionEnabled !== false : undefined
+    attentionEnabled: undefined,
+    aspectId: folderId === 'aspects' ? entry.aspectId : undefined
   };
 }
 
-export function normalizeMemoryLibrary(library: MemoryLibrary): MemoryLibrary {
+export function normalizeMemoryLibrary(library: MemoryLibrary, oldDream?: { entries?: Array<{ id?: string; topicId?: string }> }): MemoryLibrary {
   const folders = MEMORY_FOLDER_DEFAULTS.map(defaultFolder => {
     const existing = library.folders.find(folder => folder.id === defaultFolder.id);
-    return { ...defaultFolder, builtIn: true, updatedAt: existing?.updatedAt || '1970-01-01T00:00:00.000Z' };
+    return { ...defaultFolder, builtIn: true, updatedAt: existing?.updatedAt || OLD_DATE };
   });
-  return { ...library, schemaVersion: 4, folders,
-    entries: library.entries.map(entry => normalizeMemoryEntry(library.schemaVersion === 3 && entry.origin === 'legacy' && entry.revision === 1
-      ? { ...entry, keywords: [] } : entry)) };
+  const aspects = [...(library.aspects || [])];
+  for (const entry of library.entries.filter(item => item.legacyGroup === 'dream-topic' && !item.deletedAt)) {
+    if (!aspects.some(aspect => aspect.id === entry.id)) aspects.push({ id: entry.id, title: entry.title || memoryTitle(entry.content),
+      note: entry.content === entry.title ? '' : entry.content, enabled: entry.attentionEnabled !== false,
+      createdAt: entry.createdAt, updatedAt: entry.updatedAt });
+  }
+  if (library.schemaVersion !== 5 && !aspects.length) aspects.push(...presetAspects());
+  const dreamTopicByEntry = new Map((oldDream?.entries || []).filter(item => item.id && item.topicId)
+    .map(item => [`dream:${item.id}`, legacyAspectId(item.topicId!)]));
+  const entries = library.entries.filter(entry => entry.legacyGroup !== 'dream-topic').map(entry => {
+    const normalized = normalizeMemoryEntry(library.schemaVersion === 3 && entry.origin === 'legacy' && entry.revision === 1
+      ? { ...entry, keywords: [] } : entry);
+    if (normalized.folderId !== 'aspects' || normalized.deletedAt) return normalized;
+    const sourceLabel = entry.legacyGroup === 'dream' ? entry.sourceRefs[0]?.label || '' : '';
+    const labeledAspect = aspects.find(aspect => sourceLabel === aspect.title || sourceLabel.startsWith(`${aspect.title} ·`));
+    const linked = [normalized.aspectId, entry.legacyKey ? dreamTopicByEntry.get(entry.legacyKey) : undefined, labeledAspect?.id]
+      .find(id => aspects.some(aspect => aspect.id === id && !aspect.deletedAt));
+    return { ...normalized, aspectId: linked || UNFILED_ASPECT_ID };
+  });
+  if (entries.some(entry => entry.aspectId === UNFILED_ASPECT_ID) && !aspects.some(aspect => aspect.id === UNFILED_ASPECT_ID)) {
+    aspects.push({ id: UNFILED_ASPECT_ID, title: '未分类', enabled: false, createdAt: OLD_DATE, updatedAt: OLD_DATE });
+  }
+  return { ...library, schemaVersion: 5, folders, aspects, entries };
 }

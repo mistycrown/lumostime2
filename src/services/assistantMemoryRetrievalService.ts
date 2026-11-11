@@ -2,7 +2,7 @@
  * @file assistantMemoryRetrievalService.ts
  * @input Conversation query and canonical file-like memory library
  * @output Always-on identity/active events, keyword hits and compact catalog
- * @updated 2026-11-11: Matches literal keyword terms with safe regular expressions.
+ * @updated 2026-11-11: Includes aspect category IDs alongside retrieved files.
  */
 import type { MemoryContextPack, MemoryEntry, MemoryLibrary } from '../types/assistantMemory';
 import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
@@ -30,7 +30,7 @@ export const matchesMemoryKeywords = (keywords: string[] | undefined, query: str
   });
 const keywordHit = (entry: MemoryEntry, query: string): boolean => matchesMemoryKeywords(entry.keywords, query);
 const fullRecord = (entry: MemoryEntry): MemoryContextPack['entries'][number] => ({
-  id: entry.id, revision: entry.revision, folderId: entry.folderId, title: entry.title, keywords: entry.keywords,
+  id: entry.id, revision: entry.revision, folderId: entry.folderId, aspectId: entry.aspectId, title: entry.title, keywords: entry.keywords,
   writtenAt: entry.writtenAt, eventStatus: entry.eventStatus, timeline: entry.timeline, content: entry.content,
   sourceRefs: entry.sourceRefs.map(ref => ({ ...ref, label: ref.label?.slice(0, 120) }))
 });
@@ -53,18 +53,18 @@ export function selectMemoryContext(library: MemoryLibrary, query = '', tokenBud
     .sort((a, b) => (Number(keywordHit(b, query)) + (semantic[b.id] || 0)) - (Number(keywordHit(a, query)) + (semantic[a.id] || 0)) || b.updatedAt.localeCompare(a.updatedAt));
   for (const entry of relevant) appendFull(entry);
   for (const entry of live.filter(item => !included.has(item.id)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
-    const record = { id: entry.id, revision: entry.revision, folderId: entry.folderId,
+    const record = { id: entry.id, revision: entry.revision, folderId: entry.folderId, aspectId: entry.aspectId,
       title: entry.title || entry.content.slice(0, 40), keywords: entry.keywords || [] };
     const cost = estimateMemoryTokens(JSON.stringify(record));
     if (estimatedTokens + cost > tokenBudget) continue;
     catalog.push(record); included.add(entry.id); estimatedTokens += cost;
   }
-  return { libraryEpoch: library.epoch, entries, catalog, estimatedTokens,
+  return { libraryEpoch: library.epoch, aspects: (library.aspects || []).filter(aspect => !aspect.deletedAt).map(({ id, title }) => ({ id, title })), entries, catalog, estimatedTokens,
     omittedIds: live.filter(entry => !included.has(entry.id)).map(entry => entry.id) };
 }
 export const assistantMemoryRetrievalService = {
   buildLocalContext(query = '', tokenBudget = 1600): MemoryContextPack {
-    if (!assistantMemoryConfigService.isEnabled()) return { libraryEpoch: '', entries: [], catalog: [], estimatedTokens: 0, omittedIds: [] };
+    if (!assistantMemoryConfigService.isEnabled()) return { libraryEpoch: '', aspects: [], entries: [], catalog: [], estimatedTokens: 0, omittedIds: [] };
     try { return selectMemoryContext(assistantMemoryLibraryService.getLibrary(), query, tokenBudget); }
     catch { return { libraryEpoch: '', entries: [], catalog: [], estimatedTokens: 0, omittedIds: [] }; }
   },

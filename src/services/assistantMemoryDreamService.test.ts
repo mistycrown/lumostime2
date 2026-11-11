@@ -23,17 +23,27 @@ it('does not call a model when no evidence changed', async () => {
   expect((await service.organizeMemory({ reason: 'manual' })).status).toBe('no_evidence');
   expect(aiService.requestStructuredJsonWithDebug).not.toHaveBeenCalled();
 });
-it('passes aspect files as attention priorities, excluding disabled files', async () => {
+it('passes aspect categories as attention priorities, excluding disabled categories', async () => {
   await service.organizeMemory({ reason: 'manual' });
   const firstInput = JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0][0].userPrompt);
   expect(firstInput.topics).toHaveLength(DREAM_TOPIC_PRESETS.length);
-  library.applyOperations([
-    { type: 'create', folderId: 'aspects', title: 'Research progress', keywords: ['research'], content: 'Look for actual progress', attentionEnabled: true },
-    { type: 'create', folderId: 'aspects', title: 'Ignored', keywords: ['ignored'], content: 'Do not focus', attentionEnabled: false }
-  ], { actor: 'user', epoch: library.getLibrary().epoch });
+  library.createAspect({ title: 'Research progress', note: 'Look for actual progress' });
+  const ignored = library.createAspect({ title: 'Ignored', note: 'Do not focus' }).aspects!.find(aspect => aspect.title === 'Ignored')!;
+  library.updateAspect(ignored.id, { enabled: false });
   await service.organizeMemory({ reason: 'manual' });
   const secondInput = JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[1][0].userPrompt);
-  expect(secondInput.topics.map((topic: { title: string }) => topic.title)).toEqual(['Research progress']);
+  expect(secondInput.topics.map((topic: { title: string }) => topic.title)).toEqual(expect.arrayContaining([...DREAM_TOPIC_PRESETS.map(topic => topic.title), 'Research progress']));
+  expect(secondInput.topics.map((topic: { title: string }) => topic.title)).not.toContain('Ignored');
+  expect(secondInput.topics.find((topic: { title: string }) => topic.title === 'Research progress').note).toBe('Look for actual progress');
+});
+it('writes evidence-backed content inside an existing aspect category', async () => {
+  const aspect = library.createAspect({ title: '写作方式', note: '观察用户写作时的变化' }).aspects!.find(item => item.title === '写作方式')!;
+  vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [
+    { type: 'create', folderId: 'aspects', aspectId: aspect.id, title: '修改习惯', keywords: ['修改'], content: '常在晚间修改', sourceIds: [item.id] }
+  ] } } as any);
+  const run = await service.organizeMemory({ reason: 'manual' });
+  expect(run.changes[0].after).toMatchObject({ folderId: 'aspects', aspectId: aspect.id, title: '修改习惯' });
+  expect(library.getLibrary().aspects?.find(item => item.id === aspect.id)?.note).toBe('观察用户写作时的变化');
 });
 it('creates, updates, moves and soft-deletes actual AI entries, and logs only committed changes', async () => {
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValueOnce({ result: { operations: [{ type: 'create', title: '论文', keywords: ['论文'], content: '论文第一章', folderId: 'events', eventStatus: 'active', timeline: [{ date: '2026-11-10', description: '开始第一章' }], sourceIds: [item.id] }] } } as any);

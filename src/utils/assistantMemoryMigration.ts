@@ -2,9 +2,10 @@
  * @file assistantMemoryMigration.ts
  * @input Unmodified legacy memory/Dream JSON objects
  * @output Stable, lossless migration entries with source provenance
- * @updated 2026-11-10: Migrates durable facts only; no stale runtime state or decisions.
+ * @updated 2026-11-11: Links old Dream content to its aspect category.
  */
 import type { MemoryEntry } from '../types/assistantMemory';
+import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
 
 export const memoryFingerprint = (text: string): string => {
   let hash = 2166136261;
@@ -33,6 +34,8 @@ export function migrateLegacyMemory(memory: any, dream: any): MemoryEntry[] {
     const topic = dream?.topics?.find((item: any) => item.id === entry.topicId);
     const time = entry.updatedAt || entry.observedAt || oldTime;
     append(entry.content, 'patterns', `dream:${entry.id || memoryFingerprint(entry.content)}`, time, 'dream', {
+      aspectId: topic ? (DREAM_TOPIC_PRESETS.some(preset => preset.id === topic.id) ? topic.id
+        : `legacy-aspect-${memoryFingerprint(`dream-topic:${topic.id || topic.title}`)}`) : undefined,
       archived: entry.status === 'archived',
       sourceRefs: [{ id: `dream:${entry.id}`, version: memoryFingerprint(entry.content),
         occurredAt: entry.observedAt || entry.observedRangeEnd || oldTime,

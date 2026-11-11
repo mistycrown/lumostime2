@@ -1,4 +1,4 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-11: Checks home folder navigation and inline reminders. */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-11: Checks aspect category navigation and migrated content. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
@@ -40,7 +40,8 @@ async function fill(selector: string, text: string) {
 async function capture(name: string) { window.__aiMemoryCapture = name; while (window.__aiMemoryCapture) await pause(); }
 async function run() {
   await pause(); await pause();
-  check(service.getLibrary().entries.length === 33, 'lossless 30+ migration and old topic');
+  check(service.getLibrary().entries.length === 32 && service.getLibrary().aspects?.some(item => item.title === '论文推进'), 'lossless 30+ migration and old topic category');
+  check(service.getLibrary().entries.find(entry => entry.content === '上午更适合写作')?.aspectId === service.getLibrary().aspects?.find(item => item.title === '论文推进')?.id, 'old Dream observation belongs inside topic');
   check(document.body.textContent?.includes('关于我') && document.body.textContent?.includes('方面'), 'four fixed sections');
   check(!document.body.textContent?.includes('活跃 reminders'), 'reminders separate');
   passed.push('four folders / 30+ migration / independent reminders');
@@ -64,16 +65,20 @@ async function run() {
   await clickLabel('删除记忆'); await click('确认删除');
   check(service.getLibrary().entries.some(entry => entry.content.includes('修改后的记忆') && entry.deletedAt), 'deletion tombstone');
   service.importLegacy(JSON.parse(localStorage.getItem(LEGACY_MEMORY_KEY)!));
-  check(service.getLibrary().entries.filter(entry => !entry.deletedAt).length === 33, 'old restore does not duplicate');
+  check(service.getLibrary().entries.filter(entry => !entry.deletedAt).length === 32, 'old restore does not duplicate');
   passed.push('create / protected edit / delete / legacy retry');
   await capture('memory-folder-mobile-light');
-  await clickLabel('返回文件夹'); await clickLabel('新增方面'); await fill('input[aria-label="记忆标题"]', '长期关注与近期研究'); await fill('textarea[aria-label="记忆内容"]', '关注论文实验的实际进展'); await click('保存');
-  check(service.getLibrary().folders.length === 4 && service.getLibrary().entries.some(entry => entry.folderId === 'aspects' && entry.title === '长期关注与近期研究'), 'custom concern stays in aspects');
-  await clickLabel('返回文件夹'); await click('事件'); await clickLabel('新建记忆'); await fill('textarea', '未保存的草稿');
+  await clickLabel('返回文件夹'); await clickLabel('新增方面'); await fill('input[aria-label="方面名称"]', '长期关注与近期研究'); await fill('textarea[aria-label="方面整理说明"]', '关注论文实验的实际进展'); await click('保存');
+  const newAspect = service.getLibrary().aspects?.find(item => item.title === '长期关注与近期研究');
+  check(service.getLibrary().folders.length === 4 && newAspect?.note === '关注论文实验的实际进展', 'custom concern is a category, not an entry');
+  await click('长期关注与近期研究'); await clickLabel('新建记忆'); await fill('input[aria-label="记忆标题"]', '实验观察'); await fill('textarea[aria-label="记忆内容"]', '记录实验节奏的变化。'); await click('保存');
+  check(service.getLibrary().entries.some(entry => entry.title === '实验观察' && entry.aspectId === newAspect?.id), 'observation saved inside aspect category');
+  await capture('memory-aspect-detail-mobile-light');
+  await clickLabel('返回文件夹'); await clickLabel('返回文件夹'); await click('事件'); await clickLabel('新建记忆'); await fill('textarea', '未保存的草稿');
   const back = new Event('lumostime:memory-back', { cancelable: true }); window.dispatchEvent(back); await pause();
   check(back.defaultPrevented && document.body.textContent?.includes('放弃未保存的修改'), 'native back guards unsaved edits');
   await click('放弃修改'); await clickLabel('返回文件夹');
-  passed.push('fixed folders / custom aspect / native back / unsaved draft');
+  passed.push('fixed folders / aspect category and content / native back / unsaved draft');
   await click('事件'); await clickLabel('新建记忆');
   await fill('input[aria-label="记忆标题"]', '论文实验'); await fill('input[aria-label="记忆关键词"]', '论文，实验');
   await fill('textarea[aria-label="记忆内容"]', '论文实验正在推进。'); await click('添加时间点');

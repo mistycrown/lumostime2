@@ -1,5 +1,6 @@
 /**
  * @file assistantLocalSearchService.ts
+ * @updated 2026-11-11: Returns aspect category IDs for local memory query results.
  * @updated 2026-11-11: Returns full file metadata and event timeline for memory queries.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Marks Plan query hits and exposes their linked todo ids for rescheduling.
@@ -540,7 +541,7 @@ const runKeywordSearchQuery = (
       const exact = assistantMemoryRetrievalService.readMemoryEntry(request.query.trim());
       const hits = exact ? [{ entry: exact }] : assistantMemoryRetrievalService.searchMemory(request.query);
       return hits.map(({ entry }) => ({ itemType: 'memory' as const, id: entry.id, title: `${entry.title || entry.folderId} · revision=${entry.revision}`,
-        summary: `关键词：${(entry.keywords || []).join('、')}\n${entry.content.slice(0, 4000)}${entry.timeline?.length ? `\n时间线：${JSON.stringify(entry.timeline).slice(0, 3000)}` : ''}\n来源：${JSON.stringify(entry.sourceRefs.map(ref => ({ id: ref.id, version: ref.version, occurredAt: ref.occurredAt, label: ref.label?.slice(0, 120) }))).slice(0, 1000)}`, metadata: { revision: entry.revision, sourceRefs: entry.sourceRefs, eventStatus: entry.eventStatus, writtenAt: entry.writtenAt } }));
+        summary: `关键词：${(entry.keywords || []).join('、')}\n${entry.content.slice(0, 4000)}${entry.timeline?.length ? `\n时间线：${JSON.stringify(entry.timeline).slice(0, 3000)}` : ''}\n来源：${JSON.stringify(entry.sourceRefs.map(ref => ({ id: ref.id, version: ref.version, occurredAt: ref.occurredAt, label: ref.label?.slice(0, 120) }))).slice(0, 1000)}`, metadata: { revision: entry.revision, aspectId: entry.aspectId, sourceRefs: entry.sourceRefs, eventStatus: entry.eventStatus, writtenAt: entry.writtenAt } }));
     })() : []),
     ...(targets.includes('conversationHistory') ? (aiChatStorageService.getSessions() as any[]).flatMap(session => (session.messages || []).filter((message: any) => message.role === 'user' && lexicalMemoryScore(message.content || '', request.query) > 0)
       .map((message: any) => ({ itemType: 'conversation' as const, id: message.id, title: session.title || '用户对话', summary: String(message.content).slice(0, 2000), metadata: { sessionId: session.id, createdAt: message.createdAt } }))).slice(-20) : []),

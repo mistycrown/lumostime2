@@ -13,6 +13,17 @@ it('round-trips fixed sections, protected metadata, sources and tombstones', () 
   expect(restored.entries[0].deletedAt).toBeTruthy();
   expect(restored.folders.map(item => item.id)).toEqual(['about-me', 'events', 'entities', 'aspects']);
 });
+it('round-trips aspect categories separately from their memory files', () => {
+  const aspect = service.createAspect({ title: '写作模式', note: '关注写作中的变化' }).aspects!.find(item => item.title === '写作模式')!;
+  service.updateAspect(aspect.id, { enabled: false });
+  service.applyOperations([{ type: 'create', folderId: 'aspects', aspectId: aspect.id, title: '夜间修改', content: '夜里更容易修改' }],
+    { actor: 'user', epoch: service.getLibrary().epoch });
+  const exported = JSON.parse(JSON.stringify(service.getLibrary()));
+  localStorage.clear();
+  const restored = service.mergeLibrary(exported);
+  expect(restored.aspects?.find(item => item.id === aspect.id)).toMatchObject({ title: '写作模式', note: '关注写作中的变化', enabled: false });
+  expect(restored.entries[0].aspectId).toBe(aspect.id);
+});
 it('permits only a restore referring to the exact deletion and ignores its obsolete tombstone', () => {
   const result = service.applyOperations([{ type: 'create', folderId: 'about-me', content: 'fact' }], { actor: 'user', epoch: service.getLibrary().epoch });
   const id = result.changes[0].after.id;

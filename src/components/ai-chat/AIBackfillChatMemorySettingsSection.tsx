@@ -1,6 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
- * @updated 2026-11-11: Four fixed file-like sections with event timelines and dated organizer coverage.
+ * @updated 2026-11-11: Shows aspect attention categories above their memory entries.
  * @input Existing theme and shared memory switch
  * @output Unified folder library, manual CRUD, semantic config and Dream controls
  * @updated 2026-11-11: Keeps search in the directory, adds one-click clearing, and uses a neutral focus border.
@@ -13,8 +13,9 @@ import { assistantMemoryLibraryService as libraryService } from '../../services/
 import { assistantMemoryConfigService } from '../../services/assistantMemoryConfigService';
 import { assistantMemoryEmbeddingService } from '../../services/assistantMemoryEmbeddingService';
 import { dreamService } from '../../services/dreamService';
-import type { MemoryEntry, MemoryLibrary, MemoryOperation } from '../../types/assistantMemory';
+import type { MemoryAspect, MemoryEntry, MemoryLibrary, MemoryOperation } from '../../types/assistantMemory';
 import { AIBackfillChatMemoryEntryEditor, memoryControlClass as control, type MemoryTheme } from './AIBackfillChatMemoryEntryEditor';
+import { AIBackfillChatMemoryAspectEditor } from './AIBackfillChatMemoryAspectEditor';
 import { AIBackfillChatMemoryDreamHistory } from './AIBackfillChatMemoryDreamHistory';
 import { AIBackfillChatMemoryCoverage } from './AIBackfillChatMemoryCoverage';
 import { selectMemoryContext } from '../../services/assistantMemoryRetrievalService';
@@ -25,13 +26,16 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [folderId, setFolderId] = useState<string | null>(initialFolderId || null);
+  const [aspectId, setAspectId] = useState<string | null>(null);
   const [editor, setEditor] = useState<MemoryEntry | 'new' | null>(null);
+  const [aspectEditor, setAspectEditor] = useState<MemoryAspect | 'new' | null>(null);
   const [query, setQuery] = useState('');
   const [config, setConfig] = useState(() => assistantMemoryConfigService.getConfig());
   const [runs, setRuns] = useState(() => dreamService.listRuns());
   const [coverageRefresh, setCoverageRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteAspectId, setDeleteAspectId] = useState<string | null>(null);
   const [clearConfirm, setClearConfirm] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const dirty = useRef(false);
@@ -41,17 +45,18 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     const refresh = () => { try { setLibrary(libraryService.getLibrary()); setRuns(dreamService.listRuns()); } catch (e) { setError(String(e)); } };
     refresh(); return libraryService.subscribe(refresh);
   }, []);
-  useEffect(() => setFolderId(initialFolderId || null), [initialFolderId]);
-  const cancelEditor = () => { if (dirty.current) setDiscardConfirm(true); else setEditor(null); };
+  useEffect(() => { setFolderId(initialFolderId || null); setAspectId(null); }, [initialFolderId]);
+  const cancelEditor = () => { if (dirty.current) setDiscardConfirm(true); else { setEditor(null); setAspectEditor(null); } };
   const back = () => {
     if (discardConfirm) { setDiscardConfirm(false); return true; }
-    if (editor) { cancelEditor(); return true; }
+    if (editor || aspectEditor) { cancelEditor(); return true; }
+    if (aspectId) { setAspectId(null); return true; }
     if (folderId) { setFolderId(null); setQuery(''); return true; }
     return false;
   };
   useEffect(() => {
     const handler = (event: Event) => { if (back()) event.preventDefault(); };
-    const leave = (event: Event) => { if (editor && dirty.current) { setDiscardConfirm(true); event.preventDefault(); } };
+    const leave = (event: Event) => { if ((editor || aspectEditor) && dirty.current) { setDiscardConfirm(true); event.preventDefault(); } };
     window.addEventListener('lumostime:memory-back', handler);
     window.addEventListener('lumostime:memory-before-leave', leave);
     return () => { window.removeEventListener('lumostime:memory-back', handler); window.removeEventListener('lumostime:memory-before-leave', leave); };
@@ -61,6 +66,11 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     const result = libraryService.applyOperations([operation], { actor: 'user', epoch: library!.epoch });
     if (result.conflicts.length) throw new Error(result.conflicts.join('；'));
     dirty.current = false; setEditor(null);
+  });
+  const saveAspect = (draft: { title: string; note: string }) => perform(() => {
+    if (aspectEditor === 'new') libraryService.createAspect(draft);
+    else if (aspectEditor) libraryService.updateAspect(aspectEditor.id, draft);
+    dirty.current = false; setAspectEditor(null);
   });
   const updateConfig = (patch: Parameters<typeof assistantMemoryConfigService.saveConfig>[0]) => perform(() => setConfig(assistantMemoryConfigService.saveConfig(patch)));
   const organize = async (range?: MemoryEvidenceRange) => {
@@ -74,7 +84,10 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     } catch (e) { setError(String(e)); } finally { setBusy(false); }
   };
   const folder = library?.folders.find(item => item.id === folderId);
-  const entries = library?.entries.filter(entry => !entry.deletedAt && (!folderId || entry.folderId === folderId) && (folderId || !query || `${entry.title} ${(entry.keywords || []).join(' ')} ${entry.content}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+  const aspect = library?.aspects?.find(item => item.id === aspectId && !item.deletedAt);
+  const aspects = library?.aspects?.filter(item => !item.deletedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) || [];
+  const entries = library?.entries.filter(entry => !entry.deletedAt && (!folderId || (entry.folderId === folderId && (folderId !== 'aspects' || entry.aspectId === aspectId)))
+    && (folderId || !query || `${entry.title} ${(entry.keywords || []).join(' ')} ${entry.content}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) || [];
   return <section className="memory-settings min-w-0 space-y-6 pb-8" style={{ color: theme.textPrimary }}>
     {error && <p role="alert" className="break-words border-l-2 border-stone-400 pl-3 text-sm" style={{ color: theme.dangerText }}>{error}</p>}
@@ -82,16 +95,31 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     {!library ? <p className="text-sm">记忆库暂不可用</p> : <>
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">{folderId && <button aria-label="返回文件夹" onClick={back} className="p-2 focus-visible:ring-2 focus-visible:ring-stone-400"><ArrowLeft size={18} /></button>}
-          <h3 className="min-w-0 break-words font-serif text-2xl">{folder?.name || '记忆'}</h3>
-          <span className="shrink-0 text-xs tabular-nums" style={{ color: theme.textMuted }}>{entries.length}</span></div>
-        <button aria-label={folderId ? '新建记忆' : '新增方面'} className="p-2 focus-visible:ring-2 focus-visible:ring-stone-400" onClick={() => { if (!folderId) setFolderId('aspects'); dirty.current = false; setEditor('new'); }}><Plus size={18} /></button>
+          <h3 className="min-w-0 break-words font-serif text-2xl">{aspect?.title || folder?.name || '记忆'}</h3>
+          <span className="shrink-0 text-xs tabular-nums" style={{ color: theme.textMuted }}>{folderId === 'aspects' && !aspectId ? aspects.length : entries.length}</span></div>
+        <button aria-label={!folderId || (folderId === 'aspects' && !aspectId) ? '新增方面' : '新建记忆'} className="p-2 focus-visible:ring-2 focus-visible:ring-stone-400" onClick={() => {
+          dirty.current = false;
+          if (!folderId) { setFolderId('aspects'); setAspectEditor('new'); }
+          else if (folderId === 'aspects' && !aspectId) setAspectEditor('new');
+          else setEditor('new');
+        }}><Plus size={18} /></button>
       </div>
-      {discardConfirm && <div className="flex flex-wrap items-center gap-3 border-y py-3 text-sm" style={{ borderColor: theme.panelBorder }}><span>放弃未保存的修改？</span><button className={control} onClick={() => { dirty.current = false; setEditor(null); setDiscardConfirm(false); }}>放弃修改</button><button className={control} onClick={() => setDiscardConfirm(false)}>继续编辑</button></div>}
-      {editor ? <AIBackfillChatMemoryEntryEditor key={editor === 'new' ? 'new' : editor.id} entry={editor === 'new' ? undefined : editor} folderId={folderId || 'about-me'} folders={library.folders} theme={theme} onSave={save} onCancel={cancelEditor} onDirty={value => { dirty.current = value; }} /> : <>
+      {discardConfirm && <div className="flex flex-wrap items-center gap-3 border-y py-3 text-sm" style={{ borderColor: theme.panelBorder }}><span>放弃未保存的修改？</span><button className={control} onClick={() => { dirty.current = false; setEditor(null); setAspectEditor(null); setDiscardConfirm(false); }}>放弃修改</button><button className={control} onClick={() => setDiscardConfirm(false)}>继续编辑</button></div>}
+      {aspectEditor ? <AIBackfillChatMemoryAspectEditor key={aspectEditor === 'new' ? 'new' : aspectEditor.id} aspect={aspectEditor === 'new' ? undefined : aspectEditor} theme={theme} onSave={saveAspect} onCancel={cancelEditor} onDirty={() => { dirty.current = true; }} />
+        : editor ? <AIBackfillChatMemoryEntryEditor key={editor === 'new' ? 'new' : editor.id} entry={editor === 'new' ? undefined : editor} folderId={folderId || 'about-me'} aspectId={aspectId || undefined} folders={library.folders} aspects={aspects} theme={theme} onSave={save} onCancel={cancelEditor} onDirty={value => { dirty.current = value; }} /> : <>
         {!folderId && <div className="flex items-center gap-2 border-b pb-2 focus-within:border-b-2" style={{ borderColor: theme.panelBorder }}><Search size={15} /><input aria-label="搜索记忆" className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索记忆" />{query && <button type="button" aria-label="清空搜索" className="rounded p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400" onClick={() => setQuery('')}><X size={15} /></button>}</div>}
         {!folderId && !query ? <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">{library.folders.map((item, index) => <button key={item.id} onClick={() => setFolderId(item.id)} className="group flex min-w-0 items-center gap-4 border-b py-6 text-left focus-visible:outline-stone-400" style={{ borderColor: theme.panelBorder }}>
-          <Folder size={27} strokeWidth={1.2} className="shrink-0 opacity-60" /><div className="min-w-0 flex-1"><span className="mb-1 block text-[10px] tabular-nums tracking-widest opacity-40">{String(index + 1).padStart(2, '0')}</span><span className="block break-words font-serif text-lg">{item.name}</span></div><span className="text-xs tabular-nums opacity-50">{library.entries.filter(entry => entry.folderId === item.id && !entry.deletedAt).length}</span><ChevronRight size={15} className="shrink-0 opacity-40" />
-        </button>)}</div> : <div className="divide-y" style={{ borderColor: theme.panelBorder }}>
+          <Folder size={27} strokeWidth={1.2} className="shrink-0 opacity-60" /><div className="min-w-0 flex-1"><span className="mb-1 block text-[10px] tabular-nums tracking-widest opacity-40">{String(index + 1).padStart(2, '0')}</span><span className="block break-words font-serif text-lg">{item.name}</span></div><span className="text-xs tabular-nums opacity-50">{item.id === 'aspects' ? aspects.length : library.entries.filter(entry => entry.folderId === item.id && !entry.deletedAt).length}</span><ChevronRight size={15} className="shrink-0 opacity-40" />
+        </button>)}</div> : folderId === 'aspects' && !aspectId ? <div className="divide-y" style={{ borderColor: theme.panelBorder }}>
+          {!aspects.length && <p className="py-8 text-sm" style={{ color: theme.textMuted }}>暂无方面</p>}
+          {aspects.map(item => <div key={item.id} className="py-5">
+            <div className="flex items-start gap-2"><button className="min-w-0 flex-1 text-left" onClick={() => setAspectId(item.id)}><span className="block font-serif text-lg">{item.title}</span>{item.note && <span className="mt-1 block line-clamp-2 text-xs leading-5" style={{ color: theme.textMuted }}>{item.note}</span>}<span className="mt-2 block text-xs" style={{ color: theme.textMuted }}>{library.entries.filter(entry => entry.folderId === 'aspects' && entry.aspectId === item.id && !entry.deletedAt).length} 条记忆 · {item.enabled ? '整理时关注' : '已暂停关注'}</span></button>
+              <button aria-label={`编辑方面 ${item.title}`} className="p-2" onClick={() => { dirty.current = false; setAspectEditor(item); }}><Pencil size={14} /></button>
+              <button aria-label={`删除方面 ${item.title}`} className="p-2" onClick={() => setDeleteAspectId(item.id)}><Trash2 size={14} /></button><button aria-label={`打开方面 ${item.title}`} className="p-2" onClick={() => setAspectId(item.id)}><ChevronRight size={15} /></button></div>
+            {deleteAspectId === item.id && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span>删除此方面？</span><button className={control} onClick={() => perform(() => { libraryService.deleteAspect(item.id); setDeleteAspectId(null); })}>确认删除</button><button className={control} onClick={() => setDeleteAspectId(null)}>取消</button></div>}
+          </div>)}
+        </div> : <div className="divide-y" style={{ borderColor: theme.panelBorder }}>
+          {aspect && <div className="py-4 text-sm"><div className="flex items-center justify-between gap-3"><span style={{ color: theme.textMuted }}>{aspect.note || '暂无整理说明'}</span><button role="switch" aria-checked={aspect.enabled} className={control} onClick={() => perform(() => { libraryService.updateAspect(aspect.id, { enabled: !aspect.enabled }); })}>{aspect.enabled ? '关注中' : '已暂停'}</button></div></div>}
           {!entries.length && <p className="py-8 text-sm" style={{ color: theme.textMuted }}>暂无记忆</p>}
           {entries.map(entry => <article key={entry.id} className="py-5" style={{ borderColor: theme.panelBorder }}>
             <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><h4 className="font-serif text-lg">{entry.title || '未命名记忆'}</h4>{entry.keywords?.length ? <p className="mt-1 break-words text-xs" style={{ color: theme.textMuted }}>{entry.keywords.join(' · ')}</p> : null}<p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7">{entry.pinned && <Pin size={12} className="mr-2 inline opacity-60" />}{entry.content}</p></div><button aria-label="编辑记忆" className="p-2" onClick={() => { dirty.current = false; setEditor(entry); }}><Pencil size={14} /></button><button aria-label="删除记忆" className="p-2" onClick={() => setDeleteId(entry.id)}><Trash2 size={14} /></button></div>

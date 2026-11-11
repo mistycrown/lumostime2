@@ -2,16 +2,17 @@
  * @file assistantMemoryLibraryService.ts
  * @input Versioned operations, legacy sources and backup merges
  * @output Atomic durable folder library, tombstones and actual changes
- * @updated 2026-11-11: Keeps missing legacy keywords empty and repairs inferred v3 keywords.
+ * @updated 2026-11-11: Stores aspect categories separately and migrates old Dream topics into them.
  */
 import type { MemoryApplyResult, MemoryEntry, MemoryLibrary, MemoryOperation } from '../types/assistantMemory';
 import { MEMORY_CONTENT_LIMIT, MEMORY_FOLDER_DEFAULTS, MEMORY_LIBRARY_CHANGED, MEMORY_LIBRARY_KEY } from '../constants/assistantMemoryDefaults';
 import { LEGACY_MEMORY_KEY, LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
 import { migrateLegacyMemory } from '../utils/assistantMemoryMigration';
-import { memoryDate, memorySection, memoryTitle, mergeMemoryTimeline, normalizeMemoryEntry, normalizeMemoryKeywords, normalizeMemoryLibrary, normalizeMemoryTimeline } from '../utils/assistantMemoryStructure';
+import { memoryDate, memorySection, memoryTitle, mergeMemoryTimeline, normalizeMemoryEntry, normalizeMemoryKeywords, normalizeMemoryLibrary, normalizeMemoryTimeline, UNFILED_ASPECT_ID } from '../utils/assistantMemoryStructure';
 import { memoryFingerprint } from '../utils/assistantMemoryMigration';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import { assistantRuntimeStateService } from './assistantRuntimeStateService';
+import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
 
 const parse = (raw: string | null): any => raw ? JSON.parse(raw) : undefined;
 const now = () => new Date().toISOString();
@@ -20,6 +21,7 @@ const isValidLibrary = (value: unknown): value is MemoryLibrary => {
   const library = value as MemoryLibrary;
   return library.version === 2 && typeof library.epoch === 'string' &&
     Array.isArray(library.folders) && Array.isArray(library.entries) &&
+    (!library.aspects || (Array.isArray(library.aspects) && library.aspects.every(aspect => typeof aspect.id === 'string' && typeof aspect.title === 'string' && typeof aspect.updatedAt === 'string'))) &&
     library.folders.every(folder => typeof folder.id === 'string' && typeof folder.name === 'string' && typeof folder.updatedAt === 'string') &&
     library.entries.every(entry => typeof entry.id === 'string' && typeof entry.folderId === 'string' &&
       typeof entry.content === 'string' && typeof entry.updatedAt === 'string' &&
@@ -47,18 +49,31 @@ const migrateInto = (library: MemoryLibrary, memory: unknown, dream: unknown): b
     library.importedKeys.push(entry.legacyKey!);
     changed = true;
   }
-  const oldDream = dream as { topics?: Array<{ id?: string; title?: string; note?: string; enabled?: boolean; createdAt?: string; updatedAt?: string }> } | undefined;
+  const oldDream = dream as { topics?: Array<{ id?: string; title?: string; note?: string; enabled?: boolean; createdAt?: string; updatedAt?: string }>;
+    entries?: Array<{ id?: string; topicId?: string }> } | undefined;
   for (const topic of oldDream?.topics || []) {
     if (!topic?.title?.trim()) continue;
     const key = `dream-topic:${topic.id || topic.title}`;
-    const id = `legacy-aspect-${memoryFingerprint(key)}`;
-    if (library.entries.some(entry => entry.id === id || (entry.folderId === 'aspects' && entry.title === topic.title))) continue;
+    const historicId = `legacy-aspect-${memoryFingerprint(key)}`;
+    const id = library.entries.some(entry => entry.id === historicId) || library.aspects?.some(aspect => aspect.id === historicId)
+      ? historicId : DREAM_TOPIC_PRESETS.some(preset => preset.id === topic.id) ? topic.id! : historicId;
+    if (library.aspects?.some(aspect => aspect.id === id) || library.entries.some(entry => entry.id === id)) continue;
     const time = topic.createdAt || topic.updatedAt || now();
-    library.entries.push({ id, folderId: 'aspects', title: topic.title.trim(), keywords: [], content: topic.note?.trim() || topic.title.trim(),
-      writtenAt: memoryDate(time), attentionEnabled: topic.enabled !== false, revision: 1, createdAt: time, updatedAt: topic.updatedAt || time,
-      lastEvidenceAt: '1970-01-01T00:00:00.000Z', userProtected: false, pinned: false, origin: 'legacy', legacyKey: key, legacyGroup: 'dream-topic',
-      sourceRefs: [{ id: `legacy:${id}`, version: memoryFingerprint(topic.note || topic.title), occurredAt: time, label: '旧 Dream 关注主题' }] });
+    library.aspects = [...(library.aspects || []), { id, title: topic.title.trim(), note: topic.note?.trim(),
+      enabled: topic.enabled !== false, createdAt: time, updatedAt: topic.updatedAt || time }];
     library.importedKeys.push(key); changed = true;
+  }
+  for (const oldEntry of oldDream?.entries || []) {
+    if (!oldEntry.id || !oldEntry.topicId) continue;
+    const topic = oldDream?.topics?.find(item => item.id === oldEntry.topicId);
+    if (!topic) continue;
+    const historicId = `legacy-aspect-${memoryFingerprint(`dream-topic:${topic.id || topic.title}`)}`;
+    const aspectId = library.aspects?.some(item => item.id === historicId) ? historicId
+      : DREAM_TOPIC_PRESETS.some(preset => preset.id === topic.id) ? topic.id! : historicId;
+    const entry = library.entries.find(item => item.legacyKey === `dream:${oldEntry.id}` && !item.deletedAt);
+    if (entry && (!entry.aspectId || entry.aspectId === UNFILED_ASPECT_ID) && library.aspects?.some(item => item.id === aspectId && !item.deletedAt)) {
+      entry.aspectId = aspectId; changed = true;
+    }
   }
   return changed;
 };
@@ -74,9 +89,9 @@ export const assistantMemoryLibraryService = {
     if (raw) {
       const library = parse(raw) as MemoryLibrary;
       if (!isValidLibrary(library)) throw new Error('无法读取记忆库，原始数据已保留。');
-      if (library.schemaVersion !== 4 || library.folders.length !== 4 || library.folders.some(folder => !MEMORY_FOLDER_DEFAULTS.some(item => item.id === folder.id))
+      if (library.schemaVersion !== 5 || !Array.isArray(library.aspects) || library.folders.length !== 4 || library.folders.some(folder => !MEMORY_FOLDER_DEFAULTS.some(item => item.id === folder.id))
         || library.entries.some(entry => !entry.title || !Array.isArray(entry.keywords) || !entry.writtenAt || !MEMORY_FOLDER_DEFAULTS.some(folder => folder.id === entry.folderId))) {
-        const snapshotKey = `${MEMORY_LIBRARY_KEY}:${library.schemaVersion === 3 ? 'v3' : 'v2'}-snapshot`;
+        const snapshotKey = `${MEMORY_LIBRARY_KEY}:v${library.schemaVersion || 2}-snapshot`;
         if (!localStorage.getItem(snapshotKey)) localStorage.setItem(snapshotKey, raw);
         if (library.schemaVersion === 3) {
           let original: MemoryLibrary | undefined;
@@ -89,8 +104,9 @@ export const assistantMemoryLibraryService = {
             return missingBefore || untouchedLegacy ? { ...entry, keywords: [] } : entry;
           });
         }
-        migrateInto(library, undefined, parse(localStorage.getItem(LEGACY_DREAM_KEY)));
-        return save(normalizeMemoryLibrary({ ...library, appliedOperationIds: library.appliedOperationIds || [] }));
+        const dream = parse(localStorage.getItem(LEGACY_DREAM_KEY));
+        migrateInto(library, undefined, dream);
+        return save(normalizeMemoryLibrary({ ...library, appliedOperationIds: library.appliedOperationIds || [] }, dream));
       }
       return { ...library, appliedOperationIds: library.appliedOperationIds || [] };
     }
@@ -104,11 +120,11 @@ export const assistantMemoryLibraryService = {
     const memory = parse(memoryRaw);
     const dream = parse(dreamRaw);
     migrateInto(library, memory, dream);
-    return save(normalizeMemoryLibrary(library), false);
+    return save(normalizeMemoryLibrary(library, dream), false);
   },
   importLegacy(memory?: unknown, dream?: unknown): MemoryLibrary {
     const library = this.getLibrary();
-    return migrateInto(library, memory, dream) ? save(normalizeMemoryLibrary({ ...library, updatedAt: now() })) : library;
+    return migrateInto(library, memory, dream) ? save(normalizeMemoryLibrary({ ...library, updatedAt: now() }, dream as any)) : library;
   },
   subscribe(listener: () => void): () => void {
     const storageListener = (event: StorageEvent) => { if (!event.key || event.key === MEMORY_LIBRARY_KEY) listener(); };
@@ -129,6 +145,7 @@ export const assistantMemoryLibraryService = {
       const requestedFolder = 'folderId' in operation ? operation.folderId : undefined;
       const folder = requestedFolder && ['about-me', 'events', 'entities', 'aspects', 'ongoing', 'past', 'patterns'].includes(requestedFolder)
         ? memorySection(requestedFolder) : requestedFolder;
+      const aspectId = 'aspectId' in operation ? operation.aspectId : current?.aspectId;
       if (content !== undefined && (typeof content !== 'string' || !content.trim() || (content.length > MEMORY_CONTENT_LIMIT && content !== current?.content))) {
         result.conflicts.push('记忆不能为空，新增内容不能超过 8000 字符'); continue;
       }
@@ -136,6 +153,9 @@ export const assistantMemoryLibraryService = {
         result.conflicts.push('撰写日期无效'); continue;
       }
       if (folder !== undefined && !library.folders.some(item => item.id === folder)) { result.conflicts.push('文件夹不存在'); continue; }
+      if (operation.type !== 'restore' && (folder || current?.folderId) === 'aspects' && aspectId && !library.aspects?.some(item => item.id === aspectId && !item.deletedAt)) {
+        result.conflicts.push('方面分类不存在'); continue;
+      }
       if ((folder || current?.folderId) === 'about-me' && content && content.split(/[。！？\n]/).filter(part => part.trim()).length > 1) {
         result.conflicts.push('关于我的每条记忆只能写一句话'); continue;
       }
@@ -145,7 +165,8 @@ export const assistantMemoryLibraryService = {
         // Deleted text and its evidence remain excluded from automatic recreation and old retries.
         const duplicate = library.entries.find(entry => entry.content.trim() === content.trim());
         const sameFile = folder && ['events', 'entities', 'aspects'].includes(folder) && operation.title?.trim()
-          ? library.entries.find(entry => entry.folderId === folder && entry.title?.trim().toLocaleLowerCase() === operation.title!.trim().toLocaleLowerCase())
+          ? library.entries.find(entry => entry.folderId === folder && (folder !== 'aspects' || entry.aspectId === (aspectId || UNFILED_ASPECT_ID))
+            && entry.title?.trim().toLocaleLowerCase() === operation.title!.trim().toLocaleLowerCase())
           : undefined;
         if (duplicate || sameFile || (operation.id && current)) {
           if (options.actor === 'user') result.conflicts.push(duplicate?.deletedAt ? '该内容已删除，请从删除记录恢复' : '已存在相同记忆');
@@ -154,7 +175,11 @@ export const assistantMemoryLibraryService = {
         }
         if (options.actor !== 'user' && library.entries.some(entry => entry.deletedAt && operation.sourceRefs?.some(ref => entry.sourceRefs.some(old => old.id === ref.id && old.version === ref.version)))) continue;
         const time = now();
+        if (folder === 'aspects' && !aspectId && !library.aspects?.some(item => item.id === UNFILED_ASPECT_ID)) {
+          library.aspects = [...(library.aspects || []), { id: UNFILED_ASPECT_ID, title: '未分类', enabled: false, createdAt: time, updatedAt: time }];
+        }
         const entry: MemoryEntry = normalizeMemoryEntry({ id: operation.id || crypto.randomUUID(), folderId: folder, content,
+          aspectId: folder === 'aspects' ? (aspectId || UNFILED_ASPECT_ID) : undefined,
           title: operation.title?.trim() || memoryTitle(content), keywords: normalizeMemoryKeywords(operation.keywords),
           writtenAt: memoryDate(operation.writtenAt || time), eventStatus: operation.eventStatus,
           timeline: normalizeMemoryTimeline(operation.timeline), attentionEnabled: operation.attentionEnabled,
@@ -176,10 +201,26 @@ export const assistantMemoryLibraryService = {
       const before = { ...current };
       const next = { ...current, revision: current.revision + 1, updatedAt: now() };
       if (operation.type === 'delete') { next.deletedAt = now(); next.deletionId = crypto.randomUUID(); }
-      else if (operation.type === 'restore') { next.restoredDeletionId = current.deletionId; delete next.deletedAt; }
+      else if (operation.type === 'restore') {
+        next.restoredDeletionId = current.deletionId; delete next.deletedAt;
+        if (next.folderId === 'aspects' && !library.aspects?.some(item => item.id === next.aspectId && !item.deletedAt)) {
+          next.aspectId = UNFILED_ASPECT_ID;
+          if (!library.aspects?.some(item => item.id === UNFILED_ASPECT_ID && !item.deletedAt)) {
+            const time = now();
+            library.aspects = [...(library.aspects || []).filter(item => item.id !== UNFILED_ASPECT_ID),
+              { id: UNFILED_ASPECT_ID, title: '未分类', enabled: false, createdAt: time, updatedAt: time }];
+          }
+        }
+      }
       else if (operation.type === 'update') {
         if (content !== undefined) next.content = content;
         if (folder !== undefined) next.folderId = folder;
+        if (operation.aspectId !== undefined) next.aspectId = operation.aspectId;
+        else if (next.folderId === 'aspects' && !next.aspectId) next.aspectId = UNFILED_ASPECT_ID;
+        if (next.folderId === 'aspects' && next.aspectId === UNFILED_ASPECT_ID && !library.aspects?.some(item => item.id === UNFILED_ASPECT_ID)) {
+          const time = now();
+          library.aspects = [...(library.aspects || []), { id: UNFILED_ASPECT_ID, title: '未分类', enabled: false, createdAt: time, updatedAt: time }];
+        }
         if (operation.title !== undefined) next.title = operation.title.trim() || memoryTitle(next.content);
         if (operation.keywords !== undefined) next.keywords = normalizeMemoryKeywords(operation.keywords);
         if (operation.writtenAt !== undefined) next.writtenAt = memoryDate(operation.writtenAt);
@@ -207,6 +248,35 @@ export const assistantMemoryLibraryService = {
     }
     return result;
   },
+  createAspect(input: { title: string; note?: string }): MemoryLibrary {
+    const library = this.getLibrary();
+    const title = input.title.trim();
+    if (!title) throw new Error('请输入方面名称');
+    if (library.aspects?.some(item => !item.deletedAt && item.title.toLocaleLowerCase() === title.toLocaleLowerCase())) throw new Error('已有同名方面');
+    const time = now();
+    library.aspects = [...(library.aspects || []), { id: crypto.randomUUID(), title, note: input.note?.trim(), enabled: true, createdAt: time, updatedAt: time }];
+    return save({ ...library, updatedAt: time });
+  },
+  updateAspect(id: string, patch: { title?: string; note?: string; enabled?: boolean }): MemoryLibrary {
+    const library = this.getLibrary();
+    const aspect = library.aspects?.find(item => item.id === id && !item.deletedAt);
+    if (!aspect) throw new Error('方面不存在');
+    const title = patch.title === undefined ? aspect.title : patch.title.trim();
+    if (!title) throw new Error('请输入方面名称');
+    if (library.aspects?.some(item => item.id !== id && !item.deletedAt && item.title.toLocaleLowerCase() === title.toLocaleLowerCase())) throw new Error('已有同名方面');
+    const time = now();
+    library.aspects = library.aspects!.map(item => item.id === id ? { ...item, title,
+      note: patch.note === undefined ? item.note : patch.note.trim(), enabled: patch.enabled ?? item.enabled, updatedAt: time } : item);
+    return save({ ...library, updatedAt: time });
+  },
+  deleteAspect(id: string): MemoryLibrary {
+    const library = this.getLibrary();
+    if (!library.aspects?.some(item => item.id === id && !item.deletedAt)) throw new Error('方面不存在');
+    if (library.entries.some(item => item.folderId === 'aspects' && item.aspectId === id && !item.deletedAt)) throw new Error('请先移动或删除此方面内的记忆');
+    const time = now();
+    library.aspects = library.aspects!.map(item => item.id === id ? { ...item, deletedAt: time, updatedAt: time } : item);
+    return save({ ...library, updatedAt: time });
+  },
   createFolder(name: string): MemoryLibrary {
     throw new Error(`只能使用四个固定文件夹；请在「方面」中新增条目：${name}`);
   },
@@ -218,7 +288,9 @@ export const assistantMemoryLibraryService = {
   },
   clearLibrary(): void {
     const library = this.getLibrary();
-    save({ ...library, epoch: crypto.randomUUID(), updatedAt: now(), entries: library.entries.map(entry => ({ ...entry, revision: entry.revision + 1, updatedAt: now(), deletedAt: entry.deletedAt || now(), deletionId: entry.deletionId || crypto.randomUUID() })) });
+    save({ ...library, epoch: crypto.randomUUID(), updatedAt: now(),
+      aspects: (library.aspects || []).map(aspect => ({ ...aspect, deletedAt: aspect.deletedAt || now(), updatedAt: now() })),
+      entries: library.entries.map(entry => ({ ...entry, revision: entry.revision + 1, updatedAt: now(), deletedAt: entry.deletedAt || now(), deletionId: entry.deletionId || crypto.randomUUID() })) });
     assistantRuntimeStateService.clear();
   },
   revertChanges(changeSet: MemoryApplyResult): MemoryApplyResult {
@@ -237,6 +309,7 @@ export const assistantMemoryLibraryService = {
       if (!change.before) operations.push({ type: 'delete', id: current.id, expectedRevision: current.revision });
       else if (change.after.deletedAt) operations.push({ type: 'restore', id: current.id, expectedRevision: current.revision });
       else operations.push({ type: 'update', id: current.id, expectedRevision: current.revision, content: change.before.content, folderId: change.before.folderId,
+        aspectId: change.before.aspectId,
         title: change.before.title, keywords: change.before.keywords, writtenAt: change.before.writtenAt, eventStatus: change.before.eventStatus,
         timeline: change.before.timeline, attentionEnabled: change.before.attentionEnabled });
     }
@@ -245,13 +318,20 @@ export const assistantMemoryLibraryService = {
   },
   mergeLibrary(incoming: MemoryLibrary): MemoryLibrary {
     if (!isValidLibrary(incoming)) throw new Error('记忆备份格式无效');
-    incoming = normalizeMemoryLibrary(incoming);
+    incoming = normalizeMemoryLibrary(incoming, parse(localStorage.getItem(LEGACY_DREAM_KEY)));
     const library = this.getLibrary();
     const before = JSON.stringify(library);
     for (const folder of incoming.folders) {
       const current = library.folders.find(item => item.id === folder.id);
       if (!current) library.folders.push(folder);
       else if (folder.updatedAt > current.updatedAt) { current.name = folder.name; current.updatedAt = folder.updatedAt; }
+    }
+    for (const aspect of incoming.aspects || []) {
+      const index = (library.aspects || []).findIndex(item => item.id === aspect.id);
+      if (index < 0) library.aspects = [...(library.aspects || []), aspect];
+      else if ((!library.aspects![index].deletedAt || aspect.deletedAt) && (aspect.deletedAt || aspect.updatedAt > library.aspects![index].updatedAt)) {
+        library.aspects![index] = aspect;
+      }
     }
     for (const entry of incoming.entries) {
       if (!entry.id || typeof entry.content !== 'string' || !library.folders.some(folder => folder.id === entry.folderId)) continue;
@@ -276,6 +356,6 @@ export const assistantMemoryLibraryService = {
   },
   replaceLibrary(incoming: MemoryLibrary): MemoryLibrary {
     if (!isValidLibrary(incoming)) throw new Error('记忆备份格式无效');
-    return save({ ...normalizeMemoryLibrary(incoming), epoch: crypto.randomUUID(), updatedAt: now(), appliedOperationIds: incoming.appliedOperationIds || [] });
+    return save({ ...normalizeMemoryLibrary(incoming, parse(localStorage.getItem(LEGACY_DREAM_KEY))), epoch: crypto.randomUUID(), updatedAt: now(), appliedOperationIds: incoming.appliedOperationIds || [] });
   }
 };

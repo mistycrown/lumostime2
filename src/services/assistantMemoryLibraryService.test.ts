@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assistantMemoryLibraryService as service } from './assistantMemoryLibraryService';
 import { LEGACY_MEMORY_KEY, LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
-import { migrateLegacyMemory } from '../utils/assistantMemoryMigration';
+import { memoryFingerprint, migrateLegacyMemory } from '../utils/assistantMemoryMigration';
+import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
 const create = (content: string, actor: 'user' | 'assistant' | 'dream' = 'user', folderId = 'about-me') => service.applyOperations([{ type: 'create', content, folderId }], { actor, epoch: service.getLibrary().epoch });
 beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 describe('unified memory repository', () => {
@@ -92,6 +93,24 @@ describe('unified memory repository', () => {
   });
 });
 describe('lossless legacy migration', () => {
+  it('keeps aspect categories separate from files and prevents deleting a populated category', () => {
+    const aspect = service.createAspect({ title: '科研', note: '关注项目推进' }).aspects!.find(item => item.title === '科研')!;
+    const epoch = service.getLibrary().epoch;
+    const entry = service.applyOperations([{ type: 'create', folderId: 'aspects', aspectId: aspect.id, title: '实验进展', content: '开始采集' }], { actor: 'user', epoch }).changes[0].after;
+    expect(service.getLibrary().entries).toHaveLength(1);
+    expect(service.getLibrary().aspects?.find(item => item.id === aspect.id)?.note).toBe('关注项目推进');
+    expect(() => service.deleteAspect(aspect.id)).toThrow('请先移动或删除');
+    service.applyOperations([{ type: 'delete', id: entry.id, expectedRevision: entry.revision }], { actor: 'user', epoch });
+    service.deleteAspect(aspect.id);
+    expect(service.getLibrary().aspects?.find(item => item.id === aspect.id)?.deletedAt).toBeTruthy();
+    const restored = service.applyOperations([{ type: 'restore', id: entry.id, expectedRevision: 2 }], { actor: 'user', epoch });
+    expect(restored.changes[0].after.aspectId).toBe('aspect-unfiled');
+  });
+  it('does not duplicate built-in aspect categories when old Dream defaults appear', () => {
+    const initial = service.getLibrary().aspects!;
+    service.importLegacy(undefined, { topics: DREAM_TOPIC_PRESETS.map(topic => ({ ...topic, enabled: true })), entries: [] });
+    expect(service.getLibrary().aspects?.map(item => item.id)).toEqual(initial.map(item => item.id));
+  });
   it('upgrades the existing v2 library without losing custom-folder text or old event history', () => {
     const original = service.getLibrary();
     const legacy = { ...original, schemaVersion: undefined,
@@ -113,17 +132,42 @@ describe('lossless legacy migration', () => {
     const dream = { topics: [{ id: 'custom', title: '自定义主题' }], entries: [{ id: 'd', topicId: 'custom', content: 'old pattern', status: 'archived', observedRangeStart: '2025-01-01', observedRangeEnd: '2025-02-01' }] };
     localStorage.setItem(LEGACY_MEMORY_KEY, JSON.stringify(memory)); localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify(dream));
     const library = service.getLibrary();
-    expect(library.entries).toHaveLength(34);
+    expect(library.entries).toHaveLength(33);
     expect(library.entries.find(item => item.content.startsWith('xxx'))?.content.length).toBe(9000);
     expect(library.entries.find(item => item.content === 'old work')?.lastEvidenceAt).toContain('1970');
     const pattern = library.entries.find(item => item.content === 'old pattern')!;
     expect(pattern.folderId).toBe('aspects'); expect(pattern.archived).toBe(true);
-    expect(library.entries.find(item => item.title === '自定义主题')?.folderId).toBe('aspects');
+    const aspect = library.aspects?.find(item => item.title === '自定义主题');
+    expect(aspect).toBeTruthy();
+    expect(pattern.aspectId).toBe(aspect?.id);
     expect(library.entries.every(item => item.keywords?.length === 0)).toBe(true);
     expect(pattern.sourceRefs[0].label).toContain('自定义主题');
     expect(library.entries.some(item => item.content === 'stale state' || item.content === 'agent decision')).toBe(false);
     expect(localStorage.getItem(`${service.getStorageKey()}:legacy-snapshot`)).toContain('old work');
-    service.importLegacy(memory, dream); expect(service.getLibrary().entries).toHaveLength(34);
+    service.importLegacy(memory, dream); expect(service.getLibrary().entries).toHaveLength(33);
+  });
+  it('converts an existing topic-as-entry and links its old Dream content', () => {
+    const previous = service.getLibrary();
+    const topicId = 'old-topic';
+    const topicKey = `dream-topic:${topicId}`;
+    const topicEntryId = `legacy-aspect-${memoryFingerprint(topicKey)}`;
+    const time = '2026-01-01T00:00:00.000Z';
+    const topicEntry = { id: topicEntryId, folderId: 'aspects', title: '生活节律', content: '关注作息规律', keywords: [],
+      revision: 2, createdAt: time, updatedAt: time, lastEvidenceAt: time, userProtected: true, pinned: false, origin: 'legacy',
+      legacyKey: topicKey, legacyGroup: 'dream-topic', attentionEnabled: false, sourceRefs: [] };
+    const contentEntry = { ...topicEntry, id: `legacy-${memoryFingerprint('dream:observation')}`, title: '夜间工作', content: '晚上更能集中', revision: 1,
+      userProtected: false, legacyKey: 'dream:observation', legacyGroup: 'dream', attentionEnabled: undefined };
+    localStorage.setItem(service.getStorageKey(), JSON.stringify({ ...previous, schemaVersion: 4, aspects: undefined, entries: [topicEntry, contentEntry] }));
+    localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify({ topics: [{ id: topicId, title: '生活节律' }],
+      entries: [{ id: 'observation', topicId, content: '晚上更能集中' }] }));
+    const upgraded = service.getLibrary();
+    expect(upgraded.entries).toHaveLength(1);
+    expect(upgraded.aspects?.find(item => item.id === topicEntryId)).toMatchObject({ title: '生活节律', note: '关注作息规律', enabled: false });
+    expect(upgraded.entries[0].aspectId).toBe(topicEntryId);
+    localStorage.removeItem(LEGACY_DREAM_KEY);
+    const restored = service.replaceLibrary({ ...previous, schemaVersion: 4, aspects: undefined,
+      entries: [topicEntry, { ...contentEntry, sourceRefs: [{ id: 'dream:observation', version: '1', occurredAt: time, label: '生活节律 · 来源' }] }] } as any);
+    expect(restored.entries[0].aspectId).toBe(topicEntryId);
   });
   it('does not revive a deleted legacy source after old backup import or clear', () => {
     const memory = { profileMemory: ['legacy'] };
@@ -149,7 +193,7 @@ describe('lossless legacy migration', () => {
     ] };
     localStorage.setItem(service.getStorageKey(), JSON.stringify(current));
     const upgraded = service.getLibrary();
-    expect(upgraded.schemaVersion).toBe(4);
+    expect(upgraded.schemaVersion).toBe(5);
     expect(upgraded.entries.map(entry => entry.keywords)).toEqual([[], ['手动关键词']]);
     expect(service.getLibrary().entries[0].keywords).toEqual([]);
   });

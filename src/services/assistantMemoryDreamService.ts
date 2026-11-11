@@ -2,7 +2,7 @@
  * @file assistantMemoryDreamService.ts
  * @input Incremental verified evidence and versioned canonical entries
  * @output Actual applied Dream changes, checkpoint and reversible run history
- * @updated 2026-11-11: Organizes four file-like sections with historical ranges and coverage dates.
+ * @updated 2026-11-11: Uses enabled aspect categories to guide writes inside each category.
  * @updated 2026-11-10: Shared manual/automatic organizer with lease and conflict protection.
  */
 import { aiService } from './aiService';
@@ -14,7 +14,6 @@ import type { MemoryDreamRun, MemoryOperation, MemorySourceRef } from '../types/
 import { lexicalMemoryScore } from './assistantMemoryRetrievalService';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import { DREAM_MODE_SYSTEM_PROMPT } from '../constants/dreamModePrompt';
-import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
 import { memoryDate } from '../utils/assistantMemoryStructure';
 
 const CHECKPOINT = '{{SECRET_ekfuzwy4}}';
@@ -75,13 +74,13 @@ export const assistantMemoryDreamService = {
         if (run.libraryEpoch && run.libraryEpoch !== library.epoch) throw new Error('记忆库已重置，已停止整理');
         run.libraryEpoch = library.epoch;
         const evidenceText = batch.items.map(item => item.content).join('\n');
-        const related = library.entries.filter(entry => !entry.deletedAt && !entry.archived)
+        const related = library.entries.filter(entry => !entry.deletedAt && !entry.archived && (entry.folderId !== 'aspects'
+          || library.aspects?.some(aspect => aspect.id === entry.aspectId && aspect.enabled && !aspect.deletedAt)))
           .sort((a, b) => lexicalMemoryScore(`${b.title} ${(b.keywords || []).join(' ')} ${b.content}`, evidenceText) - lexicalMemoryScore(`${a.title} ${(a.keywords || []).join(' ')} ${a.content}`, evidenceText));
         let used = 0;
         const selected = related.filter(entry => { used += entry.content.length + 200; return used < 16000; });
-        const topics = library.entries.filter(entry => entry.folderId === 'aspects' && !entry.deletedAt && entry.attentionEnabled !== false)
-          .map(entry => ({ id: entry.id, title: entry.title, note: entry.content, keywords: entry.keywords }));
-        if (!topics.length) topics.push(...DREAM_TOPIC_PRESETS.map(topic => ({ ...topic, keywords: [topic.title] })));
+        const topics = (library.aspects || []).filter(aspect => !aspect.deletedAt && aspect.enabled)
+          .map(aspect => ({ id: aspect.id, title: aspect.title, note: aspect.note || '' }));
         const { result } = await aiService.requestStructuredJsonWithDebug<{ operations: MemoryOperation[] }>({
           systemPrompt: DREAM_MODE_SYSTEM_PROMPT,
           userPrompt: JSON.stringify({ reason, range, lastOrganizedAt: this.listRuns().find(item => item.status === 'completed')?.completedAt, folders: library.folders, topics,
@@ -101,6 +100,10 @@ export const assistantMemoryDreamService = {
           const [operation] = normalizeMemoryOperations([raw]) || [];
           const sourceRefs: MemorySourceRef[] = Array.isArray(raw.sourceIds) ? refs.filter(ref => raw.sourceIds.includes(ref.id)) : [];
           if (!operation || !sourceRefs.length) { run.conflicts.push('跳过缺少有效操作或来源的修改'); continue; }
+          if ((operation.type === 'create' || operation.type === 'update') && operation.folderId === 'aspects'
+            && (!operation.aspectId || !library.aspects?.some(aspect => aspect.id === operation.aspectId && aspect.enabled && !aspect.deletedAt))) {
+            run.conflicts.push('方面记忆缺少有效分类'); continue;
+          }
           if (operation.type !== 'create' && !selected.some(entry => entry.id === operation.id && entry.revision === operation.expectedRevision)) { run.conflicts.push('修改目标不在本次读取版本中'); continue; }
           if (operation.type === 'delete') operations.push(operation);
           else if (operation.type === 'create' || operation.type === 'update') operations.push({ ...operation, sourceRefs });
