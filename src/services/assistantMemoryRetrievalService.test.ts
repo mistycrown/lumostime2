@@ -1,7 +1,7 @@
 /** @file assistantMemoryRetrievalService.test.ts @input File-like memory layers @output Always-on, keyword and catalog regressions @updated 2026-11-11 */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { assistantMemoryLibraryService as service } from './assistantMemoryLibraryService';
-import { selectMemoryContext, lexicalMemoryScore, assistantMemoryRetrievalService } from './assistantMemoryRetrievalService';
+import { selectMemoryContext, lexicalMemoryScore, matchesMemoryKeywords, assistantMemoryRetrievalService } from './assistantMemoryRetrievalService';
 vi.mock('./assistantMemoryEmbeddingService', () => ({ assistantMemoryEmbeddingService: { scoreEntries: vi.fn(async () => { throw new Error('offline'); }) } }));
 beforeEach(() => localStorage.clear());
 it('always sends identity and active events, expands keyword hits and catalogs the rest', () => {
@@ -37,6 +37,20 @@ it('excludes deleted records and honors semantic matches', () => {
 });
 it('matches Chinese phrases without requiring the entire question to be a substring', () => {
   expect(lexicalMemoryScore('论文正在写第四章', '现在论文进展怎样')).toBeGreaterThan(0);
+});
+it('uses literal keyword terms, leaving records without keywords in the catalog', () => {
+  expect(matchesMemoryKeywords(['C++'], '正在学习 C++')).toBe(true);
+  expect(matchesMemoryKeywords(['art'], 'start')).toBe(false);
+  expect(matchesMemoryKeywords(['art'], 'art project')).toBe(true);
+  expect(matchesMemoryKeywords(['小王'], '今天见了小王')).toBe(true);
+  const epoch = service.getLibrary().epoch;
+  service.applyOperations([{ type: 'create', folderId: 'entities', title: '小王', content: '小王的背景' }], { actor: 'assistant', epoch });
+  const missing = selectMemoryContext(service.getLibrary(), '小王');
+  expect(missing.entries).toHaveLength(0);
+  expect(missing.catalog?.[0].keywords).toEqual([]);
+  const entry = service.getLibrary().entries[0];
+  service.applyOperations([{ type: 'update', id: entry.id, expectedRevision: entry.revision, keywords: ['小王'] }], { actor: 'user', epoch });
+  expect(selectMemoryContext(service.getLibrary(), '今天见了小王').entries).toHaveLength(1);
 });
 it('continues local retrieval after semantic request failure', async () => {
   service.applyOperations([{ type: 'create', folderId: 'aspects', title: '论文工作', keywords: ['论文'], content: '论文工作' }], { actor: 'assistant', epoch: service.getLibrary().epoch });

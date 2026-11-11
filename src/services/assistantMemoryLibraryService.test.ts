@@ -105,7 +105,7 @@ describe('lossless legacy migration', () => {
     expect(upgraded.folders.map(folder => folder.id)).toEqual(['about-me', 'events', 'entities', 'aspects']);
     expect(upgraded.entries[0]).toMatchObject({ folderId: 'events', title: '论文推进', eventStatus: 'active' });
     expect(upgraded.entries[0].timeline).toHaveLength(1);
-    expect(upgraded.entries[1].keywords).toContain('研究方向');
+    expect(upgraded.entries.map(entry => entry.keywords)).toEqual([[], []]);
     expect(localStorage.getItem(`${service.getStorageKey()}:v2-snapshot`)).toContain('研究方向');
   });
   it('migrates 30 facts, long strings, summary and Dream provenance but no stale state or decisions', () => {
@@ -119,6 +119,7 @@ describe('lossless legacy migration', () => {
     const pattern = library.entries.find(item => item.content === 'old pattern')!;
     expect(pattern.folderId).toBe('aspects'); expect(pattern.archived).toBe(true);
     expect(library.entries.find(item => item.title === '自定义主题')?.folderId).toBe('aspects');
+    expect(library.entries.every(item => item.keywords?.length === 0)).toBe(true);
     expect(pattern.sourceRefs[0].label).toContain('自定义主题');
     expect(library.entries.some(item => item.content === 'stale state' || item.content === 'agent decision')).toBe(false);
     expect(localStorage.getItem(`${service.getStorageKey()}:legacy-snapshot`)).toContain('old work');
@@ -133,5 +134,23 @@ describe('lossless legacy migration', () => {
   });
   it('generates deterministic IDs without inventing evidence dates', () => {
     expect(migrateLegacyMemory({ profileMemory: ['x'] }, null)).toEqual(migrateLegacyMemory({ profileMemory: ['x'] }, null));
+  });
+  it('clears only known inferred v3 keywords and keeps later manual edits', () => {
+    const epoch = service.getLibrary().epoch;
+    const created = service.applyOperations([
+      { type: 'create', folderId: 'entities', title: '旧地点', content: '地点背景' },
+      { type: 'create', folderId: 'aspects', title: '真实主题', keywords: ['研究'], content: '研究内容' }
+    ], { actor: 'assistant', epoch }).changes.map(change => change.after);
+    const old = { ...service.getLibrary(), schemaVersion: undefined, entries: created.map(entry => ({ ...entry, keywords: undefined })) };
+    localStorage.setItem(`${service.getStorageKey()}:v2-snapshot`, JSON.stringify(old));
+    const current = { ...service.getLibrary(), schemaVersion: 3 as const, entries: [
+      { ...created[0], keywords: ['旧地点'] },
+      { ...created[1], keywords: ['手动关键词'], revision: 2, userProtected: true }
+    ] };
+    localStorage.setItem(service.getStorageKey(), JSON.stringify(current));
+    const upgraded = service.getLibrary();
+    expect(upgraded.schemaVersion).toBe(4);
+    expect(upgraded.entries.map(entry => entry.keywords)).toEqual([[], ['手动关键词']]);
+    expect(service.getLibrary().entries[0].keywords).toEqual([]);
   });
 });

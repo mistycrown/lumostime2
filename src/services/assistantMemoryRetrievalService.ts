@@ -2,7 +2,7 @@
  * @file assistantMemoryRetrievalService.ts
  * @input Conversation query and canonical file-like memory library
  * @output Always-on identity/active events, keyword hits and compact catalog
- * @updated 2026-11-11: Expands relevant records and supplies titles/keywords for on-demand lookup.
+ * @updated 2026-11-11: Matches literal keyword terms with safe regular expressions.
  */
 import type { MemoryContextPack, MemoryEntry, MemoryLibrary } from '../types/assistantMemory';
 import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
@@ -17,13 +17,18 @@ export function lexicalMemoryScore(content: string, query: string): number {
   return [...grams].reduce((score, term) => score + (text.includes(term) ? 1 : 0), 0);
 }
 const indexText = (entry: MemoryEntry): string => [entry.title, ...(entry.keywords || [])].filter(Boolean).join(' ');
-const keywordHit = (entry: MemoryEntry, query: string): boolean => {
-  if (!query.trim()) return false;
-  const normalized = query.toLocaleLowerCase();
-  return (entry.keywords || []).some(keyword => keyword.length >= 2 && normalized.includes(keyword.toLocaleLowerCase()))
-    || Boolean(entry.title && entry.title.length >= 2 && normalized.includes(entry.title.toLocaleLowerCase()))
-    || lexicalMemoryScore(indexText(entry), query) > 0;
-};
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const matchesMemoryKeywords = (keywords: string[] | undefined, query: string): boolean => Boolean(query.trim()) &&
+  (keywords || []).some(value => {
+    const keyword = value.trim();
+    if (!keyword) return false;
+    const literal = escapeRegExp(keyword);
+    const pattern = /^[a-z0-9_-]+$/i.test(keyword)
+      ? `(^|[^\\p{L}\\p{N}_])${literal}(?=$|[^\\p{L}\\p{N}_])`
+      : literal;
+    return new RegExp(pattern, 'iu').test(query);
+  });
+const keywordHit = (entry: MemoryEntry, query: string): boolean => matchesMemoryKeywords(entry.keywords, query);
 const fullRecord = (entry: MemoryEntry): MemoryContextPack['entries'][number] => ({
   id: entry.id, revision: entry.revision, folderId: entry.folderId, title: entry.title, keywords: entry.keywords,
   writtenAt: entry.writtenAt, eventStatus: entry.eventStatus, timeline: entry.timeline, content: entry.content,

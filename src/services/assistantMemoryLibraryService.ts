@@ -2,7 +2,7 @@
  * @file assistantMemoryLibraryService.ts
  * @input Versioned operations, legacy sources and backup merges
  * @output Atomic durable folder library, tombstones and actual changes
- * @updated 2026-11-11: Migrates v2 records and Dream topics into four file-like sections.
+ * @updated 2026-11-11: Keeps missing legacy keywords empty and repairs inferred v3 keywords.
  */
 import type { MemoryApplyResult, MemoryEntry, MemoryLibrary, MemoryOperation } from '../types/assistantMemory';
 import { MEMORY_CONTENT_LIMIT, MEMORY_FOLDER_DEFAULTS, MEMORY_LIBRARY_CHANGED, MEMORY_LIBRARY_KEY } from '../constants/assistantMemoryDefaults';
@@ -54,7 +54,7 @@ const migrateInto = (library: MemoryLibrary, memory: unknown, dream: unknown): b
     const id = `legacy-aspect-${memoryFingerprint(key)}`;
     if (library.entries.some(entry => entry.id === id || (entry.folderId === 'aspects' && entry.title === topic.title))) continue;
     const time = topic.createdAt || topic.updatedAt || now();
-    library.entries.push({ id, folderId: 'aspects', title: topic.title.trim(), keywords: [topic.title.trim()], content: topic.note?.trim() || topic.title.trim(),
+    library.entries.push({ id, folderId: 'aspects', title: topic.title.trim(), keywords: [], content: topic.note?.trim() || topic.title.trim(),
       writtenAt: memoryDate(time), attentionEnabled: topic.enabled !== false, revision: 1, createdAt: time, updatedAt: topic.updatedAt || time,
       lastEvidenceAt: '1970-01-01T00:00:00.000Z', userProtected: false, pinned: false, origin: 'legacy', legacyKey: key, legacyGroup: 'dream-topic',
       sourceRefs: [{ id: `legacy:${id}`, version: memoryFingerprint(topic.note || topic.title), occurredAt: time, label: '旧 Dream 关注主题' }] });
@@ -74,10 +74,21 @@ export const assistantMemoryLibraryService = {
     if (raw) {
       const library = parse(raw) as MemoryLibrary;
       if (!isValidLibrary(library)) throw new Error('无法读取记忆库，原始数据已保留。');
-      if (library.schemaVersion !== 3 || library.folders.length !== 4 || library.folders.some(folder => !MEMORY_FOLDER_DEFAULTS.some(item => item.id === folder.id))
-        || library.entries.some(entry => !entry.title || !entry.keywords?.length || !entry.writtenAt || !MEMORY_FOLDER_DEFAULTS.some(folder => folder.id === entry.folderId))) {
-        const snapshotKey = `${MEMORY_LIBRARY_KEY}:v2-snapshot`;
+      if (library.schemaVersion !== 4 || library.folders.length !== 4 || library.folders.some(folder => !MEMORY_FOLDER_DEFAULTS.some(item => item.id === folder.id))
+        || library.entries.some(entry => !entry.title || !Array.isArray(entry.keywords) || !entry.writtenAt || !MEMORY_FOLDER_DEFAULTS.some(folder => folder.id === entry.folderId))) {
+        const snapshotKey = `${MEMORY_LIBRARY_KEY}:${library.schemaVersion === 3 ? 'v3' : 'v2'}-snapshot`;
         if (!localStorage.getItem(snapshotKey)) localStorage.setItem(snapshotKey, raw);
+        if (library.schemaVersion === 3) {
+          let original: MemoryLibrary | undefined;
+          try { original = parse(localStorage.getItem(`${MEMORY_LIBRARY_KEY}:v2-snapshot`)); } catch { /* Keep the original snapshot untouched. */ }
+          const before = new Map((original?.entries || []).map(entry => [entry.id, entry]));
+          library.entries = library.entries.map(entry => {
+            const source = before.get(entry.id);
+            const missingBefore = source && !Array.isArray(source.keywords) && source.revision === entry.revision;
+            const untouchedLegacy = entry.origin === 'legacy' && entry.revision === 1;
+            return missingBefore || untouchedLegacy ? { ...entry, keywords: [] } : entry;
+          });
+        }
         migrateInto(library, undefined, parse(localStorage.getItem(LEGACY_DREAM_KEY)));
         return save(normalizeMemoryLibrary({ ...library, appliedOperationIds: library.appliedOperationIds || [] }));
       }

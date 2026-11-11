@@ -42,7 +42,7 @@ export interface MemoryChange { before?: MemoryEntry; after: MemoryEntry }
 export interface MemoryApplyResult { changes: MemoryChange[]; conflicts: string[]; epoch: string }
 export interface MemoryLibrary {
   version: 2;
-  schemaVersion?: 3;
+  schemaVersion?: 3 | 4;
   epoch: string;
   updatedAt: string;
   folders: MemoryFolder[];
