@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatInitialization.ts
+ * @updated 2026-11-11: Restores local goal and achievement setup plan references.
  * @updated 2026-11-09: Restores only validated local scene plan ids, never model execution flags.
  * @updated 2026-11-08: Restores activity-system plan references without trusting serialized execution state.
  * @updated 2026-11-08: Preserves the settings-assistant template across storage/backup hydration.
@@ -764,6 +765,8 @@ const normalizeMessages = (value: unknown, getLocalDateStr: (date: Date) => stri
       ...(candidate.appliedActions ? { appliedActions: normalizeAppliedActions(candidate.appliedActions) } : {}),
       ...(typeof candidate.activitySetupPlanId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(candidate.activitySetupPlanId) ? { activitySetupPlanId: candidate.activitySetupPlanId } : {}),
       ...(typeof candidate.sceneSetupPlanId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(candidate.sceneSetupPlanId) ? { sceneSetupPlanId: candidate.sceneSetupPlanId } : {}),
+      ...(typeof candidate.goalSetupPlanId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(candidate.goalSetupPlanId) ? { goalSetupPlanId: candidate.goalSetupPlanId } : {}),
+      ...(typeof candidate.achievementSetupPlanId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(candidate.achievementSetupPlanId) ? { achievementSetupPlanId: candidate.achievementSetupPlanId } : {}),
       ...(normalizeAssistantLetterResult(candidate.assistantLetterResult)
         ? { assistantLetterResult: normalizeAssistantLetterResult(candidate.assistantLetterResult) }
         : {}),

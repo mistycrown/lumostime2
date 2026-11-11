@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
+ * @updated 2026-11-11: Renders local goal and achievement rule proposals with explicit controls.
  * @updated 2026-11-09: Renders confirmed scene time-block previews in assistant messages.
  * @updated 2026-11-09: Renders locally persisted setup previews with explicit business commands.
  * @updated 2026-11-04: Separates full reply rollback from a conditional Plan-only rollback control.
@@ -20,8 +21,12 @@
 import React from 'react';
 import { ActivitySetupPlanCard } from './ActivitySetupPlanCard';
 import { SceneSetupPlanCard } from './SceneSetupPlanCard';
+import { GoalSetupPlanCard } from './GoalSetupPlanCard';
+import { AchievementSetupPlanCard } from './AchievementSetupPlanCard';
 import type { createSceneSetupCommands } from '../../services/sceneSetupCommands';
 import type { createActivitySetupCommands } from '../../services/activitySetupCommands';
+import type { createGoalSetupCommands } from '../../services/goalSetupCommands';
+import type { createAchievementSetupCommands } from '../../services/achievementSetupCommands';
 import { ChevronDown, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import { ChatMessageMarkdown } from './AIBackfillChatMarkdown';
 import { getPlannedArrangementActions, type AppliedChatAction } from '../../services/assistantActionExecutor';
@@ -74,6 +79,8 @@ interface EmptyPromptExampleGroup {
 interface AIBackfillChatConversationPaneProps {
   sceneSetupCommands?: ReturnType<typeof createSceneSetupCommands>;
   activitySetupCommands?: ReturnType<typeof createActivitySetupCommands>;
+  goalSetupCommands?: ReturnType<typeof createGoalSetupCommands>;
+  achievementSetupCommands?: ReturnType<typeof createAchievementSetupCommands>;
   accentMix: (accentWeight: number, fallbackColor?: string) => string;
   activePersona: AIChatPersona;
   activeSession: AIChatSession | null;
@@ -419,6 +426,8 @@ const MonthlyNewspaperWritebackResultCard: React.FC<{
 
 export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversationPaneProps> = ({
   sceneSetupCommands,
+  goalSetupCommands,
+  achievementSetupCommands,
   activitySetupCommands,
   accentMix,
   activePersona,
@@ -626,6 +635,12 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
             )}
             {allDisplayPartsRevealed && !isUser && message.sceneSetupPlanId && sceneSetupCommands && (
               <SceneSetupPlanCard planId={message.sceneSetupPlanId} commands={sceneSetupCommands} />
+            )}
+            {allDisplayPartsRevealed && !isUser && message.goalSetupPlanId && goalSetupCommands && (
+              <GoalSetupPlanCard planId={message.goalSetupPlanId} commands={goalSetupCommands} />
+            )}
+            {allDisplayPartsRevealed && !isUser && message.achievementSetupPlanId && achievementSetupCommands && (
+              <AchievementSetupPlanCard planId={message.achievementSetupPlanId} commands={achievementSetupCommands} />
             )}
             {allDisplayPartsRevealed && (
               <div className={`px-1 text-[10px] ${isUser ? 'text-right' : 'text-left'}`} style={{ color: theme.textMuted }}>

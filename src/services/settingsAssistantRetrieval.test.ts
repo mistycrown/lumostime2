@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRetrieval.test.ts
+ * @updated 2026-11-11: Covers multi-page achievement rule retrieval.
  * @input Large synthetic systems, selected views and interrupted pagination
  * @output Coverage for automatic completion, exact counts and honest bounded retrieval
  * @pos Test (Settings Assistant Pagination)
@@ -22,6 +23,17 @@ const fixture = () => {
 };
 
 describe('activity-system paging', () => {
+  it('automatically loads every goal and achievement rule page with a consistent revision', async () => {
+    const h = fixture();
+    const snapshot = { ...h.snapshot, majorGoals: [], achievementReady: true, checkTemplates: [], achievementRules: Array.from({ length: 45 }, (_, index) => ({
+      id: `r${index}`, name: `rule${index}`, enabled: true, effectType: 'earn' as const, targetType: 'activity' as const, targetIds: ['activity'], unitAmount: 30, deltaPerUnit: 1, roundingMode: 'floor' as const, createdAt: 1, updatedAt: 1
+    })) };
+    const read = (req: SettingsAssistantRequest) => readSettingsAssistantContext(req, () => snapshot);
+    const retrieve = createSettingsAssistantRetrieval({ readContext: read, signal: h.controller.signal });
+    const result = await retrieve({ tool: 'read_context', moduleId: 'achievement.rules' });
+    expect(result).toMatchObject({ totalCount: 45, retrievedCount: 45, truncated: false, readPages: 3 });
+    expect(result.items.at(-1)).toMatchObject({ id: 'r44' });
+  });
   it('loads all seventy activities and later tasks from one agent-selected read', async () => {
     const h = fixture(); const result = await h.retrieve(request);
     expect(result).toMatchObject({ status: 'ok', truncated: false, readPages: 3, retrievedCount: 85, totalCount: 85,

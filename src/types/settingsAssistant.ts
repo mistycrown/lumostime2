@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-11: Adds goal and achievement proposal types and bounded context modules.
  * @updated 2026-11-09: Describes typed structure filters and explicit pagination coverage.
  * @updated 2026-11-09: Adds time-block skill reads and scene-only proposals.
  * @updated 2026-11-08: Adds on-demand onboarding skills and proposal-only activity-system output.
@@ -8,8 +9,10 @@
  * @pos Type Definitions (AI Settings Assistant)
  * @updated 2026-11-08: Defines the first-stage read-only profile and bounded context protocol.
  */
-import type { AutoLinkRule, Category, Goal, Scope, TodoCategory, TodoItem } from '../types';
+import type { AchievementRule, AutoLinkRule, Category, CheckTemplate, Goal, MajorGoal, Scope, TodoCategory, TodoItem } from '../types';
 import type { ActivitySetupProposal } from './activitySetup';
+import type { GoalSetupProposal } from './goalSetup';
+import type { AchievementSetupProposal } from './achievementSetup';
 import type { SceneSetupProposal } from './sceneSetup';
 
 export interface SettingsAssistantTemplateMeta {
@@ -20,6 +23,10 @@ export interface SettingsAssistantTemplateMeta {
 export interface SettingsAssistantSnapshot {
   settings: Record<string, unknown>;
   goals: Goal[];
+  majorGoals?: MajorGoal[];
+  achievementRules?: AchievementRule[];
+  checkTemplates?: CheckTemplate[];
+  achievementReady?: boolean;
   scopes: Scope[];
   ready: boolean;
   categories?: Category[];
@@ -35,13 +42,13 @@ export type SettingsAssistantModuleId =
   | 'scopes.catalog'
   | 'scenes.groups';
 // Onboarding modules are read only; confirmed writes use the separate command service.
-export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog' | 'scenes.structure';
+export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog' | 'scenes.structure' | 'goals.structure' | 'achievement.rules';
 export type SettingsAssistantStructureKind = 'category' | 'activity' | 'scope' | 'todoCategory' | 'todo' | 'autoLink';
 
 export type SettingsAssistantRequest =
   | { tool: 'search_help'; query: string }
   | { tool: 'get_help_topic'; id: string }
-  | { tool: 'read_skill'; id: 'activity_system' | 'time_blocks' }
+  | { tool: 'read_skill'; id: 'activity_system' | 'time_blocks' | 'goal_breakdown' | 'achievement_rules' }
   | {
     tool: 'read_context';
     moduleId: SettingsAssistantContextModuleId;
@@ -76,7 +83,9 @@ export type SettingsAssistantStep =
   | { kind: 'read'; requests: SettingsAssistantRequest[] }
   | { kind: 'reply' | 'clarify'; reply: string; pageIds?: string[] }
   | { kind: 'proposal'; proposal: ActivitySetupProposal }
-  | { kind: 'scene_proposal'; proposal: SceneSetupProposal };
+  | { kind: 'scene_proposal'; proposal: SceneSetupProposal }
+  | { kind: 'goal_proposal'; proposal: GoalSetupProposal }
+  | { kind: 'achievement_proposal'; proposal: AchievementSetupProposal };
 
 export interface SettingsAssistantHelpTopic {
   id: string;

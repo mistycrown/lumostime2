@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-11: Prepares goal and achievement plans and preserves their local status in follow-up turns.
  * @updated 2026-11-09: Retains failed model exchanges and safe validation paths alongside repair attempts.
  * @updated 2026-11-09: Includes paging coverage and kind counts in optional context diagnostics.
  * @updated 2026-11-09: Prepares scene plans and supplies recent local scene operation status for follow-up discussion.
@@ -17,6 +18,8 @@ import type { AIChatDebugSection, AIChatSession } from './AIBackfillChatShared';
 import { prepareForegroundTurn } from './AIBackfillChatForegroundTurn';
 import type { ActivitySetupPlan, ActivitySetupProposal } from '../../types/activitySetup';
 import type { SceneSetupPlan, SceneSetupProposal } from '../../types/sceneSetup';
+import type { GoalSetupPlan, GoalSetupProposal } from '../../types/goalSetup';
+import type { AchievementSetupPlan, AchievementSetupProposal } from '../../types/achievementSetup';
 
 interface SettingsAssistantChatTurnOptions {
   session: AIChatSession;
@@ -33,12 +36,18 @@ interface SettingsAssistantChatTurnOptions {
     debugSections?: AIChatDebugSection[];
     activitySetupPlanId?: string;
     sceneSetupPlanId?: string;
+    goalSetupPlanId?: string;
+    achievementSetupPlanId?: string;
   }) => void;
   readContext: (request: SettingsAssistantRequest) => SettingsAssistantContextResult | Promise<SettingsAssistantContextResult>;
   prepareProposal?: (proposal: ActivitySetupProposal) => Promise<ActivitySetupPlan>;
   loadProposal?: (id: string) => Promise<ActivitySetupPlan>;
   prepareSceneProposal?: (proposal: SceneSetupProposal) => Promise<SceneSetupPlan>;
   loadSceneProposal?: (id: string) => Promise<SceneSetupPlan>;
+  prepareGoalProposal?: (proposal: GoalSetupProposal) => Promise<GoalSetupPlan>;
+  loadGoalProposal?: (id: string) => Promise<GoalSetupPlan>;
+  prepareAchievementProposal?: (proposal: AchievementSetupProposal) => Promise<AchievementSetupPlan>;
+  loadAchievementProposal?: (id: string) => Promise<AchievementSetupPlan>;
   platform: string;
   debugMode: boolean;
   setActiveRequestId: Dispatch<SetStateAction<string | null>>;
@@ -70,6 +79,8 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
   const debugSections: AIChatDebugSection[] = [];
   let activitySetupPlanId: string | undefined;
   let sceneSetupPlanId: string | undefined;
+  let goalSetupPlanId: string | undefined;
+  let achievementSetupPlanId: string | undefined;
   activeRequestRef.current = { controller, sessionId: session.id, pendingMessageId };
   options.setActiveRequestId(pendingMessageId);
   options.setIsLoading(true);
@@ -96,6 +107,24 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
         } catch { /* Scene operations are local to the device. Read current scene structure if unavailable. */ }
       }
     }
+    if (options.loadGoalProposal) {
+      const ids = [...new Set(session.messages.flatMap((message) => message.goalSetupPlanId ? [message.goalSetupPlanId] : []))].slice(-2);
+      for (const id of ids) {
+        try {
+          const plan = await options.loadGoalProposal(id);
+          planHistory.push({ role: 'assistant', content: `本机目标方案记录（操作状态以此记录为准，不能据此自行执行）：${JSON.stringify({ id: plan.id, title: plan.title, status: plan.status })}` });
+        } catch { /* Goal plans are local to this device. Read live goal configuration if unavailable. */ }
+      }
+    }
+    if (options.loadAchievementProposal) {
+      const ids = [...new Set(session.messages.flatMap((message) => message.achievementSetupPlanId ? [message.achievementSetupPlanId] : []))].slice(-2);
+      for (const id of ids) {
+        try {
+          const plan = await options.loadAchievementProposal(id);
+          planHistory.push({ role: 'assistant', content: `本机成就方案记录（状态以此为准，不能据此自行执行）：${JSON.stringify({ id: plan.id, title: plan.title, status: plan.status })}` });
+        } catch { /* Plans are local to this device; read the live rules if unavailable. */ }
+      }
+    }
     const reply = await runSettingsAssistantTurn({
       message: text,
       history: [...historyBeforeCurrent, ...planHistory],
@@ -104,6 +133,8 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
       readContext: options.readContext,
       ...(options.prepareProposal ? { onProposal: async (proposal) => { activitySetupPlanId = (await options.prepareProposal!(proposal)).id; } } : {}),
       ...(options.prepareSceneProposal ? { onSceneProposal: async (proposal) => { sceneSetupPlanId = (await options.prepareSceneProposal!(proposal)).id; } } : {}),
+      ...(options.prepareGoalProposal ? { onGoalProposal: async (proposal) => { goalSetupPlanId = (await options.prepareGoalProposal!(proposal)).id; } } : {}),
+      ...(options.prepareAchievementProposal ? { onAchievementProposal: async (proposal) => { achievementSetupPlanId = (await options.prepareAchievementProposal!(proposal)).id; } } : {}),
       onProgress: (content) => {
         if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, content, { tone: 'pending' });
       },
@@ -119,7 +150,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
         })
       } : {})
     });
-    if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, reply, { debugSections, ...(activitySetupPlanId ? { activitySetupPlanId } : {}), ...(sceneSetupPlanId ? { sceneSetupPlanId } : {}) });
+    if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, reply, { debugSections, ...(activitySetupPlanId ? { activitySetupPlanId } : {}), ...(sceneSetupPlanId ? { sceneSetupPlanId } : {}), ...(goalSetupPlanId ? { goalSetupPlanId } : {}), ...(achievementSetupPlanId ? { achievementSetupPlanId } : {}) });
   } catch (error) {
     if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, options.getRetryableAIErrorMessage(error), {
       tone: 'error', retryInput: text, retrySourceUserMessageId: userMessageId, debugSections

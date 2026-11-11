@@ -1,9 +1,10 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-11: Documents confirmed goal and achievement rule planning and historical recalculation.
  * @updated 2026-11-09: Describes uiicon-only references; emoji are selected independently by the model.
  * @updated 2026-11-09: Separately bounds strict output-format repairs without consuming context rounds.
  * @updated 2026-11-09: Documents automatic structure pagination and per-kind filtering/counts.
- * @updated 2026-11-09: Advertises confirmed time-block scene plans and paginated scene structure reads.
+ * @updated 2026-11-10: Advertises goal-series and stage-goal planning with explicit confirmation.
  * @updated 2026-11-08: Advertises guided activity-system proposals and on-demand structure/icon modules.
  * @input Verified application behavior and existing settings/navigation identifiers
  * @output Versioned help topics, context directory and allowed page destinations
@@ -49,6 +50,8 @@ export const resolveSettingsAssistantPage = (href: string) => (
 );
 
 export const SETTINGS_ASSISTANT_MODULES = [
+  { id: 'achievement.rules', description: '成就瓶规则和日课组目录；包括对象、单位、光点与启用状态，不包含账户余额或历史快照。支持分页。' },
+  { id: 'goals.structure', description: '目标系列及阶段目标的完整设置结构，含指标、单位、时间范围、领域和统计筛选，不包含进度或记录。支持 id、query、offset、limit。' },
   { id: 'scenes.structure', description: '场景完整结构的分页摘要：分组规则/模式、时间段及卡片动作真实ID与双图标。支持id、query、offset、limit。' },
   { id: 'setup.structure', description: '活动体系的分类/活动、领域、待办分类/待办、自动关联。应用自动续页；countsByKind是全体系各类总数（不受筛选影响），totalCount是所选视图的条目总数，retrievedCount是本次实际读取数，不可混用。返回readPages/truncated。支持query、id、kinds（category/activity/scope/todoCategory/todo/autoLink）、offset、limit（每页1–40）。大集合按kinds或query读取。' },
   { id: 'icons.catalog', description: '合法uiicon及词语含义；主题解锁时包含当前主题和图片编号。emoji由你自行选择，本目录不提供emoji参考。按需读取。' },
@@ -66,7 +69,7 @@ export const SETTINGS_ASSISTANT_HELP: SettingsAssistantHelpTopic[] = [
   },
   {
     id: 'assistant', title: '设置助手的当前能力', keywords: ['助手', '修改', '更改', '设置', '删除', '创建'],
-    content: '当前可以回答应用功能并按需查询设置、目标和场景。活动与关联体系、时间块场景技能可共同讨论并生成双图标方案，用户点击确认后保存，支持冲突检查后的撤销。模型不能自行执行修改。偏好、目标、成就和提醒写入尚未开放。', pageIds: ['preferences', 'scene', 'goals']
+    content: '当前可以回答应用功能并按需查询设置、目标和场景。活动体系、时间块场景、目标拆解和成就规则可共同讨论并生成方案，用户点击确认后保存，支持冲突检查后的撤销。修改成就规则会重新计算当前瓶内历史快照。模型不能自行执行修改。偏好和提醒写入尚未开放。', pageIds: ['preferences', 'scene', 'goals']
   },
   {
     id: 'preferences', title: '交互偏好与自动补全', keywords: ['自动补全', '自动聚焦', '备注', '同时计时', '并行计时', '交互', '开关'],
@@ -90,7 +93,7 @@ export const SETTINGS_ASSISTANT_HELP: SettingsAssistantHelpTopic[] = [
   },
   {
     id: 'goal-series', title: '目标系列与阶段目标', keywords: ['目标系列', '大目标', '阶段目标', '继承', '筛选'],
-    content: '目标系列可以组织阶段目标，阶段目标的指标和部分筛选条件受系列约束。排查目标时先读取目标的 majorGoalId 与配置；当前上下文不包含系列完整详情或计算后的进度，不能声称已验证全部继承关系。', pageIds: ['goals']
+    content: '目标系列可以组织阶段目标，阶段目标的领域、指标及部分筛选条件受系列约束。读取 goals.structure 可核对系列与阶段目标的配置；当前上下文不包含计算后的进度，不能据此断言实际完成情况。', pageIds: ['goals']
   },
   {
     id: 'scenes', title: '场景分组、时间段和卡片', keywords: ['场景', '晨间', '早晨', '卡片', '时间段', '分组'],

@@ -1,5 +1,7 @@
 # Assistant type contracts
 
+2026-11-11：`goalSetup.ts` 与 `achievementSetup.ts` 定义增量方案、本机事务记录及不包含私人备注的完整预览；`settingsAssistant.ts` 增加目标系列和成就规则的受限读取与仅生成方案的协议类型。
+
 2026-11-09：`ActivitySetupPlan.preview` 可选保存完整体系的只读展示快照，包含对象、任务层级/关联及实际新增/修改标记；旧版方案保持兼容，读取时补全快照。展示结构不包含私有备注，也不增加执行权限。
 
 2026-11-09：活动体系请求增加仅限 `setup.structure` 的 `kinds`；结果增加全体系 `countsByKind`、集合版本、起始 offset、本次 `retrievedCount`、`readPages` 和分页中止原因。`truncated` 只描述所选视图的剩余数据，不能把混合实体 `totalCount` 当成活动数。

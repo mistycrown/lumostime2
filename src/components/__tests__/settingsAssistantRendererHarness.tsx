@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-11: Exercises goal and achievement previews, confirmations, restoration and undo.
  * @updated 2026-11-09: Verifies complete hierarchies, unchanged objects, exact markers, dual icons and legacy snapshot hydration.
  * @updated 2026-11-09: Previews/confirms/undoes shipped cross-type IDs while keeping old logs and IDs unchanged.
  * @updated 2026-11-09: Verifies malformed follow-up replies self-correct and retain failed-output diagnostics.
@@ -32,6 +33,10 @@ import { REPOSITORY_KEYS } from '../../repositories/dataRepository';
 import { defaultActivitySetupState, emptyActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
 import { ActivitySetupPlanCard } from '../ai-chat/ActivitySetupPlanCard';
 import { SceneSetupPlanCard } from '../ai-chat/SceneSetupPlanCard';
+import { GoalSetupPlanCard } from '../ai-chat/GoalSetupPlanCard';
+import { AchievementSetupPlanCard } from '../ai-chat/AchievementSetupPlanCard';
+import { createGoalSetupCommands } from '../../services/goalSetupCommands';
+import { createAchievementSetupCommands } from '../../services/achievementSetupCommands';
 import { createSceneSetupCommands, readSceneSetupState } from '../../services/sceneSetupCommands';
 import { sceneSetupState } from '../../services/__tests__/sceneSetupFixtures';
 import { settingsAssistantPaginationFixture } from '../../services/__tests__/settingsAssistantPaginationFixtures';
@@ -52,6 +57,14 @@ const theme = getAIChatTheme(true, false);
 const persona = { ...DEFAULT_AI_PERSONAS[0], avatarImage: undefined };
 const noop = () => undefined;
 const repository = new IndexedDbStorageRepository();
+const setupPersistence = { initialize: async () => undefined, getData: <T,>(key: string) => repository.get<T>('data', key), getMeta: <T,>(key: string) => repository.get<T>('meta', key), setMeta: (key: string, value: unknown) => repository.set('meta', key, value), compareAndSetBatch: repository.compareAndSetBatch.bind(repository) };
+let goalState: import('../../types/goalSetup').GoalSetupState = { goals: [], majorGoals: [] };
+let achievementRules: import('../../types').AchievementRule[] = [];
+let achievementRecalculations = 0;
+const goalCommands = createGoalSetupCommands({ getState: () => goalState, getCatalogs: () => ({ categories: setupState.categories, scopes: setupState.scopes, todoCategories: setupState.todoCategories }), ready: () => true,
+  applyState: (next) => { goalState = structuredClone(next); snapshot.goals = goalState.goals; snapshot.majorGoals = goalState.majorGoals; }, persistence: setupPersistence, notify: noop });
+const achievementCommands = createAchievementSetupCommands({ getRules: () => achievementRules, getCatalogs: () => ({ activities: setupState.categories.flatMap((category) => category.activities), scopes: setupState.scopes, todoCategories: setupState.todoCategories, checkCategories: [] }), ready: () => true,
+  applyRules: (next) => { achievementRules = structuredClone(next); snapshot.achievementRules = achievementRules; achievementRecalculations++; }, persistence: setupPersistence });
 let setupState = emptyActivitySetupState();
 let setupDependencies: unknown[] = [];
 const sceneCommands = createSceneSetupCommands({ getStructure: () => setupState });
@@ -74,6 +87,7 @@ let navigation = '';
 const snapshot: SettingsAssistantSnapshot = {
   ...setupState,
   ready: true,
+  achievementReady: true, achievementRules, checkTemplates: [], majorGoals: [],
   settings: { autocompleteEnabled: false, apiKey: 'PRIVATE_API_KEY' },
   scopes: [],
   goals: [{ id: 'g1', scopeId: 's1', title: '阅读', metric: 'duration_raw', targetValue: 18000, startDate: '2026-11-08', endDate: '2026-11-14', status: 'active', motivation: 'PRIVATE_GOAL_NOTE' }]
@@ -110,6 +124,8 @@ function Probe() {
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()]) : readSettingsAssistantContext(request, () => snapshot),
       prepareProposal: activityCommands.prepare, loadProposal: activityCommands.load, platform: 'web', debugMode: text === '测试回复格式纠正',
       prepareSceneProposal: sceneCommands.prepare, loadSceneProposal: sceneCommands.load,
+      prepareGoalProposal: goalCommands.prepare, loadGoalProposal: goalCommands.load,
+      prepareAchievementProposal: achievementCommands.prepare, loadAchievementProposal: achievementCommands.load,
       setActiveRequestId: setRequestId, setInputText: setInput, setIsLoading,
       setIsHistoryPanelOpen: noop, setIsPersonaPanelOpen: noop, getRetryableAIErrorMessage: (error) => String(error)
     })
@@ -134,6 +150,8 @@ function Probe() {
         <ChatMessageMarkdown components={createSettingsAssistantMarkdown((page) => { navigation = page.id; })}>{message.content}</ChatMessageMarkdown>
         {message.activitySetupPlanId && <ActivitySetupPlanCard key={`${message.id}-${restoreGeneration}`} planId={message.activitySetupPlanId} commands={activityCommands} />}
         {message.sceneSetupPlanId && <SceneSetupPlanCard key={`scene-${message.id}-${restoreGeneration}`} planId={message.sceneSetupPlanId} commands={sceneCommands} />}
+        {message.goalSetupPlanId && <GoalSetupPlanCard key={`goal-${message.id}-${restoreGeneration}`} planId={message.goalSetupPlanId} commands={goalCommands} />}
+        {message.achievementSetupPlanId && <AchievementSetupPlanCard key={`achievement-${message.id}-${restoreGeneration}`} planId={message.achievementSetupPlanId} commands={achievementCommands} />}
       </div>)}
     </div>
     <AIBackfillChatComposer AI_CHAT_THEME={theme} activeSession={session} activePersona={DEFAULT_AI_PERSONAS[0]} isHomeView={false}
@@ -365,5 +383,34 @@ void (async () => {
   check(JSON.stringify(setupState) === JSON.stringify(defaultBefore), 'Default-ID undo changed existing IDs or data');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Default-ID undo changed history');
   passed.push('Shipped cross-type study/dev IDs → preview → confirmation with correct associations → undo without rewriting IDs or history');
+  goalState = { goals: [], majorGoals: [] }; snapshot.goals = []; snapshot.majorGoals = [];
+  achievementRules = []; snapshot.achievementRules = []; snapshot.checkTemplates = []; snapshot.achievementReady = true;
+  await repository.set('data', REPOSITORY_KEYS.GOALS, []); await repository.set('data', REPOSITORY_KEYS.MAJOR_GOALS, []);
+  await repository.set('data', REPOSITORY_KEYS.ACHIEVEMENT_RULES, []);
+  await send('测试目标拆解');
+  const goalCard = () => document.querySelector<HTMLElement>('section[aria-label="目标拆解方案"]')!;
+  await until(() => goalCard()?.textContent?.includes('完成一本书'), 'Goal preview missing');
+  check(goalState.goals.length === 0 && goalCard().textContent?.includes('阅读计划'), 'Goal preview wrote data or omitted series');
+  await capture('settings-assistant-goal-preview-desktop'); await capture('settings-assistant-goal-preview-mobile');
+  goalCard().querySelector<HTMLButtonElement>('button')!.click();
+  await until(() => goalCard().textContent?.includes('目标设置完成'), 'Goal confirmation failed');
+  check(goalState.goals.length === 1 && goalState.majorGoals.length === 1 && goalState.goals[0].majorGoalId === goalState.majorGoals[0].id, 'Goal hierarchy not saved');
+  restore(); await delay(); await until(() => goalCard()?.textContent?.includes('目标设置完成'), 'Goal result did not restore');
+  goalCard().querySelector<HTMLButtonElement>('button')!.click(); await until(() => goalCard()?.textContent?.includes('目标方案已撤销'), 'Goal undo failed');
+  check(goalState.goals.length === 0 && goalState.majorGoals.length === 0, 'Goal undo did not restore data');
+  passed.push('Goal skill → full preview → confirm → session restore → atomic undo');
+  await send('测试成就规则');
+  const achievementCard = () => document.querySelector<HTMLElement>('section[aria-label="成就瓶规则方案"]')!;
+  await until(() => achievementCard()?.textContent?.includes('专注获得光点'), 'Achievement preview missing');
+  check(achievementRules.length === 0 && achievementCard().textContent?.includes('重新计算当前瓶'), 'Achievement preview changed rules or omitted recalculation impact');
+  await capture('settings-assistant-achievement-preview-desktop'); await capture('settings-assistant-achievement-preview-mobile');
+  achievementCard().querySelector<HTMLButtonElement>('button')!.click(); await until(() => achievementCard()?.textContent?.includes('设置完成'), 'Achievement confirmation failed');
+  check(achievementRules.length === 1 && achievementRecalculations === 1, 'Rule save did not use recalculation adapter');
+  restore(); await delay(); await until(() => achievementCard()?.textContent?.includes('设置完成'), 'Achievement result did not restore');
+  achievementCard().querySelector<HTMLButtonElement>('button')!.click(); await until(() => achievementCard()?.textContent?.includes('已撤销'), 'Achievement undo failed');
+  check(achievementRules.length === 0 && achievementRecalculations === 2, 'Rule undo failed or skipped recalculation adapter');
+  check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Goal or achievement operation changed historical records');
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'New setup cards overflow mobile');
+  passed.push('Achievement skill → impact preview → confirmation → session restore → undo and recalculation adapter');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

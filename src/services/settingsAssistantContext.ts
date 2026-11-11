@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-11: Projects paginated goal hierarchy and achievement rules without private notes or progress.
  * @updated 2026-11-09: Exposes independent kind counts, filters and a consistent collection revision for paging.
  * @updated 2026-11-09: Reads time-block guidance and paginated scene/card references without private review content.
  * @updated 2026-11-08: Adds skill loading and bounded activity-system structure projections.
@@ -10,7 +11,7 @@
  */
 import { DEFAULT_SCENE_PRESETS } from '../constants/scenePresets';
 import { SETTINGS_ASSISTANT_HELP, SETTINGS_ASSISTANT_STRUCTURE_KINDS } from '../constants/settingsAssistantHelp';
-import { ACTIVITY_SYSTEM_SKILL, TIME_BLOCKS_SKILL } from '../constants/settingsAssistantSkills';
+import { ACHIEVEMENT_RULES_SKILL, ACTIVITY_SYSTEM_SKILL, GOAL_BREAKDOWN_SKILL, TIME_BLOCKS_SKILL } from '../constants/settingsAssistantSkills';
 import { readSceneSetupState } from './sceneSetupCommands';
 import type { SceneGroupState } from '../types';
 import type {
@@ -112,7 +113,8 @@ export function readSettingsAssistantContext(
   const source = request.tool === 'read_context' ? request.moduleId : request.tool;
   try {
     if (request.tool === 'read_skill') {
-      return settingsAssistantResult(source, [request.id === 'time_blocks' ? TIME_BLOCKS_SKILL : ACTIVITY_SYSTEM_SKILL]);
+      const skill = request.id === 'time_blocks' ? TIME_BLOCKS_SKILL : request.id === 'goal_breakdown' ? GOAL_BREAKDOWN_SKILL : request.id === 'achievement_rules' ? ACHIEVEMENT_RULES_SKILL : ACTIVITY_SYSTEM_SKILL;
+      return settingsAssistantResult(source, [skill]);
     }
     if (request.tool === 'search_help') {
       const terms = request.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -141,7 +143,27 @@ export function readSettingsAssistantContext(
             action: { type: c.action?.type, categoryId: c.action?.categoryId, activityId: c.action?.activityId, todoId: c.action?.todoId }, autoEnterFocus: c.autoEnterFocus }))
         ])
       ] as Record<string, unknown>[]).filter((item) => (!request.id || item.id === request.id || item.groupId === request.id || item.slotId === request.id) && matches(request.query, item.name as string, item.groupName as string));
-      return pageItems(source, items, request.offset, request.limit);
+      return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
+    }
+    if (request.moduleId === 'goals.structure') {
+      const snapshot = getSnapshot();
+      if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成。' });
+      if (!snapshot.majorGoals) return settingsAssistantResult(source, [], { status: 'not_ready', error: '目标系列尚未加载完成。' });
+      const scopeNames = new Map(snapshot.scopes.map((scope) => [scope.id, scope.name]));
+      const project = (item: SettingsAssistantSnapshot['goals'][number] | NonNullable<SettingsAssistantSnapshot['majorGoals']>[number], kind: 'series' | 'goal') => ({
+        kind, id: item.id, title: item.title, scopeId: item.scopeId, scopeName: scopeNames.get(item.scopeId) || '未找到领域',
+        metric: item.metric, metricLabel: metricLabels[item.metric], targetValue: item.targetValue,
+        targetUnit: ['duration_raw', 'duration_weighted', 'duration_limit'].includes(item.metric) ? 'seconds' : item.metric === 'frequency_days' ? 'days' : 'count',
+        startDate: item.startDate, endDate: item.endDate, status: item.status,
+        majorGoalId: kind === 'goal' ? (item as SettingsAssistantSnapshot['goals'][number]).majorGoalId : undefined,
+        filterActivityIds: item.filterActivityIds, filterTodoCategories: item.filterTodoCategories,
+        filterTodoCategorySource: item.filterTodoCategorySource, filterExpression: item.filterExpression
+      });
+      const items = [
+        ...snapshot.majorGoals.map((goal) => project(goal, 'series')),
+        ...snapshot.goals.map((goal) => project(goal, 'goal'))
+      ].filter((item) => (!request.id || item.id === request.id) && matches(request.query, item.title, item.scopeName));
+      return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
     }
     if (request.moduleId === 'scenes.groups') {
       const state = readScenes(storage);
@@ -170,6 +192,14 @@ export function readSettingsAssistantContext(
     }
     const snapshot = getSnapshot();
     if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成，请稍后再试。' });
+    if (request.moduleId === 'achievement.rules') {
+      if (!snapshot.achievementReady || !snapshot.achievementRules || !snapshot.checkTemplates) return settingsAssistantResult(source, [], { status: 'not_ready', error: '成就规则或日课尚未加载完成。' });
+      const items = [
+        ...snapshot.achievementRules.map((rule) => ({ kind: 'rule', id: rule.id, name: rule.name, enabled: rule.enabled, effectType: rule.effectType, targetType: rule.targetType, targetIds: rule.targetIds, filterExpression: rule.filterExpression, unitAmount: rule.unitAmount, deltaPerUnit: rule.deltaPerUnit, includeSubtasks: rule.includeSubtasks, useCheckStreakMultiplier: rule.useCheckStreakMultiplier })),
+        ...snapshot.checkTemplates.filter((item) => item.enabled && item.isDaily).map((item) => ({ kind: 'checkCategory', id: item.title, name: item.title }))
+      ].filter((item) => (!request.id || item.id === request.id) && matches(request.query, item.name));
+      return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
+    }
     if (request.moduleId === 'setup.structure') {
       if (!snapshot.categories || !snapshot.todos || !snapshot.todoCategories || !snapshot.autoLinkRules) {
         return settingsAssistantResult(source, [], { status: 'not_ready', error: '当前环境尚未提供活动体系数据。' });
@@ -202,9 +232,10 @@ export function readSettingsAssistantContext(
       return settingsAssistantResult(source, items);
     }
     if (request.moduleId === 'scopes.catalog') {
-      return pageItems(source, snapshot.scopes.filter((scope) => (
+      const items = snapshot.scopes.filter((scope) => (
         (!request.id || scope.id === request.id) && matches(request.query, scope.name)
-      )).map((scope) => ({ id: scope.id, name: scope.name })), request.offset, request.limit);
+      )).map((scope) => ({ id: scope.id, name: scope.name }));
+      return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
     }
     if (request.moduleId === 'goals.items') {
       const scopeNames = new Map(snapshot.scopes.map((scope) => [scope.id, scope.name]));

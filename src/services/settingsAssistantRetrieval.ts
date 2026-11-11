@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRetrieval.ts
+ * @updated 2026-11-11: Continues goal, scope and achievement pages within the shared retrieval budget.
  * @input Agent-selected activity structure views and bounded context readers
  * @output Automatically continued pages with explicit coverage and failure provenance
  * @pos Service (Settings Assistant Retrieval)
@@ -19,12 +20,12 @@ export function createSettingsAssistantRetrieval({ readContext, signal, onProgre
   const check = () => { if (signal.aborted) throw new DOMException('Request aborted', 'AbortError'); };
   return async (request: SettingsAssistantRequest): Promise<SettingsAssistantContextResult> => {
     check();
-    if (request.tool !== 'read_context' || request.moduleId !== 'setup.structure') return readContext(request);
+    if (request.tool !== 'read_context' || !['setup.structure', 'goals.structure', 'achievement.rules', 'scopes.catalog'].includes(request.moduleId)) return readContext(request);
     const start = request.offset ?? 0;
     if (pagesLeft <= 0 || charsLeft <= 0) return {
       source: request.moduleId, schemaVersion: 1, loadedAt: new Date().toISOString(), dataRevision: 'unread',
       status: 'error', items: [], totalCount: 0, truncated: true, nextOffset: start,
-      paginationStopReason: pagesLeft <= 0 ? 'page_limit' : 'size_limit', error: '本轮活动体系读取预算已用尽，尚未读取此视图。请缩小范围或下一轮继续。'
+      paginationStopReason: pagesLeft <= 0 ? 'page_limit' : 'size_limit', error: '本轮配置读取预算已用尽，尚未读取此视图。请缩小范围或下一轮继续。'
     };
     pagesLeft -= 1;
     const first = await readContext(request); check();
@@ -40,7 +41,7 @@ export function createSettingsAssistantRetrieval({ readContext, signal, onProgre
       const next = current.nextOffset;
       if (!Number.isInteger(next) || next! <= offset || next! > 100000 || !current.items.length) { stop = 'invalid_page'; error = '分页游标无效，未将剩余条目当作已读取。'; break; }
       if (pagesLeft <= 0 || charsLeft <= 0) { stop = pagesLeft <= 0 ? 'page_limit' : 'size_limit'; error = '自动续读达到本轮预算；请按 kinds 或 query 缩小范围后继续，不能据此声称数据不存在。'; break; }
-      onProgress?.(`正在读取活动体系，第 ${readPages + 1} 页。`);
+      onProgress?.(`正在读取配置，第 ${readPages + 1} 页。`);
       pagesLeft -= 1; readPages += 1;
       let page: SettingsAssistantContextResult;
       try { page = await readContext({ ...request, offset: next }); }

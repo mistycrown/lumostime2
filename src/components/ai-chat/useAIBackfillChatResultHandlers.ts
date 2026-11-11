@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatResultHandlers.ts
+ * @updated 2026-11-11: Persists goal and achievement plan references in assistant messages.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-09: Preserves scene plan references through actual message replacement.
  * @updated 2026-11-09: Preserves locally prepared setup plan references in assistant results.
@@ -90,6 +91,8 @@ export const useAIBackfillChatResultHandlers = ({
       options?: {
         sceneSetupPlanId?: string;
         activitySetupPlanId?: string;
+        goalSetupPlanId?: string;
+        achievementSetupPlanId?: string;
         tone?: ChatTone;
         reasoning?: AssistantReasoningSummary;
         displayParts?: string[];
@@ -119,6 +122,8 @@ export const useAIBackfillChatResultHandlers = ({
         content,
         ...(options?.activitySetupPlanId ? { activitySetupPlanId: options.activitySetupPlanId } : {}),
         ...(options?.sceneSetupPlanId ? { sceneSetupPlanId: options.sceneSetupPlanId } : {}),
+        ...(options?.goalSetupPlanId ? { goalSetupPlanId: options.goalSetupPlanId } : {}),
+        ...(options?.achievementSetupPlanId ? { achievementSetupPlanId: options.achievementSetupPlanId } : {}),
         ...(options?.reasoning ? { reasoning: options.reasoning } : {}),
         ...(options?.displayParts?.length ? { displayParts: options.displayParts } : {}),
         createdAt: Date.now(),

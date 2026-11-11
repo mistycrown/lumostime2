@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMainView.tsx
+ * @updated 2026-11-11: Forwards goal and achievement rule commands to the conversation.
  * @updated 2026-11-09: Passes explicit scene confirmation commands to the conversation pane.
  * @updated 2026-11-08: Forwards confirmed activity-system commands to persisted proposal previews.
  * @updated 2026-11-04: Connects full and Plan-only reply rollback controls.
@@ -28,6 +29,8 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
     activeSession,
     activitySetupCommands,
     sceneSetupCommands,
+    goalSetupCommands,
+    achievementSetupCommands,
     assistantLetterSnapshot,
     assistantMemorySnapshot,
     assistantNewspaperSnapshot,
@@ -185,6 +188,8 @@ export function AIBackfillChatMainView(props: Record<string, any>) {
             activeSession={activeSession}
             activitySetupCommands={activitySetupCommands}
             sceneSetupCommands={sceneSetupCommands}
+            goalSetupCommands={goalSetupCommands}
+            achievementSetupCommands={achievementSetupCommands}
             conversationMaxWidthClassName={conversationMaxWidthClassName}
             emptyPromptExampleGroups={emptyPromptExampleGroups}
             emptyStateMaxWidthClassName={emptyStateMaxWidthClassName}

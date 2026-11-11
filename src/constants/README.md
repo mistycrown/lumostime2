@@ -1,5 +1,7 @@
 # Constants Directory
 
+Update 2026-11-11: The settings assistant can load goal breakdown and achievement rule skills. Guidance identifies goal duration values as seconds, achievement duration units as minutes, and warns that rule changes recalculate the current bottle's historical snapshots.
+
 Update 2026-11-09: Settings-assistant icon guidance now requests uiicon semantics and unlocked image numbers only. The model chooses emoji independently; the catalog no longer includes emoji suggestions.
 
 Update 2026-11-09: The activity skill distinguishes existing IDs scoped by object type from globally unique temporary refs in a single proposal. Legitimate `study`/`dev` ID reuse must not be repaired by rewriting IDs or migrating history.

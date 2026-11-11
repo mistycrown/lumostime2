@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantActivitySetup.test.ts
+ * @updated 2026-11-11: Distinguishes the newly enabled goal skill from unsupported tools.
  * @input Scripted onboarding model output and safe context readers
  * @output Skill discovery and proposal-boundary integration coverage
  * @pos Test (Settings Assistant Skills)
@@ -29,7 +30,7 @@ const options = () => ({ message: '一起设置活动体系', history: [], platf
 describe('activity skill in the settings agent', () => {
   it('accepts only the available skill and read-only icon catalog shape', () => {
     expect(parseSettingsAssistantStep(readStep)).toEqual(readStep);
-    for (const requests of [[{ tool: 'read_skill', id: 'goal_breakdown' }], [{ tool: 'confirm_plan', id: 'a' }], [{ tool: 'read_context', moduleId: 'icons.catalog', query: 'private' }]]) {
+    for (const requests of [[{ tool: 'read_skill', id: 'unknown_skill' }], [{ tool: 'confirm_plan', id: 'a' }], [{ tool: 'read_context', moduleId: 'icons.catalog', query: 'private' }]]) {
       expect(() => parseSettingsAssistantStep({ kind: 'read', requests })).toThrow();
     }
   });

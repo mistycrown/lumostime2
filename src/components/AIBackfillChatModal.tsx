@@ -4,6 +4,7 @@
  * @updated 2026-11-10: Keeps the persistent desktop navigation visible beside the main-app assistant.
  * @updated 2026-11-09: Does not persist placeholder sessions after an unread chat database fails to initialize.
  * @updated 2026-11-09: Supplies hydrated rule/review dependencies to protect historical statistics during setup edits.
+ * @updated 2026-11-11: Connects goal and achievement proposal commands with live state and explicit confirmation.
  * @updated 2026-11-09: Connects live time-block scene commands in the main app.
  * @updated 2026-11-08: Connects activity-system proposals, current icon catalogs and explicit confirmed commands.
  * @updated 2026-11-08: Wires isolated read-only settings-template turns and whitelisted page navigation.
@@ -97,9 +98,12 @@ import { settingsAssistantResult } from '../services/settingsAssistantContext';
 import { getActivitySetupIconCatalog } from '../services/activitySetupIcons';
 import { useActivitySetupCommands } from './ai-chat/useActivitySetupCommands';
 import { useSceneSetupCommands } from './ai-chat/useSceneSetupCommands';
+import { useGoalSetupCommands } from './ai-chat/useGoalSetupCommands';
+import { useAchievementSetupCommands } from './ai-chat/useAchievementSetupCommands';
 import { createSettingsAssistantMarkdown } from './ai-chat/SettingsAssistantMarkdown';
 import { runSettingsAssistantChatTurn } from './ai-chat/AIBackfillChatSettingsAssistantTurn';
 import type { DailyReview, Log, MonthlyReview, TodoItem, TodoRecurrenceRule, WeeklyReview } from '../types';
+import type { GoalSetupState } from '../types/goalSetup';
 import type {
   AssistantAgentConfig,
   AssistantLetter,
@@ -490,8 +494,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     isReady: isReviewReady
   } = useReview();
   const { activeSessions } = useSession();
-  const { rules: achievementRules, isReady: isAchievementReady } = useAchievement();
-  const { categories, scopes, goals, majorGoals, handleUpdateCategories, handleUpdateScopes, isReady: isCategoryScopeReady } = useCategoryScope();
+  const { rules: achievementRules, replaceRules: replaceAchievementRules, isReady: isAchievementReady } = useAchievement();
+  const { categories, scopes, goals, setGoals, majorGoals, setMajorGoals, handleUpdateCategories, handleUpdateScopes, isReady: isCategoryScopeReady } = useCategoryScope();
   const { todoUpdateContext, subtaskParentContext, logEditContext } = useAIBackfillChatContextData({
     categories,
     logs,
@@ -540,9 +544,19 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const { addToast } = useToast();
   const settings = useSettings();
   const { autoLinkRules, autoApplyAutoLinkRules, colorScheme, themeMode } = settings;
-  const settingsAssistantSnapshotRef = useRef({ settings, goals, scopes, categories, todos, todoCategories, autoLinkRules, ready: isDataReady && isCategoryScopeReady });
+  const settingsAssistantSnapshotRef = useRef({ settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, checkTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady });
   const sceneSetupCommands = useSceneSetupCommands({ categories, scopes, todos, todoCategories, autoLinkRules }, isDataReady && isCategoryScopeReady);
-  settingsAssistantSnapshotRef.current = { settings, goals, scopes, categories, todos, todoCategories, autoLinkRules, ready: isDataReady && isCategoryScopeReady };
+  settingsAssistantSnapshotRef.current = { settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, checkTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady };
+  const achievementSetupCommands = useAchievementSetupCommands(achievementRules, {
+    activities: categories.flatMap((category) => category.activities.map((activity) => ({ id: activity.id, name: activity.name, isArchived: category.isArchived || activity.isArchived }))),
+    scopes, todoCategories, checkCategories: checkTemplates.filter((item) => item.enabled && item.isDaily).map((item) => ({ id: item.title, name: item.title }))
+  }, isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady, replaceAchievementRules);
+  const goalSetupCommands = useGoalSetupCommands(
+    { goals, majorGoals },
+    { scopes, categories, todoCategories },
+    isDataReady && isCategoryScopeReady,
+    (next: GoalSetupState) => { setGoals(next.goals); setMajorGoals(next.majorGoals); }
+  );
   const activitySetupCommands = useActivitySetupCommands({
     state: { categories, scopes, todos, todoCategories, autoLinkRules },
     ready: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady,
@@ -2513,6 +2527,10 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
       loadProposal: activitySetupCommands.load,
       prepareSceneProposal: isDesktopWidgetMode ? undefined : sceneSetupCommands.prepare,
       loadSceneProposal: sceneSetupCommands.load,
+      prepareGoalProposal: isDesktopWidgetMode ? undefined : goalSetupCommands.prepare,
+      loadGoalProposal: goalSetupCommands.load,
+      prepareAchievementProposal: isDesktopWidgetMode ? undefined : achievementSetupCommands.prepare,
+      loadAchievementProposal: achievementSetupCommands.load,
       readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()])
         : readSettingsAssistantContext(request, () => ({
@@ -2819,6 +2837,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
           CHAT_MARKDOWN_COMPONENTS={activeSession?.templateMeta?.templateType === 'settings_assistant' ? settingsAssistantMarkdown : CHAT_MARKDOWN_COMPONENTS}
           activitySetupCommands={isDesktopWidgetMode ? undefined : activitySetupCommands}
           sceneSetupCommands={isDesktopWidgetMode ? undefined : sceneSetupCommands}
+          goalSetupCommands={isDesktopWidgetMode ? undefined : goalSetupCommands}
+          achievementSetupCommands={isDesktopWidgetMode ? undefined : achievementSetupCommands}
           QUICK_ADD_BACKFILL_PREFIX={QUICK_ADD_BACKFILL_PREFIX}
           QUICK_ADD_NOTE_PREFIX={QUICK_ADD_NOTE_PREFIX}
           QUICK_ADD_TODO_PREFIX={QUICK_ADD_TODO_PREFIX}

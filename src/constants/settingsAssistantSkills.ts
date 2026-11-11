@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-11: Adds guided goal-series and achievement-bottle rule skills.
  * @updated 2026-11-09: Lets the model select emoji independently of the uiicon reference catalog.
  * @updated 2026-11-09: Explains typed existing IDs versus globally unique proposal refs.
  * @updated 2026-11-09: Explicitly routes history-changing migrations outside the activity onboarding skill.
@@ -13,8 +14,8 @@
 export const SETTINGS_ASSISTANT_SKILLS = [
   { id: 'activity_system', title: '活动与关联体系', available: true, description: '共同梳理分类、活动、领域、待办及关联，双图标方案预览后确认保存。' },
   { id: 'time_blocks', title: '时间块场景', available: true, description: '讨论作息、时间块和休息，预览确认场景分组、时间段、卡片与切换规则。' },
-  { id: 'goal_breakdown', title: '目标拆解', available: false },
-  { id: 'achievement_rules', title: '成就瓶规则', available: false }
+  { id: 'goal_breakdown', title: '目标拆解', available: true, description: '共同拆解目标系列和阶段目标，预览指标、时间范围、领域和筛选后确认保存。' },
+  { id: 'achievement_rules', title: '成就瓶规则', available: true, description: '讨论光点规则，预览后确认；应用按规则重新计算当前瓶快照。' }
 ] as const;
 
 export const ACTIVITY_SYSTEM_SKILL = {
@@ -74,4 +75,43 @@ export const TIME_BLOCKS_SKILL = {
     ] }]
   } },
   constraints: '最多8组、每组24时间段、每段16卡片、总计100对象。模型不调用确认或执行工具。已有复杂日课/统计/应用卡片仍由场景编辑器管理并保留。'
+};
+
+export const GOAL_BREAKDOWN_SKILL = {
+  id: 'goal_breakdown', version: 1, title: '目标拆解',
+  workflow: [
+    '先询问用户想达成的结果、可投入周期和可验证的阶段成果；一次只问必要问题，不替用户设定生活价值排序。',
+    '先读取 goals.structure、scopes.catalog；当指标涉及活动或待办时，再读取 setup.structure 中相应类型。读取完整后再判断缺口。',
+    '目标系列是 MajorGoal，阶段目标是 Goal。系列和阶段目标必须使用同一领域与统计指标；阶段目标按时间顺序拆解，整体时间覆盖系列目标。',
+    '统计指标只使用 duration_raw、duration_weighted、duration_limit、task_count、frequency_days、record_count。三种时长目标值单位为秒；频率单位为天；其余单位为次数。不能把小时数直接填入时长 targetValue。',
+    'startDate/endDate 使用 YYYY-MM-DD，startDate 不晚于 endDate。指标目标值必须是有限非负数。根据目标含义选择少而明确的统计筛选。',
+    'filterActivityIds 必须使用 setup.structure 中存在且未归档的活动 ID；filterTodoCategories 和 filterTodoCategorySource 必须使用真实待办分类 ID。不得用名称代替 ID。filterExpression 只在用户确认具体规则含义后设置。',
+    '提案按增量新增或更新，不删除/归档目标、不改变系列归属、不改目标状态，不伪造完成进度。更新必须提供真实 id；省略未讨论字段以保留现值。',
+    '系列筛选或指标变更可能影响所有阶段目标，必须将继承后的结果一并展示。任何不匹配的阶段目标都先讨论并调整，不能静默覆盖。',
+    '不要声称已读取实际进度；当前技能只配置目标。准备好后返回 kind=goal_proposal。应用展示完整目标树，用户点击确认后才保存；你不能执行、确认或撤销。'
+  ],
+  schema: {
+    kind: 'goal_proposal',
+    proposal: {
+      title: '完成博士论文的阶段拆解',
+      majorGoals: [{ ref: 'thesis', title: '完成博士论文', scopeId: '从领域目录读取的ID', metric: 'duration_raw', targetValue: 360000, startDate: '2026-11-10', endDate: '2027-06-30' }],
+      goals: [{ ref: 'chapter', title: '完成第三章', scopeId: '从领域目录读取的ID', metric: 'duration_raw', targetValue: 72000, startDate: '2026-11-10', endDate: '2026-12-31', majorGoalRef: 'thesis' }]
+    }
+  },
+  constraints: 'majorGoals 最多12项，goals 最多48项，单方案对象总数最多60。ID/ref 必须符合已读取结构；同一系列的阶段目标需与系列领域和指标一致。'
+};
+
+export const ACHIEVEMENT_RULES_SKILL = {
+  id: 'achievement_rules', version: 1, title: '成就瓶规则',
+  workflow: [
+    '询问用户希望鼓励哪些活动、完成哪些待办或日课，讨论每个统计单位产生或扣除多少光点。避免默认生成过度惩罚的规则。',
+    '先读取 achievement.rules 和 setup.structure，核对已有规则及活动、领域、待办分类、日课组；日课组目标 ID 是组名而非模板 ID。',
+    'targetType 使用 activity、scope、todoCategory、checkCategory、filterDuration。前三类的 targetIds 是真实 ID；checkCategory 使用日课组名；filterDuration 的 targetIds 必须为空并填写 filterExpression。',
+    'activity、scope 和 filterDuration 的 unitAmount 单位是分钟；待办或日课的单位是完成项。deltaPerUnit 是正数，effectType 选择 earn 或 spend。按比例计算，可产生小数光点。',
+    'includeSubtasks 仅用于待办分类，useCheckStreakMultiplier 仅用于日课分类。修改规则使用真实 id，省略 id 表示新增，不删除或调整启用状态。',
+    '规则更改会使当前瓶已有日期的光点及成长快照重新计算，可能影响当前余额。与用户讨论影响后给出预览；归档瓶和兑换记录不通过此技能修改。',
+    '返回 achievement_proposal 仅生成本机方案，用户确认后保存；你不能执行、确认或直接修改规则。'
+  ],
+  schema: { kind: 'achievement_proposal', proposal: { title: '阅读奖励', rules: [{ ref: 'reading', name: '阅读获得光点', effectType: 'earn', targetType: 'activity', targetIds: ['从活动结构读取的真实ID'], unitAmount: 30, deltaPerUnit: 1 }] } },
+  constraints: '最多40条规则。修改时保留现有规则的启用状态、备注与属性经验配置。筛选表达式必须经过讨论。'
 };

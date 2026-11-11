@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatShared.tsx
+ * @updated 2026-11-11: Stores optional goal and achievement setup plan references on messages.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-09: Stores local time-block scene plan references separately from activity plans.
  * @updated 2026-11-08: Persists activity-system proposal references on assistant messages.
@@ -167,6 +168,8 @@ export interface AIChatMessage {
   content: string;
   activitySetupPlanId?: string;
   sceneSetupPlanId?: string;
+  goalSetupPlanId?: string;
+  achievementSetupPlanId?: string;
   reasoning?: AssistantReasoningSummary;
   localQueryResults?: AssistantLocalQueryResult[];
   displayParts?: string[];

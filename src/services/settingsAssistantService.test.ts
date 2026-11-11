@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantService.test.ts
+ * @updated 2026-11-11: Verifies goal and achievement proposals require their context reads.
  * @input Scripted model responses and isolated context readers
  * @output Agent-loop regression coverage without network calls or user data
  * @pos Test (AI Settings Assistant)
@@ -10,7 +11,7 @@ vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.
 import { parseSettingsAssistantStep, runSettingsAssistantTurn } from './settingsAssistantService';
 import { settingsAssistantResult } from './settingsAssistantContext';
 import type { AIDebugExchange } from './aiService';
-import type { SettingsAssistantStep } from '../types/settingsAssistant';
+import type { SettingsAssistantRequest, SettingsAssistantStep } from '../types/settingsAssistant';
 import { resolveSettingsAssistantPage } from '../constants/settingsAssistantHelp';
 
 const response = (result: SettingsAssistantStep) => ({ result, debug: {} as AIDebugExchange });
@@ -35,9 +36,62 @@ describe('settings assistant read-only contract', () => {
     expect(resolveSettingsAssistantPage('https://example.com/#lumostime-help/preferences')).toBeUndefined();
     expect(resolveSettingsAssistantPage('#lumostime-help/../data')).toBeUndefined();
   });
+
+  it('accepts only the strict goal proposal envelope', () => {
+    expect(parseSettingsAssistantStep({ kind: 'goal_proposal', proposal: {
+      title: '计划', majorGoals: [], goals: [{ ref: 'one', title: '读书', scopeId: 'life', metric: 'record_count', targetValue: 2, startDate: '2026-01-01', endDate: '2026-12-31' }]
+    } }).kind).toBe('goal_proposal');
+    expect(() => parseSettingsAssistantStep({ kind: 'goal_proposal', proposal: { title: '计划', goals: [], majorGoals: [], execute: true } })).toThrow('未执行任何修改');
+  });
 });
 
 describe('settings assistant loop', () => {
+  it('prepares an achievement proposal only after all required reads', async () => {
+    const requestModel = vi.fn().mockResolvedValueOnce(response({ kind: 'read', requests: [
+      { tool: 'read_skill', id: 'achievement_rules' }, { tool: 'read_context', moduleId: 'achievement.rules' }, { tool: 'read_context', moduleId: 'setup.structure' }
+    ] })).mockResolvedValueOnce(response({ kind: 'achievement_proposal', proposal: { title: '规则', rules: [
+      { ref: 'r', name: '阅读', effectType: 'earn', targetType: 'activity', targetIds: ['a'], unitAmount: 30, deltaPerUnit: 1 }
+    ] } }));
+    const onAchievementProposal = vi.fn(async () => undefined);
+    const options = { ...base(), readContext: vi.fn((request: SettingsAssistantRequest) => settingsAssistantResult(request.tool === 'read_context' ? request.moduleId : request.tool, request.tool === 'read_skill' ? [{ id: request.id }] : [])) };
+    expect(await runSettingsAssistantTurn({ ...options, requestModel, onAchievementProposal })).toContain('重新计算当前瓶快照');
+    expect(onAchievementProposal).toHaveBeenCalledOnce();
+  });
+  it('dispatches a goal proposal only after skill, hierarchy and scope reads', async () => {
+    const requestModel = vi.fn()
+      .mockResolvedValueOnce(response({ kind: 'read', requests: [
+        { tool: 'read_skill', id: 'goal_breakdown' },
+        { tool: 'read_context', moduleId: 'goals.structure' },
+        { tool: 'read_context', moduleId: 'scopes.catalog' }
+      ] }))
+      .mockResolvedValueOnce(response({ kind: 'goal_proposal', proposal: {
+        title: '目标方案', majorGoals: [], goals: [{ ref: 'g', title: '读书', scopeId: 'life', metric: 'record_count', targetValue: 3, startDate: '2026-01-01', endDate: '2026-12-31' }]
+      } }));
+    const onGoalProposal = vi.fn(async () => undefined);
+    const options = { ...base(), readContext: vi.fn((request: SettingsAssistantRequest) => settingsAssistantResult(request.tool === 'read_context' ? request.moduleId : request.tool, request.tool === 'read_skill' ? [{ id: request.id }] : [])) };
+    const reply = await runSettingsAssistantTurn({ ...options, requestModel, onGoalProposal });
+    expect(reply).toContain('目标拆解方案已准备好');
+    expect(onGoalProposal).toHaveBeenCalledOnce();
+  });
+
+  it('requires setup structure when goal proposals refer to filters', async () => {
+    const requestModel = vi.fn()
+      .mockResolvedValueOnce(response({ kind: 'read', requests: [
+        { tool: 'read_skill', id: 'goal_breakdown' },
+        { tool: 'read_context', moduleId: 'goals.structure' },
+        { tool: 'read_context', moduleId: 'scopes.catalog' }
+      ] }))
+      .mockResolvedValueOnce(response({ kind: 'goal_proposal', proposal: {
+        title: '筛选计划', majorGoals: [], goals: [{ ref: 'g', title: '写作', scopeId: 'life', metric: 'duration_raw', targetValue: 3600, startDate: '2026-01-01', endDate: '2026-12-31', filterActivityIds: ['writing'] }]
+      } }))
+      .mockResolvedValueOnce(response({ kind: 'reply', reply: '先读取对应活动。' }));
+    const onGoalProposal = vi.fn(async () => undefined);
+    const options = { ...base(), readContext: vi.fn((request: SettingsAssistantRequest) => settingsAssistantResult(request.tool === 'read_context' ? request.moduleId : request.tool, request.tool === 'read_skill' ? [{ id: request.id }] : [])) };
+    await runSettingsAssistantTurn({ ...options, requestModel, onGoalProposal });
+    expect(onGoalProposal).not.toHaveBeenCalled();
+    expect(JSON.parse(requestModel.mock.calls[2][0].userPrompt).results.at(-1).result.status).toBe('error');
+  });
+
   it('starts with only the directory, then returns requested facts to the model', async () => {
     const requestModel = vi.fn().mockResolvedValueOnce(response({ kind: 'read', requests: [{ tool: 'read_context', moduleId: 'settings.preferences', keys: ['autocompleteEnabled'] }] }))
       .mockResolvedValueOnce(response({ kind: 'reply', reply: '当前已关闭自动补全。', pageIds: ['preferences'] }));

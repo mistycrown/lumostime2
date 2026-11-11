@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.test.ts
+ * @updated 2026-11-11: Verifies safe goal-series projection and skill discovery.
  * @input Synthetic settings, goals, scene storage and help queries
  * @output Regression coverage for privacy, units, pagination and side-effect-free reads
  * @pos Test (AI Settings Assistant)
@@ -33,6 +34,24 @@ describe('settings assistant context', () => {
   it('preserves time-goal values with an explicit seconds unit', () => {
     const result = readSettingsAssistantContext({ tool: 'read_context', moduleId: 'goals.items', query: '阅读' }, snapshot);
     expect(result.items).toEqual([expect.objectContaining({ targetValue: 18000, targetUnit: 'seconds', scopeName: '阅读' })]);
+  });
+
+  it('reads complete goal hierarchy settings without private text or progress fields', () => {
+    const result = readSettingsAssistantContext({ tool: 'read_context', moduleId: 'goals.structure' }, () => ({
+      ...snapshot(),
+      majorGoals: [{ id: 'm1', title: '年度目标', scopeId: 'reading', metric: 'duration_raw', targetValue: 3600, startDate: '2026-01-01', endDate: '2026-12-31', status: 'active', createdAt: '2026-01-01', updatedAt: '2026-01-01', description: 'private text' }]
+    }));
+    expect(result.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'series', id: 'm1', targetUnit: 'seconds' }),
+      expect.objectContaining({ kind: 'goal', id: 'g1' })
+    ]));
+    expect(JSON.stringify(result)).not.toContain('private text');
+    expect(JSON.stringify(result)).not.toContain('progress');
+  });
+
+  it('loads the goal breakdown skill on demand', () => {
+    const result = readSettingsAssistantContext({ tool: 'read_skill', id: 'goal_breakdown' }, snapshot);
+    expect(result.items[0]).toMatchObject({ id: 'goal_breakdown' });
   });
 
   it('keeps same-name goal candidates distinct and exposes pagination', () => {

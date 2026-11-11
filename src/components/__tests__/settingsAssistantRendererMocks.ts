@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-11: Supplies synthetic goal and achievement proposal turns.
  * @updated 2026-11-09: Exercises shipped study/dev IDs shared across category/activity/task-category types.
  * @updated 2026-11-09: Simulates a malformed follow-up reply and preserves its failed exchange during correction.
  * @updated 2026-11-09: Verifies real automatic activity paging before returning a completeness claim.
@@ -23,7 +24,20 @@ export const aiService = {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     }
     let output: unknown;
-    if (input.message === '测试回复格式纠正') {
+    if (input.message === '测试目标拆解') {
+      if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'goal_breakdown' }, { tool: 'read_context', moduleId: 'goals.structure' }, { tool: 'read_context', moduleId: 'scopes.catalog' }] };
+      else {
+        const scopeId = input.results.find((item: any) => item.result.source === 'scopes.catalog').result.items[0].id;
+        const base = { scopeId, metric: 'duration_raw', startDate: '2026-01-01', endDate: '2026-12-31' };
+        output = { kind: 'goal_proposal', proposal: { title: '年度学习目标', majorGoals: [{ ref: 'series', title: '阅读计划', targetValue: 36000, ...base }], goals: [{ ref: 'child', title: '完成一本书', targetValue: 18000, majorGoalRef: 'series', ...base }] } };
+      }
+    } else if (input.message === '测试成就规则') {
+      if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'achievement_rules' }, { tool: 'read_context', moduleId: 'achievement.rules' }, { tool: 'read_context', moduleId: 'setup.structure' }] };
+      else {
+        const activityId = input.results.find((item: any) => item.result.source === 'setup.structure').result.items.find((item: any) => item.kind === 'activity').id;
+        output = { kind: 'achievement_proposal', proposal: { title: '阅读光点规则', rules: [{ ref: 'reading', name: '专注获得光点', effectType: 'earn', targetType: 'activity', targetIds: [activityId], unitAmount: 30, deltaPerUnit: 1 }] } };
+      }
+    } else if (input.message === '测试回复格式纠正') {
       if (!input.results.length) output = { kind: 'read', requests: [
         { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
       ] };
