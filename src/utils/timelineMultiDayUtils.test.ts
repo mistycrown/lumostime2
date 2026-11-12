@@ -1,5 +1,6 @@
 /**
  * @file timelineMultiDayUtils.test.ts
+ * @updated 2026-11-12: Covers desktop preference migration into the supported 5–10 day range.
  * @updated 2026-11-12: Covers calendar-grid alignment, leap days and month boundaries.
  * @input Local calendar dates and saved day counts
  * @output Range, paging and corrupt-preference regression coverage
@@ -8,9 +9,12 @@
  */
 import { describe, expect, test } from 'vitest';
 import { formatDateKey } from './todoScheduleUtils';
-import { getTimelineMonthGrid, getTimelineOverviewDates, normalizeTimelineDayCount, shiftTimelineOverviewDate } from './timelineMultiDayUtils';
+import { getTimelineMonthGrid, getTimelineOverviewDates, normalizeTimelineDayCount, normalizeTimelineDesktopDayCount, shiftTimelineOverviewDate } from './timelineMultiDayUtils';
 
 describe('multi-day timeline ranges', () => {
+  test.each([[1, 5], ['4', 5], [5, 5], [7, 7], [10, 10], ['14', 10], [null, 7], ['invalid', 7]])('normalizes desktop preference %s to %s', (saved, expected) => {
+    expect(normalizeTimelineDesktopDayCount(saved)).toBe(expected);
+  });
   test('builds a complete Monday-first month grid across year boundaries', () => {
     const dates = getTimelineMonthGrid(new Date(2027, 0, 1));
     expect(dates).toHaveLength(42);

@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Checks date-only phone panels and six desktop presets from 5 through 10 days.
  * @updated 2026-11-12: Freezes scroll-event handling during native swipes to prove the hour gutter is physically outside the moving layer.
  * @updated 2026-11-12: Checks rigid column geometry throughout native swipes and disabled elastic overscroll at timeline boundaries.
  * @updated 2026-11-12: Verifies pinned-gutter clipping and persisted read-only behavior with native mouse/touch gestures.
@@ -48,6 +49,7 @@ const seed = async () => {
   localStorage.setItem('lumostime_todos', JSON.stringify(todos));
   localStorage.setItem('lumostime_logs', JSON.stringify(logs));
   localStorage.setItem('lumostime_timeline_layout', 'multi-day');
+  localStorage.setItem('lumostime_timeline_mobile_days', '14');
   const db = await new Promise((resolve, reject) => { const request = indexedDB.open('lumostime_app_storage'); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
   await new Promise((resolve, reject) => {
     const transaction = db.transaction('app_data', 'readwrite');
@@ -154,7 +156,7 @@ const run = async (win, url, output, seedFunction) => {
     check(next > width + 30, deviceMode + ' long press widens scheduling rail');
     return next;
   };
-  const openCalendar = () => click('[aria-label="选择日期与展示天数"]');
+  const openCalendar = () => click('[data-schedule-calendar-trigger]');
   const setCount = async days => {
     await openCalendar(); await click(`[data-overview-day-count="${days}"]`); await click('[aria-label="关闭日期选择"]');
     check(await count() === days, 'Calendar changes visible day count to ' + days);
@@ -264,6 +266,10 @@ const run = async (win, url, output, seedFunction) => {
       await click('[data-schedule-date-next]'); await click('[data-schedule-date-previous]'); await delay(350);
       check(await evaluate(`document.querySelector('[data-schedule-calendar-trigger]').textContent === ${JSON.stringify(period)}`), 'Period paging roundtrip: ' + device + '/' + mode);
       await click('[data-schedule-calendar-trigger]');
+      if (mode === 'multi-day') {
+        const counts = await evaluate('[...document.querySelectorAll("[data-overview-day-count]")].map(button=>Number(button.dataset.overviewDayCount))');
+        check(JSON.stringify(counts) === JSON.stringify(device === 'desktop' ? [5,6,7,8,9,10] : []), device + ': only desktop exposes bounded day presets');
+      }
       check(await evaluate('Boolean(document.querySelector(".todo-date-picker-backdrop .todo-date-picker")) && document.querySelector(".todo-date-picker").textContent.includes("Date Picker") && getComputedStyle(document.querySelector(".todo-date-picker")).borderRadius === "32px"'), 'Original date picker retained: ' + device + '/' + mode);
       await capture(device + '-toolbar-' + mode + '-picker');
       await click('.todo-date-picker [aria-label="下个月"]');
@@ -402,7 +408,7 @@ const run = async (win, url, output, seedFunction) => {
   await setCount(5); const firstDate = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   await click('[aria-label="后5日"]'); await click('[aria-label="前5日"]');
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${firstDate}'`), 'Paging returns to the selected range');
-  await setCount(14); await evaluate('document.querySelector(\'[data-overview-date-scroll="time"]\').scrollLeft = 300'); await delay(150); await checkGutter();
+  await setCount(10); await evaluate('document.querySelector(\'[data-overview-date-scroll="time"]\').scrollLeft = 300'); await delay(150); await checkGutter();
   check(await aligned(), 'Wide multi-day rows stay aligned');
   win.setContentSize(1100, 900); await delay(250);
   check(await evaluate('getComputedStyle(document.querySelector("[data-overview-schedule-rail] .desktop-month-sidebar-row")).display === "flex"'), 'Planning rail remains styled below wide desktop breakpoint');
@@ -477,7 +483,7 @@ const run = async (win, url, output, seedFunction) => {
   await click('[aria-label="切换排期视图"]'); await click('[data-todo-schedule-view="multi-day"]');
   await until('Boolean(document.querySelector("[data-todo-multi-day]"))', 'Phone chooses multi-day from Todo menu');
   check(await evaluate('document.querySelector(\'[data-todo-multi-day-mode="all"]\').getAttribute("aria-pressed")==="true"'), 'Content preference survives leaving and returning');
-  await setCount(7); await showNine();
+  check(await count() === 3, 'Phone keeps three days regardless of its old saved preference'); await showNine();
   const firstBeforeSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   const verticalBeforeSwipe = await evaluate('document.querySelector("[data-overview-scroll]").scrollTop');
   await touchSwipe(1);
@@ -488,7 +494,7 @@ const run = async (win, url, output, seedFunction) => {
   await touchSwipe(-1);
   await until(`document.querySelector('[data-overview-date]').dataset.overviewDate < '${firstAfterSwipe}'`, 'Reverse swipe returns to preceding dates');
   check(await aligned(), 'Touch panning preserves alignment');
-  await setCount(3); await jump(dates.monthEnd); await showNine();
+  await jump(dates.monthEnd); await showNine();
   await touchSwipe(1);
   await until(`document.querySelector('[data-overview-date]').dataset.overviewDate > '${dates.monthEnd}'`, 'Seamless touch swipe crosses month boundary');
   await delay(500);
@@ -509,11 +515,11 @@ const run = async (win, url, output, seedFunction) => {
   }
   await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await delay(650);
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${beforeVerticalSwipe}'`), 'Vertical time scrolling does not change dates');
-  await setCount(2); check(await evaluate('localStorage.getItem("lumostime_timeline_mobile_days") === "2"'), 'Phone count saved');
-  await setCount(3); win.setContentSize(320, 640); await delay(300); await showNine();
+  await openCalendar(); check(await evaluate('!document.querySelector("[data-overview-day-count]")&&!document.querySelector(".todo-date-picker").textContent.includes("展示天数")'), 'Phone date panel has no day-count section'); await click('[aria-label="关闭日期选择"]');
+  win.setContentSize(320, 640); await delay(300); await showNine();
   check(await evaluate('document.documentElement.scrollWidth <= window.innerWidth && document.querySelector("[data-overview-navigation]").getBoundingClientRect().right <= window.innerWidth'), 'Header fits narrow phone');
   await capture('mobile-narrow'); win.setContentSize(1440, 900);
-  await until('document.querySelectorAll("[data-overview-date]").length === 14', 'Desktop count is independent');
+  await until('document.querySelectorAll("[data-overview-date]").length === 10', 'Desktop count is independent');
   await setCount(5); await showNine(); await capture('desktop-five-days');
   passed.push('Calendar day presets, independent ranges, phone Todo peer menu, two-way Chronicle cycle, native continuous swipes and 320px layout');
   console.log(JSON.stringify({ passed }, null, 2));

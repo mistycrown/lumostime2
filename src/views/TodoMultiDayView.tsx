@@ -1,5 +1,6 @@
 /**
  * @file TodoMultiDayView.tsx
+ * @updated 2026-11-12: Fixes phones at three days and restricts desktop day selection to 5–10 days.
  * @updated 2026-11-12: Adds a persisted view-only lock while retaining date navigation, scrolling and display controls.
  * @updated 2026-11-12: Shares the original Todo date selector and compact toolbar geometry with the other planners.
  * @input Todo scheduling workspace data, review actions and shared record/plan mutation callbacks
@@ -7,12 +8,12 @@
  * @pos View (Todo schedule)
  * @updated 2026-11-12: Moves the multi-day workspace into Todo with plans-only and plans-with-records modes.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { TimelineMultiDayView, TimelineMultiDayViewProps } from '../components/TimelineMultiDayView';
 import { TodoScheduleToolbar, TODO_SCHEDULE_TOOL_CLASS } from '../components/TodoScheduleToolbar';
 import { CalendarClock, Layers, Lock, Unlock } from 'lucide-react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { getTimelineOverviewDates, normalizeTimelineDayCount } from '../utils/timelineMultiDayUtils';
+import { getTimelineOverviewDates, normalizeTimelineDesktopDayCount } from '../utils/timelineMultiDayUtils';
 import { useSettings } from '../contexts/SettingsContext';
 import { usePrivacy } from '../contexts/PrivacyContext';
 
@@ -29,27 +30,22 @@ export const TodoMultiDayView: React.FC<TodoMultiDayViewProps> = ({ currentDate,
   const { themeMode } = useSettings();
   const { isPrivacyMode } = usePrivacy();
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const [dayCounts, setDayCounts] = useState(() => ({
-    desktop: normalizeTimelineDayCount(localStorage.getItem('lumostime_timeline_desktop_days'), 7),
-    mobile: normalizeTimelineDayCount(localStorage.getItem('lumostime_timeline_mobile_days'), 3)
-  }));
+  const [desktopDayCount, setDesktopDayCount] = useState(() => normalizeTimelineDesktopDayCount(localStorage.getItem('lumostime_timeline_desktop_days')));
+  useEffect(() => { localStorage.setItem('lumostime_timeline_desktop_days', String(desktopDayCount)); }, [desktopDayCount]);
   const [mode, setMode] = useState<'plans' | 'all'>(() => localStorage.getItem('lumostime_todo_multi_day_content') === 'all' ? 'all' : 'plans');
   const [locked, setLocked] = useState(() => localStorage.getItem('lumostime_todo_multi_day_locked') === 'true');
-  const dayCount = isDesktop ? dayCounts.desktop : dayCounts.mobile;
+  const dayCount = isDesktop ? desktopDayCount : 3;
   const dates = useMemo(() => getTimelineOverviewDates(currentDate, dayCount, isDesktop), [currentDate, dayCount, isDesktop]);
   const visibleLogs = useMemo(() => mode === 'all' ? logs : logs.filter((log) => log.isPlanned === true), [logs, mode]);
   const firstDate = dates[0];
   const lastDate = dates[dates.length - 1];
   const periodLabel = dates.length === 1 ? `${firstDate.getMonth() + 1}.${firstDate.getDate()}` : `${firstDate.getMonth() + 1}.${firstDate.getDate()} - ${firstDate.getMonth() !== lastDate.getMonth() ? `${lastDate.getMonth() + 1}.` : ''}${lastDate.getDate()}`;
   const changeCount = (count: number) => {
-    const device = isDesktop ? 'desktop' : 'mobile';
-    const next = normalizeTimelineDayCount(count, isDesktop ? 7 : 3);
-    setDayCounts((previous) => ({ ...previous, [device]: next }));
-    localStorage.setItem(`lumostime_timeline_${device}_days`, String(next));
+    setDesktopDayCount(normalizeTimelineDesktopDayCount(count));
   };
   return <section className="flex min-h-0 flex-1 flex-col overflow-hidden" data-todo-multi-day>
     <TodoScheduleToolbar label={periodLabel} viewMenuNode={viewMenuNode}
-      navigation={{ currentDate, dayCount, onDateChange: props.onDateChange, onDayCountChange: changeCount }}
+      navigation={{ currentDate, dayCount, onDateChange: props.onDateChange, onDayCountChange: isDesktop ? changeCount : undefined }}
       actions={<>
         <button type="button" data-todo-multi-day-lock className={TODO_SCHEDULE_TOOL_CLASS} aria-pressed={locked}
           aria-label={locked ? '解锁多日视图' : '锁定多日视图'} title={locked ? '解锁多日视图' : '锁定多日视图'}

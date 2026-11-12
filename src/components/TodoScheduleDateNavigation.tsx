@@ -1,5 +1,6 @@
 /**
  * @file TodoScheduleDateNavigation.tsx
+ * @updated 2026-11-12: Offers six desktop day presets from 5 through 10 when day selection is enabled.
  * @input Visible period, date paging callbacks and optional multi-day count settings
  * @output Shared old-style period selector backed by the original TodoDatePickerModal
  * @pos Component (Todo scheduling)
@@ -10,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { TodoDatePickerModal } from './TodoDatePickerModal';
 import { formatDateKey, parseDateKey } from '../utils/todoScheduleUtils';
-import { shiftTimelineOverviewDate } from '../utils/timelineMultiDayUtils';
+import { shiftTimelineOverviewDate, TIMELINE_DESKTOP_DAY_COUNTS } from '../utils/timelineMultiDayUtils';
 
 export interface TodoScheduleDateNavigationProps {
   currentDate: Date;
@@ -55,7 +56,7 @@ export const TodoScheduleDateNavigation: React.FC<TodoScheduleDateNavigationProp
       <TodoDatePickerModal isOpen title="跳到某一天" value={formatDateKey(currentDate)} onClose={close} onSelect={(value) => { const date = parseDateKey(value); if (date) onDateChange(date); }}
         footer={onDayCountChange && <div className="border-t border-stone-200 px-5 py-3">
           <div className="mb-2 text-[11px] tracking-wider text-stone-500">展示天数</div>
-          <div className="grid grid-cols-7 gap-1">{Array.from({ length: 14 }, (_, index) => index + 1).map((count) => <button key={count} type="button" data-overview-day-count={count} aria-pressed={dayCount === count}
+          <div className="grid grid-cols-6 gap-1">{TIMELINE_DESKTOP_DAY_COUNTS.map((count) => <button key={count} type="button" data-overview-day-count={count} aria-pressed={dayCount === count}
             className={`h-7 rounded text-[11px] outline-none focus-visible:ring-1 focus-visible:ring-stone-400 ${dayCount === count ? 'bg-stone-200/70 text-stone-800' : 'text-stone-500 hover:bg-stone-200/50'}`} onClick={() => onDayCountChange(count)}>{count}天</button>)}</div>
         </div>} />
     </div>, document.body)}

@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-12: `TodoMultiDayView` fixes phones at three days and removes their day-count footer. Desktop ranges remain configurable from five through ten days (seven by default); legacy saved desktop counts are bounded and persisted in that range.
+
 Update 2026-11-12: `TodoMultiDayView` adds a persisted lock button beside its display modes. Locked workspaces remain browsable with date navigation, scrolling and content-mode switching, while content actions and resize gestures are disabled.
 
 Update 2026-11-12: `DailyCheckDetailView` groups today's progress with aggregate totals, places its trend directly below, and keeps the monthly calendar in a bounded adjacent desktop column. Named grid areas replace positional section selectors; narrow screens retain progress, calendar and trend in reading order.

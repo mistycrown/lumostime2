@@ -1,5 +1,6 @@
 /**
  * @file TodoMultiDayView.test.tsx
+ * @updated 2026-11-12: Covers fixed three-day phones and bounded desktop preferences.
  * @updated 2026-11-12: Requires physically separate hour gutters and date scrollers without counter-translation.
  * @updated 2026-11-12: Covers persisted view-only locks, disabled content and retained navigation.
  * @input Persisted content modes and dated actual/planned logs
@@ -12,7 +13,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { TodoMultiDayView, TodoMultiDayViewProps } from './TodoMultiDayView';
 
-vi.mock('../hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
+const viewport = vi.hoisted(() => ({ desktop: false }));
+vi.mock('../hooks/useMediaQuery', () => ({ useMediaQuery: (query: string) => query.includes('min-width') && viewport.desktop }));
 vi.mock('../contexts/SettingsContext', () => ({ useSettings: () => ({ themeMode: 'light' }) }));
 vi.mock('../contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isPrivacyMode: false }) }));
 
@@ -27,7 +29,21 @@ const props: TodoMultiDayViewProps = {
 };
 
 describe('Todo multi-day content modes', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); viewport.desktop = false; });
+  test('uses three phone days regardless of the old saved count and only offers date navigation', () => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'lumostime_timeline_mobile_days' ? '14' : null });
+    const html = renderToStaticMarkup(<TodoMultiDayView {...props} />);
+    expect(html.match(/data-overview-date="/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="选择日期"');
+    expect(html).not.toContain('选择日期与展示天数');
+  });
+  test.each([['1', 5], ['7', 7], ['14', 10]])('bounds desktop saved count %s to %s', (saved, expected) => {
+    viewport.desktop = true;
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'lumostime_timeline_desktop_days' ? saved : null });
+    const html = renderToStaticMarkup(<TodoMultiDayView {...props} />);
+    expect(html.match(/data-overview-date="/g)).toHaveLength(expected);
+    expect(html).toContain('选择日期与展示天数');
+  });
   test.each([null, 'plans', 'invalid'])('only renders plans and disables backfill for %s', (mode) => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'lumostime_todo_multi_day_content' ? mode : null });
     const html = renderToStaticMarkup(<TodoMultiDayView {...props} />);
