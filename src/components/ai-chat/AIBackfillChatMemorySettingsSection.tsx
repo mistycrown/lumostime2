@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-12: Restricts add controls to aspect categories and their contents.
  * @updated 2026-11-12: Routes manual organization through the visible foreground chat command.
  * @updated 2026-11-11: Shows aspect attention categories above their memory entries.
  * @input Existing theme and shared memory switch
@@ -94,12 +95,11 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
         <div className="flex min-w-0 items-center gap-3">{folderId && <button aria-label="返回文件夹" onClick={back} className="p-2 focus-visible:ring-2 focus-visible:ring-stone-400"><ArrowLeft size={18} /></button>}
           <h3 className="min-w-0 break-words font-serif text-2xl">{aspect?.title || folder?.name || '记忆'}</h3>
           <span className="shrink-0 text-xs tabular-nums" style={{ color: theme.textMuted }}>{folderId === 'aspects' && !aspectId ? aspects.length : entries.length}</span></div>
-        <button aria-label={!folderId || (folderId === 'aspects' && !aspectId) ? '新增方面' : '新建记忆'} className="p-2 focus-visible:ring-2 focus-visible:ring-stone-400" onClick={() => {
+        {folderId === 'aspects' && <button aria-label={!aspectId ? '新增方面' : '新建记忆'} className="p-2 focus-visible:ring-2 focus-visible:ring-stone-400" onClick={() => {
           dirty.current = false;
-          if (!folderId) { setFolderId('aspects'); setAspectEditor('new'); }
-          else if (folderId === 'aspects' && !aspectId) setAspectEditor('new');
+          if (!aspectId) setAspectEditor('new');
           else setEditor('new');
-        }}><Plus size={18} /></button>
+        }}><Plus size={18} /></button>}
       </div>
       {discardConfirm && <div className="flex flex-wrap items-center gap-3 border-y py-3 text-sm" style={{ borderColor: theme.panelBorder }}><span>放弃未保存的修改？</span><button className={control} onClick={() => { dirty.current = false; setEditor(null); setAspectEditor(null); setDiscardConfirm(false); }}>放弃修改</button><button className={control} onClick={() => setDiscardConfirm(false)}>继续编辑</button></div>}
       {aspectEditor ? <AIBackfillChatMemoryAspectEditor key={aspectEditor === 'new' ? 'new' : aspectEditor.id} aspect={aspectEditor === 'new' ? undefined : aspectEditor} theme={theme} onSave={saveAspect} onCancel={cancelEditor} onDirty={() => { dirty.current = true; }} />
