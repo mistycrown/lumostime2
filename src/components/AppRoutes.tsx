@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-12: Saves multi-day schedule drops through the shared live-todo update pipeline.
  * @updated 2026-11-12: Opens multi-day todo actions for the clicked column's occurrence date.
  * @updated 2026-11-10: Completes recurring tasks for the explicit multi-day column date.
  * @updated 2026-11-09: Wires desktop todo-menu management to the existing category editor.
@@ -30,6 +31,7 @@
  * @updated 2026-09-08: Preserves the daily-check overview scroll position across detail navigation.
  */
 import { toggleTodoCompletion } from '../utils/todoOccurrenceUtils';
+import { buildTimelineScheduledTodo } from '../utils/timelineMultiDayDragUtils';
 import React from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { AppView, Category, DailyReview, WeeklyReview, MonthlyReview, Log, TodoItem, TodoCategory, TodoDuplicateOptions, ActiveRoutineRun, Routine } from '../types';
@@ -911,6 +913,12 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     onEditLog={openEditModal}
                     onUpdateLog={handleUpdateLog}
                     onCreatePlannedLog={handleCreatePlannedLog}
+                    onScheduleTodo={(todo, dateKey, kind) => {
+                        const updated = buildTimelineScheduledTodo(todos.find((item) => item.id === todo.id), dateKey, kind);
+                        if (!updated) return false;
+                        handleSaveTodo(updated);
+                        return true;
+                    }}
                     onCreateQuickColorLog={handleCreateQuickColorLog}
                     onStartTodoFocus={handleStartTodoFocus}
                     onDeletePlannedLog={handleDeleteTimelinePlannedLog}

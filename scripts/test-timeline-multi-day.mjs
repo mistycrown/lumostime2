@@ -3,7 +3,7 @@
  * @input Local production preview, isolated Electron profile and verified Chinese font
  * @output Desktop/mobile calendar, compact agenda, review and native time-editing checks plus screenshots
  * @pos Test Runner
- * @updated 2026-11-12: Covers the two-band view, header calendar/day presets, ghost/solid review markers and transparent gutters.
+ * @updated 2026-11-12: Covers native task drops, desktop planning tabs and seamless mobile scroll rebasing alongside existing gestures.
  */
 import { access, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,9 @@ const seed = () => {
   const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
   const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const todos = [
+    { id: 'rail-schedule', categoryId: 'work-list', title: '拖动排期任务', isCompleted: false, linkedCategoryId: 'work', note: '保留任务备注' },
+    { id: 'rail-plan', categoryId: 'work-list', title: '拖动计划任务', isCompleted: false, linkedCategoryId: 'work' },
+    { id: 'rail-due', categoryId: 'work-list', title: '拖动截止任务', isCompleted: false, linkedCategoryId: 'work' },
     { id: 'reading', categoryId: 'work-list', title: '每日阅读', isCompleted: false, linkedCategoryId: 'work', recurrenceRule: { frequency: 'daily', interval: 1, startDate: key(monday) } },
     { id: 'design', categoryId: 'work-list', title: '整理本周设计稿并核对全部交互细节以及手机桌面两端的显示效果', isCompleted: false, linkedCategoryId: 'work', scheduledDate: key(today) },
     { id: 'meeting', categoryId: 'work-list', title: '项目讨论', isCompleted: false, linkedCategoryId: 'work', deadlineDate: key(today) }
@@ -45,7 +48,13 @@ const run = async (win, url, output, seedFunction) => {
   const passed = [];
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const evaluate = async source => {
-    try { return await win.webContents.executeJavaScript(source); }
+    try {
+      if (source.includes('JSON.parse(localStorage.getItem(')) {
+        const stored = await win.webContents.executeJavaScript(`(async () => { const db = await new Promise((resolve,reject) => {const req=indexedDB.open('lumostime_app_storage');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);}); const read = key => new Promise((resolve,reject)=>{const req=db.transaction('app_data').objectStore('app_data').get(key);req.onsuccess=()=>resolve(req.result?.value || []);req.onerror=()=>reject(req.error);}); const result={logs:await read('logs'),todos:await read('todos')};db.close();return result;})()`);
+        source = source.replace(/JSON\.parse\(localStorage\.getItem\(['"]lumostime_(logs|todos)['"]\)\)/g, (_, key) => JSON.stringify(stored[key]));
+      }
+      return await win.webContents.executeJavaScript(source);
+    }
     catch (error) { console.error('FAILED_EVALUATION=' + source); throw error; }
   };
   const check = (condition, label) => { if (!condition) throw new Error(label); };
@@ -65,6 +74,19 @@ const run = async (win, url, output, seedFunction) => {
     await mouseAt('mouseReleased', { x: start.x, y: start.y + delta }); await delay(150);
   };
   const count = () => evaluate('document.querySelectorAll("[data-overview-date]").length');
+  const dragTo = async (source, target) => {
+    const start = await point(source);
+    await mouseAt('mousePressed', start);
+    for (let step = 1; step <= 12; step++) { await mouseAt('mouseMoved', { x: start.x + (target.x - start.x) * step / 12, y: start.y + (target.y - start.y) * step / 12 }); await delay(25); }
+    await mouseAt('mouseReleased', target); await delay(250);
+  };
+  const touchSwipe = async (direction, y = 600) => {
+    for (let index = 0; index <= 8; index++) {
+      await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: index === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: (direction === 1 ? 340 : 55) - direction * index * 28, y, id: 1 }] }); await delay(30);
+      if (index > 0) check(await evaluate(`(() => {const root=document.querySelector('[data-overview-horizontal]').getBoundingClientRect();return [...document.querySelectorAll('[data-overview-render-date]')].filter(e=>{const b=e.getBoundingClientRect();return b.right>root.left+33&&b.left<root.right-1;}).length>=3;})()`), 'Adjacent dates cover viewport during touch movement');
+    }
+    await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
   const openCalendar = () => click('[aria-label="选择日期与展示天数"]');
   const setCount = async days => {
     await openCalendar(); await click(`[data-overview-day-count="${days}"]`); await click('[aria-label="关闭日期选择"]');
@@ -110,6 +132,28 @@ const run = async (win, url, output, seedFunction) => {
   check(await evaluate('[...document.querySelectorAll("[data-overview-todo-title]")].some(element => getComputedStyle(element).whiteSpace === "nowrap" && getComputedStyle(element).textOverflow === "ellipsis" && element.scrollWidth > element.clientWidth)'), 'Long todo titles truncate with ellipsis');
   check(await evaluate(`document.querySelector('[data-overview-review="${dates.monday}"] [data-review-kind="daily"]').dataset.reviewExists === 'false'`), 'Missing review uses a ghost book');
   await showNine(); await capture('desktop-seven-days');
+  check(await evaluate('Boolean(document.querySelector("[data-overview-schedule-rail]"))'), 'Desktop scheduling rail visible');
+  const dayTarget = await point(`[data-overview-todos="${dates.sunday}"]`);
+  await dragTo('[data-overview-schedule-rail] [data-timeline-todo-drag="rail-schedule"]', dayTarget);
+  await until(`Boolean(document.querySelector('[data-overview-todos="${dates.sunday}"] [data-timeline-todo-drag="rail-schedule"]'))`, 'Sidebar top drop assigns schedule date');
+  await click('[data-overview-schedule-tab="deadline"]');
+  await dragTo('[data-overview-schedule-rail] [data-timeline-todo-drag="rail-due"]', dayTarget);
+  await until(`Boolean(document.querySelector('[data-overview-todos="${dates.sunday}"] [data-timeline-todo-drag="rail-due"]'))`, 'Due tab top drop assigns deadline');
+  await click('[data-overview-schedule-tab="maybe"]');
+  await dragTo('[data-overview-schedule-rail] [data-timeline-todo-drag="rail-due"]', dayTarget);
+  await until(`JSON.parse(localStorage.getItem('lumostime_todos')).find(t=>t.id==='rail-due').maybeDates?.includes('${dates.sunday}')`, 'Maybe tab appends date without clearing deadline');
+  const timeTarget = await evaluate(`(() => { const col = document.querySelector('[data-overview-column="${dates.sunday}"]').getBoundingClientRect(); const time = document.querySelector('[data-overview-scroll]').getBoundingClientRect(); return { x: col.left + col.width / 2, y: time.top + 100 }; })()`);
+  await dragTo('[data-overview-schedule-rail] [data-timeline-todo-drag="rail-plan"]', timeTarget);
+  await until(`JSON.parse(localStorage.getItem('lumostime_logs')).some(log => log.isPlanned && log.linkedTodoId === 'rail-plan')`, 'Sidebar lower drop creates linked plan');
+  await dragTo(`[data-overview-todos="${dates.today}"] [data-timeline-todo-drag="design"]`, { x: timeTarget.x, y: timeTarget.y + 55 });
+  await until(`JSON.parse(localStorage.getItem('lumostime_logs')).filter(log => log.isPlanned && log.linkedTodoId === 'design').length === 2`, 'Agenda task creates another plan in one gesture after inline editing');
+  const planCount = await evaluate('JSON.parse(localStorage.getItem("lumostime_logs")).filter(log => log.isPlanned).length');
+  await dragTo('[data-overview-schedule-rail] [data-timeline-todo-drag="rail-plan"]', { x: 5, y: 150 });
+  await delay(350);
+  check(await evaluate(`JSON.parse(localStorage.getItem('lumostime_logs')).filter(log => log.isPlanned).length === ${planCount}`), 'Outside drop cancels without creating a plan');
+  check(await evaluate(`(() => { const todos=JSON.parse(localStorage.getItem('lumostime_todos')); return todos.find(t=>t.id==='rail-schedule').scheduledDate==='${dates.sunday}' && todos.find(t=>t.id==='rail-schedule').note==='保留任务备注' && todos.find(t=>t.id==='rail-due').deadlineDate==='${dates.sunday}' && !todos.find(t=>t.id==='rail-plan').deadlineDate && todos.find(t=>t.id==='design').scheduledDate==='${dates.today}'; })()`), 'Schedule kinds and plan drops preserve other task fields');
+  await click('[aria-label="收起排期栏"]'); await click('[aria-label="展开排期栏"]');
+  passed.push('Native desktop sidebar/agenda drags route to schedule or linked plan, preserve fields and cancel outside');
   const agendaHeight = await evaluate('document.querySelector("[data-overview-agenda]").clientHeight');
   await drag('[data-overview-divider]', 30, 30);
   check(await evaluate(`Math.abs(document.querySelector('[data-overview-agenda]').clientHeight - ${agendaHeight}) <= 1`), 'Short separator gesture does not resize');
@@ -146,7 +190,25 @@ const run = async (win, url, output, seedFunction) => {
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${firstDate}'`), 'Paging returns to the selected range');
   await setCount(14); await evaluate('document.querySelector("[data-overview-horizontal]").scrollLeft = 300');
   check(await aligned(), 'Wide multi-day rows stay aligned');
+  win.setContentSize(1100, 900); await delay(250);
+  check(await evaluate('getComputedStyle(document.querySelector("[data-overview-schedule-rail] .desktop-month-sidebar-row")).display === "flex"'), 'Planning rail remains styled below wide desktop breakpoint');
   win.setContentSize(390, 844); await until('document.querySelectorAll("[data-overview-date]").length === 3', 'Phone default three days');
+  check(await evaluate('!document.querySelector("[data-overview-schedule-rail]")'), 'Phone hides desktop rail');
+  await today(); await showNine();
+  await delay(500);
+  check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${dates.today}'`), 'Today anchors first mobile date');
+  check(await evaluate(`Math.abs(document.querySelector('[data-overview-date="${dates.today}"]').getBoundingClientRect().left - document.querySelector('[data-overview-horizontal]').getBoundingClientRect().left - 32) < 2`), 'Today is visually aligned after desktop/mobile resize');
+  const mobilePlansBefore = await evaluate('JSON.parse(localStorage.getItem("lumostime_logs")).filter(log=>log.isPlanned&&log.linkedTodoId==="design").length');
+  const mobileTaskPoint = await point(`[data-overview-todos="${dates.today}"] [data-timeline-todo-drag="design"]`);
+  const mobileTimeY = await evaluate('document.querySelector("[data-overview-scroll]").getBoundingClientRect().top + 140');
+  for (let step=0;step<=12;step++) {
+    await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', {type:step===0?'touchStart':'touchMove',touchPoints:[{x:mobileTaskPoint.x,y:mobileTaskPoint.y+(mobileTimeY-mobileTaskPoint.y)*step/12,id:1}]}); await delay(30);
+  }
+  await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await until(`JSON.parse(localStorage.getItem('lumostime_logs')).filter(log=>log.isPlanned&&log.linkedTodoId==='design').length===${mobilePlansBefore+1}`, 'Native mobile task drag creates a plan');
+  check(await evaluate('!document.querySelector("[aria-label=任务快捷操作]")'), 'Mobile drag does not open task actions');
+  check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${dates.today}'`), 'Vertical task drag keeps the current date');
+  await mouseAt('mousePressed', { x: 15, y: 350 }); await mouseAt('mouseReleased', { x: 15, y: 350 }); await delay(350);
   await showNine(); check(await aligned(), 'Phone agenda/time alignment'); await capture('mobile-three-days');
   await openCalendar(); await capture('mobile-calendar'); await click('[aria-label="关闭日期选择"]');
   for (const expected of ['timeline', 'timeline-todo', 'multi-day', 'timeline', 'timeline-todo', 'multi-day']) {
@@ -156,12 +218,31 @@ const run = async (win, url, output, seedFunction) => {
     await until(`document.querySelector('.mobile-navigation [data-navigation-key="timeline"]').dataset.timelineLayout === '${expected}'`, 'Phone cycles to ' + expected); await delay(320);
   }
   await setCount(7); await showNine();
-  for (let index = 0; index < 9; index++) {
-    await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: index === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: 340 - index * 28, y: 600, id: 1 }] }); await delay(30);
-  }
-  await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await until('document.querySelector("[data-overview-horizontal]").scrollLeft > 50', 'Phone pans wider ranges');
+  const firstBeforeSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
+  const verticalBeforeSwipe = await evaluate('document.querySelector("[data-overview-scroll]").scrollTop');
+  await touchSwipe(1);
+  await until(`document.querySelector('[data-overview-date]').dataset.overviewDate > '${firstBeforeSwipe}'`, 'Phone swipe advances actual dates');
+  await delay(500);
+  check(await evaluate(`Math.abs(document.querySelector('[data-overview-scroll]').scrollTop - ${verticalBeforeSwipe}) < 1`), 'Rebasing retains visible time');
+  const firstAfterSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
+  await touchSwipe(-1);
+  await until(`document.querySelector('[data-overview-date]').dataset.overviewDate < '${firstAfterSwipe}'`, 'Reverse swipe returns to preceding dates');
   check(await aligned(), 'Touch panning preserves alignment');
+  await setCount(3); await jump(dates.monthEnd); await showNine();
+  await touchSwipe(1);
+  await until(`document.querySelector('[data-overview-date]').dataset.overviewDate > '${dates.monthEnd}'`, 'Seamless touch swipe crosses month boundary');
+  await delay(500);
+  check(await evaluate(`(() => { const root=document.querySelector('[data-overview-horizontal]').getBoundingClientRect(); const visible=[...document.querySelectorAll('[data-overview-render-date]')].map(e=>e.getBoundingClientRect()).filter(b=>b.right>root.left+33&&b.left<root.right-1); return visible.length>=3 && Math.abs(visible[0].left-root.left-32)<2 && document.querySelectorAll('[data-overview-render-date]').length===17; })()`), 'Adjacent dates remain mounted and settle without gaps');
+  const beforeRapidSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
+  await touchSwipe(1); await touchSwipe(-1); await touchSwipe(1);
+  await until(`document.querySelector('[data-overview-date]').dataset.overviewDate > '${beforeRapidSwipe}'`, 'Rapid repeated gestures settle on the actual visible dates');
+  await delay(500);
+  const beforeVerticalSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
+  for(let step=0;step<=8;step++) {
+    await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:step===0?'touchStart':'touchMove',touchPoints:[{x:200,y:650-step*25,id:1}]}); await delay(30);
+  }
+  await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await delay(650);
+  check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${beforeVerticalSwipe}'`), 'Vertical time scrolling does not change dates');
   await setCount(2); check(await evaluate('localStorage.getItem("lumostime_timeline_mobile_days") === "2"'), 'Phone count saved');
   await setCount(3); win.setContentSize(320, 640); await delay(300); await showNine();
   check(await evaluate('document.documentElement.scrollWidth <= window.innerWidth && document.querySelector("[data-overview-navigation]").getBoundingClientRect().right <= window.innerWidth'), 'Header fits narrow phone');

@@ -3,7 +3,7 @@
  * @input Date-specific todos, applicable review kinds and creation/open callbacks
  * @output Compact single-line agenda rows with checkbox or solid/dashed book markers
  * @pos Component (Timeline)
- * @updated 2026-11-12: Removes daily checks and review cards; truncates every agenda item to one 20px row.
+ * @updated 2026-11-12: Adds compact draggable task titles for creating planned time blocks.
  */
 import React from 'react';
 import { BookOpen, Check, Flag, Repeat2 } from 'lucide-react';
@@ -11,8 +11,9 @@ import { Category, TodoItem } from '../types';
 import { canCompleteTodoOccurrence } from '../utils/todoOccurrenceUtils';
 import { TodoDateEntry } from '../utils/todoScheduleUtils';
 import type { TimelineReviewKind } from '../utils/timelineMultiDayLayout';
+import { TimelineDraggableTodo, TimelineTodoDragActions } from './TimelineDraggableTodo';
 
-interface AgendaColumnProps {
+interface AgendaColumnProps extends TimelineTodoDragActions {
   dateKey: string;
   entries: TodoDateEntry[];
   todos: TodoItem[];
@@ -26,7 +27,7 @@ interface AgendaColumnProps {
 
 const REVIEW_LABELS = { daily: '日回顾', weekly: '周回顾', monthly: '月回顾' };
 
-export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ dateKey, entries, todos, categories, reviewKinds, reviews, onOpenReview, onSelectTodo, onToggleTodoCompletion }) => (
+export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ dateKey, entries, todos, categories, reviewKinds, reviews, onOpenReview, onSelectTodo, onToggleTodoCompletion, ...dragActions }) => (
   <div data-overview-todos={dateKey} className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-y-contain border-l border-stone-200/70 px-1.5 py-1 [scrollbar-width:none] dark:border-stone-700/80 md:px-2">
     {entries.map(({ todo, badges }) => {
       const completed = todo.isCompleted || badges.completed;
@@ -39,8 +40,8 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
           onClick={() => onToggleTodoCompletion?.(todo, dateKey)} className="flex h-5 w-4 shrink-0 items-center justify-center text-stone-400 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 disabled:cursor-default">
           {locked ? <Repeat2 size={10} /> : <span className="flex h-[11px] w-[11px] items-center justify-center rounded-[3px] border border-current" style={completed ? { color } : undefined}>{completed && <Check size={8} />}</span>}
         </button>
-        <button type="button" data-overview-todo-title onClick={() => onSelectTodo?.(todo, dateKey)} title={title}
-          className={`min-w-0 flex-1 truncate text-left text-[10px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 ${completed ? 'text-stone-400 line-through' : 'text-stone-700 dark:text-stone-200'}`}>{title}</button>
+        <TimelineDraggableTodo {...dragActions} todo={todo} kind={todo.recurrenceRule ? null : 'scheduled'} title={title} agenda disabled={completed} onSelect={() => onSelectTodo?.(todo, dateKey)}
+          className={`min-w-0 flex-1 truncate text-left text-[10px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 ${completed ? 'text-stone-400 line-through' : 'text-stone-700 dark:text-stone-200'}`} />
         {badges.deadline && <Flag size={9} className="shrink-0 text-stone-400" aria-label="截止" />}
       </div>;
     })}

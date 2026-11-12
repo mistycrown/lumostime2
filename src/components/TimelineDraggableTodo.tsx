@@ -1,0 +1,43 @@
+/**
+ * @file TimelineDraggableTodo.tsx
+ * @input Todo, scheduling kind and shared pointer drop callbacks
+ * @output Compact accessible task source with Bento pointer feedback
+ * @pos Component (Timeline)
+ * @updated 2026-11-12: Supports agenda/sidebar task dragging while preserving horizontal touch scrolling.
+ */
+import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { TodoItem } from '../types';
+import { usePointerDrag } from '../hooks/usePointerDrag';
+import type { TimelineScheduleKind } from '../utils/timelineMultiDayDragUtils';
+
+export interface TimelineTodoDragPayload { todo: TodoItem; kind: TimelineScheduleKind | null }
+export interface TimelineTodoDragActions {
+  onDragMove: (payload: TimelineTodoDragPayload, x: number, y: number) => boolean;
+  onDrop: (payload: TimelineTodoDragPayload, x: number, y: number) => boolean;
+  onDragEnd: () => void;
+}
+
+export const TimelineDraggableTodo: React.FC<TimelineTodoDragActions & {
+  todo: TodoItem; kind: TimelineScheduleKind | null; title: string; className: string;
+  onSelect: () => void; disabled?: boolean; agenda?: boolean;
+}> = ({ todo, kind, title, className, onSelect, disabled, agenda, ...actions }) => {
+  const pointerType = useRef('mouse');
+  const payload = { todo, kind };
+  const { beginDrag, dragFeedback, isDragging } = usePointerDrag({
+    threshold: 7,
+    resolveIntent: (dx, dy) => pointerType.current === 'mouse' || Math.abs(dy) > Math.abs(dx) * 1.2 ? 'drag' : 'scroll',
+    onSelect,
+    onDragMove: (x, y) => actions.onDragMove(payload, x, y),
+    onDrop: (x, y) => actions.onDrop(payload, x, y),
+    onDragEnd: actions.onDragEnd
+  });
+  return <>
+    <button type="button" data-timeline-todo-drag={todo.id} data-overview-todo-title={agenda ? '' : undefined}
+      title={title} className={`${className} touch-pan-x select-none ${isDragging ? 'opacity-40' : ''} ${disabled ? '' : 'cursor-grab active:cursor-grabbing'}`}
+      onPointerDown={(event) => { pointerType.current = event.pointerType; beginDrag(event, !disabled); }}
+      onClick={(event) => { if (event.detail === 0) onSelect(); }}>{title}</button>
+    {dragFeedback && createPortal(<div data-overview-drag-feedback className="pointer-events-none fixed z-[90] max-w-52 truncate rounded border bg-stone-50 px-2 py-1 text-xs text-stone-700 shadow-md dark:bg-stone-800 dark:text-stone-100"
+      style={{ left: dragFeedback.x + 12, top: dragFeedback.y + 12, borderColor: dragFeedback.isTarget ? '#6d8272' : '#d6d3d1' }}>{title}</div>, document.body)}
+  </>;
+};

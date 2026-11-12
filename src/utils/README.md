@@ -227,3 +227,5 @@ Update 2026-08-09: `detailTimelineGrouping.ts` centralizes detail timeline date 
 - Update 2026-10-25: `calendarHeatmap.ts` maps recorded values to five equal-width levels over the complete selected range. Hue-preserving white/black mixes improve contrast for pale palettes; identical values use the middle level. Missing dates remain neutral and do not lower duration-calendar bounds.
 
 Update 2026-11-10: `timelineMultiDayUtils.ts` validates 1–14 day counts and builds calendar-safe multi-day ranges and paging dates, including Monday-aligned seven-day views.
+
+- Update 2026-11-12: timelineMultiDayDragUtils validates independent schedule-date mutations against live open tasks and provides local date buffers/scroll offsets. timelineMultiDayUtils supports rolling mobile seven-day ranges while keeping desktop weeks Monday-aligned. Regression tests cover preserved fields, invalid/closed tasks and calendar boundaries.

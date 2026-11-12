@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-12: Allows a multi-day todo drag to dismiss inline editing and start in the same gesture.
  * @updated 2026-11-10: Adds embedded day columns with shared zoom and an external overview scroller.
  * @updated 2026-11-05: Renders node links in actual and planned block notes without starting block gestures.
  * @updated 2026-11-03: Adds guarded plan time editing with delay presets and numeric date/time entry.
@@ -523,6 +524,12 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
       }
 
       if (!activeEditingLogId || isEditingBlock) return;
+
+      if (target.closest('[data-timeline-todo-drag]')) {
+        clearLongPress();
+        setEditingMode(null);
+        return;
+      }
 
       clearLongPress();
       pinchBlockTapSuppressionUntilRef.current = Date.now() + PINCH_BLOCK_TAP_SUPPRESSION_MS;
