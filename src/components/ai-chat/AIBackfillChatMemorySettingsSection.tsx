@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-12: Expands truncated aspect descriptions independently from folder navigation.
  * @updated 2026-11-12: Restricts add controls to aspect categories and their contents.
  * @updated 2026-11-12: Routes manual organization through the visible foreground chat command.
  * @updated 2026-11-11: Shows aspect attention categories above their memory entries.
@@ -22,6 +23,15 @@ import { AIBackfillChatMemoryDreamHistory } from './AIBackfillChatMemoryDreamHis
 import { AIBackfillChatMemoryCoverage } from './AIBackfillChatMemoryCoverage';
 import { selectMemoryContext } from '../../services/assistantMemoryRetrievalService';
 import type { MemoryEvidenceRange } from '../../services/assistantMemoryEvidenceService';
+
+function AspectDescription({ title, note, color }: { title: string; note: string; color: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return <button type="button" aria-label={`${expanded ? '收起' : '展开'}方面描述 ${title}`} aria-expanded={expanded}
+    className="block w-full min-w-0 text-left text-xs leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
+    style={{ color }} onClick={() => setExpanded(value => !value)}>
+    <span className={`whitespace-pre-wrap break-words ${expanded ? 'block' : 'line-clamp-2'}`}>{note}</span>
+  </button>;
+}
 
 export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledChange, initialFolderId, onOrganizeRequest }: { theme: MemoryTheme; enabled: boolean; onEnabledChange: (value: boolean) => void; initialFolderId?: string | null; onOrganizeRequest?: (command: string) => void }) {
   const [library, setLibrary] = useState<MemoryLibrary | null>(null);
@@ -110,13 +120,13 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
         </button>)}</div> : folderId === 'aspects' && !aspectId ? <div className="divide-y" style={{ borderColor: theme.panelBorder }}>
           {!aspects.length && <p className="py-8 text-sm" style={{ color: theme.textMuted }}>暂无方面</p>}
           {aspects.map(item => <div key={item.id} className="py-5">
-            <div className="flex items-start gap-2"><button className="min-w-0 flex-1 text-left" onClick={() => setAspectId(item.id)}><span className="block font-serif text-lg">{item.title}</span>{item.note && <span className="mt-1 block line-clamp-2 text-xs leading-5" style={{ color: theme.textMuted }}>{item.note}</span>}<span className="mt-2 block text-xs" style={{ color: theme.textMuted }}>{library.entries.filter(entry => entry.folderId === 'aspects' && entry.aspectId === item.id && !entry.deletedAt).length} 条记忆 · {item.enabled ? '整理时关注' : '已暂停关注'}</span></button>
+            <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><button className="block w-full text-left font-serif text-lg" onClick={() => setAspectId(item.id)}>{item.title}</button>{item.note && <div className="mt-1"><AspectDescription title={item.title} note={item.note} color={theme.textMuted} /></div>}<span className="mt-2 block text-xs" style={{ color: theme.textMuted }}>{library.entries.filter(entry => entry.folderId === 'aspects' && entry.aspectId === item.id && !entry.deletedAt).length} 条记忆 · {item.enabled ? '整理时关注' : '已暂停关注'}</span></div>
               <button aria-label={`编辑方面 ${item.title}`} className="p-2" onClick={() => { dirty.current = false; setAspectEditor(item); }}><Pencil size={14} /></button>
               <button aria-label={`删除方面 ${item.title}`} className="p-2" onClick={() => setDeleteAspectId(item.id)}><Trash2 size={14} /></button><button aria-label={`打开方面 ${item.title}`} className="p-2" onClick={() => setAspectId(item.id)}><ChevronRight size={15} /></button></div>
             {deleteAspectId === item.id && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span>删除此方面？</span><button className={control} onClick={() => perform(() => { libraryService.deleteAspect(item.id); setDeleteAspectId(null); })}>确认删除</button><button className={control} onClick={() => setDeleteAspectId(null)}>取消</button></div>}
           </div>)}
         </div> : <div className="divide-y" style={{ borderColor: theme.panelBorder }}>
-          {aspect && <div className="py-4 text-sm"><div className="flex items-center justify-between gap-3"><span style={{ color: theme.textMuted }}>{aspect.note || '暂无整理说明'}</span><button role="switch" aria-checked={aspect.enabled} className={control} onClick={() => perform(() => { libraryService.updateAspect(aspect.id, { enabled: !aspect.enabled }); })}>{aspect.enabled ? '关注中' : '已暂停'}</button></div></div>}
+          {aspect && <div className="py-4 text-sm"><div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1">{aspect.note ? <AspectDescription key={aspect.id} title={aspect.title} note={aspect.note} color={theme.textMuted} /> : <span style={{ color: theme.textMuted }}>暂无整理说明</span>}</div><button role="switch" aria-checked={aspect.enabled} className={`${control} shrink-0`} onClick={() => perform(() => { libraryService.updateAspect(aspect.id, { enabled: !aspect.enabled }); })}>{aspect.enabled ? '关注中' : '已暂停'}</button></div></div>}
           {!entries.length && <p className="py-8 text-sm" style={{ color: theme.textMuted }}>暂无记忆</p>}
           {entries.map(entry => <article key={entry.id} className="py-5" style={{ borderColor: theme.panelBorder }}>
             <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><h4 className="font-serif text-lg">{entry.title || '未命名记忆'}</h4>{entry.keywords?.length ? <p className="mt-1 break-words text-xs" style={{ color: theme.textMuted }}>{entry.keywords.join(' · ')}</p> : null}<p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7">{entry.pinned && <Pin size={12} className="mr-2 inline opacity-60" />}{entry.content}</p></div><button aria-label="编辑记忆" className="p-2" onClick={() => { dirty.current = false; setEditor(entry); }}><Pencil size={14} /></button><button aria-label="删除记忆" className="p-2" onClick={() => setDeleteId(entry.id)}><Trash2 size={14} /></button></div>

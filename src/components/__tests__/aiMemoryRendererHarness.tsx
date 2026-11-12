@@ -74,6 +74,13 @@ async function run() {
   await clickLabel('返回文件夹'); await click('方面'); await clickLabel('新增方面'); await fill('input[aria-label="方面名称"]', '长期关注与近期研究'); await fill('textarea[aria-label="方面整理说明"]', '关注论文实验的实际进展'); await click('保存');
   const newAspect = service.getLibrary().aspects?.find(item => item.title === '长期关注与近期研究');
   check(service.getLibrary().folders.length === 4 && newAspect?.note === '关注论文实验的实际进展', 'custom concern is a category, not an entry');
+  service.updateAspect(newAspect!.id, { note: '关注论文实验的实际进展与待办项目的变化。'.repeat(30) }); await pause();
+  const description = document.querySelector<HTMLButtonElement>('button[aria-label="展开方面描述 长期关注与近期研究"]')!;
+  check(description?.getAttribute('aria-expanded') === 'false' && description.querySelector('.line-clamp-2'), 'long aspect description starts truncated');
+  description.click(); await pause();
+  check(description.getAttribute('aria-expanded') === 'true' && !description.querySelector('.line-clamp-2'), 'description click expands independently from navigation');
+  description.click(); await pause();
+  check(description.getAttribute('aria-expanded') === 'false', 'description click collapses again');
   await click('长期关注与近期研究'); await clickLabel('新建记忆'); await fill('input[aria-label="记忆标题"]', '实验观察'); await fill('textarea[aria-label="记忆内容"]', '记录实验节奏的变化。'); await click('保存');
   check(service.getLibrary().entries.some(entry => entry.title === '实验观察' && entry.aspectId === newAspect?.id), 'observation saved inside aspect category');
   await capture('memory-aspect-detail-mobile-light');
