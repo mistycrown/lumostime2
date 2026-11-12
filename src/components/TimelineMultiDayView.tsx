@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayView.tsx
+ * @updated 2026-11-12: Compacts controls and date headings so time blocks retain most of the workspace.
  * @input Visible dates, schedules, review availability, dated daily checks and record/plan actions
  * @output An editorial multi-day workspace with three resizable, aligned content bands
  * @pos Component (Timeline)
@@ -53,7 +54,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   const rangeKey = dateKeys.join(',');
   const todayKey = formatDateKey(new Date());
   const entriesByDate = useMemo(() => buildTodoDateEntryMap(todos, logs, dateKeys), [todos, logs, dateKeys]);
-  const gridStyle = { gridTemplateColumns: `40px repeat(${dates.length}, minmax(0, 1fr))` };
+  const gridStyle = { gridTemplateColumns: `32px repeat(${dates.length}, minmax(0, 1fr))` };
   const canvasHeight = TIMELINE_TOP_PADDING + hourHeight * 24;
   const sizes = resolveTimelineBandSizes(availableHeight, ratios, checksCollapsed);
   const pinnedGutterStyle = { transform: 'translateX(var(--overview-scroll-left, 0px))' };
@@ -100,31 +101,31 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
     onResize={(delta) => setRatios(resizeTimelineBand(dragBaseRef.current || sizes, target, delta, checksCollapsed))}
     onStep={(delta) => setRatios(resizeTimelineBand(sizes, target, delta, checksCollapsed))}
   />;
-  const iconButtonClass = 'flex h-8 w-8 items-center justify-center rounded-full text-stone-400 outline-none transition-colors hover:bg-stone-200/50 hover:text-stone-700 focus-visible:ring-1 focus-visible:ring-stone-400 disabled:opacity-30 dark:hover:bg-stone-800 dark:hover:text-stone-200';
+  const iconButtonClass = 'flex h-7 w-7 items-center justify-center rounded-full text-stone-400 outline-none transition-colors hover:bg-stone-200/50 hover:text-stone-700 focus-visible:ring-1 focus-visible:ring-stone-400 disabled:opacity-30 dark:hover:bg-stone-800 dark:hover:text-stone-200';
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="脉络多日视图" data-timeline-overview>
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-stone-200/70 px-3 dark:border-stone-700 md:px-5">
+      <div data-overview-toolbar className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-stone-200/70 px-3 dark:border-stone-700 md:px-4">
         <span className="truncate text-[11px] tabular-nums tracking-wide text-stone-500 dark:text-stone-400">{dates[0].toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' })}{dates.length > 1 && ` – ${dates[dates.length - 1].toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })}`}</span>
         <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
           <button type="button" className={iconButtonClass} aria-label="缩小时间轴" onClick={() => changeScale(hourHeight - 16)} disabled={hourHeight <= 52}><Minus size={14} /></button>
           <button type="button" className={iconButtonClass} aria-label="放大时间轴" onClick={() => changeScale(hourHeight + 16)} disabled={hourHeight >= 180}><Plus size={14} /></button>
           <button type="button" aria-label={checksCollapsed ? '显示日课' : '收起日课'} aria-expanded={!checksCollapsed} onClick={() => setChecksCollapsed((previous) => !previous)}
             className={`${iconButtonClass} ${checksCollapsed ? '' : 'bg-stone-200/60 text-stone-700 dark:bg-stone-800 dark:text-stone-200'}`}><ClipboardCheck size={15} /></button>
-          <CustomSelect ariaLabel="展示天数" value={String(dates.length)} options={Array.from({ length: 14 }, (_, index) => ({ value: String(index + 1), label: `${index + 1}天` }))} onChange={(value) => onDayCountChange(Number(value))} className="w-[4.5rem] shrink-0 [&>button]:rounded-md [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-2 [&>button]:text-xs" renderDropdownInPortal />
+          <CustomSelect ariaLabel="展示天数" value={String(dates.length)} options={Array.from({ length: 14 }, (_, index) => ({ value: String(index + 1), label: `${index + 1}天` }))} onChange={(value) => onDayCountChange(Number(value))} className="w-[4.5rem] shrink-0 [&>button]:rounded-md [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-2 [&>button]:py-1 [&>button]:text-xs" renderDropdownInPortal />
         </div>
       </div>
       <div ref={horizontalRef} className="min-h-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-overview-horizontal
         onScroll={(event) => event.currentTarget.style.setProperty('--overview-scroll-left', `${event.currentTarget.scrollLeft}px`)}>
-        <div className="flex h-full min-h-0 flex-col" style={{ minWidth: 40 + dates.length * 100 }}>
-          <div className="grid h-[68px] shrink-0 border-b border-stone-200/70 dark:border-stone-700" style={gridStyle}>
+        <div className="flex h-full min-h-0 flex-col" style={{ minWidth: 32 + dates.length * 96 }}>
+          <div data-overview-date-row className="grid h-9 shrink-0 border-b border-stone-200/70 dark:border-stone-700" style={gridStyle}>
             <div className="sticky left-0 z-10 flex items-center justify-center bg-[#faf9f6] text-stone-300 dark:bg-stone-950" aria-hidden="true"><CalendarDays size={14} strokeWidth={1.5} /></div>
             {dates.map((date, index) => {
               const today = dateKeys[index] === todayKey;
-              return <div key={dateKeys[index]} data-overview-date={dateKeys[index]} className="relative flex min-w-0 flex-col items-center justify-center gap-1 border-l border-stone-200/70 dark:border-stone-700/80">
+              return <div key={dateKeys[index]} data-overview-date={dateKeys[index]} className="relative flex min-w-0 items-baseline justify-center gap-1.5 border-l border-stone-200/70 py-2 dark:border-stone-700/80">
                 {today && <span className="absolute inset-x-5 bottom-0 h-0.5 bg-stone-600 dark:bg-stone-300" />}
                 <span className={`text-[10px] tracking-[0.12em] ${today ? 'text-stone-700 dark:text-stone-200' : 'text-stone-400'}`}>{WEEKDAY_LABELS[date.getDay()]}</span>
-                <span className={`font-serif text-[26px] tabular-nums leading-none ${today ? 'text-stone-900 dark:text-stone-50' : 'text-stone-600 dark:text-stone-300'}`} aria-current={today ? 'date' : undefined}>{date.getDate()}</span>
+                <span className={`font-serif text-lg tabular-nums leading-none ${today ? 'text-stone-900 dark:text-stone-50' : 'text-stone-600 dark:text-stone-300'}`} aria-current={today ? 'date' : undefined}>{date.getDate()}</span>
               </div>;
             })}
           </div>

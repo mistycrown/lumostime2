@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayPanels.tsx
+ * @updated 2026-11-12: Tightens review folios and check rows to match the compact default bands.
  * @input Dated schedule entries, review availability, daily checks and date-aware actions
  * @output Balanced agenda columns with anchored review folios and directly actionable daily-check rows
  * @pos Component (Timeline)
@@ -47,12 +48,12 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
         </div>;
       })}
     </div>
-    <div data-overview-review={dateKey} className="mx-2 mb-2 shrink-0 border-t border-[#9aa7ae]/40 bg-[#e8edf0]/65 px-2 pb-1 pt-1.5 text-[#627581] dark:border-stone-600 dark:bg-stone-800/70 dark:text-stone-400 md:mx-3">
-      <div className="mb-0.5 flex items-center gap-1.5 text-[10px] tracking-[0.15em]"><BookOpen size={10} strokeWidth={1.5} />回顾</div>
+    <div data-overview-review={dateKey} className="mx-2 mb-1.5 shrink-0 border-t border-[#9aa7ae]/40 bg-[#e8edf0]/65 px-2 pb-0.5 pt-1 text-[#627581] dark:border-stone-600 dark:bg-stone-800/70 dark:text-stone-400 md:mx-3">
+      <div className="flex items-center gap-1.5 text-[9px] leading-3 tracking-[0.15em]"><BookOpen size={9} strokeWidth={1.5} />回顾</div>
       <div className="grid grid-cols-3 divide-x divide-[#9aa7ae]/25">
         {(['daily', 'weekly', 'monthly'] as const).map((kind, index) => <button key={kind} type="button" data-review-kind={kind}
           aria-label={`${dateKey} ${['日回顾', '周回顾', '月回顾'][index]}`} onClick={() => onOpenReview(kind)}
-          className="relative flex min-h-7 items-center justify-center gap-1 text-[11px] outline-none transition-colors hover:bg-white/50 focus-visible:ring-1 focus-visible:ring-stone-400 dark:hover:bg-stone-700">
+          className="relative flex min-h-6 items-center justify-center gap-1 text-[11px] outline-none transition-colors hover:bg-white/50 focus-visible:ring-1 focus-visible:ring-stone-400 dark:hover:bg-stone-700">
           {['日', '周', '月'][index]}{reviews[kind] && <span className="h-1 w-1 rounded-full bg-current" />}
         </button>)}
       </div>
@@ -67,7 +68,7 @@ export const TimelineMultiDayChecksColumn: React.FC<{ dateKey: string; items: Ch
       const { current, target, isCompleted } = getCheckItemCountState(item);
       const auto = item.type === 'auto';
       return <button key={item.id} type="button" aria-label={`${dateKey} ${item.content}`} aria-pressed={isCompleted} disabled={auto}
-        onClick={() => onCheck(item, dateKey)} className="flex min-h-8 w-full items-start gap-1.5 rounded-sm py-1.5 text-left outline-none transition-colors hover:bg-stone-100/70 focus-visible:ring-1 focus-visible:ring-stone-400 disabled:cursor-default dark:hover:bg-stone-800/70">
+        onClick={() => onCheck(item, dateKey)} className="flex min-h-7 w-full items-start gap-1.5 rounded-sm py-1 text-left outline-none transition-colors hover:bg-stone-100/70 focus-visible:ring-1 focus-visible:ring-stone-400 disabled:cursor-default dark:hover:bg-stone-800/70">
         <span className={`mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center border text-[9px] ${auto ? 'rounded-sm' : 'rounded-full'} ${isCompleted ? 'border-[#789184] text-[#678171]' : 'border-stone-300 text-stone-400 dark:border-stone-600'}`}>
           {item.manualMode === 'count' ? current : isCompleted ? <Check size={10} /> : auto ? <Sparkles size={8} /> : null}
         </span>

@@ -2,6 +2,7 @@
  * @updated 2026-11-10: Keeps the wide-screen custom-filter surface offset from the persistent navigation rail.
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-12: Routes mobile Timeline reselection directly through the shared three-layout cycle.
  * @updated 2026-11-10: Includes multi-day view in the repeated Timeline navigation cycle.
  * @updated 2026-11-09: Wires explicit desktop timeline layout selection through existing app state.
  * @updated 2026-11-08: Connects desktop primary navigation and scopes settings overlays to the desktop workspace.
@@ -386,17 +387,18 @@ const AppContent: React.FC = () => {
     openAIChat();
   }, [consumeAIChatReturn, hasReviewNewspaperOpen, openAIChat, shouldReturnToAIChat]);
 
+  const handleTimelineReselect = useCallback(() => setActiveTimelineLayout(getNextTimelineLayout), []);
   const handlePrimaryViewChange = useCallback((view: AppView) => {
     if (view === AppView.TIMELINE) {
       if (currentView === AppView.TIMELINE) {
-        setActiveTimelineLayout(getNextTimelineLayout);
+        handleTimelineReselect();
         return;
       }
       setActiveTimelineLayout(defaultTimelineLayout);
     }
 
     setCurrentView(view);
-  }, [currentView, defaultTimelineLayout, setCurrentView]);
+  }, [currentView, defaultTimelineLayout, handleTimelineReselect, setCurrentView]);
 
   const { categories, scopes, goals, majorGoals, setCategories, setScopes, setGoals, setMajorGoals, handleUpdateActivity } = useCategoryScope();
   const [routines, setRoutines] = useState<Routine[]>(() => loadRoutines());
@@ -1144,6 +1146,8 @@ const AppContent: React.FC = () => {
       <BottomNavigation
         currentView={currentView}
         onViewChange={handlePrimaryViewChange}
+        onTimelineReselect={handleTimelineReselect}
+        timelineLayoutMode={activeTimelineLayout}
         isVisible={
           !focusDetailSessionId &&
           !isTodoModalOpen &&

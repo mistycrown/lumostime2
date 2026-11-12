@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-12: Compacts the multi-day action toolbar on desktop and phone while preserving other timeline headers.
  * @updated 2026-11-09: Uses desktop week-paged calendar and compact masonry content layouts.
  * @updated 2026-11-09: Sets record and todo category rail labels to compact 13px desktop text.
  * @updated 2026-11-09: Keeps desktop cards in two columns with their original height and image filling.
@@ -26,6 +27,11 @@
  * @updated 2026-11-10: Keeps scheduled parent todos and their subtasks together as one wide-screen masonry item.
  * @updated 2026-11-11: Shares the responsive navigation width with the AI pane so its header stays inside the visible area.
  */
+
+.app-workspace .desktop-timeline-header.timeline-multi-day-header .calendar-widget-toolbar {
+  min-height: 40px;
+  padding-block: 2px;
+}
 
 .desktop-navigation,
 .desktop-today-panel,

@@ -1,5 +1,6 @@
 /**
  * @file timelineMultiDayLayout.test.ts
+ * @updated 2026-11-12: Verifies compact defaults, migration of spacious defaults and preservation of custom panel splits.
  * @input Short/tall workspaces, collapsed bands, separator drags and review dates
  * @output Regression coverage for bounded adjacent resizing and correct calendar review periods
  * @pos Test
@@ -25,10 +26,18 @@ describe('multi-day three-band layout', () => {
   });
   test('resizes the first two bands without moving the timeline boundary', () => {
     const sizes = resolveTimelineBandSizes(700, DEFAULT_TIMELINE_BAND_RATIOS, false);
-    const next = resolveTimelineBandSizes(700, resizeTimelineBand(sizes, 'agenda', 30, false), false);
-    expect(next.agenda).toBeCloseTo(sizes.agenda + 30);
-    expect(next.checks).toBeCloseTo(sizes.checks - 30);
+    const next = resolveTimelineBandSizes(700, resizeTimelineBand(sizes, 'agenda', 12, false), false);
+    expect(next.agenda).toBeCloseTo(sizes.agenda + 12);
+    expect(next.checks).toBeCloseTo(sizes.checks - 12);
     expect(next.timeline).toBeCloseTo(sizes.timeline);
+  });
+  test('gives time blocks at least two thirds of the default workspace', () => {
+    const sizes = resolveTimelineBandSizes(700, DEFAULT_TIMELINE_BAND_RATIOS, false);
+    expect(sizes.timeline / sizes.available).toBeGreaterThanOrEqual(0.66);
+  });
+  test('migrates the old defaults without resetting custom proportions', () => {
+    expect(normalizeTimelineBandRatios({ agenda: 0.3, checks: 0.18 })).toEqual(DEFAULT_TIMELINE_BAND_RATIOS);
+    expect(normalizeTimelineBandRatios({ agenda: 0.4, checks: 0.2 })).toEqual({ agenda: 0.4, checks: 0.2 });
   });
   test('bounds both separator directions while keeping the time area usable', () => {
     const sizes = resolveTimelineBandSizes(700, DEFAULT_TIMELINE_BAND_RATIOS, false);

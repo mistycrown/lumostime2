@@ -1,5 +1,6 @@
 /**
  * @file BottomNavigation.test.tsx
+ * @updated 2026-11-12: Covers the accessible mobile timeline button and its three-mode indicators.
  * @input Saved navigation backgrounds, icon selections and custom-appearance state
  * @output Render regressions for readable active/inactive navigation text
  * @pos Test (Navigation)
@@ -42,6 +43,15 @@ describe('navigation background text colors', () => {
     ]));
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['timeline', 'timeline-todo', 'multi-day'] as const)('marks the active mobile timeline layout: %s', (mode) => {
+    const html = renderToStaticMarkup(<BottomNavigation currentView={AppView.TIMELINE} onViewChange={() => {}} onTimelineReselect={() => {}} timelineLayoutMode={mode} isVisible />);
+    expect(html).toContain('aria-label="脉络"');
+    expect(html).toContain('data-navigation-key="timeline"');
+    expect(html).toContain(`data-timeline-layout="${mode}"`);
+    expect(html.match(/data-timeline-layout-dot=/g)).toHaveLength(3);
+    expect(html.match(/<button/g)).toHaveLength(5);
+  });
 
   it('renders selected text white and other labels translucent white on a dark image', () => {
     const html = renderNavigation();

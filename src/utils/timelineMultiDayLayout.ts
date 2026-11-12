@@ -1,5 +1,6 @@
 /**
  * @file timelineMultiDayLayout.ts
+ * @updated 2026-11-12: Defaults to compact upper bands and migrates the original spacious defaults without changing custom splits.
  * @input Available panel height, saved proportions and separator drag deltas
  * @output Bounded agenda/check/timeline heights and date-specific review periods
  * @pos Utility (Timeline)
@@ -11,7 +12,7 @@ export type TimelineReviewKind = 'daily' | 'weekly' | 'monthly';
 export interface TimelineBandRatios { agenda: number; checks: number; }
 export interface TimelineBandSizes { agenda: number; checks: number; timeline: number; available: number; }
 export const TIMELINE_BAND_DIVIDER_HEIGHT = 10;
-export const DEFAULT_TIMELINE_BAND_RATIOS: TimelineBandRatios = { agenda: 0.3, checks: 0.18 };
+export const DEFAULT_TIMELINE_BAND_RATIOS: TimelineBandRatios = { agenda: 0.2, checks: 0.12 };
 
 export const normalizeTimelineBandRatios = (value: unknown): TimelineBandRatios => {
   const candidate = value as Partial<TimelineBandRatios> | null;
@@ -19,6 +20,7 @@ export const normalizeTimelineBandRatios = (value: unknown): TimelineBandRatios 
     || candidate.agenda! < 0.01 || candidate.agenda! > 0.95 || candidate.checks! < 0.01 || candidate.checks! > 0.95) {
     return { ...DEFAULT_TIMELINE_BAND_RATIOS };
   }
+  if (candidate.agenda === 0.3 && candidate.checks === 0.18) return { ...DEFAULT_TIMELINE_BAND_RATIOS };
   return { agenda: candidate.agenda!, checks: candidate.checks! };
 };
 

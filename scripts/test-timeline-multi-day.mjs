@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Verifies compact header geometry and two complete three-mode cycles through native mobile navigation taps.
  * @updated 2026-11-12: Checks review folios, dated daily checks, deliberate band resizing and native Bento-equivalent block editing.
  * @input Local production preview, isolated Electron profile and verified Microsoft YaHei font
  * @output Desktop/mobile interaction checks and screenshots in a temporary directory
@@ -97,6 +98,8 @@ const run = async (win, url, output, seedFunction) => {
   await until('Boolean(document.querySelector("[data-timeline-overview]"))', 'Default multi-day layout');
   check(await count() === 7, 'Desktop default seven days');
   check(await aligned(), 'Default header/todo/time alignment');
+  check(await evaluate('document.querySelector(".calendar-widget-toolbar").getBoundingClientRect().height <= 44 && document.querySelector("[data-overview-toolbar]").getBoundingClientRect().height <= 32 && document.querySelector("[data-overview-date-row]").getBoundingClientRect().height <= 36'), 'Compact desktop action, function and date rows');
+  check(await evaluate('document.querySelector("[data-overview-scroll]").clientHeight > document.querySelector("[data-overview-bands]").clientHeight * 0.6'), 'Time blocks retain most of the default workspace');
   check(await evaluate('document.querySelector(".calendar-widget-toolbar").parentElement.children.length === 1'), 'Old calendar date strip removed');
   await showNine();
   await capture('desktop-default-seven');
@@ -204,6 +207,21 @@ const run = async (win, url, output, seedFunction) => {
   check(await evaluate('Math.abs(document.querySelector("[data-overview-scroll] > div > div").getBoundingClientRect().left - document.querySelector("[data-overview-horizontal]").getBoundingClientRect().left) < 1'), 'Time ruler resets after switching to fewer days');
   check(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'No page-wide horizontal overflow');
   await capture('mobile-default-three');
+  check(await evaluate('document.querySelector(".calendar-widget-toolbar").getBoundingClientRect().height <= 44 && document.querySelector("[data-overview-date-row]").getBoundingClientRect().height <= 36'), 'Compact phone header');
+  for (const expected of ['timeline', 'timeline-todo', 'multi-day', 'timeline', 'timeline-todo', 'multi-day']) {
+    const navPoint = await point('.mobile-navigation [data-navigation-key="timeline"]');
+    await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...navPoint, id: 1 }] });
+    await delay(40);
+    await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await until(`document.querySelector('.mobile-navigation [data-navigation-key="timeline"]').dataset.timelineLayout === '${expected}'`, 'Mobile timeline tap cycles to ' + expected);
+    if (expected === 'multi-day') check(await count() === 3, 'Mobile cycle opens the three-day view');
+    else if (expected === 'timeline-todo') check(await evaluate('!document.querySelector("[data-timeline-overview]") && Boolean(document.querySelector("section[aria-label=全天时间轴]"))'), 'Mobile cycle opens Bento');
+    else check(await evaluate('!document.querySelector("[data-timeline-overview]") && !document.querySelector("section[aria-label=全天时间轴]")'), 'Mobile cycle opens the normal timeline');
+    await delay(320);
+  }
+  await showNine();
+  await capture('mobile-three-way-cycle');
+  passed.push('Native phone taps cycle normal timeline, Bento and multi-day twice without getting stuck');
   await setCount(7);
   await showNine();
   for (let index = 0; index < 9; index++) {

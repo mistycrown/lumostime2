@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-12: Multi-day controls and weekday/date headings now use compact 32px/36px rows, with a compact page action bar and smaller review/check spacing. `BottomNavigation` exposes an explicit Timeline reselection callback and three mode dots; native mobile taps are verified through two full timeline/Bento/multi-day cycles.
+
 Update 2026-11-12: `TimelineMultiDayView` uses aligned agenda/review, collapsible daily-check and time-block bands. `TimelineMultiDayPanels` pins distinct daily/weekly/monthly review folios beneath task lists. `TimelineBandDivider` supports guarded long-press and keyboard resizing; the time band still reuses Bento's `TimelineScheduleCanvas` gestures and editors.
 
 Update 2026-11-11: The settings assistant renders complete goal hierarchy and achievement rule previews, with explicit confirmation, cancellation and conditional undo. The isolated settings renderer exercises both flows and captures desktop/mobile views.

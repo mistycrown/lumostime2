@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-12: Multi-day Timeline opts into a compact global action toolbar, leaving the ordinary timeline and Bento headers unchanged.
+
 Update 2026-11-12: `TimelineView` resolves multi-day daily checks from the clicked date's snapshot and enabled templates, applies manual/count punches to that date, and routes daily/weekly/monthly review entries to the clicked column's local review period. Todo quick actions retain the selected occurrence date.
 
 Update 2026-11-10: Todo desktop submenus no longer expose batch category management. Wide-screen month cells stretch across the available calendar column, nested task cards stay aligned with their parent column, and daily-check overview/detail pages use wider desktop layouts while narrow screens keep the original flow.

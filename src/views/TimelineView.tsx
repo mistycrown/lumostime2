@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-12: Uses a compact global action toolbar in multi-day mode.
  * @updated 2026-11-12: Connects date-specific multi-day reviews and direct daily-check actions to the three-band workspace.
  * @updated 2026-11-10: Adds adjustable multi-day timelines with separate desktop/mobile counts and a toolbar-only calendar header.
  * @updated 2026-11-09: Renames desktop modes to 时间线/bento and keeps todo-list selection floating.
@@ -1509,7 +1510,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
 
 
             {/* Header & Calendar Container */}
-            <div className="desktop-timeline-header flex flex-col shrink-0">
+            <div className={`desktop-timeline-header flex flex-col shrink-0 ${timelineLayout === 'multi-day' ? 'timeline-multi-day-header' : ''}`}>
                 <DesktopViewMenu label="脉络视图" items={[
                     { id: 'timeline', visibilityKey: 'timeline:timeline', label: '时间线', icon: Clock, active: timelineLayout === 'timeline', onClick: () => onLayoutChange?.('timeline') },
                     { id: 'schedule', visibilityKey: 'timeline:schedule', label: 'bento', icon: CalendarDays, active: timelineLayout === 'timeline-todo', onClick: () => onLayoutChange?.('timeline-todo') },

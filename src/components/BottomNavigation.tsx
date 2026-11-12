@@ -1,5 +1,6 @@
 /**
  * @file BottomNavigation.tsx
+ * @updated 2026-11-12: Gives mobile Timeline reselection an explicit three-layout cycle and compact mode indicators.
  * @updated 2026-11-08: Uses the mobile-navigation marker to yield to the desktop rail on wide screens.
  * @input currentView, isVisible
  * @output Navigation View Changes, Decoration Display
@@ -44,10 +45,13 @@ import {
 import type { NavigationTextTone } from '../services/navigationBackgroundService';
 import { getNavigationIconFallbackUrl, NAVIGATION_ICON_CHANGE_EVENT, navigationIconService } from '../services/navigationIconService';
 import { useCustomAppearanceEnabled } from '../hooks/useCustomAppearanceEnabled';
+import { TIMELINE_LAYOUT_MODES, type TimelineLayoutMode } from '../services/timelineLayoutService';
 
 interface BottomNavigationProps {
     currentView: AppView;
     onViewChange: (view: AppView) => void;
+    onTimelineReselect?: () => void;
+    timelineLayoutMode?: TimelineLayoutMode;
     isVisible: boolean;
 }
 
@@ -68,6 +72,8 @@ const NAV_ITEM_KEYS = ['record', 'todo', 'timeline', 'review', 'index'] as const
 export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     currentView,
     onViewChange,
+    onTimelineReselect,
+    timelineLayoutMode = 'timeline',
     isVisible
 }) => {
     const customAppearanceEnabled = useCustomAppearanceEnabled();
@@ -294,16 +300,23 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                         const icon = iconSelection.mode === 'text' ? undefined : navigationIconService.getIconForSlot(item.key as typeof NAV_ITEM_KEYS[number]);
                         const showIcon = useNewNavigationStyle && Boolean(icon) && !failedIconSlots[item.key];
                         return (
-                            <div
+                            <button
                                 key={item.view}
+                                type="button"
+                                aria-label={item.label}
+                                aria-current={isActive ? 'page' : undefined}
+                                data-navigation-key={item.key}
+                                data-timeline-layout={item.view === AppView.TIMELINE && isActive ? timelineLayoutMode : undefined}
                                 onClick={() => {
-                                    if (item.view === AppView.TAGS && defaultIndexView === 'SCOPE') {
+                                    if (item.view === AppView.TIMELINE && isActive && onTimelineReselect) {
+                                        onTimelineReselect();
+                                    } else if (item.view === AppView.TAGS && defaultIndexView === 'SCOPE') {
                                         onViewChange(AppView.SCOPE);
                                     } else {
                                         onViewChange(item.view);
                                     }
                                 }}
-                                className={`relative z-10 flex-1 h-full flex items-center justify-center cursor-pointer transition-all duration-200 ${useLightNavigationText ? (isActive ? 'text-white' : 'text-white/70') : (isActive ? 'text-stone-900' : 'text-stone-400')}`}
+                                className={`relative z-10 flex-1 h-full flex items-center justify-center cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-stone-400 transition-all duration-200 ${useLightNavigationText ? (isActive ? 'text-white' : 'text-white/70') : (isActive ? 'text-stone-900' : 'text-stone-400')}`}
                             >
                                 {showIcon ? (
                                     <div className={`flex flex-col items-center justify-center ${iconSelection.showLabelWithIcon ? 'gap-0.5' : ''}`}>
@@ -335,7 +348,10 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                                         {item.label}
                                     </span>
                                 )}
-                            </div>
+                                {item.view === AppView.TIMELINE && isActive && <span aria-hidden="true" className="absolute bottom-1.5 left-1/2 flex -translate-x-1/2 gap-1">
+                                    {TIMELINE_LAYOUT_MODES.map((mode) => <span key={mode} data-timeline-layout-dot={mode} className={`h-[3px] w-[3px] rounded-full bg-current ${mode === timelineLayoutMode ? '' : 'opacity-20'}`} />)}
+                                </span>}
+                            </button>
                         );
                     })}
                 </nav>
