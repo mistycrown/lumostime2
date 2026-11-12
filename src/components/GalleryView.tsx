@@ -1,5 +1,6 @@
 /**
  * @file GalleryView.tsx
+ * @updated 2026-11-12: Marks the gallery viewport and content for navigation-aware desktop positioning.
  * @updated 2026-11-05: Renders clickable node labels in both gallery columns.
  * @updated 2026-11-10: Marks gallery masonry columns and cards for a three-column wide-screen layout.
  * @description 画廊视图 - 以瀑布流方式展示所有带图片的记录
@@ -281,7 +282,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 bg-[#faf9f6] z-50 flex flex-col pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]">
+        <div className="desktop-gallery-view fixed inset-0 bg-[#faf9f6] z-50 flex flex-col pt-[var(--app-safe-area-top)] pb-[env(safe-area-inset-bottom)]">
             {/* Sticky Header */}
             <header className={`sticky top-0 z-40 transition-all duration-300 ${isScrolled
                 ? 'bg-[#faf9f6]/90 backdrop-blur-md shadow-sm h-12'
@@ -317,7 +318,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                         <p className="text-stone-400 text-sm font-serif italic">No images found</p>
                     </div>
                 ) : (
-                    <div className="px-5 py-6">
+                    <div className="desktop-gallery-content px-5 py-6">
                         {/* 按月份分组渲染 */}
                         {monthGroups.map(({ monthKey, items }) => {
                             const date = new Date(items[0].log.startTime);

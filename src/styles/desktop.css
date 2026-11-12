@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-12: Keeps the three-column gallery beside the responsive navigation rail with visible content gutters.
  * @updated 2026-11-12: Fits multi-day Today/calendar navigation in one top row on narrow phones.
  * @updated 2026-11-12: Compacts the multi-day action toolbar on desktop and phone while preserving other timeline headers.
  * @updated 2026-11-09: Uses desktop week-paged calendar and compact masonry content layouts.
@@ -386,6 +387,20 @@
   }
   .app-workspace #timeline-content {
     padding: 32px max(40px,calc((100% - 1000px)/2)) 88px;
+  }
+  .app-workspace .desktop-gallery-view {
+    left: var(--desktop-rail-width);
+    min-width: 0;
+  }
+  .app-workspace .desktop-gallery-view > header {
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--desktop-rule);
+  }
+  .app-workspace .desktop-gallery-view > header > div {
+    padding-inline: 32px;
+  }
+  .app-workspace .desktop-gallery-content {
+    padding: 32px 40px;
   }
   .app-workspace .desktop-gallery-grid {
     display: block;
