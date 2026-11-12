@@ -5,6 +5,7 @@
  * @pos Component (Visualization)
  * @description Renders a Monday-first month grid whose empty dates remain visible without a background, while recorded checks expose completion, measured values, and temporary manual backfill actions.
  * @updated 2026-08-09: Matched detail timeline month navigation, restored empty date numerals, and added record-aware captions plus backfill mode.
+ * @updated 2026-11-12: Exposes named calendar elements for bounded desktop detail layouts.
  *
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
@@ -68,8 +69,8 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
   };
 
   return (
-    <div className="w-full">
-      <div className="mb-4 flex min-h-8 flex-wrap items-center justify-center gap-2 px-1 sm:relative">
+    <div className="heatmap-calendar w-full">
+      <div className="heatmap-calendar-header mb-4 flex min-h-8 flex-wrap items-center justify-center gap-2 px-1 sm:relative">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -107,7 +108,7 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-7 gap-2 px-2">
+      <div className="heatmap-calendar-grid grid grid-cols-7 gap-2 px-2">
         {WEEK_DAYS.map((day) => (
           <div key={day} className="mb-0.5 text-center text-[10px] font-medium text-stone-400">
             {day}
@@ -130,7 +131,7 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
               type="button"
               onClick={() => onDayClick?.(day)}
               disabled={!isClickable}
-              className={`aspect-square rounded-lg ${isClickable ? 'cursor-pointer active:scale-95' : 'cursor-default'} flex flex-col items-center justify-center transition-all ${color.className}`}
+              className={`heatmap-calendar-day aspect-square rounded-lg ${isClickable ? 'cursor-pointer active:scale-95' : 'cursor-default'} flex flex-col items-center justify-center transition-all ${color.className}`}
               style={color.style}
               title={getDayTitle?.(day, dayData)}
               aria-label={getDayTitle?.(day, dayData)}

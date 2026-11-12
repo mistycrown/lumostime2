@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-12: `DailyCheckDetailView` groups today's progress with aggregate totals, places its trend directly below, and keeps the monthly calendar in a bounded adjacent desktop column. Named grid areas replace positional section selectors; narrow screens retain progress, calendar and trend in reading order.
+
 Update 2026-11-12: Multi-day Timeline removes its daily-check resolution pipeline and standalone range/control row. Date/range controls now live in the top header calendar panel; the separate Bento daily-check sidebar retains its existing behavior.
 
 Update 2026-11-12: Multi-day Timeline opts into a compact global action toolbar, leaving the ordinary timeline and Bento headers unchanged.

@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-12: `HeatmapCalendar` exposes named header, grid and day elements so daily-check detail can bound desktop cell height and keep month navigation clear of manual backfill controls.
+
 Update 2026-11-12: `MainLayout` hides the shared header quick-sync button while the achievement bottle is open, leaving its back button separate from the persistent desktop cloud-sync entry.
 
 Update 2026-11-12: All four Todo planners share `TodoScheduleToolbar` (44px, 28px controls) and `TodoScheduleDateNavigation`. Clicking the original period label opens the existing `TodoDatePickerModal`, preserving its date/month quick-jump appearance. Multi-day count presets use its optional footer. Desktop month navigation spans the full workspace above its sidebar. Multi-day still reuses compact agenda/review rows and the Bento canvas.

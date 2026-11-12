@@ -15,6 +15,7 @@
  * @updated 2026-08-28: Adds per-item historical recalculation for automatic daily checks.
  * @updated 2026-11-09: Uses native chart responsiveness to avoid unmeasured container warnings while preserving font-scaled chart height.
  * @updated 2026-11-10: Splits wide-screen daily-check details into progress and history columns.
+ * @updated 2026-11-12: Groups today's progress and totals above the trend beside a compact, bounded monthly calendar.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, LoaderCircle, RefreshCw, Target } from 'lucide-react';
@@ -453,68 +454,70 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-12 pt-5 sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-3xl">
-          <section className="flex items-center justify-between border-y border-stone-200 py-6">
-            <div className="min-w-0">
-              <div className="text-sm text-stone-500">今日记录</div>
-              <div className="mt-3 truncate text-3xl font-semibold tracking-tight text-stone-900">
-                {currentValue === null ? '/' : formatMetricValue(type, currentValue)}
+        <div className="daily-check-detail-layout mx-auto max-w-3xl">
+          <div className="daily-check-detail-summary min-w-0">
+            <section className="daily-check-detail-today flex items-center justify-between gap-5 border-y border-stone-200 py-6">
+              <div className="min-w-0">
+                <div className="text-sm text-stone-500">今日记录</div>
+                <div className="mt-3 truncate text-3xl font-semibold tracking-tight text-stone-900">
+                  {currentValue === null ? '/' : formatMetricValue(type, currentValue)}
+                </div>
+                <div className="mt-2 flex items-center gap-2 text-sm text-stone-500">
+                  <Target size={15} />
+                  <span>{formatTargetValue(item, type, target)}</span>
+                </div>
+                {isManual && type === 'binary' && (
+                  <button
+                    type="button"
+                    onClick={handleManualToggle}
+                    className={`mt-4 inline-flex items-center gap-2 border-b pb-1 text-sm transition-colors ${
+                      currentIsCompleted ? 'border-emerald-500 text-emerald-700' : 'border-stone-300 text-stone-500 hover:border-stone-700 hover:text-stone-900'
+                    }`}
+                    title="切换今日完成状态"
+                  >
+                    {currentIsCompleted && <Check size={14} />}
+                    {currentItem ? (currentIsCompleted ? '已完成' : '待完成') : '/'}
+                  </button>
+                )}
+                {isManual && type === 'count' && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCountInputOpen(true)}
+                    className="mt-4 border-b border-stone-300 pb-1 text-sm text-stone-500 transition-colors hover:border-stone-700 hover:text-stone-900"
+                    title="修改今日次数"
+                  >
+                    修改今日次数
+                  </button>
+                )}
               </div>
-              <div className="mt-2 flex items-center gap-2 text-sm text-stone-500">
-                <Target size={15} />
-                <span>{formatTargetValue(item, type, target)}</span>
-              </div>
-              {isManual && type === 'binary' && (
-                <button
-                  type="button"
-                  onClick={handleManualToggle}
-                  className={`mt-4 inline-flex items-center gap-2 border-b pb-1 text-sm transition-colors ${
-                    currentIsCompleted ? 'border-emerald-500 text-emerald-700' : 'border-stone-300 text-stone-500 hover:border-stone-700 hover:text-stone-900'
-                  }`}
-                  title="切换今日完成状态"
-                >
-                  {currentIsCompleted && <Check size={14} />}
-                  {currentItem ? (currentIsCompleted ? '已完成' : '待完成') : '/'}
-                </button>
-              )}
-              {isManual && type === 'count' && (
-                <button
-                  type="button"
-                  onClick={() => setIsCountInputOpen(true)}
-                  className="mt-4 border-b border-stone-300 pb-1 text-sm text-stone-500 transition-colors hover:border-stone-700 hover:text-stone-900"
-                  title="修改今日次数"
-                >
-                  修改今日次数
-                </button>
-              )}
-            </div>
 
-            <div
-              className={`relative flex h-24 w-24 shrink-0 items-center justify-center rounded-full ${tone.surface}`}
-              style={{
-                background: `conic-gradient(currentColor ${progress}%, #eeeae4 ${progress}% 100%)`,
-                color: heatmapAccent
-              }}
-              aria-label={`今日完成度 ${Math.round(progress)}%`}
-            >
-              <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-white text-center">
-                <span className="text-lg font-semibold tabular-nums text-stone-800">
-                  {Math.round(progress)}%
-                </span>
+              <div
+                className={`relative flex h-24 w-24 shrink-0 items-center justify-center rounded-full ${tone.surface}`}
+                style={{
+                  background: `conic-gradient(currentColor ${progress}%, #eeeae4 ${progress}% 100%)`,
+                  color: heatmapAccent
+                }}
+                aria-label={`今日完成度 ${Math.round(progress)}%`}
+              >
+                <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-white text-center">
+                  <span className="text-lg font-semibold tabular-nums text-stone-800">
+                    {Math.round(progress)}%
+                  </span>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section className="grid grid-cols-3 divide-x divide-stone-200 border-b border-stone-200 px-2 py-5">
-            {stats.map((stat) => (
-              <div key={stat.label} className="min-w-0 px-3 text-center">
-                <div className="truncate text-xl font-semibold tabular-nums text-stone-900">{stat.value}</div>
-                <div className="mt-1 text-xs text-stone-400">{stat.label}</div>
-              </div>
-            ))}
-          </section>
+            <section className="grid grid-cols-3 divide-x divide-stone-200 border-b border-stone-200 px-2 py-5">
+              {stats.map((stat) => (
+                <div key={stat.label} className="min-w-0 px-3 text-center">
+                  <div className="truncate text-xl font-semibold tabular-nums text-stone-900">{stat.value}</div>
+                  <div className="mt-1 text-xs text-stone-400">{stat.label}</div>
+                </div>
+              ))}
+            </section>
+          </div>
 
-          <section className="border-b border-stone-200 py-6">
+          <section className="daily-check-detail-calendar min-w-0 border-b border-stone-200 py-6" aria-label="月度记录">
             <HeatmapCalendar
               year={heatmapMonth.getFullYear()}
               month={heatmapMonth.getMonth()}
@@ -550,7 +553,7 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
             />
           </section>
 
-          <section className="py-6">
+          <section className="daily-check-detail-trend min-w-0 py-6">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <h2 className="text-sm font-semibold text-stone-800">趋势</h2>
               <span className="text-xs text-stone-400">近 30 天 · {getDailyCheckTypeLabel(item)}</span>
