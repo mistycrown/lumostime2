@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-12: Makes the toolbar view menu discoverable with desktop labels and a mobile grid icon.
  * @updated 2026-11-12: Shares the original period selector and unified compact toolbar across scheduling views.
  * @updated 2026-11-12: Adds multi-day as a peer of week/bento/month with shared Todo actions.
  * @updated 2026-11-10: Wraps scheduled date-section task trees in a dedicated desktop masonry container so subtasks stay inside their parent column.
@@ -2421,12 +2422,12 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       <button
         type="button"
         onClick={() => setIsScheduleViewMenuOpen((previous) => !previous)}
-        className="flex h-7 w-7 items-center justify-center rounded text-stone-500 outline-none transition-colors hover:bg-stone-200/50 focus-visible:ring-1 focus-visible:ring-stone-400"
+        className="flex h-7 w-7 items-center justify-center gap-1 rounded text-stone-500 outline-none transition-colors hover:bg-stone-200/50 focus-visible:ring-1 focus-visible:ring-stone-400 md:w-auto md:px-1.5"
         title="切换排期视图"
         aria-label="切换排期视图"
         aria-expanded={isScheduleViewMenuOpen}
       >
-        <ChevronDown size={15} />
+        <LayoutGrid size={15} className="md:hidden" /><span className="hidden text-[11px] md:inline">{{ week: '周视图', bento: '八宫格', month: '月视图', 'multi-day': '多日视图' }[scheduleViewMode]}</span><ChevronDown size={12} className="hidden md:block" />
       </button>
 
       {isScheduleViewMenuOpen && (

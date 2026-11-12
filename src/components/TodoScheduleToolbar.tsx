@@ -1,6 +1,7 @@
 /**
  * @file TodoScheduleToolbar.tsx
- * @input Shared date navigation, compact view actions and mobile view menu
+ * @updated 2026-11-12: Keeps the view selector visible on desktop as well as mobile.
+ * @input Shared date navigation, compact view actions and a persistent view menu
  * @output A consistent 44px Todo planner toolbar with fixed control sizes and balanced groups
  * @pos Component (Todo scheduling)
  * @updated 2026-11-12: Unifies planner geometry while preserving the original period-selector/date-modal style.
@@ -26,6 +27,6 @@ export const TodoScheduleToolbar: React.FC<{
   <TodoScheduleDateNavigation {...navigation} label={label || `${navigation.currentDate.getFullYear()}.${navigation.currentDate.getMonth() + 1}`} />
   <div data-schedule-toolbar-actions className="flex shrink-0 items-center gap-1">
     <button type="button" data-schedule-date-today className="h-7 shrink-0 rounded-full px-2 text-[11px] text-stone-500 outline-none hover:bg-stone-200/50 focus-visible:ring-1 focus-visible:ring-stone-400 dark:hover:bg-stone-800" onClick={navigation.onToday || (() => navigation.onDateChange(new Date()))}>今天</button>
-    {actions}{viewMenuNode && <span className="mobile-only-control">{viewMenuNode}</span>}
+    {actions}{viewMenuNode && <span data-schedule-view-switch>{viewMenuNode}</span>}
   </div>
 </header>;

@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-12: Uses one pointer-anchored floating preview and hides the stationary source during cross-day dragging.
  * @updated 2026-11-12: Adds whole-block cross-day previews/commits and cancelled-drop recovery for multi-day editing.
  * @updated 2026-11-12: Adds guarded planned-todo replacement and linked tag/scope notes below the action title.
  * @updated 2026-11-12: Gates idle-time backfill independently from draggable planned blocks.
@@ -36,6 +37,7 @@
  */
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { TimelineBlockDragPreview, TimelineBlockDragGeometry, TimelineBlockDragPreviewHandle } from './TimelineBlockDragPreview';
 import { ArrowLeftRight, Clock3, Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
 import { Category, Log, Scope, TodoCategory, TodoItem } from '../types';
 import { toCssColor } from '../utils/colorUtils';
@@ -384,6 +386,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   const [quickColorRangePreview, setQuickColorRangePreview] = useState<QuickColorPreview | null>(null);
   const [createdPlanLogId, setCreatedPlanLogId] = useState<string | null>(null);
   const [timeOverrides, setTimeOverrides] = useState<Record<string, TimeOverride>>({});
+  const [floatingMove, setFloatingMove] = useState<{ log: Log; geometry: TimelineBlockDragGeometry } | null>(null);
+  const floatingPreviewRef = useRef<TimelineBlockDragPreviewHandle>(null);
   const createdPlanTimerRef = useRef<number | null>(null);
   const recordDetailOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editingLogIdRef = useRef<string | null>(null);
@@ -682,6 +686,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     const move = moveRef.current;
     const minute = getMinuteAtClientY(clientY);
     if (!move || minute === null) return;
+    floatingPreviewRef.current?.move(clientX, clientY);
 
     const deltaMinutes = minute - move.anchorMinute;
     const nextRange = shiftTimeRangeWithinDay(move.baseRange.startTime, move.baseRange.endTime, deltaMinutes, dayStart.getTime());
@@ -690,7 +695,14 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     if (currentRange?.startTime === nextRange.startTime && currentRange?.endTime === nextRange.endTime && move.targetDayStart === targetDay) return;
     move.targetDayStart = targetDay;
     const previewRange = targetDay === null ? null : moveTimelineRangeToDay(nextRange, targetDay);
+    floatingPreviewRef.current?.updateRange(previewRange?.startTime ?? nextRange.startTime, previewRange?.endTime ?? nextRange.endTime, targetDay !== null);
+    if (resolveMoveDay && !floatingPreviewRef.current) setFloatingMove((previous) => previous ? { ...previous, log: { ...previous.log, ...(previewRange || nextRange) } } : previous);
     onLogMovePreview?.(previewRange ? { ...move.log, ...previewRange } : null);
+
+    if (resolveMoveDay) {
+      timeOverridesRef.current = { ...timeOverridesRef.current, [move.log.id]: nextRange };
+      return;
+    }
 
     setTimeOverrides((previous) => {
       const next = { ...previous, [move.log.id]: nextRange };
@@ -724,10 +736,17 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
       return;
     }
 
-    const minute = getMinuteAtClientY(event.clientY);
+    const press = longPressRef.current;
+    const originX = resolveMoveDay && press ? press.startX : event.clientX;
+    const originY = resolveMoveDay && press ? press.startY : event.clientY;
+    const minute = getMinuteAtClientY(originY);
     if (minute === null) return;
 
     const currentRange = timeOverridesRef.current[log.id] || { startTime: log.startTime, endTime: log.endTime };
+    if (resolveMoveDay) {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      setFloatingMove({ log: { ...log, ...currentRange }, geometry: { x: event.clientX, y: event.clientY, offsetX: originX-bounds.left, offsetY: originY-bounds.top, width: bounds.width, height: bounds.height } });
+    }
     clearLongPress();
     event.preventDefault();
     event.stopPropagation();
@@ -761,6 +780,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
 
     if (crossDay) { setEditingMode(null); pinchBlockTapSuppressionUntilRef.current = Date.now() + PINCH_BLOCK_TAP_SUPPRESSION_MS; }
     onLogMovePreview?.(null);
+    setFloatingMove(null);
 
     moveRef.current = null;
     setTimeOverrides((previous) => {
@@ -774,6 +794,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     const move = moveRef.current;
     if (!move) return;
     onLogMovePreview?.(null);
+    setFloatingMove(null);
 
     moveRef.current = null;
     setTimeOverrides((previous) => {
@@ -1304,7 +1325,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                     width: `calc(${100 / columnCount}% - ${((columnCount - 1) * 4) / columnCount}px)`,
                     borderColor: color,
                     backgroundColor: background,
-                    opacity: moveRef.current?.log.id === log.id && moveRef.current.targetDayStart !== null && moveRef.current.targetDayStart !== dayStart.getTime() ? 0.3 : undefined,
+                    opacity: floatingMove?.log.id === log.id ? 0 : undefined,
                     outline: isNewlyCreated ? `2px solid ${color}` : undefined,
                     outlineOffset: isNewlyCreated ? '1px' : undefined
                   }}
@@ -1371,6 +1392,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
           </div>
         </div>}
       </div>
+      {floatingMove && <TimelineBlockDragPreview ref={floatingPreviewRef} log={floatingMove.log} geometry={floatingMove.geometry} categories={categories} todos={todos} dark={isDarkMode} privacy={isPrivacyMode} />}
       {activePlanLog && typeof document !== 'undefined' && createPortal(
         isPlanTodoEditing && !isActivePlanDeleteLocked ? (
           <React.Suspense fallback={null}><TimelinePlanTodoEditor key={activePlanLog.id} todos={todos} todoCategories={todoCategories}

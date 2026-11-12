@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayView.tsx
+ * @updated 2026-11-12: Highlights drag destinations without rerendering all day canvases or duplicating the moved block.
  * @updated 2026-11-12: Resolves whole-block cross-day moves and shares compact resizable month-style scheduling rails.
  * @updated 2026-11-12: Shares todo categories with each plan replacement picker.
  * @updated 2026-11-12: Exposes shared workspace props to the Todo multi-day page.
@@ -60,7 +61,6 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   const [availableHeight, setAvailableHeight] = useState(600);
   const [agendaRatio, setAgendaRatio] = useState(readAgendaRatio);
   const [hourHeight, setHourHeight] = useState(88);
-  const [movePreview, setMovePreview] = useState<Log | null>(null);
   const resolveMoveDay = useCallback((x: number, y: number) => {
     const viewport = scrollRef.current?.getBoundingClientRect();
     const root = horizontalRef.current;
@@ -69,10 +69,12 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
     const column = [...root.querySelectorAll<HTMLElement>('[data-overview-column]')].find((element) => { const rect = element.getBoundingClientRect(); return x >= rect.left && x < rect.right; });
     return column ? parseDateKey(column.dataset.overviewColumn || '')?.getTime() ?? null : null;
   }, []);
-  const previewMove = useCallback((log: Log | null) => { draggingRef.current = Boolean(log); setMovePreview(log); }, [draggingRef]);
-  const previewDateKey = movePreview ? formatDateKey(new Date(movePreview.startTime)) : null;
-  const sourcePreviewLog = movePreview ? logs.find((log) => log.id === movePreview.id) : null;
-  const showMovePreview = sourcePreviewLog && previewDateKey !== formatDateKey(new Date(sourcePreviewLog.startTime));
+  const previewMove = useCallback((log: Log | null) => {
+    draggingRef.current = Boolean(log);
+    const root = horizontalRef.current;
+    root?.querySelectorAll('[data-block-drop-target]').forEach((element) => element.removeAttribute('data-block-drop-target'));
+    if (log) root?.querySelector(`[data-overview-column="${formatDateKey(new Date(log.startTime))}"]`)?.setAttribute('data-block-drop-target', 'true');
+  }, [draggingRef]);
   const dateKeys = useMemo(() => renderDates.map(formatDateKey), [renderDates]);
   const visibleKeys = dates.map(formatDateKey);
   const rangeKey = visibleKeys.join(',');
@@ -166,11 +168,6 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
               </div>
               {renderDates.map((date, index) => <div key={dateKeys[index]} data-overview-column={dateKeys[index]} className="relative flex min-h-0 min-w-0 border-l border-stone-200/70 dark:border-stone-700/80">
                 <TimelineScheduleCanvas {...canvasProps} resolveMoveDay={resolveMoveDay} onLogMovePreview={previewMove} todoCategories={todoCategories} ref={(canvas) => { if (canvas) canvases.current.set(dateKeys[index], canvas); else canvases.current.delete(dateKeys[index]); }} currentDate={date} embedded sharedHourHeight={hourHeight} onHourHeightChange={changeScale} />
-                {showMovePreview && movePreview && previewDateKey === dateKeys[index] && <div data-overview-block-move-preview className="pointer-events-none absolute inset-x-1 z-20 overflow-hidden rounded border border-dashed border-stone-500 bg-stone-100/80 px-1.5 py-1 text-[10px] text-stone-600 dark:bg-stone-800/80 dark:text-stone-200"
-                  style={{ top: TIMELINE_TOP_PADDING + ((movePreview.startTime - date.getTime()) / 3600000) * hourHeight, height: Math.max(14, ((movePreview.endTime - movePreview.startTime) / 3600000) * hourHeight) }}>
-                  <div className="truncate tabular-nums">{new Date(movePreview.startTime).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}</div>
-                  <div className="truncate">{movePreview.title || todos.find((todo) => todo.id === movePreview.linkedTodoId)?.title || movePreview.note || '时间块'}</div>
-                </div>}
               </div>)}
             </div>
           </div>

@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoMonthView.tsx
+ * @updated 2026-11-12: Places collapse controls inside both sidebar states and uses category-colored task guides.
  * @updated 2026-11-12: Shares persistent rail widths and captured long-press resizing with multi-day scheduling.
  * @updated 2026-11-12: Uses the shared full-width planner toolbar and original Todo date picker.
  * @updated 2026-11-10: Lets the wide-screen schedule rail span the toolbar and calendar rows.
@@ -12,7 +13,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTodoScheduleRail } from '../hooks/useTodoScheduleRail';
 import { TodoScheduleRailDivider } from './TodoScheduleRailDivider';
 import { addWeeks, format, startOfWeek, subWeeks } from 'date-fns';
-import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, Lock, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHorizontal, Trash2, Unlock, X } from 'lucide-react';
+import { ChevronDown, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { TodoCategoryMarker } from './TodoCategoryMarker';
 import { DesktopMonthCalendar } from '../views/desktop/DesktopMonthCalendar';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
 import { parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
@@ -166,9 +168,6 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
           onPrevious: () => setPageStartDate(value => subWeeks(value, rowsPerPage)), onNext: () => setPageStartDate(value => addWeeks(value, rowsPerPage)),
           onToday: () => setPageStartDate(currentPageStart), previousLabel: '上一页', nextLabel: '下一页' }}
         actions={<div className="desktop-month-tools">
-          <button type="button" className={TODO_SCHEDULE_TOOL_CLASS} aria-label={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} title={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => { stopDrag(); setSidebarCollapsed(value => !value); }}>
-            {sidebarCollapsed ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
-          </button>
           <TodoScheduleLockButton locked={isScheduleLocked} onToggle={props.onToggleScheduleLock} />
           <button type="button" className={TODO_SCHEDULE_TOOL_CLASS} aria-label="显示设置" aria-expanded={showDisplaySettings} onClick={() => setShowDisplaySettings(value => !value)}><SlidersHorizontal size={15} /></button>
           {showDisplaySettings && <div className="desktop-month-display-settings">
@@ -215,13 +214,13 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
         {!sidebarCollapsed && <aside data-schedule-rail className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
           <TodoScheduleRailDivider {...rail} />
           {selectedDay ? <>
-            <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button></div>
+            <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button><button type="button" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div>
             <div className="desktop-month-sidebar-scroll">
-              {dayEntries.length ? dayEntries.map(entry => <button type="button" key={`${entry.todo.id}-${entry.primaryKind}`} className="desktop-month-day-entry" onClick={() => onOpenTodo?.(entry.todo, selectedDay)}><span>{entry.todo.title}</span><small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small></button>) : <p className="desktop-month-empty">当天暂无排期</p>}
+              {dayEntries.length ? dayEntries.map(entry => <button type="button" key={`${entry.todo.id}-${entry.primaryKind}`} className="desktop-month-day-entry" onClick={() => onOpenTodo?.(entry.todo, selectedDay)}><span className="flex min-w-0 items-center gap-1.5"><TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} /><span className="truncate">{entry.todo.title}</span></span><small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small></button>) : <p className="desktop-month-empty">当天暂无排期</p>}
             </div>
             <button type="button" className="desktop-month-add-day" onClick={() => onOpenDay?.(selectedDay)}><Plus size={15} />添加排期</button>
           </> : <>
-            <div className="desktop-month-sidebar-tabs" role="group" aria-label="排期类型">{tabs.map(tab => <button type="button" key={tab.value} aria-pressed={activeTab === tab.value} onClick={() => { stopDrag(); setActiveTab(tab.value); }}>{tab.label}</button>)}</div>
+            <div className="desktop-month-sidebar-tabs" role="group" aria-label="排期类型">{tabs.map(tab => <button type="button" key={tab.value} aria-pressed={activeTab === tab.value} onClick={() => { stopDrag(); setActiveTab(tab.value); }}>{tab.label}</button>)}<button type="button" className="!flex-none !w-7 text-stone-400" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div>
             <div className="desktop-month-sidebar-scroll">
               {sections.length ? sections.map(section => <section key={section.categoryId} className="desktop-month-task-group"><h3>{section.title}</h3>
                 {section.rows.filter(row => row.level !== 1 || !row.todo.parentTodoId || !collapsedParentsState.has(row.todo.parentTodoId)).map(row => {
@@ -231,7 +230,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
                     event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', row.todo.id);
                     setDraggingId(row.todo.id); setDraggingType(activeTab);
                   }} onDragEnd={stopDrag}>
-                    <GripVertical size={12} aria-hidden="true" /><button type="button" className="desktop-month-sidebar-task" onClick={() => onOpenTodo?.(row.todo)} title={row.displayTitle}>{row.displayTitle}</button>
+                    <TodoCategoryMarker categoryId={row.todo.categoryId} color={todoCategories.find((category) => category.id === row.todo.categoryId)?.color} /><button type="button" className="desktop-month-sidebar-task" onClick={() => onOpenTodo?.(row.todo)} title={row.displayTitle}>{row.displayTitle}</button>
                     {row.trailingDateText && <time>{row.trailingDateText}</time>}
                     {hasChildren && <button type="button" aria-label={`展开或收起${row.todo.title}的子任务`} aria-expanded={!collapsedParentsState.has(row.todo.id)} onClick={() => setCollapsedParentsState(previous => { const next = new Set(previous); next.has(row.todo.id) ? next.delete(row.todo.id) : next.add(row.todo.id); return next; })}><ChevronDown size={13} className={collapsedParentsState.has(row.todo.id) ? '-rotate-90' : ''} /></button>}
                   </div>;
@@ -240,6 +239,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
             </div>
           </>}
         </aside>}
+        {sidebarCollapsed && <aside data-schedule-rail-collapsed className="desktop-month-collapsed-rail border-l border-stone-200/70 dark:border-stone-700"><button type="button" className={TODO_SCHEDULE_TOOL_CLASS} aria-label="展开排期栏" title="展开排期栏" onClick={() => setSidebarCollapsed(false)}><PanelRightOpen size={14} /></button></aside>}
       </div>
 
     </section>

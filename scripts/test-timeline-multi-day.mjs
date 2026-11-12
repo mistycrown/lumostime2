@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Verifies category guide colors, native collapse/view controls and a single pointer-following drag preview.
  * @updated 2026-11-12: Measures shared 44px planner toolbars and verifies the original date picker on desktop/mobile.
  * @updated 2026-11-12: Verifies Todo migration/peer entries, persisted content modes and native backfill gating.
  * @input Local production preview, isolated Electron profile and verified Chinese font
@@ -26,6 +27,7 @@ const seed = async () => {
   const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
   const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const todos = [
+    { id: 'rail-second-category', categoryId: 'personal-list', title: '另一个分类的任务', isCompleted: false },
     { id: 'rail-schedule', categoryId: 'work-list', title: '拖动排期任务', isCompleted: false, linkedCategoryId: 'work', note: '保留任务备注' },
     { id: 'rail-plan', categoryId: 'work-list', title: '拖动计划任务', isCompleted: false, linkedCategoryId: 'work' },
     { id: 'rail-due', categoryId: 'work-list', title: '拖动截止任务', isCompleted: false, linkedCategoryId: 'work' },
@@ -39,7 +41,7 @@ const seed = async () => {
   });
   logs.push({ id: 'plan', categoryId: 'work', activityId: 'reading', linkedTodoId: 'design', isPlanned: true, startTime: today.getTime() + 11 * 3600000, endTime: today.getTime() + 12 * 3600000, duration: 3600, note: '完成设计初稿' });
   localStorage.setItem('lumostime_categories', JSON.stringify([{ id: 'work', name: '工作', icon: '📖', themeColor: '#6d8272', activities: [{ id: 'reading', name: '阅读', icon: '📖', color: '#6d8272' }] }]));
-  localStorage.setItem('lumostime_todoCategories', JSON.stringify([{ id: 'work-list', name: '工作', icon: '📖' }]));
+  localStorage.setItem('lumostime_todoCategories', JSON.stringify([{ id: 'work-list', name: '工作', icon: '📖', color: '#b18c6a' }, { id: 'personal-list', name: '个人', icon: '📖', color: '#8b7fa6' }]));
   localStorage.setItem('lumostime_todos', JSON.stringify(todos));
   localStorage.setItem('lumostime_logs', JSON.stringify(logs));
   localStorage.setItem('lumostime_timeline_layout', 'multi-day');
@@ -99,18 +101,25 @@ const run = async (win, url, output, seedFunction) => {
   const moveBlockToDate = async (id, date, touch = false, outside = false) => {
     await mouseAt('mousePressed',{x:15,y:350}); await mouseAt('mouseReleased',{x:15,y:350}); await delay(350);
     const start = await point(`[data-log-id="${id}"]`);
+    const original = await evaluate(`(() => {const b=document.querySelector('[data-log-id="${id}"]').getBoundingClientRect();return {left:b.left,top:b.top};})()`);
     const column = await point(`[data-overview-column="${date}"]`);
-    const end = { x: outside ? 5 : column.x, y: start.y };
+    const end = { x: outside ? 5 : column.x, y: start.y + 18 };
     const input = async (type, p) => touch ? win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{...p,id:1}]}) : mouseAt(type,p);
     await input(touch?'touchStart':'mousePressed',start); await delay(620); await input(touch?'touchEnd':'mouseReleased',start); await delay(80);
     await input(touch?'touchStart':'mousePressed',start);
-    for(let step=1;step<=12;step++) { await input(touch?'touchMove':'mouseMoved',{x:start.x+(end.x-start.x)*step/12,y:end.y}); await delay(30); }
+    for(let step=1;step<=12;step++) {
+      const p={x:start.x+(end.x-start.x)*step/12,y:start.y+(end.y-start.y)*step/12};
+      await input(touch?'touchMove':'mouseMoved',p); await delay(30);
+      check(await evaluate(`(() => {const floating=document.querySelectorAll('[data-block-floating-preview]');const source=document.querySelector('[data-log-id="${id}"]');if(floating.length!==1||getComputedStyle(source).opacity!=='0')return false;const b=floating[0].getBoundingClientRect();const s=source.getBoundingClientRect();return Math.abs(b.left-(${original.left+p.x-start.x}))<2&&Math.abs(b.top-(${original.top+p.y-start.y}))<2&&Math.abs(s.top-(${original.top}))<1;})()`), 'A single floating block follows every pointer move and hides the stationary source');
+    }
     if(!outside) check(await evaluate('Boolean(document.querySelector("[data-overview-block-move-preview]"))'), 'Cross-day block preview follows destination');
     await input(touch?'touchEnd':'mouseReleased',end); await delay(400);
+    check(await evaluate(`!document.querySelector('[data-block-floating-preview]') && getComputedStyle(document.querySelector('[data-log-id="${id}"]')).opacity==='1'`), 'Release removes the floating preview and restores the committed or cancelled block');
   };
   const checkRail = async (deviceMode) => {
     const width = await evaluate('document.querySelector("[data-schedule-rail]").getBoundingClientRect().width');
     check(await evaluate(`(() => {const rail=document.querySelector('[data-schedule-rail]');const tabs=rail.querySelector('.desktop-month-sidebar-tabs').getBoundingClientRect();const heading=document.querySelector('[data-schedule-weekday-row],[data-overview-date-row]').getBoundingClientRect();return Math.abs(tabs.height-heading.height)<1&&[...rail.querySelectorAll('.desktop-month-sidebar-row')].every(row=>row.getBoundingClientRect().height<=27);})()`), deviceMode + ' rail tabs align with weekday row and tasks are compact');
+    check(await evaluate(`(() => {const colors={'work-list':'rgb(177, 140, 106)','personal-list':'rgb(139, 127, 166)'};const markers=[...document.querySelectorAll('[data-schedule-rail] [data-todo-category-marker]')];return markers.length>1&&markers.every(e=>getComputedStyle(e).backgroundColor===colors[e.dataset.todoCategoryMarker]&&Math.abs(e.getBoundingClientRect().width-2)<0.1&&Math.abs(e.getBoundingClientRect().height-12)<0.1)&&!document.querySelector('[data-schedule-rail] .lucide-grip-vertical');})()`), deviceMode + ' tasks use short Todo-category color guides');
     const separator = await point('[data-schedule-rail-divider]');
     await mouseAt('mousePressed',separator); await mouseAt('mouseMoved',{x:separator.x-35,y:separator.y}); await mouseAt('mouseReleased',{x:separator.x-35,y:separator.y}); await delay(100);
     check(await evaluate(`Math.abs(document.querySelector('[data-schedule-rail]').getBoundingClientRect().width-${width})<1`), deviceMode + ' short separator gesture does not resize');
@@ -195,6 +204,15 @@ const run = async (win, url, output, seedFunction) => {
   await until('!document.body.innerText.includes("正在加载本地数据")', 'Initial data ready');
   win.webContents.debugger.attach('1.3');
   await checkPlannerToolbars('desktop');
+  const desktopSwitch = await point('[aria-label="切换排期视图"]');
+  await mouseAt('mousePressed',desktopSwitch); await mouseAt('mouseReleased',desktopSwitch); await delay(150);
+  check(await evaluate('document.querySelector(\'[data-todo-schedule-view="month"]\').getBoundingClientRect().width>0'), 'Multi-day view switch menu is visible on desktop');
+  await click('[data-todo-schedule-view="month"]');
+  const monthCollapse = await point('[data-schedule-rail] [aria-label="收起排期栏"]');
+  await mouseAt('mousePressed',monthCollapse); await mouseAt('mouseReleased',monthCollapse); await delay(150);
+  check(await evaluate('!document.querySelector("[data-schedule-rail]")&&Math.abs(document.querySelector("[data-schedule-rail-collapsed]").getBoundingClientRect().width-34)<1'), 'Month rail collapses from its own header');
+  await click('[data-schedule-rail-collapsed] [aria-label="展开排期栏"]');
+  await click('[aria-label="切换排期视图"]'); await click('[data-todo-schedule-view="multi-day"]');
   const railWidth = await checkRail('multi-day');
   const railBackground = await evaluate('getComputedStyle(document.querySelector("[data-schedule-rail]")).backgroundColor');
   await click('.desktop-view-choice[aria-label="月视图"]');
@@ -303,7 +321,7 @@ const run = async (win, url, output, seedFunction) => {
   const nextNextDate = await evaluate(`(() => {const d=new Date('${nextDate}T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);})()`);
   await moveBlockToDate('plan',nextNextDate,true);
   await until(`new Date(JSON.parse(localStorage.getItem('lumostime_logs')).find(log=>log.id==='plan').startTime).getDate()===Number('${nextNextDate}'.slice(-2))`, 'Native touch plan drag moves into adjacent day');
-  passed.push('Native mouse/touch cross-day moves, preserved plan links/durations and cancelled outside block drops');
+  passed.push('Single floating mouse/touch cross-day previews track each pointer sample, hide the stationary source, preserve metadata and cancel outside drops');
   await delay(500);
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${dates.today}'`), 'Today anchors first mobile date');
   check(await evaluate(`Math.abs(document.querySelector('[data-overview-date="${dates.today}"]').getBoundingClientRect().left - document.querySelector('[data-overview-horizontal]').getBoundingClientRect().left - 32) < 2`), 'Today is visually aligned after desktop/mobile resize');
