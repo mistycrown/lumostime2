@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-12: `MainLayout` restores standard title backgrounds for review, newspaper, On This Day and achievement subpages from every primary entry point. Todo planner header suppression no longer hides subpage headers, and the achievement header remains visible from the archive. Render regressions cover entry points, scrolling, appearance settings and returning to the primary surface.
+
 Update 2026-11-12: `HeatmapCalendar` exposes named header, grid and day elements so daily-check detail can bound desktop cell height and keep month navigation clear of manual backfill controls.
 
 Update 2026-11-12: `MainLayout` hides the shared header quick-sync button while the achievement bottle is open, leaving its back button separate from the persistent desktop cloud-sync entry.

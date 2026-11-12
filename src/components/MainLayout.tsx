@@ -1,5 +1,6 @@
 /**
  * @file MainLayout.tsx
+ * @updated 2026-11-12: Isolates review subpage headers from primary-page transparency and planner header visibility.
  * @updated 2026-11-12: Hides the shared quick-sync button while the achievement bottle is open.
  * @updated 2026-11-09: Hides desktop root headers and moves index management into the rail menu.
  * @updated 2026-11-10: Marks achievement pages so wide-screen title bars stay on the neutral workspace surface.
@@ -181,12 +182,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
     const hasReviewSubpage = isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen
         || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen || isAchievementOpen;
-    const supportsTransparentTitleBar = currentView === AppView.RECORD
+    const supportsTransparentTitleBar = !hasReviewSubpage && (currentView === AppView.RECORD
         || currentView === AppView.SCENE
         || (currentView === AppView.TODO && !isTodoScheduleMode)
-        || (currentView === AppView.REVIEW && !hasReviewSubpage)
+        || currentView === AppView.REVIEW
         || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId)
-        || (currentView === AppView.SCOPE && !selectedScopeId);
+        || (currentView === AppView.SCOPE && !selectedScopeId));
     const shouldUseTransparentTitleBar = customAppearanceEnabled && isTransparentNavigation && supportsTransparentTitleBar;
     const shouldUseTransparentIndexSurface = shouldUseTransparentTitleBar
         && hasBackground
@@ -220,12 +221,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             {!isSettingsOpen && currentView !== AppView.DAILY_CHECKS && currentView !== AppView.DAILY_CHECK_DETAIL && (currentView !== AppView.TIMELINE || isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen || isAchievementOpen) && !isStatsFullScreen &&
                 !isTodoModalOpen &&
                 !(currentView === AppView.TODO && isTodoManaging) &&
-                !(currentView === AppView.TODO && isTodoScheduleMode) &&
+                !(currentView === AppView.TODO && isTodoScheduleMode && !hasReviewSubpage) &&
                 !(currentView === AppView.TAGS && isTagsManaging) &&
                 !(currentView === AppView.SCOPE && isScopeManaging) &&
                 !(currentView === AppView.SCOPE && isGoalBatchManaging) &&
                 // Hide header for REVIEW view (Memoir/Chronicle use their own headers) UNLESS a modal review is open
-                (currentView !== AppView.REVIEW || isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen) && (
+                (currentView !== AppView.REVIEW || hasReviewSubpage) && (
                     <header
                         className={`${hideDesktopHeader ? 'desktop-root-header' : ''} relative flex items-center justify-between px-5 shrink-0 z-30 transition-all duration-300 pt-[var(--app-safe-area-top)] ${shouldUseTransparentTitleBar ? 'border-transparent bg-transparent' : 'border-b border-stone-100'} ${shouldUseTransparentTitleBar
                             ? isHeaderScrolled
