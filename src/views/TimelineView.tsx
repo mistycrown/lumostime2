@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-12: Connects date-specific multi-day reviews and direct daily-check actions to the three-band workspace.
  * @updated 2026-11-10: Adds adjustable multi-day timelines with separate desktop/mobile counts and a toolbar-only calendar header.
  * @updated 2026-11-09: Renames desktop modes to 时间线/bento and keeps todo-list selection floating.
  * @updated 2026-11-09: Adds individual visibility preference keys to desktop timeline switches.
@@ -90,6 +91,7 @@ import { TimelineReviewStack } from '../components/TimelineReviewStack';
 import { TimelineMultiDayView } from '../components/TimelineMultiDayView';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { getTimelineOverviewDates, normalizeTimelineDayCount, shiftTimelineOverviewDate } from '../utils/timelineMultiDayUtils';
+import { getTimelineReviewPeriod, type TimelineReviewKind } from '../utils/timelineMultiDayLayout';
 import { ActivityAttributeSummary } from '../components/ActivityAttributeSummary';
 import { getLocalDateStr } from '../utils/dateUtils';
 import { hasAutoCheckItemCompletionChanges, updateAutoCheckItems } from '../utils/autoCheckUtils';
@@ -201,7 +203,7 @@ interface TimelineViewProps {
     onQuickPunch?: () => void;
     refreshKey?: number; // 添加refreshKey用于强制刷新图片
     activeSessions?: any[]; // 新增：正在进行的会话
-    onNavigateToTodo?: (todo: TodoItem) => void; // 修改：直接传递待办对象
+    onNavigateToTodo?: (todo: TodoItem, dateKey?: string) => void;
     onToggleTodoCompletion?: (todo: TodoItem, dateKey?: string) => void;
     onNavigateToGoal?: (goal: Goal) => void; // 新增：导航到目标详情
     // Daily Review
@@ -209,7 +211,7 @@ interface TimelineViewProps {
     dailyReviews?: DailyReview[];
     checkTemplates?: CheckTemplate[];
     onUpdateDailyReview?: (review: DailyReview) => void;
-    onOpenDailyReview?: () => void;
+    onOpenDailyReview?: (date?: Date) => void;
     onOpenOnThisDay?: (date: Date) => void;
     onCreateDailyReviewSilently?: () => void;
     templates: ReviewTemplate[];
@@ -378,13 +380,31 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
         }
     }, [activeSidebarDailyReview, categories, checkTemplates, currentDate, logs, onUpdateDailyReview, scopes, timelineLayout, todoCategories, todos]);
 
-    const handleSidebarCheckItemClick = (item: CheckItem) => {
+    const overviewCheckItemsByDate = useMemo(() => timelineLayout !== 'multi-day' ? {} : Object.fromEntries(overviewDates.map((date) => {
+        const dateKey = getLocalDateStr(date);
+        const review = dailyReviews.find((entry) => entry.date === dateKey) || (dailyReview?.date === dateKey ? dailyReview : undefined);
+        const source = review?.checkItems || buildDailyCheckItems(checkTemplates);
+        const visible = filterDailyCheckItemsByEnabledTemplates(source, checkTemplates);
+        return [dateKey, updateAutoCheckItems(visible, logs, { categories, scopes, todos, todoCategories }, date)];
+    })), [timelineLayout, overviewDates, dailyReviews, dailyReview, checkTemplates, logs, categories, scopes, todos, todoCategories]);
+
+    const handleMultiDayReviewOpen = (kind: TimelineReviewKind, date: Date) => {
+        if (kind === 'daily') {
+            onOpenDailyReview?.(date);
+            return;
+        }
+        const { start, end } = getTimelineReviewPeriod(date, kind);
+        if (kind === 'weekly') onOpenWeeklyReview?.(start, end);
+        else onOpenMonthlyReview?.(start, end);
+    };
+
+    const handleSidebarCheckItemClick = (item: CheckItem, dateKey = timelineDateString) => {
         if (item.type === 'auto' || !onUpdateDailyReview) return;
         const actionMode = item.manualMode === 'count'
             ? (item.isCompleted ? 'reset' : 'increment')
             : 'toggle';
         const result = applyDailyCheckActionForDate({
-            dateStr: timelineDateString,
+            dateStr: dateKey,
             dailyReviews,
             checkTemplates,
             reviewTemplates: templates,
@@ -2007,7 +2027,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
 
                                     {/* Content: Simple Text Button */}
                                     <button
-                                        onClick={onOpenDailyReview}
+                                        onClick={() => onOpenDailyReview?.()}
                                         className="text-left hover:text-amber-600 transition-colors group"
                                     >
                                         <h3 className="font-bold text-stone-900 text-lg group-hover:text-amber-600 transition-colors flex items-center gap-2">
@@ -2454,6 +2474,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                 onCreatePlannedLog={onCreatePlannedLog} onCreateQuickColorLog={handleCreateQuickColorLog}
                 onStartPlannedTodo={(todo) => onStartTodoFocus?.(todo)} onDeletePlannedLog={(log) => onDeletePlannedLog?.(log)}
                 onSelectTodo={onNavigateToTodo} onToggleTodoCompletion={onToggleTodoCompletion}
+                dailyReviews={dailyReviews} weeklyReviews={weeklyReviews} monthlyReviews={monthlyReviews}
+                checkItemsByDate={overviewCheckItemsByDate} onCheckItemClick={handleSidebarCheckItemClick} onOpenReview={handleMultiDayReviewOpen}
             />}
 
             {timelineLayout === 'timeline-todo' && (

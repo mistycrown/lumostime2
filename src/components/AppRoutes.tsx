@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-12: Opens multi-day todo actions for the clicked column's occurrence date.
  * @updated 2026-11-10: Completes recurring tasks for the explicit multi-day column date.
  * @updated 2026-11-09: Wires desktop todo-menu management to the existing category editor.
  * @updated 2026-11-09: Passes explicit desktop timeline layout selection to the current timeline page.
@@ -925,9 +926,9 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     minIdleTimeThreshold={minIdleTimeThreshold}
                     onQuickPunch={handleQuickPunch}
                     activeSessions={activeSessions}
-                    onNavigateToTodo={(todo) => {
+                    onNavigateToTodo={(todo, dateKey) => {
                         // Reuse the Todo page quick-actions sheet from the Chronicle sidebar.
-                        openQuickActions(todo, getLocalDateStr(currentDate));
+                        openQuickActions(todo, dateKey || getLocalDateStr(currentDate));
                     }}
                     onToggleTodoCompletion={handleToggleTimelineTodoCompletion}
                     onNavigateToGoal={(goal) => {

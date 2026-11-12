@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Checks review folios, dated daily checks, deliberate band resizing and native Bento-equivalent block editing.
  * @input Local production preview, isolated Electron profile and verified Microsoft YaHei font
  * @output Desktop/mobile interaction checks and screenshots in a temporary directory
  * @pos Test Runner
@@ -40,6 +41,11 @@ const seed = () => {
   localStorage.setItem('lumostime_todos', JSON.stringify(todos));
   localStorage.setItem('lumostime_logs', JSON.stringify(logs));
   localStorage.setItem('lumostime_timeline_layout', 'multi-day');
+  localStorage.setItem('lumostime_checkTemplates', JSON.stringify([{ id: 'habits', title: '每日节律', enabled: true, order: 0, isDaily: true, items: [
+    { id: 'morning', content: '晨间整理', type: 'manual', manualMode: 'binary' },
+    { id: 'water', content: '喝水', type: 'manual', manualMode: 'count', targetCount: 2 },
+    { id: 'auto-reading', content: '阅读半小时', type: 'auto', autoConfig: { filterExpression: '#reading', comparisonType: 'duration', operator: '>=', targetValue: 30 } }
+  ] }]));
   return { today: dateKey(today), monday: dateKey(monday) };
 };
 
@@ -68,13 +74,15 @@ const run = async (win, url, output, seedFunction) => {
   };
   const aligned = () => evaluate(`(() => {
     const dates = [...document.querySelectorAll('[data-overview-date]')];
-    return dates.every(date => ['data-overview-column', 'data-overview-todos'].every(attribute => {
+    return dates.every(date => ['data-overview-column', 'data-overview-todos', 'data-overview-checks'].every(attribute => {
       const bounds = document.querySelector('[' + attribute + '="' + date.dataset.overviewDate + '"]').getBoundingClientRect();
       const header = date.getBoundingClientRect();
       return Math.abs(bounds.left - header.left) < 1 && Math.abs(bounds.width - header.width) < 1;
     }));
   })()`);
   const capture = async name => {
+    await until('!document.body.innerText.includes("正在加载本地数据")', 'Local data ready for screenshot');
+    await delay(650);
     await win.webContents.insertCSS('@font-face{font-family:VerifiedChinese;src:local("Microsoft YaHei")}body,.font-serif{font-family:VerifiedChinese,"Microsoft YaHei",serif!important}');
     check(await evaluate('document.fonts.load("16px VerifiedChinese", "多日视图每日阅读").then(() => document.fonts.check("16px VerifiedChinese", "多日视图每日阅读"))'), 'Verified Chinese font');
     await fs.writeFile(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
@@ -93,6 +101,70 @@ const run = async (win, url, output, seedFunction) => {
   await showNine();
   await capture('desktop-default-seven');
   passed.push('Desktop defaults to seven aligned day columns with a toolbar-only calendar header');
+  win.webContents.debugger.attach('1.3');
+  const mouseAt = (type, point) => win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  const point = (selector) => evaluate(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+  const drag = async (selector, delta, hold) => {
+    const start = await point(selector);
+    await mouseAt('mousePressed', start);
+    await delay(hold);
+    for (let step = 1; step <= 4; step++) {
+      await mouseAt('mouseMoved', { x: start.x, y: start.y + delta * step / 4 });
+      await delay(30);
+    }
+    await mouseAt('mouseReleased', { x: start.x, y: start.y + delta });
+    await delay(120);
+  };
+  const agendaHeight = await evaluate('document.querySelector("[data-overview-agenda]").getBoundingClientRect().height');
+  await drag('[data-overview-divider]', 24, 30);
+  check(await evaluate(`Math.abs(document.querySelector('[data-overview-agenda]').getBoundingClientRect().height - ${agendaHeight}) < 1`), 'Short separator gesture does not resize');
+  await drag('[data-overview-divider]', 24, 430);
+  check(await evaluate(`document.querySelector('[data-overview-agenda]').getBoundingClientRect().height > ${agendaHeight} + 10`), 'Long press resizes agenda against daily checks');
+  const timeHeight = await evaluate('document.querySelector("[data-overview-scroll]").clientHeight');
+  await drag('[aria-label="长按调整日课与时间轴高度"]', 20, 430);
+  check(await evaluate(`document.querySelector('[data-overview-scroll]').clientHeight < ${timeHeight} - 10`), 'Second separator adjusts daily checks and timeline');
+  const expandedHeight = await evaluate('document.querySelector("[data-overview-scroll]").clientHeight');
+  await click('[aria-label="收起日课"]');
+  check(await evaluate(`!document.querySelector('[data-overview-check-band]') && document.querySelectorAll('[data-overview-divider]').length === 1 && document.querySelector('[data-overview-scroll]').clientHeight > ${expandedHeight}`), 'Collapsed checks occupy no space');
+  await click('[aria-label="显示日课"]');
+  await click(`[data-overview-checks="${dates.monday}"] [aria-label="${dates.monday} 晨间整理"]`);
+  check(await evaluate(`document.querySelector('[data-overview-checks="${dates.monday}"] [aria-label="${dates.monday} 晨间整理"]').getAttribute('aria-pressed') === 'true'`), 'Daily check uses clicked date');
+  check(await evaluate('document.querySelectorAll(\'[data-overview-checks] [aria-label$="晨间整理"][aria-pressed=true]\').length === 1'), 'Other day checks remain unchanged');
+  await click(`[data-overview-checks="${dates.monday}"] [aria-label="${dates.monday} 喝水"]`);
+  await click(`[data-overview-checks="${dates.monday}"] [aria-label="${dates.monday} 喝水"]`);
+  check(await evaluate(`document.querySelector('[data-overview-checks="${dates.monday}"] [aria-label="${dates.monday} 喝水"]').getAttribute('aria-pressed') === 'true'`), 'Count check reaches target');
+  check(await evaluate(`document.querySelector('[data-overview-checks="${dates.monday}"] [aria-label="${dates.monday} 阅读半小时"]').disabled`), 'Automatic checks stay read only');
+  for (const kind of ['daily', 'weekly', 'monthly']) {
+    await click(`[data-overview-review="${dates.monday}"] [data-review-kind="${kind}"]`);
+    await until(`document.querySelector('header h1')?.innerText.includes('${{ daily: 'Daily Review', weekly: 'Weekly Review', monthly: 'Monthly Review' }[kind]}')`, kind + ' review opens');
+    await click('header button');
+    await until('Boolean(document.querySelector("[data-timeline-overview]"))', 'Returns from review');
+  }
+  passed.push('Dated daily/count checks, all review periods, collapsible checks and long-press separators');
+  await showNine();
+  const recordPoint = await point('[data-log-id="record-0"]');
+  await mouseAt('mousePressed', recordPoint);
+  await mouseAt('mouseReleased', recordPoint);
+  await until('Boolean(document.querySelector(".record-detail-modal"))', 'Native record click opens detail');
+  await click('.record-detail-modal-header button');
+  await until('!document.querySelector(".record-detail-modal")', 'Record detail closes');
+  await mouseAt('mousePressed', recordPoint);
+  await delay(620);
+  await mouseAt('mouseReleased', recordPoint);
+  await until('Boolean(document.querySelector(\'[data-log-id="record-0"] [aria-label="调整结束时间"]\'))', 'Long press enters Bento time editing');
+  const oldBlockHeight = await evaluate('document.querySelector(\'[data-log-id="record-0"]\').getBoundingClientRect().height');
+  await drag('[data-log-id="record-0"] [aria-label="调整结束时间"]', 25, 30);
+  check(await evaluate(`document.querySelector('[data-log-id="record-0"]').getBoundingClientRect().height > ${oldBlockHeight} + 10`), 'Time resize commits to the shared record');
+  await mouseAt('mousePressed', { x: 15, y: 350 });
+  await mouseAt('mouseReleased', { x: 15, y: 350 });
+  await delay(350);
+  check(await evaluate('!document.querySelector(\'[data-log-id="record-0"] [aria-label="调整结束时间"]\')'), 'Outside press exits inline editing like Bento');
+  await click(`[data-overview-review="${dates.monday}"] [data-review-kind="daily"]`);
+  await until('!document.querySelector("[data-timeline-overview]")', 'Opens review after inline edit');
+  await click('header button');
+  await until('Boolean(document.querySelector("[data-timeline-overview]"))', 'Returns to clean timeline');
+  await showNine();
+  passed.push('Native record click opens details; long press exposes Bento handles and time resizing saves');
 
   const sourceTop = await evaluate('document.querySelector("[data-overview-column] [data-schedule-block]").getBoundingClientRect().top');
   await evaluate('document.querySelector("[data-overview-scroll]").scrollTop += 100');
@@ -134,7 +206,6 @@ const run = async (win, url, output, seedFunction) => {
   await capture('mobile-default-three');
   await setCount(7);
   await showNine();
-  win.webContents.debugger.attach('1.3');
   for (let index = 0; index < 9; index++) {
     await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', {
       type: index === 0 ? 'touchStart' : 'touchMove',

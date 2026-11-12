@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-12: `timelineMultiDayLayout.ts` bounds the three panel heights, resizes adjacent bands, removes the daily-check band's space when collapsed and calculates local daily/weekly/monthly review periods. Regression tests cover short viewports, extreme drags, collapsed resizing and calendar boundaries.
+
 Update 2026-11-09: `loadSceneGroupStateFromStorage(storage?)` accepts an isolated read-only source while retaining non-mutating legacy/default normalization. Scene setup confirmation reuses the authoritative save helper and its optional legacy mirror; model context readers never trigger migration writes.
 
 Update 2026-11-08: `desktopTodayUtils` derives the desktop daily ledger from actual records, excludes planned blocks, clips recorded duration proportionally across local midnight, and orders recent entries without mutating source logs. Covered by `desktopTodayUtils.test.ts`.

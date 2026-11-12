@@ -1,5 +1,6 @@
 /**
  * @file vitest.todo.config.ts
+ * @updated 2026-11-12: Covers three-band resizing and date-specific multi-day review navigation.
  * @updated 2026-11-10: Includes multi-day timeline date and layout preferences.
  * @updated 2026-11-04: Includes parent association and independent promotion data regressions.
  * @updated 2026-11-03: Includes plan rescheduling validation and existing timeline gesture helpers.
@@ -21,6 +22,7 @@ export default defineConfig({
     include: [
       'src/utils/timelinePlanTimeUtils.test.ts',
       'src/utils/timelineMultiDayUtils.test.ts',
+      'src/utils/timelineMultiDayLayout.test.ts',
       'src/services/timelineLayoutService.test.ts',
       'src/components/TimelineScheduleCanvas.test.ts',
       'src/utils/todoStatusUtils.test.ts',
