@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayView.tsx
+ * @updated 2026-11-12: Disables elastic overscroll on both axes so native swipes cannot stretch date columns or hour labels.
  * @updated 2026-11-12: Clips all dated bands outside the pinned gutter and propagates the view-only lock to content and resize gestures.
  * @updated 2026-11-12: Highlights drag destinations without rerendering all day canvases or duplicating the moved block.
  * @updated 2026-11-12: Resolves whole-block cross-day moves and shares compact resizable month-style scheduling rails.
@@ -138,7 +139,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   };
 
   return <section ref={workspaceRef} className="flex min-h-0 flex-1 overflow-hidden" aria-label="脉络多日视图" data-timeline-overview data-overview-locked={readOnly}>
-    <div ref={horizontalRef} className="min-h-0 min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-overview-horizontal
+    <div ref={horizontalRef} className="min-h-0 min-w-0 flex-1 overflow-x-auto overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-overview-horizontal
       style={isMobile ? { scrollSnapType: 'x mandatory', scrollPaddingLeft: 32, overflowAnchor: 'none' } : undefined}
       onScroll={horizontalScroll.onScroll} onWheel={horizontalScroll.onWheel} onTouchStartCapture={horizontalScroll.onTouchStart} onTouchEndCapture={horizontalScroll.onTouchEnd} onTouchCancelCapture={horizontalScroll.onTouchEnd}>
       <div className="flex h-full min-h-0 flex-col" style={isMobile ? { width: 32 + renderDates.length * dayWidth } : { minWidth: 32 + dates.length * 96 }}>
@@ -172,7 +173,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
           <TimelineBandDivider disabled={readOnly} label="长按调整待办与时间轴高度" onStart={() => { dragBaseRef.current = agendaHeight; }}
             onResize={(delta) => setAgendaRatio(resizeTimelineAgendaRatio(availableHeight, dragBaseRef.current, delta))}
             onStep={(delta) => setAgendaRatio(resizeTimelineAgendaRatio(availableHeight, agendaHeight, delta))} />
-          <div ref={scrollRef} data-overview-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div ref={scrollRef} data-overview-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-none pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="grid" style={{ ...gridStyle, height: canvasHeight }}>
               <div data-overview-gutter className="relative z-10 bg-transparent text-stone-400" style={pinnedGutterStyle} aria-hidden="true">
                 {Array.from({ length: 25 }, (_, hour) => <span key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] tabular-nums" style={{ top: TIMELINE_TOP_PADDING + hour * hourHeight }}>{String(hour).padStart(2, '0')}</span>)}

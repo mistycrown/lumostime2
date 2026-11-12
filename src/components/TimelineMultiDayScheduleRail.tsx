@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayScheduleRail.tsx
+ * @updated 2026-11-12: Prevents the planning rail from stretching at native scroll boundaries.
  * @updated 2026-11-12: Disables task activation, dragging and width changes while retaining browsing controls when locked.
  * @updated 2026-11-12: Uses Todo-category color guides and a compact collapsed-rail reopen button.
  * @updated 2026-11-12: Aligns month rail width/transparency, 28px tabs and 26px rows with long-press resizing.
@@ -29,7 +30,7 @@ export const TimelineMultiDayScheduleRail: React.FC<TimelineTodoDragActions & {
   return <aside data-overview-schedule-rail data-schedule-rail style={{ width: rail.width }} className="relative flex shrink-0 flex-col border-l border-stone-200/70 dark:border-stone-700">
     <TodoScheduleRailDivider {...rail} disabled={readOnly} />
     <div className="desktop-month-sidebar-tabs flex shrink-0 gap-1 border-b border-stone-200/70 dark:border-stone-700" role="group" aria-label="排期类型">{([{ value: 'maybe', label: 'maybe' }, { value: 'scheduled', label: 'arrange' }, { value: 'deadline', label: 'due' }] as const).map(({ value, label }) => <button type="button" key={value} data-overview-schedule-tab={value} className="flex-1 rounded text-xs text-stone-500 outline-none aria-pressed:bg-stone-200/50 aria-pressed:text-stone-800 focus-visible:ring-1 focus-visible:ring-stone-400 dark:aria-pressed:bg-stone-700 dark:aria-pressed:text-stone-100" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}<button type="button" aria-label="收起排期栏" onClick={toggle} className="!flex-none !w-7 text-stone-400"><PanelRightClose size={14} /></button></div>
-    <div className="desktop-month-sidebar-scroll min-h-0 flex-1 overflow-y-auto p-3">
+    <div className="desktop-month-sidebar-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-none p-3">
       {sections.map((section) => <section key={section.categoryId} className="desktop-month-task-group mb-4"><h3 className="mb-2 text-[11px] text-stone-400">{section.title}</h3>
         {section.rows.filter((row) => row.level !== 1 || !row.todo.parentTodoId || !parents.has(row.todo.parentTodoId)).map((row) => {
           const hasChildren = section.rows.some((child) => child.level === 1 && child.todo.parentTodoId === row.todo.id);

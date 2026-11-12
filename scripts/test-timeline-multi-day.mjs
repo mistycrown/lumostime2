@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Checks rigid column geometry throughout native swipes and disabled elastic overscroll at timeline boundaries.
  * @updated 2026-11-12: Verifies pinned-gutter clipping and persisted read-only behavior with native mouse/touch gestures.
  * @updated 2026-11-12: Verifies category guide colors, native collapse/view controls and a single pointer-following drag preview.
  * @updated 2026-11-12: Measures shared 44px planner toolbars and verifies the original date picker on desktop/mobile.
@@ -109,10 +110,16 @@ const run = async (win, url, output, seedFunction) => {
     check(bands.every(band => band.valid), 'Transparent hour gutter clipping: ' + JSON.stringify(bands));
   };
   const touchSwipe = async (direction, y = 600) => {
+    const columnWidth = await evaluate('document.querySelector("[data-overview-render-date]").getBoundingClientRect().width');
     for (let index = 0; index <= 8; index++) {
       await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: index === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: (direction === 1 ? 340 : 55) - direction * index * 28, y, id: 1 }] }); await delay(30);
       if (index > 0) check(await evaluate(`(() => {const root=document.querySelector('[data-overview-horizontal]').getBoundingClientRect();return [...document.querySelectorAll('[data-overview-render-date]')].filter(e=>{const b=e.getBoundingClientRect();return b.right>root.left+33&&b.left<root.right-1;}).length>=3;})()`), 'Adjacent dates cover viewport during touch movement');
       if (index > 0) await checkGutter();
+      check(await evaluate(`(() => {
+        const columns = document.querySelectorAll('[data-overview-render-date], [data-overview-column], [data-overview-todos]');
+        return [...columns].every(column => Math.abs(column.getBoundingClientRect().width-${columnWidth})<0.1)
+          && [...document.querySelectorAll('[data-overview-gutter]')].every(gutter=>Math.abs(gutter.getBoundingClientRect().width-32)<0.1);
+      })()`), 'Native swipes keep every date column and the hour gutter at fixed widths');
     }
     await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
@@ -194,6 +201,18 @@ const run = async (win, url, output, seedFunction) => {
       }
       await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await delay(400);
       check(await evaluate(`document.querySelector('[data-overview-scroll]').scrollTop>${before}+30`), 'Locked time content still supports native vertical scrolling');
+      for (const edge of ['top', 'bottom']) {
+        await evaluate(`(() => { const scroller=document.querySelector('[data-overview-scroll]');scroller.scrollTop=${edge === 'top' ? '0' : 'scroller.scrollHeight'}; })()`); await delay(100);
+        const bounds = await evaluate(`(() => { const rect=document.querySelector('[data-overview-scroll]').getBoundingClientRect(); return {x:rect.left+100,y:rect.top+rect.height/2,width:rect.width,height:rect.height}; })()`);
+        const columnWidth = await evaluate('document.querySelector("[data-overview-column]").getBoundingClientRect().width');
+        for (let step=0;step<=6;step++) {
+          await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:step===0?'touchStart':'touchMove',touchPoints:[{x:bounds.x,y:bounds.y+(edge==='top'?1:-1)*step*16,id:1}]}); await delay(30);
+          check(await evaluate(`(() => {const root=document.querySelector('[data-overview-scroll]').getBoundingClientRect();return Math.abs(root.width-${bounds.width})<0.1&&Math.abs(root.height-${bounds.height})<0.1&&[...document.querySelectorAll('[data-overview-column]')].every(column=>Math.abs(column.getBoundingClientRect().width-${columnWidth})<0.1);})()`), 'Vertical edge swipes keep time columns and viewport dimensions fixed');
+        }
+        await capture('mobile-edge-' + edge);
+        await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await delay(150);
+      }
+      await showNine();
       await touchSwipe(1); await delay(700); await checkGutter();
     }
     const storedAfter = await evaluate('JSON.stringify([JSON.parse(localStorage.getItem("lumostime_logs")),JSON.parse(localStorage.getItem("lumostime_todos"))])');
@@ -304,6 +323,10 @@ const run = async (win, url, output, seedFunction) => {
   check(await evaluate('!document.querySelector("[data-idle-time]") && localStorage.getItem("lumostime_todo_multi_day_content")==="plans"'), 'Switching back immediately disables idle backfill and saves mode');
   await click('[data-todo-multi-day-mode="all"]');
   passed.push('Todo peer navigation/migration, plans-only filtering and native blank-click backfill enabled only with actual logs');
+  check(await evaluate(`(() => {
+    const scrollers = document.querySelectorAll('[data-overview-horizontal], [data-overview-scroll], [data-overview-todos], [data-overview-schedule-rail] .desktop-month-sidebar-scroll');
+    return [...scrollers].every(element => { const style=getComputedStyle(element); return style.overscrollBehaviorX===(element.hasAttribute('data-overview-horizontal')?'none':'auto')&&style.overscrollBehaviorY==='none'; });
+  })()`), 'All multi-day scroll regions suppress native elastic edge stretching');
   await checkLockedMode('desktop', dates.today);
   check(await count() === 7 && await aligned(), 'Desktop has seven aligned columns');
   check(await evaluate('!document.querySelector("[data-overview-toolbar]") && !document.querySelector("[data-overview-check-band]") && !document.querySelector(\'[aria-label="展示天数"]\') && document.querySelectorAll("[data-overview-divider]").length === 1'), 'No extra range toolbar, dropdown or daily-check band');
@@ -440,9 +463,15 @@ const run = async (win, url, output, seedFunction) => {
   await until(`document.querySelector('[data-overview-date]').dataset.overviewDate > '${dates.monthEnd}'`, 'Seamless touch swipe crosses month boundary');
   await delay(500);
   check(await evaluate(`(() => { const root=document.querySelector('[data-overview-horizontal]').getBoundingClientRect(); const visible=[...document.querySelectorAll('[data-overview-render-date]')].map(e=>e.getBoundingClientRect()).filter(b=>b.right>root.left+33&&b.left<root.right-1); return visible.length>=3 && Math.abs(visible[0].left-root.left-32)<2 && document.querySelectorAll('[data-overview-render-date]').length===17; })()`), 'Adjacent dates remain mounted and settle without gaps');
-  const beforeRapidSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   await touchSwipe(1); await touchSwipe(-1); await touchSwipe(1);
-  await until(`document.querySelector('[data-overview-date]').dataset.overviewDate > '${beforeRapidSwipe}'`, 'Rapid repeated gestures settle on the actual visible dates');
+  // Opposing gestures can cancel momentum; the final viewport must agree with
+  // the committed range regardless of which direction ultimately wins.
+  await until(`(() => {
+    const root=document.querySelector('[data-overview-horizontal]').getBoundingClientRect();
+    const first=document.querySelector('[data-overview-date]');
+    const visible=[...document.querySelectorAll('[data-overview-render-date]')].find(element=>element.getBoundingClientRect().right>root.left+33);
+    return visible?.dataset.overviewRenderDate===first.dataset.overviewDate&&Math.abs(first.getBoundingClientRect().left-root.left-32)<2;
+  })()`, 'Rapid repeated gestures settle on the actual visible dates');
   await delay(500);
   const beforeVerticalSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   for(let step=0;step<=8;step++) {

@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayPanels.tsx
+ * @updated 2026-11-12: Suppresses native edge stretching in independently scrollable agenda columns.
  * @updated 2026-11-12: Keeps agenda content readable while disabling todos, completion and reviews when locked.
  * @input Date-specific todos, applicable review kinds and creation/open callbacks
  * @output Compact single-line agenda rows with checkbox or solid/dashed book markers
@@ -30,7 +31,7 @@ interface AgendaColumnProps extends TimelineTodoDragActions {
 const REVIEW_LABELS = { daily: '日回顾', weekly: '周回顾', monthly: '月回顾' };
 
 export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ dateKey, entries, todos, categories, reviewKinds, reviews, onOpenReview, onSelectTodo, onToggleTodoCompletion, readOnly = false, ...dragActions }) => (
-  <div data-overview-todos={dateKey} className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-y-contain border-l border-stone-200/70 px-1.5 py-1 [scrollbar-width:none] dark:border-stone-700/80 md:px-2">
+  <div data-overview-todos={dateKey} className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-y-none border-l border-stone-200/70 px-1.5 py-1 [scrollbar-width:none] dark:border-stone-700/80 md:px-2">
     {entries.map(({ todo, badges }) => {
       const completed = todo.isCompleted || badges.completed;
       const locked = Boolean(todo.recurrenceRule && !canCompleteTodoOccurrence(todo, dateKey));
