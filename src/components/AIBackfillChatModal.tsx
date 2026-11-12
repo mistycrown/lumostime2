@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-12: Clears homepage folder navigation when switching settings tabs or closing settings.
  * @updated 2026-11-12: Opens visible memory organization and legacy migration commands from settings.
  * @updated 2026-11-11: Opens canonical home memory folders and shows reminders within call settings.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
@@ -472,6 +473,9 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   } = useAIBackfillChatAssistantState();
   const [isAssistantBackgroundHistoryViewerOpen, setIsAssistantBackgroundHistoryViewerOpen] = useState(false);
   const [homeMemoryFolderId, setHomeMemoryFolderId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isPersonaPanelOpen) setHomeMemoryFolderId(null);
+  }, [isPersonaPanelOpen]);
   const dreamUiHandlersRef = useRef({
     resetDreamEntryUi: () => undefined,
     resetDreamTopicUi: () => undefined,
@@ -2997,7 +3001,11 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
               activeTab={activeSettingsMainTab}
               isOpen={isPersonaPanelOpen}
               onClose={() => { setIsPersonaPanelOpen(false); setHomeMemoryFolderId(null); }}
-              onTabChange={setActiveSettingsMainTab}
+              onTabChange={tab => {
+                if (tab === activeSettingsMainTab) return;
+                setHomeMemoryFolderId(null);
+                setActiveSettingsMainTab(tab);
+              }}
               memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} initialFolderId={homeMemoryFolderId} onOrganizeRequest={command => {
                 setIsPersonaPanelOpen(false); setIsHomeView(false);
                 if (activeSession?.templateMeta) {

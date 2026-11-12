@@ -11,6 +11,7 @@ import { dreamService } from '../../services/dreamService';
 import { assistantMemoryDreamScheduler } from '../../services/assistantMemoryDreamScheduler';
 import { getAIChatTheme } from '../ai-chat/AIBackfillChatTheme';
 import { LEGACY_MEMORY_KEY, LEGACY_DREAM_KEY } from '../../constants/assistantMemoryStorageKeys';
+import type { AISettingsMainTab } from '../ai-chat/AIBackfillChatShared';
 declare global { interface Window { __aiMemoryResult?: { passed: string[]; error?: string }; __aiMemoryCapture?: string | null; __setMemoryDark?: (dark: boolean) => void } }
 localStorage.clear();
 localStorage.setItem(LEGACY_MEMORY_KEY, JSON.stringify({ profileMemory: Array.from({ length: 30 }, (_, i) => `用户记忆 ${i + 1}：喜欢清晰简洁的交流`), workingMemorySummary: '正在写论文的旧摘要', updatedAt: '2026-09-01T00:00:00Z' }));
@@ -18,12 +19,16 @@ localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify({ version: 1, updatedAt: '
 assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: true });
 const root = createRoot(document.getElementById('root')!);
 let organizationCommand = '';
+let openFolderFromHome: (id: string) => void;
 function Harness() {
   const [enabled, setEnabled] = useState(true); const [dark, setDark] = useState(false);
+  const [tab, setTab] = useState<AISettingsMainTab>('memory');
+  const [initialFolderId, setInitialFolderId] = useState<string | null>(null);
+  openFolderFromHome = id => { setInitialFolderId(id); setTab('memory'); };
   window.__setMemoryDark = value => { setDark(value); document.documentElement.classList.toggle('dark', value); document.body.style.backgroundColor = value ? '#20201e' : '#faf9f6'; };
   const theme = getAIChatTheme(true, dark);
-  return <div className="relative h-screen"><AIBackfillChatSettingsOverlay isOpen activeTab="memory" onClose={() => {}} onTabChange={() => {}} personaContent={<div />} callContent={<div />} theme={theme}
-    memoryContent={<AIBackfillChatMemorySettingsSection theme={theme} enabled={enabled} onOrganizeRequest={command => { organizationCommand = command; }} onEnabledChange={value => { setEnabled(value); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: value }); }} />} /></div>;
+  return <div className="relative h-screen"><AIBackfillChatSettingsOverlay isOpen activeTab={tab} onClose={() => {}} onTabChange={next => { if (next === tab) return; setInitialFolderId(null); setTab(next); }} personaContent={<div />} callContent={<div />} theme={theme}
+    memoryContent={<AIBackfillChatMemorySettingsSection theme={theme} enabled={enabled} initialFolderId={initialFolderId} onOrganizeRequest={command => { organizationCommand = command; }} onEnabledChange={value => { setEnabled(value); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: value }); }} />} /></div>;
 }
 root.render(<Harness />);
 const passed: string[] = [];
@@ -41,6 +46,13 @@ async function fill(selector: string, text: string) {
 async function capture(name: string) { window.__aiMemoryCapture = name; while (window.__aiMemoryCapture) await pause(); }
 async function run() {
   await pause(); await pause();
+  openFolderFromHome('entities'); await pause();
+  check(document.querySelector('.memory-settings h3')?.textContent === '实体', 'homepage entity link opens the selected folder');
+  await click('调用设置'); await click('记忆');
+  check(document.querySelector('.memory-settings h3')?.textContent === '记忆', 'memory tab clears the previous homepage folder target');
+  await click('实体'); await click('人设设置'); await click('记忆');
+  check(document.querySelector('.memory-settings h3')?.textContent === '记忆', 'memory tab returns to directory after folder navigation');
+  passed.push('homepage folder deep link / memory tab resets to directory');
   check(service.getLibrary().entries.length === 32 && service.getLibrary().aspects?.some(item => item.title === '论文推进'), 'lossless 30+ migration and old topic category');
   check(service.getLibrary().entries.find(entry => entry.content === '上午更适合写作')?.aspectId === service.getLibrary().aspects?.find(item => item.title === '论文推进')?.id, 'old Dream observation belongs inside topic');
   check(document.body.textContent?.includes('关于我') && document.body.textContent?.includes('方面'), 'four fixed sections');
