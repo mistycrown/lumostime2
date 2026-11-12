@@ -376,3 +376,5 @@ The views are designed as "dumb" or "presentational" components where possible, 
 Update 2026-11-10: `TimelineView` adds 多日视图 with 1–14 adjustable days, separately remembered for desktop (default 7) and mobile (default 3). The existing calendar date strip is hidden in this mode; toolbar actions, date paging, today navigation, todo details and dated recurring completion remain available.
 
 - Update 2026-11-12: TimelineView wires live task scheduling, desktop rail data and rolling native mobile date updates into the multi-day view. Desktop/mobile day-count preferences remain independent.
+
+- Update 2026-11-12: TodoMultiDayView is a peer of week/bento/month in TodoView. Its compact header remembers plans-only or plans-with-records; only the latter exposes idle backfill. Responsive day counts, dragging and continuous mobile dates are preserved. TimelineView now only offers timeline and Bento.

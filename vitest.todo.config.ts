@@ -1,5 +1,6 @@
 /**
  * @file vitest.todo.config.ts
+ * @updated 2026-11-12: Verifies Todo multi-day content modes and backfill gating.
  * @updated 2026-11-12: Includes multi-day drag scheduling and continuous mobile date regressions.
  * @updated 2026-11-12: Covers three-band resizing and date-specific multi-day review navigation.
  * @updated 2026-11-10: Includes multi-day timeline date and layout preferences.
@@ -41,6 +42,7 @@ export default defineConfig({
       'src/components/TodoExecutionTagPicker.test.tsx',
       'src/components/TodoScheduleViewsFallback.test.tsx',
       'src/views/TodoView.recurrenceFallback.test.tsx',
+      'src/views/TodoMultiDayView.test.tsx',
       'src/services/widgetService.test.ts',
       'src/utils/referenceDeleteTargets.test.ts',
       'src/utils/referenceDeletion.test.ts',

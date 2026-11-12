@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-12: Gives Todo multi-day the full workspace width and keeps its compact header.
  * @updated 2026-11-12: Keeps the three-column gallery beside the responsive navigation rail with visible content gutters.
  * @updated 2026-11-12: Fits multi-day Today/calendar navigation in one top row on narrow phones.
  * @updated 2026-11-12: Compacts the multi-day action toolbar on desktop and phone while preserving other timeline headers.
@@ -29,25 +30,6 @@
  * @updated 2026-11-10: Keeps scheduled parent todos and their subtasks together as one wide-screen masonry item.
  * @updated 2026-11-11: Shares the responsive navigation width with the AI pane so its header stays inside the visible area.
  */
-
-.app-workspace .desktop-timeline-header.timeline-multi-day-header .calendar-widget-toolbar {
-  min-height: 40px;
-  padding-block: 2px;
-  padding-inline: 8px;
-  gap: 4px;
-}
-
-.app-workspace .timeline-multi-day-header .calendar-widget-toolbar > div:first-child {
-  min-width: 0;
-  gap: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.app-workspace .timeline-multi-day-header .calendar-widget-toolbar > div:first-child > button,
-.app-workspace .timeline-multi-day-header .calendar-widget-toolbar > div:first-child > div > button {
-  padding: 4px;
-}
 
 .desktop-navigation,
 .desktop-today-panel,
@@ -1166,6 +1148,7 @@
   .app-workspace .focus-detail-cancel { border-top: 1px solid var(--desktop-rule); padding-top: 16px; }
 
   .app-workspace .desktop-todo-schedule[data-schedule-view='month'] { padding: 0; }
+  .app-workspace .desktop-todo-schedule[data-schedule-view='multi-day'] { padding: 0; }
   .app-workspace .desktop-month-workspace { display: grid; width: 100%; height: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(240px, 23vw, 300px); grid-template-rows: minmax(64px, auto) minmax(0, 1fr); color: var(--desktop-ink); }
   .app-workspace .desktop-month-workspace[data-sidebar-collapsed='true'] { grid-template-columns: minmax(0, 1fr); }
   .app-workspace .desktop-month-toolbar { display: flex; min-width: 0; min-height: 64px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; border-bottom: 1px solid var(--desktop-rule); grid-column: 1; grid-row: 1; }

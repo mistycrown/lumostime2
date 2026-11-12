@@ -222,3 +222,5 @@ npm run convert-achievement-bottle-icons
 2026-10-24：`test-journal-pdf-renderer.mjs` 另外导出六种封面排版、六种内置字体和上传 WOFF2 字体样张，并检查解锁状态、独立字体选择及自定义色。`check-journal-covers-fonts.py <样张目录>` 验证可搜索中文与可见字形，生成封面拼图及六页封面 PDF。
 
 - Update 2026-11-12: test-timeline-multi-day.mjs verifies production Electron task drags from agenda/desktop rail, schedule versus time-block destinations, preserved data and cancelled drops, plus real mobile touch scrolling across month boundaries with vertical scroll retention and mounted adjacent dates.
+
+- Update 2026-11-12: test-timeline-multi-day.mjs verifies the Todo peer entry on desktop/mobile, legacy preference migration, plans-only filtering, native blank-click backfill gating and content preference retention alongside drag/review/swipe checks.

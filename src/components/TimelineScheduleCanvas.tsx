@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-12: Gates idle-time backfill independently from draggable planned blocks.
  * @updated 2026-11-12: Allows a multi-day todo drag to dismiss inline editing and start in the same gesture.
  * @updated 2026-11-10: Adds embedded day columns with shared zoom and an external overview scroller.
  * @updated 2026-11-05: Renders node links in actual and planned block notes without starting block gestures.
@@ -85,6 +86,7 @@ export interface TimelineScheduleCanvasProps {
   embedded?: boolean;
   sharedHourHeight?: number;
   onHourHeightChange?: (height: number) => void;
+  allowBackfill?: boolean;
 }
 
 export interface TimelineQuickColorActivity {
@@ -326,7 +328,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   isPrivacyMode,
   embedded = false,
   sharedHourHeight,
-  onHourHeightChange
+  onHourHeightChange,
+  allowBackfill = true
 }, ref) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pinchRef = useRef<{ distance: number; hourHeight: number } | null>(null);
@@ -1138,7 +1141,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
           })}
 
           <div className={`absolute inset-y-0 ${embedded ? 'left-1' : 'left-10'} right-1`}>
-            {idleGaps.map((gap) => {
+            {allowBackfill && idleGaps.map((gap) => {
               const startMinutes = (gap.startTime - dayStart.getTime()) / 60000;
               const endMinutes = (gap.endTime - dayStart.getTime()) / 60000;
               const durationMinutes = endMinutes - startMinutes;

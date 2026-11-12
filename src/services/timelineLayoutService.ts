@@ -1,5 +1,6 @@
 /**
  * @file timelineLayoutService.ts
+ * @updated 2026-11-12: Restores two Chronicle layouts and migrates the multi-day selection into Todo.
  * @updated 2026-11-10: Adds the responsive multi-day view and shared layout cycling.
  * @input Persisted timeline layout setting values
  * @output Timeline layout types, options, and validation
@@ -8,7 +9,7 @@
  * @updated 2026-07-29: Removed the fixed schedule-canvas start hour in favor of current-time positioning.
  */
 
-export const TIMELINE_LAYOUT_MODES = ['timeline', 'timeline-todo', 'multi-day'] as const;
+export const TIMELINE_LAYOUT_MODES = ['timeline', 'timeline-todo'] as const;
 
 export type TimelineLayoutMode = typeof TIMELINE_LAYOUT_MODES[number];
 
@@ -21,8 +22,7 @@ export const DEFAULT_TIMELINE_LAYOUT_MODE: TimelineLayoutMode = 'timeline';
 
 export const TIMELINE_LAYOUT_OPTIONS: TimelineLayoutOption[] = [
   { value: 'timeline', label: '纯时间轴' },
-  { value: 'timeline-todo', label: '时间轴 + 待办' },
-  { value: 'multi-day', label: '多日视图' }
+  { value: 'timeline-todo', label: '时间轴 + 待办' }
 ];
 
 export const getNextTimelineLayout = (mode: TimelineLayoutMode): TimelineLayoutMode => (
@@ -32,3 +32,10 @@ export const getNextTimelineLayout = (mode: TimelineLayoutMode): TimelineLayoutM
 export const isTimelineLayoutMode = (value: unknown): value is TimelineLayoutMode => (
   typeof value === 'string' && TIMELINE_LAYOUT_MODES.includes(value as TimelineLayoutMode)
 );
+
+export const migrateTimelineMultiDayPreference = (storage: Pick<Storage, 'getItem' | 'setItem'>): void => {
+  if (storage.getItem('lumostime_timeline_layout') !== 'multi-day') return;
+  storage.setItem('todoScreenMode', 'week');
+  storage.setItem('todoScheduleViewMode', 'multi-day');
+  storage.setItem('lumostime_timeline_layout', DEFAULT_TIMELINE_LAYOUT_MODE);
+};

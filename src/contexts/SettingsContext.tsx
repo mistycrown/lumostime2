@@ -2,6 +2,7 @@
  * @updated 2026-11-10: Defaults the wide-screen shortcut rail to AI, statistics, achievements, daily checks and review overview while preserving user overrides.
  * @updated 2026-11-09: Stores desktop navigation visibility separately from legacy mobile navigation preferences.
  * @file SettingsContext.tsx
+ * @updated 2026-11-12: Moves multi-day navigation/preferences from Chronicle into Todo.
  * @updated 2026-11-10: Makes the multi-day timeline entry configurable in desktop navigation.
  * @updated 2026-11-09: Adds independent desktop filter/gallery/review/principle/node/AI shortcuts.
  * @updated 2026-11-05: Persists and restores the default-enabled text autocomplete preference.
@@ -54,6 +55,7 @@ import {
 import {
     DEFAULT_TIMELINE_LAYOUT_MODE,
     isTimelineLayoutMode,
+    migrateTimelineMultiDayPreference,
     type TimelineLayoutMode
 } from '../services/timelineLayoutService';
 import {
@@ -130,8 +132,8 @@ export type NavigationModuleKey = 'record' | 'todo' | 'timeline' | 'review' | 'i
 export type NavigationModuleVisibility = Record<NavigationModuleKey, boolean>;
 export type DesktopSecondaryNavigationKey =
     | 'record:tags' | 'record:scenes'
-    | 'todo:list' | 'todo:week' | 'todo:bento' | 'todo:month'
-    | 'timeline:timeline' | 'timeline:schedule' | 'timeline:multi-day' | 'timeline:todo' | 'timeline:color' | 'timeline:todo-list'
+    | 'todo:list' | 'todo:week' | 'todo:bento' | 'todo:month' | 'todo:multi-day'
+    | 'timeline:timeline' | 'timeline:schedule' | 'timeline:todo' | 'timeline:color' | 'timeline:todo-list'
     | 'index:tags' | 'index:scopes'
     | 'review:chronicle' | 'review:memoir';
 export type DesktopShortcutKey = 'stats' | 'search' | 'filters' | 'gallery' | 'review_overview' | 'principle' | 'nodes' | 'ai' | 'favorites' | 'achievement' | 'daily_checks';
@@ -142,8 +144,8 @@ export interface DesktopNavigationVisibility {
 }
 const DEFAULT_DESKTOP_SECONDARY_NAVIGATION: Record<DesktopSecondaryNavigationKey, boolean> = {
     'record:tags': true, 'record:scenes': true,
-    'todo:list': true, 'todo:week': true, 'todo:bento': true, 'todo:month': true,
-    'timeline:timeline': true, 'timeline:schedule': true, 'timeline:multi-day': true, 'timeline:todo': true, 'timeline:color': true, 'timeline:todo-list': true,
+    'todo:list': true, 'todo:week': true, 'todo:bento': true, 'todo:month': true, 'todo:multi-day': true,
+    'timeline:timeline': true, 'timeline:schedule': true, 'timeline:todo': true, 'timeline:color': true, 'timeline:todo-list': true,
     'index:tags': true, 'index:scopes': true,
     'review:chronicle': true, 'review:memoir': true
 };
@@ -775,6 +777,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     const [timelineStyleAdjusterOpen, setTimelineStyleAdjusterOpen] = useState(false);
 
     const [timelineLayout, setTimelineLayout] = useState<TimelineLayoutMode>(() => {
+        migrateTimelineMultiDayPreference(localStorage);
         const stored = localStorage.getItem(THEME_KEYS.TIMELINE_LAYOUT);
         return isTimelineLayoutMode(stored) ? stored : DEFAULT_TIMELINE_LAYOUT_MODE;
     });
@@ -852,6 +855,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
                 setTimelineStyleConfigs(getDefaultTimelineStyleConfigs());
             }
 
+            migrateTimelineMultiDayPreference(localStorage);
             const storedTimelineLayout = localStorage.getItem(THEME_KEYS.TIMELINE_LAYOUT);
             setTimelineLayout(isTimelineLayoutMode(storedTimelineLayout)
                 ? storedTimelineLayout
@@ -929,6 +933,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
             if (restoredStickerSelectorConfig) {
                 setStickerSelectorConfig(normalizeStickerSelectorConfig(restoredStickerSelectorConfig));
             }
+            migrateTimelineMultiDayPreference(localStorage);
             setTimelineLayout(isTimelineLayoutMode(get('lumostime_timeline_layout')) ? get('lumostime_timeline_layout') as TimelineLayoutMode : DEFAULT_TIMELINE_LAYOUT_MODE);
             setTimelineTodoSidebarCollapsed(get('lumostime_timeline_todo_sidebar_collapsed') === 'true');
             const todoRatio = Number.parseFloat(get('lumostime_timeline_todo_sidebar_ratio') || '');

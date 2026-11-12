@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayView.tsx
+ * @updated 2026-11-12: Exposes shared workspace props to the Todo multi-day page.
  * @input Visible dates, dated agendas/reviews and existing Bento record/plan actions
  * @output A two-band multi-day workspace with compact agenda rows and an unchanged time-block canvas
  * @pos Component (Timeline)
@@ -18,7 +19,7 @@ import { useTimelineMultiDayDrop } from '../hooks/useTimelineMultiDayDrop';
 import { useTimelineMultiDayScroll } from '../hooks/useTimelineMultiDayScroll';
 import type { TimelineScheduleKind } from '../utils/timelineMultiDayDragUtils';
 
-interface TimelineMultiDayViewProps extends Omit<TimelineScheduleCanvasProps, 'currentDate'> {
+export interface TimelineMultiDayViewProps extends Omit<TimelineScheduleCanvasProps, 'currentDate'> {
   dates: Date[];
   selectedDate: Date;
   isMobile: boolean;

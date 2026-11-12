@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-12: Adds multi-day as a peer of week/bento/month with shared Todo actions.
  * @updated 2026-11-10: Wraps scheduled date-section task trees in a dedicated desktop masonry container so subtasks stay inside their parent column.
  * @updated 2026-11-10: Marks expanded child groups for half-column sizing when a desktop masonry list has a single parent tree.
  * @updated 2026-11-09: Exposes todo category management in the desktop-only view menu.
@@ -76,6 +77,8 @@ import { TodoDuplicateModal } from '../components/TodoDuplicateModal';
 import { TodoQuickActionsModal } from '../components/TodoQuickActionsModal';
 import { ResponsiveTodoMonthView as TodoMonthView } from '../components/ResponsiveTodoMonthView';
 import { TodoBentoWeekView } from '../components/TodoBentoWeekView';
+import { TodoMultiDayView, TodoMultiDayActions } from './TodoMultiDayView';
+import { buildTimelineScheduledTodo } from '../utils/timelineMultiDayDragUtils';
 import {
   getCalendarLunarLabel,
   getCalendarNumberTextStyle,
@@ -125,6 +128,7 @@ interface TodoViewProps {
   onDeleteTodo: (id: string) => void;
   onManageCategories?: () => void;
   autoLinkRules?: AutoLinkRule[];
+  multiDayActions?: TodoMultiDayActions;
 }
 
 export const getTodoCardBackgroundAccentStyle = (hasCardBackground: boolean): React.CSSProperties | undefined => (
@@ -788,7 +792,7 @@ interface TodoListSection {
   entries: TodoListEntry[];
 }
 
-type TodoScheduleViewMode = 'week' | 'month' | 'bento';
+type TodoScheduleViewMode = 'week' | 'month' | 'bento' | 'multi-day';
 
 interface TodoTreeEntryGroup {
   parentEntry: TodoListEntry;
@@ -1091,7 +1095,7 @@ const WeekTodoLineItem: React.FC<{
   );
 };
 
-export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [] }) => {
+export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [], multiDayActions }) => {
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
   const normalizedTodoCategories = useMemo(() => ensureQuickTodoCategory(categories), [categories]);
@@ -1155,7 +1159,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
   const [isWeekJumpPickerOpen, setIsWeekJumpPickerOpen] = useState(false);
   const [scheduleViewMode, setScheduleViewMode] = useState<TodoScheduleViewMode>(() => {
     const saved = localStorage.getItem(TODO_SCHEDULE_VIEW_MODE_STORAGE_KEY);
-    return saved === 'month' || saved === 'bento' ? saved : 'week';
+    return saved === 'month' || saved === 'bento' || saved === 'multi-day' ? saved : 'week';
   });
   const [isScheduleLocked, setIsScheduleLocked] = useState<boolean>(() => (
     localStorage.getItem(TODO_SCHEDULE_LOCKED_STORAGE_KEY) === 'true'
@@ -2399,10 +2403,10 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
   const desktopViewMenu = (
     <DesktopViewMenu label="待办视图" items={[
       { id: 'list', visibilityKey: 'todo:list', label: '列表', icon: ListTodo, active: screenMode === 'list', onClick: () => setScreenMode('list') },
-      ...(['week', 'bento', 'month'] as const).map(mode => ({
+      ...(['week', 'bento', 'month', 'multi-day'] as const).map(mode => ({
         id: mode,
-        visibilityKey: `todo:${mode}` as 'todo:week' | 'todo:bento' | 'todo:month',
-        label: { week: '周视图', bento: '八宫格', month: '月视图' }[mode],
+        visibilityKey: `todo:${mode}` as 'todo:week' | 'todo:bento' | 'todo:month' | 'todo:multi-day',
+        label: { week: '周视图', bento: '八宫格', month: '月视图', 'multi-day': '多日视图' }[mode],
         icon: mode === 'bento' ? LayoutGrid : mode === 'week' ? CalendarRange : CalendarDays,
         active: screenMode === 'week' && scheduleViewMode === mode,
         onClick: () => { selectScheduleViewMode(mode); setScreenMode('week'); }
@@ -2428,13 +2432,15 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
           {([
             { id: 'week', label: '周视图-一列' },
             { id: 'bento', label: '周视图-两列' },
-            { id: 'month', label: '月视图' }
+            { id: 'month', label: '月视图' },
+            { id: 'multi-day', label: '多日视图' }
           ] as Array<{ id: TodoScheduleViewMode; label: string }>).map((option) => {
             const isSelected = scheduleViewMode === option.id;
 
             return (
               <button
                 key={option.id}
+                data-todo-schedule-view={option.id}
                 type="button"
                 onClick={() => selectScheduleViewMode(option.id)}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[12px] tracking-[0.08em] transition-colors ${
@@ -2635,7 +2641,17 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
               </div>
             </>
           ) : (
-            scheduleViewMode === 'bento' ? (
+            scheduleViewMode === 'multi-day' && multiDayActions ? (
+              <TodoMultiDayView {...multiDayActions} todos={todos} logs={logs} categories={activityCategories} todoCategories={normalizedTodoCategories} scopes={scopes}
+                viewMenuNode={scheduleViewMenuNode} onSelectTodo={(todo, dateKey) => openQuickActions(todo, dateKey)}
+                onToggleTodoCompletion={(todo, dateKey) => onToggleTodo(todo.id, dateKey)}
+                onScheduleTodo={(todo, dateKey, kind) => {
+                  const updated = buildTimelineScheduledTodo(todos.find((item) => item.id === todo.id), dateKey, kind);
+                  if (!updated) return false;
+                  onSaveTodo(updated);
+                  return true;
+                }} />
+            ) : scheduleViewMode === 'bento' ? (
               <TodoBentoWeekView
                 todos={displayTodos}
                 todoCategories={displayTodoCategories}

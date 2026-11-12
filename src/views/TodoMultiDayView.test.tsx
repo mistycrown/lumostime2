@@ -1,0 +1,42 @@
+/**
+ * @file TodoMultiDayView.test.tsx
+ * @input Persisted content modes and dated actual/planned logs
+ * @output Rendering regressions for plans-only versus actual records and idle backfill
+ * @pos Test
+ * @updated 2026-11-12: Ensures actual logs/backfill are only available together while plans always remain visible.
+ */
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, test, vi } from 'vitest';
+import { TodoMultiDayView, TodoMultiDayViewProps } from './TodoMultiDayView';
+
+vi.mock('../hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
+vi.mock('../contexts/SettingsContext', () => ({ useSettings: () => ({ themeMode: 'light' }) }));
+vi.mock('../contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isPrivacyMode: false }) }));
+
+const day = new Date(2026, 0, 5);
+const at = (hour: number) => new Date(2026, 0, 5, hour).getTime();
+const props: TodoMultiDayViewProps = {
+  currentDate: day, onDateChange: vi.fn(), todos: [], categories: [], todoCategories: [], scopes: [],
+  logs: [{ id: 'actual', categoryId: 'work', activityId: 'work', startTime: at(9), endTime: at(10), duration: 3600 },
+    { id: 'planned', categoryId: 'work', activityId: 'work', startTime: at(11), endTime: at(12), duration: 3600, isPlanned: true }],
+  minIdleTimeThreshold: 1, onAddLog: vi.fn(), onEditLog: vi.fn(), onUpdateLog: vi.fn(),
+  onCreatePlannedLog: vi.fn(), onCreateQuickColorLog: vi.fn(), onStartPlannedTodo: vi.fn(), onDeletePlannedLog: vi.fn(), onOpenReview: vi.fn()
+};
+
+describe('Todo multi-day content modes', () => {
+  test.each([null, 'plans', 'invalid'])('only renders plans and disables backfill for %s', (mode) => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'lumostime_todo_multi_day_content' ? mode : null });
+    const html = renderToStaticMarkup(<TodoMultiDayView {...props} />);
+    expect(html).toContain('data-log-id="planned"');
+    expect(html).not.toContain('data-log-id="actual"');
+    expect(html).not.toContain('data-idle-time');
+  });
+  test('shows actual records and clickable backfill alongside plans in all mode', () => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'lumostime_todo_multi_day_content' ? 'all' : null });
+    const html = renderToStaticMarkup(<TodoMultiDayView {...props} />);
+    expect(html).toContain('data-log-id="planned"');
+    expect(html).toContain('data-log-id="actual"');
+    expect(html).toContain('data-idle-time');
+  });
+});

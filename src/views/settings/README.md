@@ -134,3 +134,5 @@ Update 2026-10-06: Settings → 内容 → 节点 opens `NodesSettingsView.tsx`,
 
 2026-10-24：手账 PDF 按年度、每月、每周、每日提供 19 项独立内容选择，增加年度和周度时间分布，纸张使用共享 CustomSelect。兑换码验证后显示主题色和排版/内容两个字体选项，复用投喂小鱼干的上传字体；未解锁时使用黑色强调色及默认黑体/文楷，不显示字体自定义。
 Update 2026-11-09: `PrincipleLibraryView` labels its back control as `返回设置`, so desktop shortcut entry can return cleanly from the direct subpage.
+
+- Update 2026-11-12: PreferencesSettingsView lists multi-day under Todo secondary navigation; Chronicle defaults now offer only timeline and Bento.

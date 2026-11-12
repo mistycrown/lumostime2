@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Verifies Todo migration/peer entries, persisted content modes and native backfill gating.
  * @input Local production preview, isolated Electron profile and verified Chinese font
  * @output Desktop/mobile calendar, compact agenda, review and native time-editing checks plus screenshots
  * @pos Test Runner
@@ -122,9 +123,27 @@ const run = async (win, url, output, seedFunction) => {
   await win.loadURL(url); await until('Boolean(document.querySelector(".app-workspace"))', 'App startup');
   const dates = await evaluate(`(${seedFunction})()`); win.webContents.reload();
   await until('Boolean(document.querySelector(".desktop-nav-item[aria-label=脉络]"))', 'Reloaded app');
-  await click('.desktop-nav-item[aria-label="脉络"]'); await until('Boolean(document.querySelector("[data-timeline-overview]"))', 'Multi-day renders');
+  await click('.desktop-nav-item[aria-label="脉络"]');
+  check(await evaluate('!document.querySelector(\'[aria-label="脉络视图"] [aria-label="多日视图"]\') && !document.querySelector("[data-todo-multi-day]")'), 'Multi-day removed from Chronicle');
+  await click('.desktop-nav-item[aria-label="待办"]'); await until('Boolean(document.querySelector("[data-todo-multi-day]"))', 'Migrated multi-day renders inside Todo');
   await until('!document.body.innerText.includes("正在加载本地数据")', 'Initial data ready');
   win.webContents.debugger.attach('1.3');
+  check(await evaluate('Boolean(document.querySelector(\'[aria-label="待办视图"] [aria-label="周视图"]\')) && Boolean(document.querySelector(\'[aria-label="待办视图"] [aria-label="八宫格"]\')) && Boolean(document.querySelector(\'[aria-label="待办视图"] [aria-label="月视图"]\')) && document.querySelector(\'[aria-label="待办视图"] [aria-label="多日视图"]\').getAttribute("aria-pressed")==="true"'), 'Multi-day is a peer of existing Todo schedule views');
+  check(await evaluate('!document.querySelector(\'[data-log-id="record-0"]\') && Boolean(document.querySelector(\'[data-log-id="plan"]\')) && !document.querySelector("[data-idle-time]")'), 'Plans-only default hides actual records and backfill');
+  await showNine();
+  const blank = await evaluate(`(() => {const col=document.querySelector('[data-overview-column="${dates.monday}"]').getBoundingClientRect();const scroll=document.querySelector('[data-overview-scroll]').getBoundingClientRect();return {x:col.left+col.width/2,y:scroll.top+30};})()`);
+  await mouseAt('mousePressed', blank); await mouseAt('mouseReleased', blank); await delay(200);
+  check(await evaluate('!document.querySelector(".record-detail-modal")'), 'Native blank click cannot add a record in plans-only mode');
+  await capture('desktop-plans-only');
+  await click('[data-todo-multi-day-mode="all"]');
+  check(await evaluate('Boolean(document.querySelector(\'[data-log-id="record-0"]\')) && Boolean(document.querySelector("[data-idle-time]"))'), 'All mode shows records and restores idle backfill');
+  await mouseAt('mousePressed', blank); await mouseAt('mouseReleased', blank);
+  await until('Boolean(document.querySelector(".record-detail-modal"))', 'Native blank click opens backfill in all mode');
+  await click('.record-detail-modal-header button');
+  await click('[data-todo-multi-day-mode="plans"]');
+  check(await evaluate('!document.querySelector("[data-idle-time]") && localStorage.getItem("lumostime_todo_multi_day_content")==="plans"'), 'Switching back immediately disables idle backfill and saves mode');
+  await click('[data-todo-multi-day-mode="all"]');
+  passed.push('Todo peer navigation/migration, plans-only filtering and native blank-click backfill enabled only with actual logs');
   check(await count() === 7 && await aligned(), 'Desktop has seven aligned columns');
   check(await evaluate('!document.querySelector("[data-overview-toolbar]") && !document.querySelector("[data-overview-check-band]") && !document.querySelector(\'[aria-label="展示天数"]\') && document.querySelectorAll("[data-overview-divider]").length === 1'), 'No extra range toolbar, dropdown or daily-check band');
   check(await evaluate('[...document.querySelectorAll("[data-overview-gutter]")].every(element => getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)")'), 'All left gutters are transparent');
@@ -211,12 +230,22 @@ const run = async (win, url, output, seedFunction) => {
   await mouseAt('mousePressed', { x: 15, y: 350 }); await mouseAt('mouseReleased', { x: 15, y: 350 }); await delay(350);
   await showNine(); check(await aligned(), 'Phone agenda/time alignment'); await capture('mobile-three-days');
   await openCalendar(); await capture('mobile-calendar'); await click('[aria-label="关闭日期选择"]');
-  for (const expected of ['timeline', 'timeline-todo', 'multi-day', 'timeline', 'timeline-todo', 'multi-day']) {
+  const todoNav = await point('.mobile-navigation [data-navigation-key="todo"]');
+  const timelineNav = await point('.mobile-navigation [data-navigation-key="timeline"]');
+  await mouseAt('mousePressed', timelineNav); await mouseAt('mouseReleased', timelineNav); await delay(350);
+  for (const expected of ['timeline-todo', 'timeline', 'timeline-todo', 'timeline']) {
     const nav = await point('.mobile-navigation [data-navigation-key="timeline"]');
     await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...nav, id: 1 }] }); await delay(40);
     await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await until(`document.querySelector('.mobile-navigation [data-navigation-key="timeline"]').dataset.timelineLayout === '${expected}'`, 'Phone cycles to ' + expected); await delay(320);
   }
+  await mouseAt('mousePressed', todoNav); await mouseAt('mouseReleased', todoNav);
+  await until('Boolean(document.querySelector("[data-todo-multi-day]"))', 'Phone returns to Todo multi-day');
+  await click('[aria-label="切换排期视图"]'); await click('[data-todo-schedule-view="month"]');
+  await until('Boolean(document.querySelector(\'[data-schedule-view="month"]\'))', 'Phone chooses peer month view');
+  await click('[aria-label="切换排期视图"]'); await click('[data-todo-schedule-view="multi-day"]');
+  await until('Boolean(document.querySelector("[data-todo-multi-day]"))', 'Phone chooses multi-day from Todo menu');
+  check(await evaluate('document.querySelector(\'[data-todo-multi-day-mode="all"]\').getAttribute("aria-pressed")==="true"'), 'Content preference survives leaving and returning');
   await setCount(7); await showNine();
   const firstBeforeSwipe = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   const verticalBeforeSwipe = await evaluate('document.querySelector("[data-overview-scroll]").scrollTop');
@@ -249,7 +278,7 @@ const run = async (win, url, output, seedFunction) => {
   await capture('mobile-narrow'); win.setContentSize(1440, 900);
   await until('document.querySelectorAll("[data-overview-date]").length === 14', 'Desktop count is independent');
   await setCount(5); await showNine(); await capture('desktop-five-days');
-  passed.push('Calendar day presets, independent device ranges, phone three-way taps, horizontal touch panning and 320px layout');
+  passed.push('Calendar day presets, independent ranges, phone Todo peer menu, two-way Chronicle cycle, native continuous swipes and 320px layout');
   console.log(JSON.stringify({ passed }, null, 2));
 };
 

@@ -326,3 +326,5 @@ Update 2026-10-13: `desktopWidgetService.ts` mirrors Electron's authoritative en
 - Update 2026-10-24: Journal export supports three randomly selected vector covers derived from the supplied HTML, per-export accents and separate layout/content fonts. `journalPdfCoverArt.ts` preserves source SVG geometry. `journalPdfFonts.ts` reads built-in/uploaded fonts and re-encodes transformed WOFF2 glyph outlines before PDF subsetting; rendered Chinese checks cover all six built-ins and an uploaded font.
 
 Update 2026-11-10: `timelineLayoutService.ts` includes 多日视图 in persisted options and exposes the shared three-layout navigation cycle.
+
+- Update 2026-11-12: timelineLayoutService restores the two-mode Chronicle cycle. migrateTimelineMultiDayPreference moves old multi-day selections into Todo once while retaining responsive day counts.
