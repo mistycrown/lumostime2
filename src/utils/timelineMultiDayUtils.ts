@@ -1,5 +1,6 @@
 /**
  * @file timelineMultiDayUtils.ts
+ * @updated 2026-11-12: Builds Monday-first month grids for the requested calendar navigation panel.
  * @input Selected local date and responsive day count
  * @output Calendar-safe overview dates and page navigation
  * @pos Utility (Timeline)
@@ -23,3 +24,9 @@ export const getTimelineOverviewDates = (date: Date, dayCount: number): Date[] =
 export const shiftTimelineOverviewDate = (date: Date, dayCount: number, direction: -1 | 1): Date => (
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + normalizeTimelineDayCount(dayCount, 7) * direction)
 );
+
+export const getTimelineMonthGrid = (month: Date): Date[] => {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const start = getStartOfWeek(first);
+  return Array.from({ length: 42 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index));
+};

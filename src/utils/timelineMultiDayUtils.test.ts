@@ -1,5 +1,6 @@
 /**
  * @file timelineMultiDayUtils.test.ts
+ * @updated 2026-11-12: Covers calendar-grid alignment, leap days and month boundaries.
  * @input Local calendar dates and saved day counts
  * @output Range, paging and corrupt-preference regression coverage
  * @pos Test
@@ -7,9 +8,19 @@
  */
 import { describe, expect, test } from 'vitest';
 import { formatDateKey } from './todoScheduleUtils';
-import { getTimelineOverviewDates, normalizeTimelineDayCount, shiftTimelineOverviewDate } from './timelineMultiDayUtils';
+import { getTimelineMonthGrid, getTimelineOverviewDates, normalizeTimelineDayCount, shiftTimelineOverviewDate } from './timelineMultiDayUtils';
 
 describe('multi-day timeline ranges', () => {
+  test('builds a complete Monday-first month grid across year boundaries', () => {
+    const dates = getTimelineMonthGrid(new Date(2027, 0, 1));
+    expect(dates).toHaveLength(42);
+    expect(dates[0].getDay()).toBe(1);
+    expect(formatDateKey(dates[0])).toBe('2026-12-28');
+    expect(dates.map(formatDateKey)).toContain('2027-01-31');
+  });
+  test('includes leap day exactly once in the month grid', () => {
+    expect(getTimelineMonthGrid(new Date(2028, 1, 1)).map(formatDateKey).filter((date) => date === '2028-02-29')).toHaveLength(1);
+  });
   test('shows Monday through Sunday for the default desktop week', () => {
     const dates = getTimelineOverviewDates(new Date(2026, 10, 15, 22), 7).map(formatDateKey);
     expect(dates).toHaveLength(7);

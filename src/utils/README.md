@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-12: `timelineMultiDayLayout.ts` now resolves an agenda/time split and applicable review rows (daily, Sunday weekly, month-end monthly). `timelineMultiDayUtils.ts` supplies a complete Monday-first month grid for the explicitly requested calendar navigation panel, including leap days and year boundaries.
+
 Update 2026-11-12: `timelineMultiDayLayout.ts` gives time blocks about 68% of the default band workspace. Its preference normalizer migrates the original 30%/18% upper-band defaults to 20%/12%, while preserving user-adjusted proportions.
 
 Update 2026-11-12: `timelineMultiDayLayout.ts` bounds the three panel heights, resizes adjacent bands, removes the daily-check band's space when collapsed and calculates local daily/weekly/monthly review periods. Regression tests cover short viewports, extreme drags, collapsed resizing and calendar boundaries.

@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-12: Fits multi-day Today/calendar navigation in one top row on narrow phones.
  * @updated 2026-11-12: Compacts the multi-day action toolbar on desktop and phone while preserving other timeline headers.
  * @updated 2026-11-09: Uses desktop week-paged calendar and compact masonry content layouts.
  * @updated 2026-11-09: Sets record and todo category rail labels to compact 13px desktop text.
@@ -31,6 +32,20 @@
 .app-workspace .desktop-timeline-header.timeline-multi-day-header .calendar-widget-toolbar {
   min-height: 40px;
   padding-block: 2px;
+  padding-inline: 8px;
+  gap: 4px;
+}
+
+.app-workspace .timeline-multi-day-header .calendar-widget-toolbar > div:first-child {
+  min-width: 0;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.app-workspace .timeline-multi-day-header .calendar-widget-toolbar > div:first-child > button,
+.app-workspace .timeline-multi-day-header .calendar-widget-toolbar > div:first-child > div > button {
+  padding: 4px;
 }
 
 .desktop-navigation,

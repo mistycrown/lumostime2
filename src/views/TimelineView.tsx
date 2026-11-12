@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-12: Moves multi-day date/range selection into the header calendar panel and removes its daily-check data pipeline.
  * @updated 2026-11-12: Uses a compact global action toolbar in multi-day mode.
  * @updated 2026-11-12: Connects date-specific multi-day reviews and direct daily-check actions to the three-band workspace.
  * @updated 2026-11-10: Adds adjustable multi-day timelines with separate desktop/mobile counts and a toolbar-only calendar header.
@@ -91,7 +92,8 @@ import { TimelineQuickColorSidebar } from '../components/TimelineQuickColorSideb
 import { TimelineReviewStack } from '../components/TimelineReviewStack';
 import { TimelineMultiDayView } from '../components/TimelineMultiDayView';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { getTimelineOverviewDates, normalizeTimelineDayCount, shiftTimelineOverviewDate } from '../utils/timelineMultiDayUtils';
+import { getTimelineOverviewDates, normalizeTimelineDayCount } from '../utils/timelineMultiDayUtils';
+import { TimelineMultiDayNavigation } from '../components/TimelineMultiDayNavigation';
 import { getTimelineReviewPeriod, type TimelineReviewKind } from '../utils/timelineMultiDayLayout';
 import { ActivityAttributeSummary } from '../components/ActivityAttributeSummary';
 import { getLocalDateStr } from '../utils/dateUtils';
@@ -380,14 +382,6 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
             onUpdateDailyReview({ ...activeSidebarDailyReview, checkItems: mergedItems, updatedAt: Date.now() });
         }
     }, [activeSidebarDailyReview, categories, checkTemplates, currentDate, logs, onUpdateDailyReview, scopes, timelineLayout, todoCategories, todos]);
-
-    const overviewCheckItemsByDate = useMemo(() => timelineLayout !== 'multi-day' ? {} : Object.fromEntries(overviewDates.map((date) => {
-        const dateKey = getLocalDateStr(date);
-        const review = dailyReviews.find((entry) => entry.date === dateKey) || (dailyReview?.date === dateKey ? dailyReview : undefined);
-        const source = review?.checkItems || buildDailyCheckItems(checkTemplates);
-        const visible = filterDailyCheckItemsByEnabledTemplates(source, checkTemplates);
-        return [dateKey, updateAutoCheckItems(visible, logs, { categories, scopes, todos, todoCategories }, date)];
-    })), [timelineLayout, overviewDates, dailyReviews, dailyReview, checkTemplates, logs, categories, scopes, todos, todoCategories]);
 
     const handleMultiDayReviewOpen = (kind: TimelineReviewKind, date: Date) => {
         if (kind === 'daily') {
@@ -1523,11 +1517,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
 
                 <CalendarWidget
                     hideDateStrip={timelineLayout === 'multi-day'}
-                    headerNavigation={timelineLayout === 'multi-day' ? <>
-                        <button type="button" aria-label={`前${overviewDayCount}日`} onClick={() => onDateChange(shiftTimelineOverviewDate(currentDate, overviewDayCount, -1))} className="rounded-full p-1.5 text-stone-500 hover:bg-stone-100 focus-visible:outline focus-visible:outline-stone-400"><ChevronLeft size={16} /></button>
-                        <button type="button" onClick={() => onDateChange(new Date())} className="rounded-full border border-stone-300 px-2 py-1.5 text-xs font-bold text-stone-500 hover:bg-stone-100">今天</button>
-                        <button type="button" aria-label={`后${overviewDayCount}日`} onClick={() => onDateChange(shiftTimelineOverviewDate(currentDate, overviewDayCount, 1))} className="rounded-full p-1.5 text-stone-500 hover:bg-stone-100 focus-visible:outline focus-visible:outline-stone-400"><ChevronRight size={16} /></button>
-                    </> : undefined}
+                    headerNavigation={timelineLayout === 'multi-day' ? <TimelineMultiDayNavigation currentDate={currentDate} dayCount={overviewDayCount} onDateChange={onDateChange} onDayCountChange={handleOverviewDayCountChange} /> : undefined}
                     currentDate={currentDate}
                     onDateChange={handleCalendarDateChange}
                     logs={calendarLogs}
@@ -2468,7 +2458,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
 
             {timelineLayout === 'multi-day' && <TimelineMultiDayView
                 dates={overviewDates}
-                onDayCountChange={handleOverviewDayCountChange}
+                selectedDate={currentDate}
                 logs={logs} categories={categories} scopes={scopes} todos={todos}
                 isDarkMode={isDarkMode} isPrivacyMode={isPrivacyMode} minIdleTimeThreshold={minIdleTimeThreshold}
                 onAddLog={onAddLog} onEditLog={onEditLog} onUpdateLog={onUpdateLog}
@@ -2476,7 +2466,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                 onStartPlannedTodo={(todo) => onStartTodoFocus?.(todo)} onDeletePlannedLog={(log) => onDeletePlannedLog?.(log)}
                 onSelectTodo={onNavigateToTodo} onToggleTodoCompletion={onToggleTodoCompletion}
                 dailyReviews={dailyReviews} weeklyReviews={weeklyReviews} monthlyReviews={monthlyReviews}
-                checkItemsByDate={overviewCheckItemsByDate} onCheckItemClick={handleSidebarCheckItemClick} onOpenReview={handleMultiDayReviewOpen}
+                onOpenReview={handleMultiDayReviewOpen}
             />}
 
             {timelineLayout === 'timeline-todo' && (

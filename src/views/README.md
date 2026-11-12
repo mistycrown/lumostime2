@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-12: Multi-day Timeline removes its daily-check resolution pipeline and standalone range/control row. Date/range controls now live in the top header calendar panel; the separate Bento daily-check sidebar retains its existing behavior.
+
 Update 2026-11-12: Multi-day Timeline opts into a compact global action toolbar, leaving the ordinary timeline and Bento headers unchanged.
 
 Update 2026-11-12: `TimelineView` resolves multi-day daily checks from the clicked date's snapshot and enabled templates, applies manual/count punches to that date, and routes daily/weekly/monthly review entries to the clicked column's local review period. Todo quick actions retain the selected occurrence date.

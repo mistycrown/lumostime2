@@ -1,68 +1,53 @@
 /**
  * @file timelineMultiDayLayout.test.ts
- * @updated 2026-11-12: Verifies compact defaults, migration of spacious defaults and preservation of custom panel splits.
- * @input Short/tall workspaces, collapsed bands, separator drags and review dates
- * @output Regression coverage for bounded adjacent resizing and correct calendar review periods
+ * @input Workspace bounds, agenda resize deltas and period-ending dates
+ * @output Two-band geometry and local review date regression coverage
  * @pos Test
- * @updated 2026-11-12: Verifies usable remaining time space, zero-width collapsed checks and date-safe reviews.
+ * @updated 2026-11-12: Covers daily-check removal, bounded agenda resizing and applicable daily/weekly/monthly rows.
  */
 import { describe, expect, test } from 'vitest';
 import { formatDateKey } from './todoScheduleUtils';
-import { DEFAULT_TIMELINE_BAND_RATIOS, getTimelineReviewPeriod, normalizeTimelineBandRatios, resizeTimelineBand, resolveTimelineBandSizes } from './timelineMultiDayLayout';
+import { DEFAULT_TIMELINE_AGENDA_RATIO, getTimelineReviewKinds, getTimelineReviewPeriod, normalizeTimelineAgendaRatio, resizeTimelineAgendaRatio, resolveTimelineAgendaHeight } from './timelineMultiDayLayout';
 
-describe('multi-day three-band layout', () => {
-  test.each([0, 160, 320, 540, 900])('fits a %ipx workspace without overflowing', (height) => {
-    const sizes = resolveTimelineBandSizes(height, DEFAULT_TIMELINE_BAND_RATIOS, false);
-    expect(sizes.agenda).toBeGreaterThanOrEqual(0);
-    expect(sizes.checks).toBeGreaterThanOrEqual(0);
-    expect(sizes.timeline).toBeGreaterThanOrEqual(-0.00001);
-    expect(sizes.agenda + sizes.checks + sizes.timeline).toBeCloseTo(Math.max(0, height - 20));
+describe('agenda/time layout', () => {
+  test.each([0, 100, 240, 540, 900])('fits a %ipx workspace', (height) => {
+    const available = Math.max(0, height - 10);
+    const agenda = resolveTimelineAgendaHeight(height, DEFAULT_TIMELINE_AGENDA_RATIO);
+    expect(agenda).toBeGreaterThanOrEqual(0);
+    expect(agenda).toBeLessThanOrEqual(available);
   });
-  test('hides the daily-check band and returns its space to time blocks', () => {
-    const expanded = resolveTimelineBandSizes(600, DEFAULT_TIMELINE_BAND_RATIOS, false);
-    const collapsed = resolveTimelineBandSizes(600, DEFAULT_TIMELINE_BAND_RATIOS, true);
-    expect(collapsed.checks).toBe(0);
-    expect(collapsed.timeline).toBeGreaterThan(expanded.timeline + expanded.checks);
+  test('gives time blocks eighty percent of the default workspace', () => {
+    expect(resolveTimelineAgendaHeight(700, 0.2)).toBeCloseTo(138);
   });
-  test('resizes the first two bands without moving the timeline boundary', () => {
-    const sizes = resolveTimelineBandSizes(700, DEFAULT_TIMELINE_BAND_RATIOS, false);
-    const next = resolveTimelineBandSizes(700, resizeTimelineBand(sizes, 'agenda', 12, false), false);
-    expect(next.agenda).toBeCloseTo(sizes.agenda + 12);
-    expect(next.checks).toBeCloseTo(sizes.checks - 12);
-    expect(next.timeline).toBeCloseTo(sizes.timeline);
+  test('resizes agenda directly against time blocks', () => {
+    const start = resolveTimelineAgendaHeight(700, 0.2);
+    const ratio = resizeTimelineAgendaRatio(700, start, 40);
+    expect(resolveTimelineAgendaHeight(700, ratio)).toBeCloseTo(start + 40);
   });
-  test('gives time blocks at least two thirds of the default workspace', () => {
-    const sizes = resolveTimelineBandSizes(700, DEFAULT_TIMELINE_BAND_RATIOS, false);
-    expect(sizes.timeline / sizes.available).toBeGreaterThanOrEqual(0.66);
+  test('bounds extreme drags in both directions', () => {
+    const start = resolveTimelineAgendaHeight(700, 0.2);
+    expect(resolveTimelineAgendaHeight(700, resizeTimelineAgendaRatio(700, start, -10000))).toBeCloseTo(64);
+    expect(resolveTimelineAgendaHeight(700, resizeTimelineAgendaRatio(700, start, 10000))).toBeCloseTo(530);
   });
-  test('migrates the old defaults without resetting custom proportions', () => {
-    expect(normalizeTimelineBandRatios({ agenda: 0.3, checks: 0.18 })).toEqual(DEFAULT_TIMELINE_BAND_RATIOS);
-    expect(normalizeTimelineBandRatios({ agenda: 0.4, checks: 0.2 })).toEqual({ agenda: 0.4, checks: 0.2 });
+  test.each([null, undefined, 0, -1, Infinity, '0.2'])('recovers invalid saved ratios: %s', (value) => {
+    expect(normalizeTimelineAgendaRatio(value)).toBe(DEFAULT_TIMELINE_AGENDA_RATIO);
   });
-  test('bounds both separator directions while keeping the time area usable', () => {
-    const sizes = resolveTimelineBandSizes(700, DEFAULT_TIMELINE_BAND_RATIOS, false);
-    for (const divider of ['agenda', 'checks'] as const) {
-      for (const delta of [-10000, 10000]) {
-        const next = resolveTimelineBandSizes(700, resizeTimelineBand(sizes, divider, delta, false), false);
-        expect(next.agenda).toBeGreaterThanOrEqual(114);
-        expect(next.checks).toBeGreaterThanOrEqual(64 - 0.00001);
-        expect(next.timeline).toBeGreaterThanOrEqual(160 - 0.00001);
-      }
-    }
-  });
-  test('resizes agenda directly against time blocks when checks are collapsed', () => {
-    const sizes = resolveTimelineBandSizes(700, DEFAULT_TIMELINE_BAND_RATIOS, true);
-    const next = resolveTimelineBandSizes(700, resizeTimelineBand(sizes, 'agenda', 80, true), true);
-    expect(next.agenda).toBeCloseTo(sizes.agenda + 80);
-    expect(next.timeline).toBeCloseTo(sizes.timeline - 80);
-    expect(normalizeTimelineBandRatios(resizeTimelineBand(sizes, 'agenda', 10000, true)).agenda).toBeGreaterThan(0.3);
-  });
-  test.each([null, {}, { agenda: -1, checks: 0.2 }, { agenda: Infinity, checks: 0.2 }])('recovers invalid saved proportions', (value) => {
-    expect(normalizeTimelineBandRatios(value)).toEqual(DEFAULT_TIMELINE_BAND_RATIOS);
+  test('retains a custom agenda ratio from the old layout', () => {
+    expect(normalizeTimelineAgendaRatio(0.36)).toBe(0.36);
   });
 });
 
-describe('date-specific review navigation', () => {
+describe('review rows and navigation', () => {
+  test('only lists the daily review on an ordinary weekday', () => {
+    expect(getTimelineReviewKinds(new Date(2026, 10, 12))).toEqual(['daily']);
+  });
+  test('includes weekly review on Sunday', () => {
+    expect(getTimelineReviewKinds(new Date(2026, 10, 15))).toEqual(['daily', 'weekly']);
+  });
+  test('includes monthly review at month end, and both periods when they coincide', () => {
+    expect(getTimelineReviewKinds(new Date(2026, 10, 30))).toEqual(['daily', 'monthly']);
+    expect(getTimelineReviewKinds(new Date(2026, 4, 31))).toEqual(['daily', 'weekly', 'monthly']);
+  });
   test('opens the selected Sunday in its Monday-based week across a year boundary', () => {
     const period = getTimelineReviewPeriod(new Date(2027, 0, 3), 'weekly');
     expect(formatDateKey(period.start)).toBe('2026-12-28');
