@@ -1,5 +1,6 @@
 /**
  * @file aiService.test.ts
+ * @updated 2026-11-12: Covers OpenAI-compatible content-part arrays returned by native AI providers.
  * @updated 2026-11-12: Recovers folder-name create operations and reports malformed memory writes.
  * @updated 2026-10-26: Covers todo/calendar reminder parsing in ordinary chat and quick-add.
  * @updated 2026-10-09: Verifies node tool parsing and verbatim quick-note node references.
@@ -84,6 +85,28 @@ describe('aiService unified turn normalization', () => {
       { type: 'create', folderId: 'about-me', title: '我是一个设计师', keywords: ['设计师'], content: '我是一个设计师', writtenAt: '2026-11-12' }
     ]);
     expect(result.output.memoryPatch?.rejectedOperationCount).toBe(1);
+  });
+
+  it('accepts structured content parts from OpenAI-compatible providers', async () => {
+    const payload = {
+      outcome: 'reply',
+      assistantReply: '已处理。',
+      memoryAction: 'no_update'
+    };
+    Object.defineProperty(globalThis, 'fetch', {
+      value: vi.fn().mockResolvedValue(createJsonTextResponse({
+        choices: [{ message: { content: [{ type: 'text', text: JSON.stringify(payload) }] } }]
+      })),
+      configurable: true
+    });
+
+    const result = await aiService.requestAssistantUnifiedTurnWithDebug({
+      mode: 'foreground',
+      systemPrompt: 'system',
+      userPrompt: 'user'
+    });
+
+    expect(result.output).toMatchObject(payload);
   });
 
   it.each(['chat', 'quick'] as const)('preserves todo reminder settings through the %s parser', async (mode) => {

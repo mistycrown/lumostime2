@@ -1,5 +1,6 @@
 /**
  * @file aiService.ts
+ * @updated 2026-11-12: Accepts OpenAI-compatible structured content parts, including DeepSeek responses that return message content as an array.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Flushes/retries chat persistence before structured AI requests so unsaved local edits cannot be overlooked.
  * @updated 2026-11-04: Reports sanitized AI failures, preserves native transport errors and rejects HTTP errors before normalization.
@@ -1668,7 +1669,46 @@ const normalizeAssistantToolCalls = (value: unknown): AssistantToolCall[] => {
     });
 };
 
-const cleanAndParseJSONObjectContent = (content: string): any => {
+const stringifyStructuredContent = (value: unknown): string => {
+    if (typeof value === 'string') {
+        return value;
+    }
+
+    if (Array.isArray(value)) {
+        return value
+            .filter((part) => {
+                if (!part || typeof part !== 'object' || Array.isArray(part)) {
+                    return true;
+                }
+                const type = (part as Record<string, unknown>).type;
+                return typeof type !== 'string' || !/^(reasoning|thinking|thought|reasoning_content)$/i.test(type.trim());
+            })
+            .map(stringifyStructuredContent)
+            .filter(Boolean)
+            .join('\n');
+    }
+
+    if (value && typeof value === 'object') {
+        const candidate = value as Record<string, unknown>;
+        if ('text' in candidate) {
+            return stringifyStructuredContent(candidate.text);
+        }
+        if ('content' in candidate) {
+            return stringifyStructuredContent(candidate.content);
+        }
+        if ('value' in candidate) {
+            return stringifyStructuredContent(candidate.value);
+        }
+    }
+
+    return '';
+};
+
+const cleanAndParseJSONObjectContent = (content: unknown): any => {
+    if (typeof content !== 'string') {
+        return {};
+    }
+
     if (content.includes('```json')) {
         content = content.replace(/```json\n?|\n?```/g, '');
     } else if (content.includes('```')) {
@@ -1910,7 +1950,7 @@ const requestJsonObjectWithDebug = async <T>(
                 throw error;
             }
 
-            const rawContent = (responseBody as any)?.choices?.[0]?.message?.content || '{}';
+            const rawContent = stringifyStructuredContent((responseBody as any)?.choices?.[0]?.message?.content) || '{}';
             const reasoning = extractOpenAICompatibleReasoning(
                 responseBody,
                 detectOpenAICompatibleProviderFamily(config)

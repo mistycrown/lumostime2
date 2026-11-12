@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.test.ts
+ * @updated 2026-11-12: Covers one-shot recovery from transient IndexedDB transaction timeouts.
  * @updated 2026-11-09: Covers migrated-cache loss after backend failures and unread startup databases.
  * @updated 2026-11-08: Covers emergency-copy budgets and compaction with zero localStorage headroom.
  * @updated 2026-11-04: Covers failed-backend recovery, latest dirty writes and awaited persistence failures.
@@ -13,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const createDatabase = () => {
   const stores = new Map<string, unknown>([['chat_sessions', []], ['background_history', []]]);
   let failWrites = false;
+  let timeoutFailures = 0;
   let openFailures = 0;
   let beforeCommit: (() => void) | undefined;
   let beforeOpen: (() => void) | undefined;
@@ -21,7 +23,7 @@ const createDatabase = () => {
     transaction: (names: string | string[], mode: string) => {
       const writes = new Map<string, unknown>();
       const transaction = {
-        error: new Error('transaction failed'),
+        error: Object.assign(new Error('transaction failed'), { name: timeoutFailures > 0 ? 'TimeoutError' : 'Error' }),
         oncomplete: undefined as (() => void) | undefined,
         onerror: undefined as (() => void) | undefined,
         onabort: undefined as (() => void) | undefined,
@@ -42,7 +44,10 @@ const createDatabase = () => {
         const callback = beforeCommit;
         beforeCommit = undefined;
         callback?.();
-        if (failWrites) transaction.onabort?.();
+        if (timeoutFailures > 0) {
+          timeoutFailures -= 1;
+          transaction.onabort?.();
+        } else if (failWrites) transaction.onabort?.();
         else {
           writes.forEach((value, name) => stores.set(name, value));
           transaction.oncomplete?.();
@@ -55,6 +60,7 @@ const createDatabase = () => {
     stores,
     failWrites: () => { failWrites = true; },
     allowWrites: () => { failWrites = false; },
+    failNextTimeout: () => { timeoutFailures += 1; },
     failNextOpen: () => { openFailures += 1; },
     failNextRead: (name: string) => { readFailures.add(name); },
     beforeCommit: (callback: () => void) => { beforeCommit = callback; },
@@ -196,6 +202,15 @@ describe('AI chat storage recovery', () => {
     await Promise.resolve();
     expect(service.isIndexedDbReady()).toBe(true);
     expect(values.size).toBe(0);
+  });
+
+  it('retries a transient IndexedDB transaction timeout before using the fallback', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    database.failNextTimeout();
+    service.setSessions([{ id: 'timeout-recovered' }]);
+    await vi.waitFor(() => expect(database.stores.get('chat_sessions')).toEqual([{ id: 'timeout-recovered' }]));
+    expect(service.isIndexedDbReady()).toBe(true);
   });
 
   it('retries a transient open failure and frees legacy storage before continuing', async () => {

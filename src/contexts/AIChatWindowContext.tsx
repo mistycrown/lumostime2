@@ -1,5 +1,6 @@
 /**
  * @file AIChatWindowContext.tsx
+ * @updated 2026-11-12: Reuses the context object across Vite Fast Refresh so provider and consumers cannot diverge during hot updates.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Carries explicit composer-focus requests through shortcut navigation and repeated opens.
  * @description Keeps the shared AI chat window mounted at the app level so closing the modal only hides UI and does not interrupt in-flight AI execution.
@@ -44,7 +45,12 @@ interface AIChatWindowContextValue {
   consumeAIChatReturn: () => boolean;
 }
 
-const AIChatWindowContext = createContext<AIChatWindowContextValue | undefined>(undefined);
+const AI_CHAT_WINDOW_CONTEXT_KEY = '__lumostimeAIChatWindowContext__';
+const contextGlobal = globalThis as typeof globalThis & {
+  [AI_CHAT_WINDOW_CONTEXT_KEY]?: React.Context<AIChatWindowContextValue | undefined>;
+};
+const AIChatWindowContext = contextGlobal[AI_CHAT_WINDOW_CONTEXT_KEY]
+  || (contextGlobal[AI_CHAT_WINDOW_CONTEXT_KEY] = createContext<AIChatWindowContextValue | undefined>(undefined));
 
 export const useAIChatWindow = (): AIChatWindowContextValue => {
   const context = useContext(AIChatWindowContext);

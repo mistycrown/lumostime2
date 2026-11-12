@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.ts
+ * @updated 2026-11-12: Retries transient IndexedDB transaction timeouts once before falling back, reducing lost writes when a renderer is briefly throttled.
  * @updated 2026-11-09: Keeps migrated-cache provenance current and distinguishes failed initialization from successful hydration.
  * @updated 2026-11-08: Bounds emergency localStorage growth, compacts existing debug copies without extra keys and retries failed initialization on later writes.
  * @updated 2026-11-04: Bounds optional debug data, retries failed persistence and exposes a durable flush before AI/sync.
@@ -198,14 +199,31 @@ const persistIndexedDb = (storeName: string, value: StorageRecord): void => {
   }
 
   pendingWrites = pendingWrites.then(async () => {
-    const database = await openDatabase();
-    const transaction = database.transaction(storeName, 'readwrite');
-    transaction.objectStore(storeName).put(value, 'current');
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error || new Error(`Failed to persist ${storeName}`));
-      transaction.onabort = () => reject(transaction.error || new Error(`Aborted ${storeName} persistence`));
-    });
+    const persistOnce = async (): Promise<void> => {
+      const database = await openDatabase();
+      const transaction = database.transaction(storeName, 'readwrite');
+      transaction.objectStore(storeName).put(value, 'current');
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error || new Error(`Failed to persist ${storeName}`));
+        transaction.onabort = () => reject(transaction.error || new Error(`Aborted ${storeName} persistence`));
+      });
+    };
+
+    try {
+      await persistOnce();
+    } catch (firstError) {
+      const errorName = firstError instanceof Error ? firstError.name : '';
+      if (!['AbortError', 'InvalidStateError', 'TimeoutError', 'UnknownError'].includes(errorName)) {
+        throw firstError;
+      }
+
+      // A backgrounded renderer can abort an otherwise valid transaction. Reopen
+      // the database and retry once before switching to the emergency copy.
+      databasePromise = undefined;
+      await persistOnce();
+    }
+
     if (value === (storeName === SESSIONS_STORE ? sessionsCache : historyCache)) {
       dirtyStores.delete(storeName);
       unsavedStores.delete(storeName);
