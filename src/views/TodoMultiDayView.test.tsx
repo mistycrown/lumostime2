@@ -1,5 +1,6 @@
 /**
  * @file TodoMultiDayView.test.tsx
+ * @updated 2026-11-12: Covers persisted view-only locks, disabled content and retained navigation.
  * @input Persisted content modes and dated actual/planned logs
  * @output Rendering regressions for plans-only versus actual records and idle backfill
  * @pos Test
@@ -7,7 +8,7 @@
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { TodoMultiDayView, TodoMultiDayViewProps } from './TodoMultiDayView';
 
 vi.mock('../hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
@@ -25,6 +26,7 @@ const props: TodoMultiDayViewProps = {
 };
 
 describe('Todo multi-day content modes', () => {
+  afterEach(() => vi.unstubAllGlobals());
   test.each([null, 'plans', 'invalid'])('only renders plans and disables backfill for %s', (mode) => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'lumostime_todo_multi_day_content' ? mode : null });
     const html = renderToStaticMarkup(<TodoMultiDayView {...props} />);
@@ -38,5 +40,23 @@ describe('Todo multi-day content modes', () => {
     expect(html).toContain('data-log-id="planned"');
     expect(html).toContain('data-log-id="actual"');
     expect(html).toContain('data-idle-time');
+  });
+
+  test.each([null, 'false', 'true'])('restores the saved lock state: %s', (saved) => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'lumostime_todo_multi_day_locked' ? saved : key === 'lumostime_todo_multi_day_content' ? 'all' : null });
+    const html = renderToStaticMarkup(<TodoMultiDayView {...props} />);
+    const locked = saved === 'true';
+    expect(html).toContain(`data-overview-locked="${locked}"`);
+    expect(html).toContain(`data-schedule-read-only="${locked}"`);
+    expect(html).toContain(locked ? '解锁多日视图' : '锁定多日视图');
+    expect(html).toContain('data-schedule-date-today');
+    expect(html).toContain('data-todo-multi-day-mode="all"');
+    expect(html).toContain('data-log-id="actual"');
+    if (locked) {
+      expect(html).not.toContain('data-idle-time');
+      expect(html).toMatch(/disabled="" data-review-kind="daily"/);
+      expect(html).toMatch(/aria-disabled="true" tabindex="-1" data-overview-divider/);
+      expect(html).not.toContain('role="button" tabindex="0"');
+    }
   });
 });

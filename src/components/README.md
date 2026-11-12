@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-12: `TimelineMultiDayView` clips date, agenda and time bands at the pinned 32px gutter without covering custom backgrounds. Its view-only mode disables task/review activation, time-block editing and drops, and both resize dividers while preserving scrolling and rail browsing controls. `TimelineScheduleCanvas` cancels active edits and rejects imperative drops when read-only.
+
 Update 2026-11-12: `MainLayout` restores standard title backgrounds for review, newspaper, On This Day and achievement subpages from every primary entry point. Todo planner header suppression no longer hides subpage headers, and the achievement header remains visible from the archive. Render regressions cover entry points, scrolling, appearance settings and returning to the primary surface.
 
 Update 2026-11-12: `HeatmapCalendar` exposes named header, grid and day elements so daily-check detail can bound desktop cell height and keep month navigation clear of manual backfill controls.

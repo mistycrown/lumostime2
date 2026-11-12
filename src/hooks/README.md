@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-12: `useTimelineMultiDayDrop` clears active previews and rejects agenda/time drop targets while the multi-day workspace is read-only.
+
 Update 2026-11-09: `useCardBackground` preserves the original configured `cover` / `100% auto` background fill on every platform. Desktop geometry is handled by taller two-column scene, loose-todo and archive containers; Memoir review surfaces also gain height. The editor test adapters provide current optional note preferences.
 
 Update 2026-11-09: `useMediaQuery` subscribes to live breakpoint and preferred-theme changes with `useSyncExternalStore`. The responsive month planner uses it to mount one calendar at a time across 1200px.

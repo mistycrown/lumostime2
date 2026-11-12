@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Verifies pinned-gutter clipping and persisted read-only behavior with native mouse/touch gestures.
  * @updated 2026-11-12: Verifies category guide colors, native collapse/view controls and a single pointer-following drag preview.
  * @updated 2026-11-12: Measures shared 44px planner toolbars and verifies the original date picker on desktop/mobile.
  * @updated 2026-11-12: Verifies Todo migration/peer entries, persisted content modes and native backfill gating.
@@ -91,10 +92,27 @@ const run = async (win, url, output, seedFunction) => {
     for (let step = 1; step <= 12; step++) { await mouseAt('mouseMoved', { x: start.x + (target.x - start.x) * step / 12, y: start.y + (target.y - start.y) * step / 12 }); await delay(25); }
     await mouseAt('mouseReleased', target); await delay(250);
   };
+  const checkGutter = async () => {
+    const bands = await evaluate(`(() => {
+      const root = document.querySelector('[data-overview-horizontal]').getBoundingClientRect();
+      return ['dates', 'agenda', 'time'].map(name => {
+        const band = document.querySelector('[data-overview-clipped-band="'+name+'"]');
+        const bounds = band.getBoundingClientRect();
+        const scroll = name === 'time' ? document.querySelector('[data-overview-scroll]').getBoundingClientRect() : bounds;
+        const y = Math.max(bounds.top, scroll.top) + Math.min(15, scroll.height / 2);
+        const insets = getComputedStyle(band).clipPath.match(/-?[0-9.]+px/g)?.map(parseFloat) || [];
+        const clip = insets[3] ?? insets[1] ?? insets[0];
+        const hit = [4, 16, 30].some(x => document.elementsFromPoint(root.left + x, y).some(element => element.closest('[data-overview-clipped-band]')));
+        return { name, root: root.left, left: bounds.left, clip, hit, valid: Math.abs(bounds.left + clip - root.left - 32) < 1 && !hit };
+      });
+    })()`);
+    check(bands.every(band => band.valid), 'Transparent hour gutter clipping: ' + JSON.stringify(bands));
+  };
   const touchSwipe = async (direction, y = 600) => {
     for (let index = 0; index <= 8; index++) {
       await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: index === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: (direction === 1 ? 340 : 55) - direction * index * 28, y, id: 1 }] }); await delay(30);
       if (index > 0) check(await evaluate(`(() => {const root=document.querySelector('[data-overview-horizontal]').getBoundingClientRect();return [...document.querySelectorAll('[data-overview-render-date]')].filter(e=>{const b=e.getBoundingClientRect();return b.right>root.left+33&&b.left<root.right-1;}).length>=3;})()`), 'Adjacent dates cover viewport during touch movement');
+      if (index > 0) await checkGutter();
     }
     await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
@@ -142,6 +160,56 @@ const run = async (win, url, output, seedFunction) => {
     await evaluate('document.querySelector("[data-schedule-date-today]").click()'); await delay(150);
   };
   const showNine = async () => { await evaluate('document.querySelector("[data-overview-scroll]").scrollTop = 8 * 88'); await delay(150); };
+  const checkLockedMode = async (device, date) => {
+    await today(); await showNine();
+    const record = `[data-overview-column="${date}"] [data-log-id^="record-"]`;
+    const recordPoint = await point(record);
+    await mouseAt('mousePressed', recordPoint); await delay(620); await mouseAt('mouseReleased', recordPoint); await delay(100);
+    check(await evaluate('Boolean(document.querySelector("[aria-label=调整结束时间]"))'), device + ': editing is available before locking');
+    const scrollTop = await evaluate('document.querySelector("[data-overview-scroll]").scrollTop');
+    const toggle = await point('[data-todo-multi-day-lock]');
+    await mouseAt('mousePressed', toggle); await mouseAt('mouseReleased', toggle); await delay(200);
+    check(await evaluate('document.querySelector("[data-overview-locked=true]") && !document.querySelector("[aria-label=调整结束时间]") && !document.querySelector("[data-idle-time]")'), device + ': one lock click exits editing and disables backfill');
+    check(await evaluate(`Math.abs(document.querySelector('[data-overview-scroll]').scrollTop-${scrollTop})<1`), 'Locking preserves vertical scroll');
+    check(await evaluate('[...document.querySelectorAll("[data-overview-todo-row] button,[data-review-kind],[data-overview-schedule-rail] [data-timeline-todo-drag]")].every(button=>button.disabled)'), device + ': task, check and review controls are disabled');
+    const storedBefore = await evaluate('JSON.stringify([JSON.parse(localStorage.getItem("lumostime_logs")),JSON.parse(localStorage.getItem("lumostime_todos"))])');
+    await mouseAt('mousePressed', recordPoint); await mouseAt('mouseReleased', recordPoint); await delay(200);
+    await drag(record, 35, 620);
+    await evaluate(`document.querySelector(${JSON.stringify(record)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`);
+    check(await evaluate('!document.querySelector(".record-detail-modal,[aria-label=计划操作],[aria-label=调整结束时间],[data-block-floating-preview]")'), device + ': locked records ignore clicks, keyboard and long drags');
+    const agendaHeight = await evaluate('document.querySelector("[data-overview-agenda]").getBoundingClientRect().height');
+    await drag('[data-overview-divider]', 35, 430);
+    await evaluate('document.querySelector("[data-overview-divider]").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}))');
+    check(await evaluate(`Math.abs(document.querySelector('[data-overview-agenda]').getBoundingClientRect().height-${agendaHeight})<1`), device + ': locked band separator ignores pointer and keyboard resizing');
+    if (device === 'desktop') {
+      const width = await evaluate('document.querySelector("[data-schedule-rail]").getBoundingClientRect().width');
+      const divider = await point('[data-schedule-rail-divider]');
+      await mouseAt('mousePressed', divider); await delay(430); await mouseAt('mouseMoved', { x: divider.x - 40, y: divider.y }); await mouseAt('mouseReleased', { x: divider.x - 40, y: divider.y });
+      await dragTo('[data-overview-schedule-rail] [data-timeline-todo-drag]', recordPoint);
+      check(await evaluate(`Math.abs(document.querySelector('[data-schedule-rail]').getBoundingClientRect().width-${width})<1&&!document.querySelector('[data-overview-drag-feedback]')`), 'Locked rail cannot resize or start task drags');
+    } else {
+      const before = await evaluate('document.querySelector("[data-overview-scroll]").scrollTop');
+      for (let step=0;step<=8;step++) {
+        await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:step===0?'touchStart':'touchMove',touchPoints:[{x:200,y:650-step*20,id:1}]}); await delay(30);
+      }
+      await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await delay(400);
+      check(await evaluate(`document.querySelector('[data-overview-scroll]').scrollTop>${before}+30`), 'Locked time content still supports native vertical scrolling');
+      await touchSwipe(1); await delay(700); await checkGutter();
+    }
+    const storedAfter = await evaluate('JSON.stringify([JSON.parse(localStorage.getItem("lumostime_logs")),JSON.parse(localStorage.getItem("lumostime_todos"))])');
+    check(storedAfter === storedBefore, device + ': locked gestures do not change logs or tasks');
+    await click('[data-todo-multi-day-mode="plans"]'); await click('[data-todo-multi-day-mode="all"]');
+    await today(); await showNine();
+    await capture(device + '-locked');
+    const nav = key => device === 'desktop' ? `.desktop-nav-item[aria-label="${key === 'todo' ? '待办' : '脉络'}"]` : `.mobile-navigation [data-navigation-key="${key}"]`;
+    await click(nav('timeline')); await click(nav('todo'));
+    await until('Boolean(document.querySelector("[data-overview-locked=true]"))', 'Lock survives navigation and remount');
+    const unlock = await point('[data-todo-multi-day-lock]');
+    await mouseAt('mousePressed', unlock); await mouseAt('mouseReleased', unlock); await delay(200);
+    check(await evaluate('document.querySelector("[data-overview-locked=false]") && localStorage.getItem("lumostime_todo_multi_day_locked")==="false" && !!document.querySelector("[data-idle-time]")'), device + ': unlocking restores content actions and backfill');
+    await today(); await showNine();
+    passed.push(device + ': persisted view-only lock blocks content activation, mutation and resizing while retaining navigation and scrolling');
+  };
   const aligned = () => evaluate(`(() => {
     return [...document.querySelectorAll('[data-overview-date]')].every(date => ['data-overview-column', 'data-overview-todos'].every(attribute => {
       const bounds = document.querySelector('[' + attribute + '="' + date.dataset.overviewDate + '"]').getBoundingClientRect();
@@ -236,6 +304,7 @@ const run = async (win, url, output, seedFunction) => {
   check(await evaluate('!document.querySelector("[data-idle-time]") && localStorage.getItem("lumostime_todo_multi_day_content")==="plans"'), 'Switching back immediately disables idle backfill and saves mode');
   await click('[data-todo-multi-day-mode="all"]');
   passed.push('Todo peer navigation/migration, plans-only filtering and native blank-click backfill enabled only with actual logs');
+  await checkLockedMode('desktop', dates.today);
   check(await count() === 7 && await aligned(), 'Desktop has seven aligned columns');
   check(await evaluate('!document.querySelector("[data-overview-toolbar]") && !document.querySelector("[data-overview-check-band]") && !document.querySelector(\'[aria-label="展示天数"]\') && document.querySelectorAll("[data-overview-divider]").length === 1'), 'No extra range toolbar, dropdown or daily-check band');
   check(await evaluate('[...document.querySelectorAll("[data-overview-gutter]")].every(element => getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)")'), 'All left gutters are transparent');
@@ -310,7 +379,7 @@ const run = async (win, url, output, seedFunction) => {
   await setCount(5); const firstDate = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   await click('[aria-label="后5日"]'); await click('[aria-label="前5日"]');
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${firstDate}'`), 'Paging returns to the selected range');
-  await setCount(14); await evaluate('document.querySelector("[data-overview-horizontal]").scrollLeft = 300');
+  await setCount(14); await evaluate('document.querySelector("[data-overview-horizontal]").scrollLeft = 300'); await delay(150); await checkGutter();
   check(await aligned(), 'Wide multi-day rows stay aligned');
   win.setContentSize(1100, 900); await delay(250);
   check(await evaluate('getComputedStyle(document.querySelector("[data-overview-schedule-rail] .desktop-month-sidebar-row")).display === "flex"'), 'Planning rail remains styled below wide desktop breakpoint');
@@ -336,7 +405,8 @@ const run = async (win, url, output, seedFunction) => {
   check(await evaluate('!document.querySelector("[aria-label=任务快捷操作]")'), 'Mobile drag does not open task actions');
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${dates.today}'`), 'Vertical task drag keeps the current date');
   await mouseAt('mousePressed', { x: 15, y: 350 }); await mouseAt('mouseReleased', { x: 15, y: 350 }); await delay(350);
-  await showNine(); check(await aligned(), 'Phone agenda/time alignment'); await capture('mobile-three-days');
+  await showNine(); check(await aligned(), 'Phone agenda/time alignment'); await checkGutter(); await capture('mobile-three-days');
+  await checkLockedMode('mobile', dates.today);
   await openCalendar(); await capture('mobile-calendar'); await click('[aria-label="关闭日期选择"]');
   const todoNav = await point('.mobile-navigation [data-navigation-key="todo"]');
   const timelineNav = await point('.mobile-navigation [data-navigation-key="timeline"]');

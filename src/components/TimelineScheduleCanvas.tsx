@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-12: Supports view-only content, cancelling active edits and rejecting pointer, keyboard and imperative drop mutations.
  * @updated 2026-11-12: Uses one pointer-anchored floating preview and hides the stationary source during cross-day dragging.
  * @updated 2026-11-12: Adds whole-block cross-day previews/commits and cancelled-drop recovery for multi-day editing.
  * @updated 2026-11-12: Adds guarded planned-todo replacement and linked tag/scope notes below the action title.
@@ -94,6 +95,7 @@ export interface TimelineScheduleCanvasProps {
   sharedHourHeight?: number;
   onHourHeightChange?: (height: number) => void;
   allowBackfill?: boolean;
+  readOnly?: boolean;
   resolveMoveDay?: (clientX: number, clientY: number) => number | null;
   onLogMovePreview?: (log: Log | null) => void;
 }
@@ -348,6 +350,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   sharedHourHeight,
   onHourHeightChange,
   allowBackfill = true,
+  readOnly = false,
   resolveMoveDay,
   onLogMovePreview
 }, ref) => {
@@ -573,7 +576,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
 
       if (!activeEditingLogId || isEditingBlock) return;
 
-      if (target.closest('[data-timeline-todo-drag], [data-schedule-rail-divider]')) {
+      if (target.closest('[data-timeline-todo-drag], [data-schedule-rail-divider], [data-todo-multi-day-lock]')) {
         clearLongPress();
         setEditingMode(null);
         return;
@@ -816,6 +819,22 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     }
     longPressRef.current = null;
   };
+
+  useEffect(() => {
+    if (!readOnly) return;
+    clearLongPress();
+    cancelMove();
+    resizeRef.current = null;
+    quickColorRangeRef.current = null;
+    setEditingMode(null);
+    closePlanActions();
+    setTodoDropPreview(null);
+    setQuickColorDropPreview(null);
+    setQuickColorRangePreview(null);
+    timeOverridesRef.current = {};
+    setTimeOverrides({});
+    if (recordDetailOpenTimerRef.current !== null) clearTimeout(recordDetailOpenTimerRef.current);
+  }, [readOnly]);
 
   useEffect(() => {
     if (!editingLogId) return;
@@ -1086,6 +1105,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
 
   useImperativeHandle(ref, () => ({
     previewTodoDropAtClientPoint: (todo, clientX, clientY) => {
+      if (readOnly) return false;
       const scrollContainer = scrollRef.current;
       if (!scrollContainer) return false;
       const bounds = scrollContainer.getBoundingClientRect();
@@ -1108,6 +1128,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     },
     clearTodoDropPreview: () => setTodoDropPreview(null),
     dropTodoAtClientPoint: (todo, clientX, clientY) => {
+      if (readOnly) return false;
       const scrollContainer = scrollRef.current;
       if (!scrollContainer) return false;
       const bounds = scrollContainer.getBoundingClientRect();
@@ -1131,6 +1152,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
       return true;
     },
     previewQuickColorDropAtClientPoint: (target, clientX, clientY) => {
+      if (readOnly) return false;
       const scrollContainer = scrollRef.current;
       if (!scrollContainer) return false;
       const bounds = scrollContainer.getBoundingClientRect();
@@ -1155,6 +1177,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     },
     clearQuickColorDropPreview: () => setQuickColorDropPreview(null),
     dropQuickColorAtClientPoint: (target, clientX, clientY) => {
+      if (readOnly) return false;
       const scrollContainer = scrollRef.current;
       if (!scrollContainer) return false;
       const bounds = scrollContainer.getBoundingClientRect();
@@ -1177,15 +1200,18 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
       showCreatedLogFeedback(log, false);
       return true;
     }
-  }), [dayStart, hourHeight, onCreatePlannedLog, onCreateQuickColorLog]);
+  }), [dayStart, hourHeight, onCreatePlannedLog, onCreateQuickColorLog, readOnly]);
 
   return (
-    <section className={`relative min-h-0 min-w-0 flex-1 overflow-hidden ${embedded ? '' : 'border-t'} ${surfaceClassName}`} aria-label="全天时间轴">
+    <section className={`relative min-h-0 min-w-0 flex-1 overflow-hidden ${embedded ? '' : 'border-t'} ${surfaceClassName}`} aria-label="全天时间轴" data-schedule-read-only={readOnly}
+      onPointerDownCapture={readOnly ? (event) => event.stopPropagation() : undefined}
+      onClickCapture={readOnly ? (event) => { event.preventDefault(); event.stopPropagation(); } : undefined}
+      onKeyDownCapture={readOnly ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); } } : undefined}>
       <div
         ref={scrollRef}
-        className={`h-full ${embedded ? 'overflow-visible' : 'overflow-y-auto overscroll-contain pb-28'} [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${quickColorSelection ? 'touch-none' : embedded ? '[touch-action:pan-x_pan-y]' : 'touch-pan-y'}`}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
+        className={`h-full ${embedded ? 'overflow-visible' : 'overflow-y-auto overscroll-contain pb-28'} [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${quickColorSelection && !readOnly ? 'touch-none' : embedded ? '[touch-action:pan-x_pan-y]' : 'touch-pan-y'}`}
+        onTouchStart={readOnly ? undefined : handleTouchStart}
+        onTouchMove={readOnly ? undefined : handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       >
@@ -1216,7 +1242,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
           })}
 
           <div className={`absolute inset-y-0 ${embedded ? 'left-1' : 'left-10'} right-1`}>
-            {allowBackfill && idleGaps.map((gap) => {
+            {allowBackfill && !readOnly && idleGaps.map((gap) => {
               const startMinutes = (gap.startTime - dayStart.getTime()) / 60000;
               const endMinutes = (gap.endTime - dayStart.getTime()) / 60000;
               const durationMinutes = endMinutes - startMinutes;
@@ -1301,8 +1327,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                   key={log.id}
                   data-schedule-block
                   data-log-id={log.id}
-                  role="button"
-                  tabIndex={0}
+                  role={readOnly ? undefined : 'button'}
+                  tabIndex={readOnly ? undefined : 0}
                   onPointerDown={(event) => handleBlockPointerDown(log, event)}
                   onPointerMove={(event) => handleBlockPointerMove(log, event)}
                   onPointerUp={(event) => handleBlockPointerUp(log, event)}
@@ -1330,7 +1356,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                     outlineOffset: isNewlyCreated ? '1px' : undefined
                   }}
                 >
-                  {isEditing && (
+                  {isEditing && !readOnly && (
                     <>
                       <button type="button" aria-label="调整开始时间" onPointerDown={(event) => handleResizePointerDown(log, 'start', event)} onPointerMove={handleResizePointerMove} onPointerUp={handleResizePointerUp} onPointerCancel={commitResize} className="absolute -top-[22px] left-0 z-20 h-11 w-full touch-none">
                         <span className="absolute left-2 right-2 top-1/2 h-px bg-stone-300/80 dark:bg-stone-600" />
@@ -1392,8 +1418,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
           </div>
         </div>}
       </div>
-      {floatingMove && <TimelineBlockDragPreview ref={floatingPreviewRef} log={floatingMove.log} geometry={floatingMove.geometry} categories={categories} todos={todos} dark={isDarkMode} privacy={isPrivacyMode} />}
-      {activePlanLog && typeof document !== 'undefined' && createPortal(
+      {floatingMove && !readOnly && <TimelineBlockDragPreview ref={floatingPreviewRef} log={floatingMove.log} geometry={floatingMove.geometry} categories={categories} todos={todos} dark={isDarkMode} privacy={isPrivacyMode} />}
+      {activePlanLog && !readOnly && typeof document !== 'undefined' && createPortal(
         isPlanTodoEditing && !isActivePlanDeleteLocked ? (
           <React.Suspense fallback={null}><TimelinePlanTodoEditor key={activePlanLog.id} todos={todos} todoCategories={todoCategories}
             linkedTodoId={activePlanLog.linkedTodoId} isDarkMode={isDarkMode}
