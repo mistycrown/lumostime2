@@ -171,4 +171,12 @@ describe('assistantMemoryService', () => {
     expect(() => assistantMemoryService.applyPatch({ libraryEpoch: epoch, profileMemory: ['旧字段写入'] })).toThrow('旧版记忆字段已停用');
     expect(assistantMemoryLibraryService.getLibrary().entries).toHaveLength(0);
   });
+  it('surfaces malformed model operations alongside successfully applied writes', () => {
+    const epoch = assistantMemoryLibraryService.getLibrary().epoch;
+    const after = assistantMemoryService.applyPatch({ libraryEpoch: epoch, rejectedOperationCount: 1, operations: [
+      { type: 'create', folderId: 'about-me', content: '我是一个设计师' }
+    ] });
+    expect(after.memoryChangeSet?.changes).toHaveLength(1);
+    expect(after.memoryChangeSet?.conflicts).toContain('1 项记忆操作格式无效，未应用');
+  });
 });

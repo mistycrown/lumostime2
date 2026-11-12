@@ -119,6 +119,7 @@ export interface AssistantMemory {
 
 export interface AssistantMemoryPatch {
   operations?: import('./assistantMemory').MemoryOperation[];
+  rejectedOperationCount?: number;
   libraryEpoch?: string;
   operationId?: string;
   profileMemory?: string[];

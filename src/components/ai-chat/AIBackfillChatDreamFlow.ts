@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatDreamFlow.ts
+ * @updated 2026-11-12: Reports organizer writes in the shared memory update card.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Dream month selections, conversation history, and modal orchestration callbacks
  * @output Shared Dream month parsing helpers plus the main Dream execution flow
@@ -8,6 +9,7 @@
  * @updated 2026-05-15: Moved Dream month parsing and the main Dream command runner out of AIBackfillChatModal.
  */
 import { dreamService } from '../../services/dreamService';
+import { buildMemoryChangeSections } from '../../utils/assistantMemoryDisplay';
 import type { AIConversationTurn } from '../../services/aiService';
 import type {
   AIChatDebugSection,
@@ -236,10 +238,7 @@ export const runDreamCommand = async ({
     refreshDreamSnapshot();
     const dreamResult = {
       assistantReply: run.status === 'no_evidence' ? '暂无新材料。' : run.status === 'busy' ? '正在整理中。' : run.status === 'disabled' ? '请先在 AI 设置中开启记忆。' : `记忆已整理，共 ${run.changes.length} 项变更。`,
-      debug: undefined,
-      cards: run.changes.map(change => ({ topicId: change.after.folderId, topicTitle: change.after.folderId,
-        action: (change.after.deletedAt ? 'deleted' : change.before ? 'updated' : 'created') as 'created' | 'updated' | 'deleted',
-        content: change.after.content, updatedAt: change.after.updatedAt }))
+      debug: undefined
     };
 
     replacePendingWithResult(sessionId, pendingMessageId, dreamResult.assistantReply, {
@@ -251,7 +250,7 @@ export const runDreamCommand = async ({
           }]
         }
         : {}),
-      dreamUpdates: dreamResult.cards
+      memoryUpdates: buildMemoryChangeSections({ changes: run.changes, conflicts: run.conflicts, epoch: run.libraryEpoch || '' })
     });
   } catch (error) {
     const isCurrentPendingRequest = activeRequestRef.current?.pendingMessageId === pendingMessageId;

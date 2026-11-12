@@ -1,5 +1,6 @@
 /**
  * @file aiService.test.ts
+ * @updated 2026-11-12: Recovers folder-name create operations and reports malformed memory writes.
  * @updated 2026-10-26: Covers todo/calendar reminder parsing in ordinary chat and quick-add.
  * @updated 2026-10-09: Verifies node tool parsing and verbatim quick-note node references.
  * @input Mock AI transport responses and assistant request contracts
@@ -67,6 +68,22 @@ describe('aiService unified turn normalization', () => {
       configurable: true
     });
     vi.restoreAllMocks();
+  });
+
+  it('normalizes a folder-name memory create and reports any discarded operation', async () => {
+    Object.defineProperty(globalThis, 'fetch', { value: vi.fn().mockResolvedValue(createJsonTextResponse({
+      choices: [{ message: { content: JSON.stringify({ mode: 'foreground', outcome: 'reply', assistantReply: '记下了。',
+        memoryAction: 'update_memory', memoryPatch: { operations: [
+          { type: 'about-me', folderId: 'about-me', title: '我是一个设计师', keywords: ['设计师'], content: '我是一个设计师', writtenAt: '2026-11-12' },
+          { type: 'unknown', folderId: 'events', content: '格式错误' }
+        ] } }) } }]
+    })), configurable: true });
+    const result = await aiService.requestAssistantUnifiedTurnWithDebug({ mode: 'foreground', systemPrompt: 'system', userPrompt: 'user' });
+    expect(result.output.memoryAction).toBe('update_memory');
+    expect(result.output.memoryPatch?.operations).toEqual([
+      { type: 'create', folderId: 'about-me', title: '我是一个设计师', keywords: ['设计师'], content: '我是一个设计师', writtenAt: '2026-11-12' }
+    ]);
+    expect(result.output.memoryPatch?.rejectedOperationCount).toBe(1);
   });
 
   it.each(['chat', 'quick'] as const)('preserves todo reminder settings through the %s parser', async (mode) => {

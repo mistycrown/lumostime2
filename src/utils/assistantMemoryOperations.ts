@@ -1,4 +1,4 @@
-/** @file assistantMemoryOperations.ts @input Untrusted model JSON @output Valid file-like memory operations @updated 2026-11-11: Preserves aspect category IDs on memory writes. */
+/** @file assistantMemoryOperations.ts @input Untrusted model JSON @output Valid file-like memory operations @updated 2026-11-12: Accepts an unambiguous folder name in type as a create operation. */
 import type { MemoryEventStatus, MemoryOperation } from '../types/assistantMemory';
 import { normalizeMemoryKeywords, normalizeMemoryTimeline } from './assistantMemoryStructure';
 const status = (value: unknown): MemoryEventStatus | undefined => value === 'active' || value === 'paused' || value === 'ended' ? value : undefined;
@@ -15,7 +15,9 @@ export function normalizeMemoryOperations(value: unknown): MemoryOperation[] | u
   if (!Array.isArray(value)) return undefined;
   return value.flatMap((item): MemoryOperation[] => {
     if (!item || typeof item !== 'object') return [];
-    if (item.type === 'create' && typeof item.folderId === 'string' && typeof item.content === 'string') {
+    const folderAsCreate = ['about-me', 'events', 'entities', 'aspects'].includes(item.type)
+      && item.type === item.folderId && !item.id && item.expectedRevision === undefined;
+    if ((item.type === 'create' || folderAsCreate) && typeof item.folderId === 'string' && typeof item.content === 'string') {
       return [{ type: 'create', folderId: item.folderId, content: item.content, ...fields(item) }];
     }
     if (typeof item.id !== 'string' || !Number.isInteger(item.expectedRevision) || item.expectedRevision < 1) return [];

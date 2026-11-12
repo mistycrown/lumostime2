@@ -109,6 +109,9 @@ const normalizeMemoryPatch = (value: unknown): AssistantMemoryPatch | undefined 
   const patch: AssistantMemoryPatch = {};
   const operations = normalizeMemoryOperations(candidate.operations);
   if (operations) patch.operations = operations;
+  if (Array.isArray(candidate.operations) && candidate.operations.length > (operations?.length || 0)) {
+    patch.rejectedOperationCount = candidate.operations.length - (operations?.length || 0);
+  }
 
   const profileMemory = normalizeStringList(candidate.profileMemory);
   if (profileMemory.length > 0) {

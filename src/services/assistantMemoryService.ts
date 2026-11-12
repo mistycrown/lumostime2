@@ -252,6 +252,7 @@ export const assistantMemoryService = {
       const result = assistantMemoryLibraryService.applyOperations(patch.operations, {
         actor: 'assistant', epoch: patch.libraryEpoch, operationId: patch.operationId
       });
+      if (patch.rejectedOperationCount) result.conflicts.push(`${patch.rejectedOperationCount} 项记忆操作格式无效，未应用`);
       if (typeof patch.lastKnownState === 'string') assistantRuntimeStateService.setState({ text: patch.lastKnownState });
       else if (patch.lastKnownState === null) assistantRuntimeStateService.clear();
       return { ...assistantMemoryService.getMemory(), memoryChangeSet: result };

@@ -1346,6 +1346,9 @@ const normalizeAssistantMemoryPatch = (value: unknown): AssistantMemoryPatch | u
     const normalized: AssistantMemoryPatch = {};
     const operations = normalizeMemoryOperations(candidate.operations);
     if (operations) normalized.operations = operations;
+    if (Array.isArray(candidate.operations) && candidate.operations.length > (operations?.length || 0)) {
+        normalized.rejectedOperationCount = candidate.operations.length - (operations?.length || 0);
+    }
 
     const profileMemory = normalizeFlexibleStringList(candidate.profileMemory);
     if (profileMemory.length > 0) {
@@ -2442,6 +2445,7 @@ Output:
                 memoryAction: (
                     rawOutput?.memoryAction === 'update_memory'
                     || (rawOutput?.memoryPatch && typeof rawOutput.memoryPatch === 'object')
+                    || Array.isArray(rawOutput?.memoryOperations)
                 )
                     ? 'update_memory'
                     : 'no_update'

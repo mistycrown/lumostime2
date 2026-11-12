@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
+ * @updated 2026-11-12: Shows a persistent expandable memory application card below replies.
  * @updated 2026-11-11: Renders local goal and achievement rule proposals with explicit controls.
  * @updated 2026-11-09: Renders confirmed scene time-block previews in assistant messages.
  * @updated 2026-11-09: Renders locally persisted setup previews with explicit business commands.
@@ -648,19 +649,6 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
                   <span>{formatConversationTime(message.createdAt)}</span>
                   <span className="hidden text-[#b4a79a] sm:inline">·</span>
                   <span>{activeSession?.contextCacheEnabled ? `上下文开启 · ${activePersona.contextMessageLimit}轮` : '单轮'}</span>
-                  {message.memoryUpdates && message.memoryUpdates.length > 0 && (
-                    <>
-                      <span className="hidden text-[#b4a79a] sm:inline">·</span>
-                      <button
-                        type="button"
-                        onClick={() => setMemoryUpdateExpansion(message.id)}
-                        className="transition-colors hover:opacity-100"
-                        style={{ color: theme.textMuted }}
-                      >
-                        记忆更新 {message.memoryUpdates.length}项 · {isMemoryUpdatesExpanded ? '收起' : '展开'}
-                      </button>
-                    </>
-                  )}
                   {message.dreamUpdates && message.dreamUpdates.length > 0 && (
                     <>
                       <span className="hidden text-[#b4a79a] sm:inline">·</span>
@@ -863,32 +851,36 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
               </div>
             )}
 
-            {allDisplayPartsRevealed && message.memoryUpdates && message.memoryUpdates.length > 0 && isMemoryUpdatesExpanded && (
-              <div
-                className="space-y-2 border-l pl-3 pr-1 py-1"
-                style={{
-                  borderColor: theme.activeBorder
-                }}
-              >
-                <div className="space-y-2">
-                  {message.memoryUpdates.map((section) => (
-                    <div
-                      key={`${message.id}-memory-${section.label}`}
-                      className="border-l-2 pl-3 pr-1 py-1"
-                      style={{ borderColor: theme.activeBorder }}
-                    >
-                      <p className="text-[11px] font-semibold" style={{ color: theme.textSecondary }}>
-                        {section.label}
-                      </p>
-                      <div className="mt-1.5 space-y-1 text-[13px] leading-6" style={{ color: theme.textPrimary }}>
-                        {section.items.map((item) => (
-                          <p key={`${message.id}-memory-item-${section.label}-${item}`}>{item}</p>
-                        ))}
+            {allDisplayPartsRevealed && !isUser && message.memoryUpdates && message.memoryUpdates.length > 0 && (
+              <section className="overflow-hidden rounded-xl border" style={{ borderColor: theme.panelBorder, backgroundColor: theme.panelBgSoft }}>
+                <button
+                  type="button"
+                  aria-expanded={isMemoryUpdatesExpanded}
+                  aria-controls={`memory-updates-${message.id}`}
+                  onClick={() => setMemoryUpdateExpansion(message.id)}
+                  className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
+                  style={{ color: theme.textPrimary }}
+                >
+                  <span className="shrink-0 font-serif text-[10px] tracking-[0.08em]" style={{ color: theme.textFaint }}>应用结果</span>
+                  <span className="min-w-0 flex-1 text-[13px] font-medium">记忆更新</span>
+                  <span className="shrink-0 text-[11px] tabular-nums" style={{ color: theme.textMuted }}>
+                    {message.memoryUpdates.reduce((count, section) => count + section.items.length, 0)} 项
+                  </span>
+                  <ChevronDown size={14} className={`shrink-0 transition-transform ${isMemoryUpdatesExpanded ? 'rotate-180' : ''}`} style={{ color: theme.textMuted }} />
+                </button>
+                {isMemoryUpdatesExpanded && (
+                  <div id={`memory-updates-${message.id}`} className="space-y-3 border-t px-3.5 py-3" style={{ borderColor: theme.panelBorder }}>
+                    {message.memoryUpdates.map((section, sectionIndex) => (
+                      <div key={`${message.id}-memory-${sectionIndex}`} className="border-l-2 pl-3" style={{ borderColor: theme.activeBorder }}>
+                        <p className="text-[11px] font-medium" style={{ color: theme.textSecondary }}>{section.label}</p>
+                        <div className="mt-1 space-y-1 whitespace-pre-wrap break-words text-[13px] leading-6" style={{ color: theme.textPrimary }}>
+                          {section.items.map((item, itemIndex) => <p key={`${message.id}-memory-${sectionIndex}-${itemIndex}`}>{item}</p>)}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
 
             {allDisplayPartsRevealed && message.dreamUpdates && message.dreamUpdates.length > 0 && isDreamUpdatesExpanded && (
