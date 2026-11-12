@@ -50,10 +50,10 @@ describe('assistantPromptService', () => {
     const dreamMode = await assistantPromptService.getDreamModePrompt();
     const reminderRules = await assistantPromptService.getReminderRulesPrompt();
 
-    expect(memoryRules).toContain('Create or update a self-belief only when the user explicitly states their own self-assessment or self-concept');
-    expect(memoryRules).toContain('about-me is the general profile for durable information about the user');
+    expect(memoryRules).toContain('只有用户明确说出自我评价或自我概念时，才创建或更新自我认知');
+    expect(memoryRules).toContain('`about-me` 是用户的稳定画像');
     expect(foregroundTools).toContain('不得根据工作、身份、偏好、行为、高光经历、历史记录或 AI 自己的判断推断并创建自我认知');
-    expect(dreamMode).toContain('Never return toolCalls or edit the separate principles or self-belief libraries');
+    expect(dreamMode).toContain('绝不要返回 `toolCalls`，也不要修改独立的原则库或自我认知库');
     expect(reminderRules).toContain('独立提醒的使用');
     expect(reminderRules).toContain('reminderActions');
   });

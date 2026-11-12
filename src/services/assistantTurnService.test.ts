@@ -111,7 +111,7 @@ describe('assistantTurnService', () => {
     await assistantTurnService.runUnifiedTurn(createInput());
     expect(permission).toHaveBeenCalled();
     const request = vi.mocked(aiService.requestAssistantUnifiedTurnWithDebug).mock.calls[0][0];
-    expect(request.systemPrompt).toContain('Todo Reminder Permissions');
+    expect(request.systemPrompt).toContain('待办提醒权限');
     expect(request.systemPrompt).toContain('"granted":false');
     permission.mockRestore();
   });
@@ -121,8 +121,8 @@ describe('assistantTurnService', () => {
 
     const request = vi.mocked(aiService.requestAssistantUnifiedTurnWithDebug).mock.calls[0]?.[0];
     expect(request?.systemPrompt).toContain('=== Structured Output Contract ===');
-    expect(request?.systemPrompt).toContain('You must return exactly one strict JSON object.');
-    expect(request?.systemPrompt).toContain('Your entire response must be valid JSON parsable by JSON.parse with no cleanup step.');
+    expect(request?.systemPrompt).toContain('必须且只能返回一个严格合法的 JSON 对象。');
+    expect(request?.systemPrompt).toContain('整个回复必须能直接由 JSON.parse 解析，不需要任何清理。');
     expect(request?.systemPrompt).toContain('=== Memory Update Rules ===');
     expect(request?.systemPrompt).toContain('memory rules prompt');
     expect(request?.systemPrompt).toContain('=== Volatile State Anchors ===');
@@ -239,7 +239,7 @@ describe('assistantTurnService', () => {
     }));
 
     const request = vi.mocked(aiService.requestAssistantUnifiedTurnWithDebug).mock.calls[0]?.[0];
-    expect(request?.systemPrompt).toContain('=== Local Query Context ===');
+    expect(request?.systemPrompt).toContain('=== 本地查询结果 ===');
     expect(request?.systemPrompt).toContain('Round 1 | mode=keyword_search | targets=logs,todos | query=论文 | hitCount=2');
   });
 
@@ -260,11 +260,11 @@ describe('assistantTurnService', () => {
 
     const request = vi.mocked(aiService.requestAssistantUnifiedTurnWithDebug).mock.calls[0]?.[0];
     expect(request?.systemPrompt).toContain('=== Structured Output Contract ===');
-    expect(request?.systemPrompt).toContain('Do not return any text before or after the JSON object.');
+    expect(request?.systemPrompt).toContain('JSON 对象前后都不能有其他文字。');
     expect(vi.mocked(assistantPromptService.getMemoryRulesPrompt)).not.toHaveBeenCalled();
     expect(request?.systemPrompt).not.toContain('=== Memory Update Rules ===');
     expect(request?.systemPrompt).not.toContain('=== Memory Snapshot ===');
-    expect(request?.systemPrompt).toContain('Long-term memory is disabled for this turn. Set memoryAction to "no_update" and omit memoryPatch.');
+    expect(request?.systemPrompt).toContain('本轮已关闭长期记忆。将 memoryAction 设为 "no_update"，并省略 memoryPatch。');
     expect(request?.systemPrompt).toContain('"memoryAction": "no_update"');
   });
 

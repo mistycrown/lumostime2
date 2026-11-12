@@ -76,16 +76,16 @@ const VOLATILE_STATE_CONTEXT_KEYS = [
   'reminderSummary'
 ] as const;
 
-const MEMORY_DISABLED_RULE = '- Long-term memory is disabled for this turn. Set memoryAction to "no_update" and omit memoryPatch.';
+const MEMORY_DISABLED_RULE = '- 本轮已关闭长期记忆。将 memoryAction 设为 "no_update"，并省略 memoryPatch。';
 const STRICT_JSON_OUTPUT_RULES = [
   '=== Structured Output Contract ===',
-  'You must return exactly one strict JSON object.',
-  'Do not return any text before or after the JSON object.',
-  'Do not use Markdown, code fences, comments, headings, or natural-language explanation.',
-  'Do not wrap the JSON in ```json fences.',
-  'Do not output placeholder prose such as "Here is the JSON", "There was", or any apology/explanation text.',
-  'Every returned field must follow the provided schema exactly. If some field is not needed, omit it instead of explaining it in prose.',
-  'Your entire response must be valid JSON parsable by JSON.parse with no cleanup step.'
+  '必须且只能返回一个严格合法的 JSON 对象。',
+  'JSON 对象前后都不能有其他文字。',
+  '不要使用 Markdown、代码围栏、注释、标题或自然语言说明。',
+  '不要用 ```json 代码围栏包裹 JSON。',
+  '不要输出“这是 JSON”“发生了……”之类的占位说明，也不要输出道歉或解释。',
+  '返回的每个字段都必须严格符合给定结构。若某字段不需要，直接省略，不要用文字解释。',
+  '整个回复必须能直接由 JSON.parse 解析，不需要任何清理。'
 ].join('\n');
 
 const buildLocalQueryHistoryPrompt = (history?: AssistantLocalQueryResult[]): string | undefined => {
@@ -94,7 +94,7 @@ const buildLocalQueryHistoryPrompt = (history?: AssistantLocalQueryResult[]): st
   }
 
   return [
-    '=== Local Query Context ===',
+    '=== 本地查询结果 ===',
     ...history.map((entry) => entry.digest)
   ].join('\n\n');
 };
@@ -154,18 +154,18 @@ const buildToolSchemaPrompt = async (input: AssistantUnifiedTurnInput): Promise<
 
   if (input.mode === 'background') {
     return [
-      'Allowed output behavior:',
-      '- outcome may be "reply" or "silent".',
-      '- Do not emit toolCalls in background mode.',
-      '- reminders may be returned when a future follow-up is appropriate.',
-      '- To remove an existing reminder, return reminderActions with the exact reminderId from the Memory Snapshot; never claim removal from prose alone.',
-      '- If outcome is "silent", provide decisionSummary whenever possible.',
-      '- If outcome is "silent", silentReason should be one of: active_focus_protection, likely_do_not_disturb, state_still_clear, insufficient_confidence, waiting_for_stronger_signal, followup_already_scheduled.',
-      '- If outcome is "silent", silentSideEffects may list any state, memory, or reminder updates in short Chinese phrases.',
-      '- If you send a visible message, return one complete assistantReply string.',
-      '- When the message should appear as multiple chat bubbles, split assistantReply with blank lines or line breaks at natural boundaries instead of using another duplicate field.',
-      '- memoryAction must always be "no_update" or "update_memory".',
-      '- Only include memoryPatch when memoryAction is "update_memory".',
+      '允许的输出行为：',
+      '- outcome 只能是 "reply" 或 "silent"。',
+      '- 后台模式不得返回 toolCalls。',
+      '- 确有未来跟进需要时，可以返回 reminders。',
+      '- 移除已有提醒时，必须在 reminderActions 中使用记忆快照提供的准确 reminderId；不能只用自然语言声称已移除。',
+      '- outcome 为 "silent" 时，尽可能提供 decisionSummary。',
+      '- outcome 为 "silent" 时，silentReason 必须是以下值之一：active_focus_protection、likely_do_not_disturb、state_still_clear、insufficient_confidence、waiting_for_stronger_signal、followup_already_scheduled。',
+      '- outcome 为 "silent" 时，silentSideEffects 可以用简短中文列出已执行的状态、记忆或提醒更新。',
+      '- 需要发送可见消息时，返回一条完整的 assistantReply。',
+      '- 需要显示多个聊天气泡时，在 assistantReply 中用空行或换行分隔自然段，不要添加重复字段。',
+      '- memoryAction 必须是 "no_update" 或 "update_memory"。',
+      '- 只有 memoryAction 为 "update_memory" 时才包含 memoryPatch。',
       ...(memoryEnabled ? [] : [MEMORY_DISABLED_RULE])
     ].join('\n');
   }
@@ -320,7 +320,7 @@ const buildUserPrompt = (input: AssistantUnifiedTurnInput): string => [
   '=== Trigger ===',
   stringifyJson(buildPromptTrigger(input.trigger)),
   '',
-  '只返回一个 JSON object。'
+  '只返回一个 JSON 对象。'
 ].join('\n');
 
 export const assistantTurnService = {

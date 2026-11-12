@@ -77,10 +77,10 @@ const DEFAULT_PERSONA_ID = 'builtin-default';
 
 const STRICT_JSON_OUTPUT_RULES = [
   '=== Structured Output Contract ===',
-  'You must return exactly one strict JSON object.',
-  'Do not return any text before or after the JSON object.',
-  'Do not use Markdown, code fences, comments, headings, or natural-language explanation.',
-  'Your entire response must be valid JSON parsable by JSON.parse with no cleanup step.'
+  '必须且只能返回一个严格合法的 JSON 对象。',
+  'JSON 对象前后都不能有其他文字。',
+  '不要使用 Markdown、代码围栏、注释、标题或自然语言说明。',
+  '整个回复必须能直接由 JSON.parse 解析，不需要任何清理。'
 ].join('\n');
 
 const createEphemeralMemory = (): AssistantMemory => ({

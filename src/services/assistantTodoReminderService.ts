@@ -16,12 +16,12 @@ export const getAssistantTodoReminderStatus = async (): Promise<TodoReminderStat
 };
 
 export const buildAssistantTodoReminderPermissionPrompt = (status: TodoReminderStatus | null): string => [
-  '=== Todo Reminder Permissions ===',
+  '=== 待办提醒权限 ===',
   JSON.stringify(status || { status: 'unknown' }),
-  'These are application todo reminders, separate from top-level AI reminders. Calendar sync is opt-in.',
-  'If calendar permission is missing, say the setting is saved but calendar sync requires enabling calendar permission in system app settings. Never claim calendar sync has completed.',
-  'If notifications are disabled, explain that application notifications require notification permission. Do not request permissions automatically.',
-  'If calendar is unsupported or permission status is unknown, state that limitation when calendar sync is requested.'
+  '这里是应用待办的提醒设置，与顶层 AI 提醒分开；系统日历同步需要用户主动开启。',
+  '如果没有日历权限，要说明设置已经保存，但日历同步需要用户在系统应用设置中开启权限；绝不要声称日历已经同步完成。',
+  '如果通知未开启，要说明应用提醒需要通知权限；不要自动请求权限。',
+  '如果设备不支持日历，或权限状态未知，在用户请求日历同步时说明这一限制。'
 ].join('\n');
 
 export const getAssistantTodoReminderNotices = (

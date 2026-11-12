@@ -102,7 +102,7 @@ describe('aiService unified turn normalization', () => {
     if (mode === 'quick') {
       const result = await quickAddService.requestQuickAddTodoWithDebug('交报告，提前一天八点半提醒并同步日历');
       expect(result.toolCall?.args.reminders).toEqual(reminders);
-      expect(JSON.parse(fetchSpy.mock.calls[0][1].body).messages[0].content).toContain('Todo Reminder Permissions');
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body).messages[0].content).toContain('待办提醒权限');
     } else {
       const result = await aiService.requestAssistantUnifiedTurnWithDebug({ mode: 'foreground', systemPrompt: 'system', userPrompt: 'user' });
       expect(result.output.toolCalls).toMatchObject(toolCalls);

@@ -26,7 +26,7 @@ it('does not call a model when no evidence changed', async () => {
 it('limits organizer instructions to canonical memory and excludes principle/self-belief tools', async () => {
   await service.organizeMemory({ reason: 'manual' });
   const [request] = vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0];
-  expect(request.systemPrompt).toContain('Never return toolCalls or edit the separate principles or self-belief libraries');
+  expect(request.systemPrompt).toContain('绝不要返回 `toolCalls`，也不要修改独立的原则库或自我认知库');
   expect(request.systemPrompt).not.toContain('create_principle');
   expect(request.systemPrompt).not.toContain('create_self_belief');
 });

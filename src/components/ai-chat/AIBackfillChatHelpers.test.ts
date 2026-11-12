@@ -86,7 +86,7 @@ describe('buildDebugBlocks', () => {
                 '请用中文写。',
                 '',
                 '=== Structured Output Contract ===',
-                'You must return exactly one strict JSON object.'
+                '必须且只能返回一个严格合法的 JSON 对象。'
               ].join('\n')
             },
             {
@@ -127,7 +127,7 @@ describe('buildDebugBlocks', () => {
       }),
       expect.objectContaining({
         label: 'Structured Output Contract',
-        content: expect.stringContaining('You must return exactly one strict JSON object.')
+        content: expect.stringContaining('必须且只能返回一个严格合法的 JSON 对象。')
       }),
       expect.objectContaining({
         label: 'Required Tool Arguments',
