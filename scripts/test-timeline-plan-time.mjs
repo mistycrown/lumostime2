@@ -3,6 +3,7 @@
  * @input Real timeline plan/editor harness, production CSS, Electron and verified Chinese font
  * @output Desktop/mobile checks and screenshots in node_modules/.cache/timeline-plan-time-smoke
  * @pos Test Runner
+ * @updated 2026-11-12: Captures planned-todo replacement and action associations in both themes.
  * @updated 2026-11-03: Runs plan delay/edit/save checks and keyboard/dark layout previews in disposable profiles.
  */
 import { build } from 'esbuild';
@@ -54,6 +55,11 @@ app.whenReady().then(async () => {
       await win.webContents.executeJavaScript("window.__timelinePlanTimeHarness.prepare('actions')");
       await new Promise(resolve => setTimeout(resolve, 300));
       await fs.writeFile(path.join(${JSON.stringify(output)}, 'mobile-actions.png'), (await win.webContents.capturePage()).toPNG());
+      for (const dark of [false, true]) {
+        await win.webContents.executeJavaScript("window.__timelinePlanTimeHarness.prepare('todos', " + dark + ")");
+        await new Promise(resolve => setTimeout(resolve, 300));
+        await fs.writeFile(path.join(${JSON.stringify(output)}, 'mobile-todos' + (dark ? '-dark' : '') + '.png'), (await win.webContents.capturePage()).toPNG());
+      }
       await win.webContents.executeJavaScript("window.__timelinePlanTimeHarness.prepare('editor', true)");
       await new Promise(resolve => setTimeout(resolve, 300));
       await fs.writeFile(path.join(${JSON.stringify(output)}, 'mobile-dark.png'), (await win.webContents.capturePage()).toPNG());

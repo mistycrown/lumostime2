@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-12: Passes todo categories to the plan replacement picker.
  * @updated 2026-11-12: Moves the multi-day workspace and its navigation out to Todo.
  * @updated 2026-11-12: Wires multi-day schedule drops and native rolling mobile date navigation.
  * @updated 2026-11-12: Moves multi-day date/range selection into the header calendar panel and removes its daily-check data pipeline.
@@ -2437,6 +2438,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                         categories={categories}
                         scopes={scopes}
                         todos={todos}
+                        todoCategories={todoCategories}
                         isDarkMode={isDarkMode}
                         isPrivacyMode={isPrivacyMode}
                         minIdleTimeThreshold={minIdleTimeThreshold}

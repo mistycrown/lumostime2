@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayView.tsx
+ * @updated 2026-11-12: Shares todo categories with each plan replacement picker.
  * @updated 2026-11-12: Exposes shared workspace props to the Todo multi-day page.
  * @input Visible dates, dated agendas/reviews and existing Bento record/plan actions
  * @output A two-band multi-day workspace with compact agenda rows and an unchanged time-block canvas
@@ -147,7 +148,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
                 {Array.from({ length: 25 }, (_, hour) => <span key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] tabular-nums" style={{ top: TIMELINE_TOP_PADDING + hour * hourHeight }}>{String(hour).padStart(2, '0')}</span>)}
               </div>
               {renderDates.map((date, index) => <div key={dateKeys[index]} data-overview-column={dateKeys[index]} className="flex min-h-0 min-w-0 border-l border-stone-200/70 dark:border-stone-700/80">
-                <TimelineScheduleCanvas {...canvasProps} ref={(canvas) => { if (canvas) canvases.current.set(dateKeys[index], canvas); else canvases.current.delete(dateKeys[index]); }} currentDate={date} embedded sharedHourHeight={hourHeight} onHourHeightChange={changeScale} />
+                <TimelineScheduleCanvas {...canvasProps} todoCategories={todoCategories} ref={(canvas) => { if (canvas) canvases.current.set(dateKeys[index], canvas); else canvases.current.delete(dateKeys[index]); }} currentDate={date} embedded sharedHourHeight={hourHeight} onHourHeightChange={changeScale} />
               </div>)}
             </div>
           </div>

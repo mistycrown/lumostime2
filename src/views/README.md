@@ -378,3 +378,4 @@ Update 2026-11-10: `TimelineView` adds 多日视图 with 1–14 adjustable days,
 - Update 2026-11-12: TimelineView wires live task scheduling, desktop rail data and rolling native mobile date updates into the multi-day view. Desktop/mobile day-count preferences remain independent.
 
 - Update 2026-11-12: TodoMultiDayView is a peer of week/bento/month in TodoView. Its compact header remembers plans-only or plans-with-records; only the latter exposes idle backfill. Responsive day counts, dragging and continuous mobile dates are preserved. TimelineView now only offers timeline and Bento.
+- Update 2026-11-12: TimelineView passes todo categories into the Bento canvas so plan actions can replace linked todos with the shared category/hierarchy picker.

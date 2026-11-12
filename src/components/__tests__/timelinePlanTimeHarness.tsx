@@ -3,20 +3,26 @@
  * @input Actual timeline canvas/editor, isolated logs/todos and DOM interactions
  * @output Plan rescheduling integration checks and desktop/mobile screenshot fixtures
  * @pos Test Harness
+ * @updated 2026-11-12: Checks todo replacement, linked tag/scope notes, cancellation and recurring locks.
  * @updated 2026-11-03: Checks draft previews, time linkage, metadata, locks, nested return and viewport bounds.
  */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TimelineScheduleCanvas } from '../TimelineScheduleCanvas';
 import { runRegisteredHardwareBackHandler } from '../../utils/hardwareBackHandlerStack';
-import type { Category, Log, TodoItem } from '../../types';
+import type { Category, Log, Scope, TodoItem } from '../../types';
 
 const day = new Date(2026, 10, 2);
 const at = (hour: number, minute = 0) => new Date(2026, 10, 2, hour, minute).getTime();
 const plan: Log = { id: 'plan', title: '人工智能实践项目', categoryId: 'work', activityId: 'research',
   startTime: at(14), endTime: at(15), duration: 3600, isPlanned: true, linkedTodoId: 'todo', note: '保留计划备注' };
-const todo: TodoItem = { id: 'todo', title: plan.title!, categoryId: 'work', isCompleted: false, scheduledDate: '2026-11-02' };
-const categories: Category[] = [{ id: 'work', name: '工作', icon: '', themeColor: '#647468', activities: [{ id: 'research', name: '研究', icon: '', color: '#647468' }] }];
+const todo: TodoItem = { id: 'todo', title: plan.title!, categoryId: 'work', isCompleted: false, scheduledDate: '2026-11-02',
+  linkedCategoryId: 'work', linkedActivityId: 'research', defaultScopeIds: ['growth', 'missing'] };
+const replacement: TodoItem = { id: 'replacement', title: '整理项目资料', categoryId: 'work', isCompleted: false,
+  linkedCategoryId: 'work', linkedActivityId: 'organize', defaultScopeIds: ['career'] };
+const scopes = [{ id: 'growth', name: '个人成长' }, { id: 'career', name: '职业发展' }] as Scope[];
+const categories: Category[] = [{ id: 'work', name: '工作', icon: '', themeColor: '#647468', activities: [
+  { id: 'research', name: '研究', icon: '', color: '#647468' }, { id: 'organize', name: '整理', icon: '', color: '#876953' }] }];
 const root = createRoot(document.getElementById('root')!);
 const check = (value: unknown, message: string) => { if (!value) throw new Error(message); };
 const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
@@ -26,20 +32,31 @@ let updateLogs: React.Dispatch<React.SetStateAction<Log[]>>;
 let updateTodos: React.Dispatch<React.SetStateAction<TodoItem[]>>;
 let saveCount = 0;
 let starts = 0;
+let startedTodoId: string | undefined;
 const Fixture = ({ dark = false }: { dark?: boolean }) => {
   const [logs, setLogs] = useState([plan]);
-  const [todos, setTodos] = useState([todo]);
+  const [todos, setTodos] = useState([todo, replacement,
+    { ...replacement, id: 'child', title: '整理项目附录', parentTodoId: 'replacement' },
+    { ...replacement, id: 'done', title: '已完成资料', isCompleted: true },
+    { ...replacement, id: 'abandoned', title: '已放弃资料', abandonedAt: '2026-11-01T00:00:00Z' }]);
   currentLogs = logs; currentTodos = todos; updateLogs = setLogs; updateTodos = setTodos;
-  return <div className="flex h-dvh flex-col"><TimelineScheduleCanvas currentDate={day} logs={logs} todos={todos} categories={categories} scopes={[]}
+  return <div className="flex h-dvh flex-col"><TimelineScheduleCanvas currentDate={day} logs={logs} todos={todos} categories={categories} scopes={scopes}
+    todoCategories={[{ id: 'work', name: '工作待办', icon: '' }]}
     minIdleTimeThreshold={1} isDarkMode={dark} isPrivacyMode={false} onAddLog={() => {}} onEditLog={() => {}}
     onUpdateLog={(log) => { saveCount++; setLogs((previous) => previous.map((item) => item.id === log.id ? log : item)); }}
     onCreatePlannedLog={() => plan} onCreateQuickColorLog={() => plan} onDeletePlannedLog={() => {}}
-    onStartPlannedTodo={() => { starts++; }} /></div>;
+    onStartPlannedTodo={(item) => { starts++; startedTodoId = item.id; }} /></div>;
 };
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const button = (label: string) => Array.from(dialog()?.querySelectorAll<HTMLButtonElement>('button') || [])
-  .find((element) => element.getAttribute('aria-label') === label || element.textContent?.trim() === label);
-const click = async (label: string) => { const target = button(label); check(target, `Missing button: ${label}`); target!.click(); await wait(); };
+  .find((element) => element.getAttribute('aria-label') === label || element.textContent?.trim() === label
+    || Array.from(element.querySelectorAll('span')).some((span) => span.textContent?.trim() === label));
+const click = async (label: string) => {
+  const target = button(label); check(target, `Missing button: ${label}`); target!.click(); await wait();
+  if (label === '更换计划待办') {
+    for (let attempt = 0; attempt < 20 && !button('确认更换'); attempt++) await wait();
+  }
+};
 const field = (label: string) => dialog()?.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
 const type = async (label: string, value: string) => {
   const input = field(label); check(input, `Missing input: ${label}`); input.focus();
@@ -52,8 +69,9 @@ const openActions = async () => {
   block.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait();
 };
 const reset = async (dark = false) => {
+  document.documentElement.setAttribute('data-theme-mode', dark ? 'dark' : 'light');
   root.render(null); await wait(); root.render(<Fixture dark={dark} />); await wait();
-  saveCount = 0; starts = 0; await openActions();
+  saveCount = 0; starts = 0; startedTodoId = undefined; await openActions();
 };
 const bounds = () => {
   const rectangle = dialog()!.getBoundingClientRect();
@@ -63,6 +81,34 @@ const bounds = () => {
 const run = async () => {
   await document.fonts.load('16px VerifiedChinese', '调整时间人工智能实践项目');
   check(document.fonts.check('16px VerifiedChinese'), 'Chinese font missing');
+  await reset();
+  check(dialog()!.textContent?.includes('#研究 %个人成长') && !dialog()!.textContent?.includes('%undefined'), 'Linked associations missing or stale references rendered');
+  button('更换计划待办')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); await wait();
+  check(!button('确认更换'), 'Opening touch clicked through into todo picker');
+  await click('更换计划待办'); bounds();
+  check(button('确认更换')?.disabled && !button('已完成资料') && !button('已放弃资料'), 'Replacement eligibility or initial selection incorrect');
+  await click(replacement.title); check(saveCount === 0, 'Selecting replacement saved before confirmation');
+  await click('取消'); check(currentLogs[0].linkedTodoId === todo.id && saveCount === 0, 'Cancel changed linked todo');
+  check(document.activeElement === button('更换计划待办'), 'Todo return focus missing');
+  await click('更换计划待办'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait();
+  check(dialog()?.getAttribute('aria-label') === '计划操作', 'Todo Escape did not return to actions');
+  await click('更换计划待办'); check(runRegisteredHardwareBackHandler(), 'Todo Android back unhandled'); await wait();
+  check(dialog()?.getAttribute('aria-label') === '计划操作', 'Todo Android back did not return');
+  await click('更换计划待办'); await click(replacement.title);
+  updateLogs((previous) => previous.map((log) => ({ ...log, note: '最新计划备注' }))); await wait();
+  await click('确认更换');
+  check(saveCount === 1 && currentLogs[0].linkedTodoId === replacement.id && currentLogs[0].startTime === at(14)
+    && currentLogs[0].endTime === at(15) && currentLogs[0].duration === 3600 && currentLogs[0].note === '最新计划备注', 'Todo replacement changed timing or lost current metadata');
+  check(dialog()!.textContent?.includes('#整理 %职业发展') && !dialog()!.textContent?.includes('#研究') && currentTodos[0].scheduledDate === todo.scheduledDate, 'Replacement associations or todo schedule incorrect');
+  await click('开始计时'); check(starts === 1 && startedTodoId === replacement.id, 'Replacement start action used the old todo');
+  await reset(); await click('更换计划待办');
+  updateLogs((previous) => previous.map((log) => ({ ...log, planSource: 'recurrence-auto' })));
+  updateTodos((previous) => previous.map((item) => item.id === todo.id ? { ...item,
+    recurrenceRule: { frequency: 'daily', startDate: '2026-11-02' },
+    recurringPlan: { enabled: true, startMinutes: 840, endMinutes: 900, horizonCount: 3 } } : item)); await wait();
+  check(!button('确认更换') && button('更换计划待办')?.disabled && saveCount === 0, 'Recurring lock did not stop replacement');
+  await reset(); await click('更换计划待办'); updateLogs([]); await wait();
+  check(!dialog() && saveCount === 0, 'Deleted plan left todo picker open');
   await reset();
   check(dialog()!.textContent?.includes('14:00–15:00'), 'Original range missing');
   const labels = Array.from(dialog()!.querySelectorAll('button')).map((element) => element.textContent?.trim());
@@ -108,11 +154,13 @@ const run = async () => {
   await reset(); await click('开始计时'); check(starts === 1 && !dialog(), 'Existing start action changed');
   return ['Guarded entry placement and original time summary', 'Preview-only non-cumulative delays, confirmation and cancellation',
     'Linked duration, numeric validation and cross-date saves', 'Latest log metadata, todo schedule and timeline block updates',
-    'Focus restoration, Escape and Android back', 'Dynamic recurring locks, deleted plans and existing start action'];
+    'Focus restoration, Escape and Android back', 'Dynamic recurring locks, deleted plans and existing start action',
+    'Todo replacement confirmation/cancellation, current metadata and updated associations', 'Todo picker eligibility, guards, focus/back and recurring locks'];
 };
 const prepare = async (mode = 'editor', dark = false) => {
   await reset(dark);
-  if (mode !== 'actions') { await click('调整时间'); await click('30 分钟'); }
+  if (mode === 'todos') await click('更换计划待办');
+  else if (mode !== 'actions') { await click('调整时间'); await click('30 分钟'); }
   if (dark) check(getComputedStyle(dialog()!).backgroundColor === 'rgb(28, 25, 23)', 'Editor did not apply resolved dark theme');
   if (mode === 'keyboard') {
     const viewport = window.visualViewport!;

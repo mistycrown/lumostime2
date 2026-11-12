@@ -1,5 +1,6 @@
 /**
  * @file TodoAssociation.tsx
+ * @updated 2026-11-12: Supports required plan associations and readable selection in locally themed dialogs.
  * @updated 2026-11-04: Adds optional quick task creation and immediate selection for record editors.
  * @updated 2026-08-02: Reused the adaptive association option grid for associated-todo category filters so narrow log modals switch to three readable columns.
  * @updated 2026-08-26: Supports title-free embedding for compact settings editors.
@@ -50,6 +51,7 @@ interface TodoAssociationProps {
   onCreateTodo?: (todo: TodoItem) => void;
   enableHierarchy?: boolean;
   hideTitle?: boolean;
+  allowClear?: boolean;
   title?: string;
 }
 
@@ -94,6 +96,7 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
   onCreateTodo,
   enableHierarchy = false,
   hideTitle = false,
+  allowClear = true,
   title = 'Associated Todo'
 }) => {
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
@@ -181,11 +184,11 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
 
   return (
     <div className="w-full">
-      {(!hideTitle || linkedTodoId || headerActions || onCreateTodo) && (
+      {(!hideTitle || (linkedTodoId && allowClear) || headerActions || onCreateTodo) && (
         <div className="mb-4 flex items-center justify-between px-1">
           {!hideTitle && <span className="text-xs font-bold text-stone-400 uppercase tracking-widest">{title}</span>}
           <div className="flex items-center gap-2">
-          {!!linkedTodoId && (
+          {!!linkedTodoId && allowClear && (
             <button
               onClick={(event) => {
                 event.stopPropagation();
@@ -214,8 +217,8 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
         onSelect={(category) => setSelectedCatId(
           selectedCatId === category.id ? TODO_ASSOCIATION_TODAY_CATEGORY_ID : category.id
         )}
-        selectedClassName="record-association-selected border-stone-700 text-stone-800"
-        unselectedClassName="bg-transparent text-stone-500 hover:bg-stone-100"
+        selectedClassName="record-association-selected border-stone-700 text-stone-800 dark:border-stone-400 dark:text-stone-100"
+        unselectedClassName="bg-transparent text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
         iconClassName="text-xs"
       />
 
@@ -228,9 +231,9 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
               paddingLeft: row.level === 1 ? '1.75rem' : undefined
             }}
           >
-            <div className={`flex items-center gap-1 rounded-2xl ${linkedTodoId === row.todo.id ? 'bg-transparent' : 'hover:bg-stone-50'}`}>
+            <div className={`flex items-center gap-1 rounded-2xl ${linkedTodoId === row.todo.id ? 'bg-transparent' : 'hover:bg-stone-50 dark:hover:bg-stone-800'}`}>
               <button
-                onClick={() => onChange(linkedTodoId === row.todo.id ? undefined : row.todo.id)}
+                onClick={() => onChange(linkedTodoId === row.todo.id && allowClear ? undefined : row.todo.id)}
                 className={`min-w-0 flex-1 text-left px-4 py-2 rounded-2xl flex items-center gap-3 transition-all ${linkedTodoId === row.todo.id
                   ? 'bg-transparent'
                   : 'bg-transparent text-stone-400'
@@ -246,8 +249,7 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
 
                 <div className="flex-1 min-w-0 truncate flex items-center gap-2">
                   <span
-                    className={`text-sm truncate ${linkedTodoId === row.todo.id ? 'font-bold' : 'font-medium text-stone-500'}`}
-                    style={linkedTodoId === row.todo.id ? { color: 'var(--text-deep)' } : {}}
+                    className={`text-sm truncate ${linkedTodoId === row.todo.id ? 'font-bold text-stone-800 dark:text-stone-100' : 'font-medium text-stone-500 dark:text-stone-400'}`}
                   >
                     {row.todo.title}
                   </span>
