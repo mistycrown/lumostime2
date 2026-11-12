@@ -77,7 +77,7 @@
 **Interfaces:**
 
 - `MemoryFolder`: `{ id, name, builtIn, sortOrder, updatedAt, revision }`。
-- `MemoryEntry`: `{ id, folderId, content, source, sourceRefs, pinned, userProtected, status: 'active'|'archived', createdAt, updatedAt, lastEvidenceAt?, validFrom?, validTo?, revision, deletedAt? }`；`source` 为 `user | assistant | legacy`。时间使用 ISO 字符串；来源 `MemorySourceRef` 包含 `{ kind, id, version?, sessionId? }`。
+- `MemoryEntry`: `{ id, folderId, content, source, sourceRefs, pinned, status: 'active'|'archived', createdAt, updatedAt, lastEvidenceAt?, validFrom?, validTo?, revision, deletedAt? }`；`source` 为 `user | assistant | legacy`。时间使用 ISO 字符串；来源 `MemorySourceRef` 包含 `{ kind, id, version?, sessionId? }`。
 - `MemoryLibrary`: `{ version: 2, epoch, revision, updatedAt, folders, entries, rejectedEvidenceRefs: MemorySourceRef[], changeSets, migration }`；epoch 为整库清空/替换时更换的 UUID，删除采用墓碑条目，不直接丢失删除语义。`migration` 保存版本及已导入来源指纹，不保存猜测出来的用户事实。
 - `MemoryOperation`: `create | update | move | delete | restore`；所有操作包含唯一 `operationId` 与 `libraryEpoch`，同 ID 重试保持幂等；非 create 操作必须包含 `entryId`、`expectedRevision`；restore 另含 `restoreOf` 删除操作 ID，仅用于用户显式恢复。
 - `assistantMemoryService.getLibrary(): MemoryLibrary`；`applyOperations(operations, { actor, runId?, sourceBatchId? }): MemoryApplyResult`；结果包含逐项成功/冲突及 `MemoryChangeSet`，禁止凭模型原文声称已成功。
@@ -87,7 +87,7 @@
 - [ ] 先写行为测试：保存 25/100 条不丢失；空白文本被拒；8,001 字符新建被拒且不截断；移动不变 ID；未知 folder/entry 被拒；同 revision 的删除优先；失效 revision 不覆盖用户修改。
 - [ ] 运行 `npx vitest run --config vitest.assistant.config.ts src/services/assistantMemoryService.test.ts src/utils/assistantMemoryOperations.test.ts`，确认新增断言先失败。
 - [ ] 实现上述类型、默认值、纯操作校验及仓储；只在整个新状态序列化保存成功后发出备份/订阅事件。无意义读取不刷新 updatedAt，保存失败保留旧原文。
-- [ ] 测试手动条目默认 `userProtected=true`；assistant/dream 不得修改或删除受保护条目；用户操作允许。新增模型推断使用 `source=assistant`，不得伪装用户原话。
+- [ ] 测试手动条目可由 assistant/dream 根据证据修改或删除；旧版锁定标记在读取和导入时清除。新增模型推断使用 `source=assistant`，不得伪装用户原话。
 - [ ] 运行针对测试，预期 PASS；更新头注释与目录说明；检查差异后提交 `统一AI记忆条目与写入`。集成切换前保留旧接口适配层，不让现有调用立即断裂。
 
 ## ✍️ 任务 3：旧数据迁移与不复活规则
@@ -178,7 +178,7 @@
 
 **Interfaces:** `dreamService.organizeMemory({ reason: 'manual'|'scheduled', signal?: AbortSignal, maxBatches?: number }): Promise<MemoryDreamRun>`；`MemoryDreamRun { id, status, startedAt, completedAt?, sourceBatchIds, changeSetIds, conflicts, usage?, error? }`；`listRuns()`、`revertRun(runId): MemoryApplyResult`。本服务持有设备本地 `MemoryDreamCheckpoint { cursor: MemoryEvidenceCursor, completedBatchIds, lease?: { owner, expiresAt } }`，手动和自动入口共用同一检查点与租约。
 
-- [ ] 写测试：新增、合并、改写、移动、删除 AI 条目；拒绝改删 userProtected；目标不存在/版本改变/来源删除时不提交；模型 JSON 不合法时保留旧库。
+- [ ] 写测试：新增、合并、改写、移动、删除不同来源的条目；目标不存在/版本改变/来源删除时不提交；模型 JSON 不合法时保留旧库。
 - [ ] 模型只返回 `MemoryOperation[]` 和候选观察，写入必须经正式入口验证；现有 dreamCards 不再反向合成持久化条目。
 - [ ] 一次最多处理 3 批，每批最多一次结构化请求；未完成部分保留游标，下次继续。材料为空不调模型；重复批次不产生重复记忆。
 - [ ] 提交前重查 entry revision、库 reset epoch 和来源版本；用户期间修改/删除的条目跳过并记录冲突，不覆盖。继承 sourceRefs，观察与明确事实区分。
@@ -221,7 +221,7 @@
 - [ ] 按任务 1 布局实现第三 tab，记忆主页显示文件夹图标/名称/条目数；打开文件夹呈现可编辑文字列表。添加/编辑/移动/删除后即时更新数量，重开仍一致。
 - [ ] 拆出提醒独立入口和原有 reminder 编辑功能；后台助理设置中移除旧长期记忆开关及两个旧入口。记忆开关、向量配置、自动整理及主题设置归入 memory tab。
 - [ ] embedding 配置显示启用、服务地址、模型、密钥、连接测试；未配置时其他记忆功能正常。密钥输入和 debug 均不明文展示/回显。
-- [ ] 用户编辑或新建条目自动 `userProtected=true`；“始终记住”可设置但超出预算时在用量详情显示，不静默丢失；无效日期/时间按数字输入规范校验。
+- [ ] 用户编辑或新建条目不产生锁定状态；“始终记住”可设置但超出预算时在用量详情显示，不静默丢失；无效日期/时间按数字输入规范校验。
 - [ ] 整理记录展示实际增改删、冲突/失败和撤回结果；无新增时显示简短状态。关闭记忆不清空，清空记忆不清提醒。
 - [ ] 补 `AIBackfillChatMemorySettingsSection.test.tsx` 的行为测试；纯视觉变化用 renderer smoke 验证，不写只匹配源码样式的测试；提交 `增加文件夹式记忆设置页`。
 

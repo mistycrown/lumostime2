@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryStructure.ts
+ * @updated 2026-11-12: Drops obsolete manual-lock metadata while preserving file identity and revisions.
  * @input Legacy or current canonical memory records
  * @output Four-section file-like records without losing their original text or provenance
  * @updated 2026-11-11: Separates aspect categories from their memory entries.
@@ -52,13 +53,14 @@ export const mergeMemoryTimeline = (existing: MemoryTimelinePoint[] = [], incomi
 };
 
 export function normalizeMemoryEntry(entry: MemoryEntry): MemoryEntry {
+  const { userProtected: _obsoleteLock, ...unlockedEntry } = entry as MemoryEntry & { userProtected?: unknown };
   const folderId = memorySection(entry.folderId);
   const keywords = normalizeMemoryKeywords(entry.keywords);
   const writtenAt = memoryDate(entry.writtenAt || entry.createdAt || entry.updatedAt);
   const timeline = normalizeMemoryTimeline(entry.timeline);
   if (folderId === 'events' && !timeline.length && entry.content.trim()) timeline.push({ date: writtenAt, description: entry.content });
   return {
-    ...entry,
+    ...unlockedEntry,
     folderId,
     title: entry.title?.trim() || memoryTitle(entry.content),
     keywords,

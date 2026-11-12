@@ -109,15 +109,15 @@ it('creates, updates, moves and soft-deletes actual AI entries, and logs only co
   expect((await service.organizeMemory({ reason: 'manual' })).changes[0].after.deletedAt).toBeTruthy();
   expect(service.listRuns()).toHaveLength(3);
 });
-it('protects manual entries and rejects hallucinated sources', async () => {
+it('can revise manual entries while rejecting hallucinated sources', async () => {
   const entry = library.applyOperations([{ type: 'create', content: '手动事实', folderId: 'about-me' }], { actor: 'user', epoch: library.getLibrary().epoch }).changes[0].after;
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValue({ result: { operations: [
     { type: 'delete', id: entry.id, expectedRevision: 1, sourceIds: [item.id] },
     { type: 'create', content: '虚构内容', folderId: 'patterns', sourceIds: ['missing'] }
   ] } } as any);
   const run = await service.organizeMemory({ reason: 'manual' });
-  expect(run.changes).toHaveLength(0); expect(run.conflicts.length).toBeGreaterThan(0);
-  expect(library.getLibrary().entries[0].deletedAt).toBeUndefined();
+  expect(run.changes).toHaveLength(1); expect(run.conflicts.length).toBeGreaterThan(0);
+  expect(library.getLibrary().entries[0].deletedAt).toBeTruthy();
 });
 it('does not overwrite edits made while the model was running', async () => {
   const entry = library.applyOperations([{ type: 'create', content: 'old', folderId: 'ongoing' }], { actor: 'assistant', epoch: library.getLibrary().epoch }).changes[0].after;

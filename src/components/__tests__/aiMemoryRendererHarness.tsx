@@ -75,14 +75,14 @@ async function run() {
   passed.push('directory-only search / one-click clear');
   check(!document.querySelector('button[aria-label="新建记忆"]'), 'about-me has no add button');
   service.applyOperations([{ type: 'create', folderId: 'about-me', title: '个人智能助手研究', content: '我正在研究个人智能助手。' }], { actor: 'user', epoch: service.getLibrary().epoch }); await pause();
-  check(service.getLibrary().entries.some(entry => entry.content.includes('个人智能助手') && entry.userProtected), 'manual creation protected');
+  check(service.getLibrary().entries.some(entry => entry.content.includes('个人智能助手') && !('userProtected' in entry)), 'manual creation has no lock metadata');
   await clickLabel('编辑记忆'); await fill('textarea[aria-label="记忆内容"]', '修改后的记忆：正在完善论文实验。'); await click('保存');
   check(service.getLibrary().entries.some(entry => entry.content.includes('修改后的记忆')), 'edit persisted');
   await clickLabel('删除记忆'); await click('确认删除');
   check(service.getLibrary().entries.some(entry => entry.content.includes('修改后的记忆') && entry.deletedAt), 'deletion tombstone');
   service.importLegacy(JSON.parse(localStorage.getItem(LEGACY_MEMORY_KEY)!));
   check(service.getLibrary().entries.filter(entry => !entry.deletedAt).length === 32, 'old restore does not duplicate');
-  passed.push('create / protected edit / delete / legacy retry');
+  passed.push('create / edit without locking / delete / legacy retry');
   await capture('memory-folder-mobile-light');
   await clickLabel('返回文件夹'); await click('方面'); await clickLabel('新增方面'); await fill('input[aria-label="方面名称"]', '长期关注与近期研究'); await fill('textarea[aria-label="方面整理说明"]', '关注论文实验的实际进展'); await click('保存');
   const newAspect = service.getLibrary().aspects?.find(item => item.title === '长期关注与近期研究');

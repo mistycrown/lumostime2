@@ -6,7 +6,7 @@ import { aiService } from './aiService';
 import { assistantMemoryLibraryService as library } from './assistantMemoryLibraryService';
 import { assistantMemoryFormatMigrationService as migration } from './assistantMemoryFormatMigrationService';
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
-it('reclassifies an explicitly selected protected profile without allowing unrelated edits or deletions', async () => {
+it('reclassifies an explicitly selected profile without allowing unrelated edits or deletions', async () => {
   library.importLegacy({ profileMemory: ['论文项目正在验证'], updatedAt: '2026-11-01T00:00:00Z' });
   const original = library.getLibrary().entries[0];
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValue({ result: { operations: [

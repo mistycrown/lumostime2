@@ -2,14 +2,15 @@
 import { beforeEach, expect, it } from 'vitest';
 import { assistantMemoryLibraryService as service } from './assistantMemoryLibraryService';
 beforeEach(() => localStorage.clear());
-it('round-trips fixed sections, protected metadata, sources and tombstones', () => {
+it('round-trips fixed sections, pin metadata, sources and tombstones', () => {
   const folder = service.getLibrary().folders.find(item => item.id === 'aspects')!;
   const epoch = service.getLibrary().epoch;
   const created = service.applyOperations([{ type: 'create', folderId: folder.id, title: '长期关注', keywords: ['研究'], writtenAt: '2026-11-10', content: '完整文本', pinned: true, sourceRefs: [{ id: 's', version: '1', occurredAt: '2026-11-10' }] }], { actor: 'user', epoch });
   service.applyOperations([{ type: 'delete', id: created.changes[0].after.id, expectedRevision: 1 }], { actor: 'user', epoch });
   const exported = JSON.parse(JSON.stringify(service.getLibrary()));
   localStorage.clear(); const restored = service.mergeLibrary(exported);
-  expect(restored.entries[0]).toMatchObject({ title: '长期关注', keywords: ['研究'], writtenAt: '2026-11-10', content: '完整文本', userProtected: true, pinned: true, sourceRefs: [{ id: 's', version: '1', occurredAt: '2026-11-10' }] });
+  expect(restored.entries[0]).toMatchObject({ title: '长期关注', keywords: ['研究'], writtenAt: '2026-11-10', content: '完整文本', pinned: true, sourceRefs: [{ id: 's', version: '1', occurredAt: '2026-11-10' }] });
+  expect(restored.entries[0]).not.toHaveProperty('userProtected');
   expect(restored.entries[0].deletedAt).toBeTruthy();
   expect(restored.folders.map(item => item.id)).toEqual(['about-me', 'events', 'entities', 'aspects']);
 });

@@ -44,10 +44,23 @@ describe('unified memory repository', () => {
     expect(service.applyOperations([{ type: 'delete', id: entry.id, expectedRevision: 1 }], { actor: 'assistant', epoch }).conflicts).toHaveLength(1);
     expect(service.getLibrary().entries[0].folderId).toBe('events');
   });
-  it('protects manual content from automatic updates and deletes', () => {
+  it('allows automatic updates and deletes after manual creation and editing', () => {
     const entry = create('manual').changes[0].after;
-    expect(entry.userProtected).toBe(true);
-    for (const type of ['delete', 'update'] as const) expect(service.applyOperations([{ type, id: entry.id, expectedRevision: 1, content: 'changed' }], { actor: 'dream', epoch: service.getLibrary().epoch }).conflicts).toHaveLength(1);
+    const epoch = service.getLibrary().epoch;
+    expect(entry).not.toHaveProperty('userProtected');
+    service.applyOperations([{ type: 'update', id: entry.id, expectedRevision: 1, content: 'user edit' }], { actor: 'user', epoch });
+    const updated = service.applyOperations([{ type: 'update', id: entry.id, expectedRevision: 2, content: 'new evidence' }], { actor: 'dream', epoch });
+    expect(updated.changes[0].after.content).toBe('new evidence');
+    expect(service.applyOperations([{ type: 'delete', id: entry.id, expectedRevision: 3 }], { actor: 'assistant', epoch }).changes[0].after.deletedAt).toBeTruthy();
+  });
+  it('removes legacy lock flags on load and backup import without changing revisions or content', () => {
+    const created = create('legacy manual').changes[0].after;
+    const legacy = { ...service.getLibrary(), entries: [{ ...created, userProtected: true }] };
+    localStorage.setItem(service.getStorageKey(), JSON.stringify(legacy));
+    expect(service.getLibrary().entries[0]).not.toHaveProperty('userProtected');
+    expect(service.getLibrary().entries[0]).toMatchObject({ id: created.id, revision: created.revision, content: created.content });
+    localStorage.clear();
+    expect(service.mergeLibrary(legacy).entries[0]).not.toHaveProperty('userProtected');
   });
   it('only advances lastEvidenceAt when new actual evidence is supplied', () => {
     const entry = create('project', 'assistant', 'ongoing').changes[0].after;

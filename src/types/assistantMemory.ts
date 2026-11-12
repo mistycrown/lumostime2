@@ -24,7 +24,6 @@ export interface MemoryEntry {
   createdAt: string;
   updatedAt: string;
   lastEvidenceAt: string;
-  userProtected: boolean;
   pinned: boolean;
   origin: 'user' | 'assistant' | 'dream' | 'legacy';
   sourceRefs: MemorySourceRef[];

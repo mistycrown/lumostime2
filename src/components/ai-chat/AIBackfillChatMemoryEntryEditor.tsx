@@ -1,7 +1,7 @@
 /**
  * @file AIBackfillChatMemoryEntryEditor.tsx
  * @input One file-like memory and its fixed section
- * @output Protected title, keyword, body, date, event-state and timeline edits
+ * @output Title, keyword, body, date, event-state and timeline edits
  * @updated 2026-11-11: Selects an aspect category for entries inside the aspects folder.
  */
 import React, { useState } from 'react';

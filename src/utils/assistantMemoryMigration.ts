@@ -21,7 +21,7 @@ export function migrateLegacyMemory(memory: any, dream: any): MemoryEntry[] {
   const append = (content: string, folderId: string, key: string, time: string, group: string, extra: Partial<MemoryEntry> = {}) => {
     entries.push({ id: `legacy-${memoryFingerprint(key)}`, folderId, content, revision: 1,
       createdAt: time, updatedAt: time, lastEvidenceAt: '1970-01-01T00:00:00.000Z',
-      origin: 'legacy', userProtected: group !== 'dream', pinned: false,
+      origin: 'legacy', pinned: false,
       sourceRefs: [{ id: `legacy:${memoryFingerprint(key)}`, version: memoryFingerprint(content), occurredAt: time, label: group }],
       legacyKey: key, legacyGroup: group, ...extra });
   };

@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryLibraryService.ts
+ * @updated 2026-11-12: Removes manual locking and migrates obsolete protection flags on load.
  * @updated 2026-11-12: Empties deleted files while retaining compact anti-resurrection markers.
  * @input Versioned operations, legacy sources and backup merges
  * @output Atomic durable folder library, tombstones and actual changes
@@ -110,6 +111,9 @@ export const assistantMemoryLibraryService = {
         migrateInto(library, undefined, dream);
         return save(normalizeMemoryLibrary({ ...library, appliedOperationIds: library.appliedOperationIds || [] }, dream));
       }
+      if (library.entries.some(entry => Object.prototype.hasOwnProperty.call(entry, 'userProtected'))) {
+        return save({ ...library, entries: library.entries.map(normalizeMemoryEntry), appliedOperationIds: library.appliedOperationIds || [] });
+      }
       return { ...library, appliedOperationIds: library.appliedOperationIds || [] };
     }
     const library = emptyLibrary();
@@ -189,7 +193,7 @@ export const assistantMemoryLibraryService = {
           timeline: normalizeMemoryTimeline(operation.timeline), attentionEnabled: operation.attentionEnabled,
           revision: 1, createdAt: time, updatedAt: time,
           lastEvidenceAt: operation.sourceRefs?.map(ref => ref.occurredAt).sort().at(-1) || time,
-          userProtected: options.actor === 'user', pinned: options.actor === 'user' && Boolean(operation.pinned), origin: options.actor,
+          pinned: options.actor === 'user' && Boolean(operation.pinned), origin: options.actor,
           sourceRefs: operation.sourceRefs || [], legacyKey: operation.legacyKey, legacyGroup: operation.legacyGroup });
         library.entries.push(entry);
         if (operation.legacyKey) library.importedKeys.push(operation.legacyKey);
@@ -199,8 +203,8 @@ export const assistantMemoryLibraryService = {
       if (!current || current.revision !== operation.expectedRevision || (current.deletedAt && operation.type !== 'restore')) {
         result.conflicts.push(`${'id' in operation ? operation.id : ''}: 记忆已修改或删除`); continue;
       }
-      if (options.actor !== 'user' && (current.userProtected || operation.type === 'restore')) {
-        result.conflicts.push(`${current.id}: 用户维护的记忆已保护`); continue;
+      if (options.actor !== 'user' && operation.type === 'restore') {
+        result.conflicts.push(`${current.id}: 已删除的记忆只能由用户恢复`); continue;
       }
       const before = { ...current };
       const next = { ...current, revision: current.revision + 1, updatedAt: now() };
@@ -240,8 +244,6 @@ export const assistantMemoryLibraryService = {
         }
       } else { result.conflicts.push('未知记忆操作'); continue; }
       const normalized = normalizeMemoryEntry(next);
-      if (options.actor === 'user') next.userProtected = true;
-      if (options.actor === 'user') normalized.userProtected = true;
       library.entries[library.entries.indexOf(current)] = normalized;
       result.changes.push({ before, after: normalized });
     }

@@ -147,7 +147,7 @@ export const assistantMemoryDreamService = {
       }
       // Inactivity is a state transition, not a new fact. It needs no model call.
       const latest = assistantMemoryLibraryService.getLibrary();
-      const stale = (range ? [] : latest.entries).filter(entry => !entry.deletedAt && !entry.userProtected && entry.folderId === 'events'
+      const stale = (range ? [] : latest.entries).filter(entry => !entry.deletedAt && entry.folderId === 'events'
         && entry.eventStatus === 'active' && Date.parse(entry.lastEvidenceAt) < asOf - 21 * 86400000)
         .map(entry => ({ type: 'update' as const, id: entry.id, expectedRevision: entry.revision, eventStatus: 'paused' as const }));
       if (stale.length) {
