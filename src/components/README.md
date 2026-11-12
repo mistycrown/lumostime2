@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-12: `MainLayout` hides the shared header quick-sync button while the achievement bottle is open, leaving its back button separate from the persistent desktop cloud-sync entry.
+
 Update 2026-11-12: Multi-day view now contains only a compact single-line agenda and the unchanged Bento time canvas. `TimelineMultiDayNavigation` merges date jumps and 1–14 day presets into a calendar panel beside Today. Review rows use solid books for existing reviews and dashed books for creation; weekly/monthly rows occur on Sundays/month ends. All left gutters are transparent.
 
 Update 2026-11-12: Multi-day controls and weekday/date headings now use compact 32px/36px rows, with a compact page action bar and smaller review/check spacing. `BottomNavigation` exposes an explicit Timeline reselection callback and three mode dots; native mobile taps are verified through two full timeline/Bento/multi-day cycles.

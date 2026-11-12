@@ -1,5 +1,6 @@
 /**
  * @file MainLayout.tsx
+ * @updated 2026-11-12: Hides the shared quick-sync button while the achievement bottle is open.
  * @updated 2026-11-09: Hides desktop root headers and moves index management into the rail menu.
  * @updated 2026-11-10: Marks achievement pages so wide-screen title bars stay on the neutral workspace surface.
  * @updated 2026-11-09: Persists compact desktop navigation and places index/archive switches in its menu.
@@ -236,7 +237,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                             }`}
                     >
                         <div className="w-8 flex items-center">
-                            {(currentView === AppView.TODO || currentView === AppView.RECORD) && !isDailyReviewOpen && !isDailyNewspaperOpen && !isWeeklyNewspaperOpen && !isMonthlyNewspaperOpen && !isOnThisDayOpen && !isMonthlyReviewOpen && !isWeeklyReviewOpen && (
+                            {(currentView === AppView.TODO || currentView === AppView.RECORD) && !isDailyReviewOpen && !isDailyNewspaperOpen && !isWeeklyNewspaperOpen && !isMonthlyNewspaperOpen && !isOnThisDayOpen && !isMonthlyReviewOpen && !isWeeklyReviewOpen && !isAchievementOpen && (
                                 <button
                                     onClick={onQuickSync}
                                     disabled={isSyncing}
