@@ -1,10 +1,11 @@
 /**
  * @file assistantLetterOrchestratorService.ts
+ * @updated 2026-11-12: Keeps scheduled letters read-only with respect to memory; letters may read memory context but never write memory patches.
  * @updated 2026-11-11: Sends aspect category IDs with letter memory context.
  * @updated 2026-11-11: Includes the compact memory catalog in letter prompts.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Assistant-letter due triggers, background context snapshots, and current assistant memory/config state
- * @output Generated assistant-letter records, optional surfaced chat summary messages, and post-send scheduling/memory updates
+ * @output Generated assistant-letter records, optional surfaced chat summary messages, and post-send schedule updates
  * @pos Service (Assistant Letter Orchestrator)
  * @description Runs the dedicated AI-letter generation flow on top of the shared background assistant context, validates the structured letter payload, persists standalone letter history, surfaces a lightweight chat result entry, and advances the next scheduled send time after success.
  *
@@ -18,9 +19,7 @@ import { assistantContextBuilder } from './assistantContextBuilder';
 import { assistantLetterScheduler } from './assistantLetterScheduler';
 import { assistantLetterService } from './assistantLetterService';
 import { assistantMemoryService } from './assistantMemoryService';
-import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
 import { assistantMemoryRetrievalService } from './assistantMemoryRetrievalService';
-import { normalizeMemoryOperations } from '../utils/assistantMemoryOperations';
 import {
   assistantOrchestratorService,
   type AssistantBackgroundCallHistoryEntry
@@ -33,7 +32,6 @@ import type {
   AssistantLetterDraft,
   AssistantLetterResultCard,
   AssistantMemory,
-  AssistantMemoryPatch,
   AssistantSystemTrigger,
   AssistantTurnDictionaryContext
 } from '../types/assistant';
@@ -61,8 +59,7 @@ interface AssistantLetterRunRequest {
 
 interface AssistantLetterModelResult {
   letter: AssistantLetterDraft;
-  memoryAction: 'no_update' | 'update_memory';
-  memoryPatch?: AssistantMemoryPatch;
+  memoryAction: 'no_update';
   decisionSummary?: string;
 }
 
@@ -92,66 +89,6 @@ const createEphemeralMemory = (): AssistantMemory => ({
   recentDecisions: []
 });
 
-const normalizeStringList = (value: unknown): string[] => (
-  Array.isArray(value)
-    ? value
-      .map((item) => (typeof item === 'string' ? item.trim() : ''))
-      .filter(Boolean)
-    : []
-);
-
-const normalizeMemoryPatch = (value: unknown): AssistantMemoryPatch | undefined => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return undefined;
-  }
-
-  const candidate = value as Record<string, unknown>;
-  const patch: AssistantMemoryPatch = {};
-  const operations = normalizeMemoryOperations(candidate.operations);
-  if (operations) patch.operations = operations;
-  if (Array.isArray(candidate.operations) && candidate.operations.length > (operations?.length || 0)) {
-    patch.rejectedOperationCount = candidate.operations.length - (operations?.length || 0);
-  }
-
-  const profileMemory = normalizeStringList(candidate.profileMemory);
-  if (profileMemory.length > 0) {
-    patch.profileMemory = profileMemory;
-  }
-
-  const preferenceMemory = normalizeStringList(candidate.preferenceMemory);
-  if (preferenceMemory.length > 0) {
-    patch.preferenceMemory = preferenceMemory;
-  }
-
-  if (typeof candidate.lastKnownState === 'string') {
-    patch.lastKnownState = candidate.lastKnownState.trim() || null;
-  } else if (candidate.lastKnownState === null) {
-    patch.lastKnownState = null;
-  }
-
-  if (typeof candidate.workingMemorySummary === 'string') {
-    patch.workingMemorySummary = candidate.workingMemorySummary.trim() || null;
-  } else if (candidate.workingMemorySummary === null) {
-    patch.workingMemorySummary = null;
-  }
-
-  const recentDecisions = normalizeStringList(candidate.recentDecisions);
-  if (recentDecisions.length > 0) {
-    patch.recentDecisions = recentDecisions;
-  }
-
-  if (typeof candidate.lastAgentRunAt === 'string') {
-    const normalized = normalizeAssistantDateTime(candidate.lastAgentRunAt);
-    if (normalized) {
-      patch.lastAgentRunAt = normalized;
-    }
-  } else if (candidate.lastAgentRunAt === null) {
-    patch.lastAgentRunAt = null;
-  }
-
-  return Object.keys(patch).length > 0 ? patch : undefined;
-};
-
 const normalizeLetterDraft = (value: unknown): AssistantLetterDraft | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
@@ -170,32 +107,21 @@ const normalizeLetterDraft = (value: unknown): AssistantLetterDraft | null => {
 
 const buildSystemPrompt = async (
   request: AssistantLetterRunRequest,
-  memory: AssistantMemory,
   memoryEnabled: boolean
 ): Promise<string> => {
   const memoryContext = memoryEnabled ? await assistantMemoryRetrievalService.buildMemoryContext(request.trigger.text) : undefined;
-  const [basePrompt, letterModePrompt, memoryRulesPrompt] = await Promise.all([
+  const [basePrompt, letterModePrompt] = await Promise.all([
     assistantPromptService.getAssistantBasePrompt(),
-    assistantPromptService.getAssistantLetterModePrompt(),
-    memoryEnabled ? assistantPromptService.getMemoryRulesPrompt() : Promise.resolve('')
+    assistantPromptService.getAssistantLetterModePrompt()
   ]);
 
-  const outputSchema = memoryEnabled
-    ? {
-      title: 'string',
-      preview: 'string',
-      content: 'string',
-      memoryAction: 'no_update | update_memory',
-      memoryPatch: {},
-      decisionSummary: 'string'
-    }
-    : {
-      title: 'string',
-      preview: 'string',
-      content: 'string',
-      memoryAction: 'no_update',
-      decisionSummary: 'string'
-    };
+  const outputSchema = {
+    title: 'string',
+    preview: 'string',
+    content: 'string',
+    memoryAction: 'no_update',
+    decisionSummary: 'string'
+  };
 
   return [
     ...(request.userPersonaPrompt ? ['=== User Persona Prompt ===', request.userPersonaPrompt, ''] : []),
@@ -225,7 +151,7 @@ const buildSystemPrompt = async (
       ...(request.overdueTodoSummary ? { overdueTodoSummary: request.overdueTodoSummary } : {}),
       ...(request.reminderSummary ? { reminderSummary: request.reminderSummary } : {})
     }, null, 2),
-    ...(memoryEnabled ? ['', '=== Memory Update Rules ===', memoryRulesPrompt, '', '=== Memory Context ===', JSON.stringify(memoryContext && { libraryEpoch: memoryContext.libraryEpoch, aspects: memoryContext.aspects, entries: memoryContext.entries, catalog: memoryContext.catalog, estimatedTokens: memoryContext.estimatedTokens })] : [])
+    ...(memoryContext ? ['', '=== Memory Context ===', JSON.stringify({ libraryEpoch: memoryContext.libraryEpoch, aspects: memoryContext.aspects, entries: memoryContext.entries, catalog: memoryContext.catalog })] : [])
   ].filter(Boolean).join('\n');
 };
 
@@ -257,11 +183,10 @@ export const assistantLetterOrchestratorService = {
   async runDueLetter(request: AssistantLetterRunRequest): Promise<AssistantLetterRunResult> {
     const assistantConfig = assistantAgentConfigService.getConfig();
     const memoryEnabled = assistantConfig.longTermMemoryEnabled;
-    const memoryEpoch = memoryEnabled ? assistantMemoryLibraryService.getLibrary().epoch : '';
     const memory = memoryEnabled
       ? assistantMemoryService.getMemory()
       : createEphemeralMemory();
-    const systemPrompt = await buildSystemPrompt(request, memory, memoryEnabled);
+    const systemPrompt = await buildSystemPrompt(request, memoryEnabled);
     const userPrompt = buildUserPrompt(request);
     const backgroundCallId = crypto.randomUUID();
     const pendingRequestedAt = new Date().toISOString();
@@ -301,18 +226,13 @@ export const assistantLetterOrchestratorService = {
             throw new Error('AI letter payload is invalid.');
           }
 
-          const memoryAction = rawValue?.memoryAction === 'update_memory'
-            ? 'update_memory'
-            : 'no_update';
-          const memoryPatch = normalizeMemoryPatch(rawValue?.memoryPatch);
           const decisionSummary = typeof rawValue?.decisionSummary === 'string'
             ? rawValue.decisionSummary.trim()
             : undefined;
 
           return {
             letter,
-            memoryAction,
-            ...(memoryPatch ? { memoryPatch } : {}),
+            memoryAction: 'no_update',
             ...(decisionSummary ? { decisionSummary } : {})
           };
         }
@@ -363,11 +283,6 @@ export const assistantLetterOrchestratorService = {
 
     assistantLetterService.saveLetter(letter);
 
-    let updatedMemory = memory;
-    if (memoryEnabled && result.memoryAction === 'update_memory' && result.memoryPatch) {
-      updatedMemory = assistantMemoryService.applyPatch({ ...result.memoryPatch, libraryEpoch: memoryEpoch, operationId: `letter:${request.trigger.id || request.trigger.createdAt}` });
-    }
-
     const decisionSummary = result.decisionSummary || `已生成来信《${letter.title}》`;
 
     const schedulePatch = assistantLetterScheduler.buildSuccessPatch(assistantConfig, { sentAt });
@@ -396,7 +311,7 @@ export const assistantLetterOrchestratorService = {
     return {
       letter,
       resultCard,
-      updatedMemory,
+      updatedMemory: memory,
       debug,
       surfacedMessage: '收到了一封来信。'
     };
