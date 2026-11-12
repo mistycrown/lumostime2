@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-12: The multi-day hour gutter is a fixed-width sibling outside all horizontal scrolling. Date headings, agendas and time blocks use linked native horizontal scrollers, replacing scroll-event counter-transforms and dynamic clipping. Vertical scrolling keeps hour labels and time blocks in the same container.
+
 Update 2026-11-12: Multi-day horizontal, time, agenda and planning-rail scrollers disable native elastic overscroll so edge swipes keep date columns and hour labels rigid. Nested vertical scrollers disable only vertical overscroll, allowing horizontal gestures to reach the shared date scroller.
 
 Update 2026-11-12: `TimelineMultiDayView` clips date, agenda and time bands at the pinned 32px gutter without covering custom backgrounds. Its view-only mode disables task/review activation, time-block editing and drops, and both resize dividers while preserving scrolling and rail browsing controls. `TimelineScheduleCanvas` cancels active edits and rejects imperative drops when read-only.

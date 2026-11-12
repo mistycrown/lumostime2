@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Freezes scroll-event handling during native swipes to prove the hour gutter is physically outside the moving layer.
  * @updated 2026-11-12: Checks rigid column geometry throughout native swipes and disabled elastic overscroll at timeline boundaries.
  * @updated 2026-11-12: Verifies pinned-gutter clipping and persisted read-only behavior with native mouse/touch gestures.
  * @updated 2026-11-12: Verifies category guide colors, native collapse/view controls and a single pointer-following drag preview.
@@ -101,10 +102,9 @@ const run = async (win, url, output, seedFunction) => {
         const bounds = band.getBoundingClientRect();
         const scroll = name === 'time' ? document.querySelector('[data-overview-scroll]').getBoundingClientRect() : bounds;
         const y = Math.max(bounds.top, scroll.top) + Math.min(15, scroll.height / 2);
-        const insets = getComputedStyle(band).clipPath.match(/-?[0-9.]+px/g)?.map(parseFloat) || [];
-        const clip = insets[3] ?? insets[1] ?? insets[0];
         const hit = [4, 16, 30].some(x => document.elementsFromPoint(root.left + x, y).some(element => element.closest('[data-overview-clipped-band]')));
-        return { name, root: root.left, left: bounds.left, clip, hit, valid: Math.abs(bounds.left + clip - root.left - 32) < 1 && !hit };
+        const fixed = [...document.querySelectorAll('[data-overview-gutter]')].every(gutter=>!gutter.closest('[data-overview-date-scroll]')&&getComputedStyle(gutter).transform==='none');
+        return { name, root: root.left, left: bounds.left, hit, fixed, valid: Math.abs(bounds.left - root.left - 32) < 1 && !hit && fixed };
       });
     })()`);
     check(bands.every(band => band.valid), 'Transparent hour gutter clipping: ' + JSON.stringify(bands));
@@ -324,8 +324,8 @@ const run = async (win, url, output, seedFunction) => {
   await click('[data-todo-multi-day-mode="all"]');
   passed.push('Todo peer navigation/migration, plans-only filtering and native blank-click backfill enabled only with actual logs');
   check(await evaluate(`(() => {
-    const scrollers = document.querySelectorAll('[data-overview-horizontal], [data-overview-scroll], [data-overview-todos], [data-overview-schedule-rail] .desktop-month-sidebar-scroll');
-    return [...scrollers].every(element => { const style=getComputedStyle(element); return style.overscrollBehaviorX===(element.hasAttribute('data-overview-horizontal')?'none':'auto')&&style.overscrollBehaviorY==='none'; });
+    const scrollers = document.querySelectorAll('[data-overview-date-scroll], [data-overview-scroll], [data-overview-todos], [data-overview-schedule-rail] .desktop-month-sidebar-scroll');
+    return [...scrollers].every(element => { const style=getComputedStyle(element); const horizontal=element.hasAttribute('data-overview-date-scroll'); return style.overscrollBehaviorX===(horizontal?'none':'auto')&&style.overscrollBehaviorY===(horizontal?'auto':'none'); });
   })()`), 'All multi-day scroll regions suppress native elastic edge stretching');
   await checkLockedMode('desktop', dates.today);
   check(await count() === 7 && await aligned(), 'Desktop has seven aligned columns');
@@ -402,7 +402,7 @@ const run = async (win, url, output, seedFunction) => {
   await setCount(5); const firstDate = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   await click('[aria-label="后5日"]'); await click('[aria-label="前5日"]');
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${firstDate}'`), 'Paging returns to the selected range');
-  await setCount(14); await evaluate('document.querySelector("[data-overview-horizontal]").scrollLeft = 300'); await delay(150); await checkGutter();
+  await setCount(14); await evaluate('document.querySelector(\'[data-overview-date-scroll="time"]\').scrollLeft = 300'); await delay(150); await checkGutter();
   check(await aligned(), 'Wide multi-day rows stay aligned');
   win.setContentSize(1100, 900); await delay(250);
   check(await evaluate('getComputedStyle(document.querySelector("[data-overview-schedule-rail] .desktop-month-sidebar-row")).display === "flex"'), 'Planning rail remains styled below wide desktop breakpoint');
@@ -430,6 +430,36 @@ const run = async (win, url, output, seedFunction) => {
   await mouseAt('mousePressed', { x: 15, y: 350 }); await mouseAt('mouseReleased', { x: 15, y: 350 }); await delay(350);
   await showNine(); check(await aligned(), 'Phone agenda/time alignment'); await checkGutter(); await capture('mobile-three-days');
   await checkLockedMode('mobile', dates.today);
+  await click('[data-todo-multi-day-lock]');
+  await evaluate(`window.freezeOverviewScroll = event => {
+    if (event.target.matches?.('[data-overview-date-scroll], [data-overview-horizontal]')) event.stopImmediatePropagation();
+  }; document.addEventListener('scroll', window.freezeOverviewScroll, true);`);
+  const stationaryGutter = await evaluate(`(() => {
+    const viewport=document.querySelector('[data-overview-scroll]').getBoundingClientRect();
+    const gutter=document.querySelector('[data-overview-scroll] [data-overview-gutter]').getBoundingClientRect();
+    return { left:gutter.left, width:gutter.width, y:viewport.top+Math.min(150,viewport.height/2), start:document.querySelector('[data-overview-date-scroll="time"]').scrollLeft };
+  })()`);
+  for (let step=0;step<=8;step++) {
+    await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:step===0?'touchStart':'touchMove',touchPoints:[{x:340-step*28,y:stationaryGutter.y,id:1}]}); await delay(30);
+    check(await evaluate(`(() => {const gutter=document.querySelector('[data-overview-scroll] [data-overview-gutter]').getBoundingClientRect();return Math.abs(gutter.left-${stationaryGutter.left})<0.1&&Math.abs(gutter.width-${stationaryGutter.width})<0.1;})()`), 'Hour gutter stays fixed even when JavaScript scroll handlers cannot run');
+    await checkGutter();
+  }
+  check(await evaluate(`Math.abs(document.querySelector('[data-overview-date-scroll="time"]').scrollLeft-${stationaryGutter.start})>60`), 'Native date content moves while the separate gutter stays fixed');
+  await capture('mobile-gutter-without-scroll-events');
+  await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await evaluate(`document.removeEventListener('scroll',window.freezeOverviewScroll,true);delete window.freezeOverviewScroll;document.querySelector('[data-overview-date-scroll="time"]').dispatchEvent(new Event('scroll'));`);
+  await delay(800); await checkGutter();
+  check(await aligned(), 'Date, agenda and time scrollers align after blocked events are released');
+  await click('[data-todo-multi-day-lock]'); await today(); await showNine();
+  for (const band of ['dates', 'agenda']) {
+    const y=await evaluate(`(() => {const rect=document.querySelector('[data-overview-clipped-band="${band}"]').getBoundingClientRect();return rect.top+rect.height/2;})()`);
+    const before=await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
+    await touchSwipe(1,y);
+    await until(`document.querySelector('[data-overview-date]').dataset.overviewDate>'${before}'`, 'Native swipes from '+band+' move the shared date range');
+    check(await aligned(), 'All date bands align after '+band+' swipes');
+  }
+  await today(); await showNine();
+  passed.push('The hour gutter stays physically fixed without scroll callbacks; date, agenda and time bands remain synchronized');
   await openCalendar(); await capture('mobile-calendar'); await click('[aria-label="关闭日期选择"]');
   const todoNav = await point('.mobile-navigation [data-navigation-key="todo"]');
   const timelineNav = await point('.mobile-navigation [data-navigation-key="timeline"]');
@@ -494,7 +524,7 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 app.setPath('userData', path.join(__dirname, 'profile'));
-setTimeout(() => { console.error('Multi-day smoke timeout'); app.exit(1); }, 150000);
+setTimeout(() => { console.error('Multi-day smoke timeout'); app.exit(1); }, 180000);
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 1440, height: 900, useContentSize: true, webPreferences: { backgroundThrottling: false, offscreen: true } });
   win.webContents.on('console-message', event => { if (event.level === 'error' || event.level === 3) console.error('RENDERER_ERROR=' + event.message); });

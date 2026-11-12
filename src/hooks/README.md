@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-12: `useTimelineMultiDayScroll` synchronizes date, agenda and time scrollers, assigns native snap to the active gesture source, and rebases all bands together. Hour gutters no longer depend on its scroll-event updates.
+
 Update 2026-11-12: `useTimelineMultiDayDrop` clears active previews and rejects agenda/time drop targets while the multi-day workspace is read-only.
 
 Update 2026-11-09: `useCardBackground` preserves the original configured `cover` / `100% auto` background fill on every platform. Desktop geometry is handled by taller two-column scene, loose-todo and archive containers; Memoir review surfaces also gain height. The editor test adapters provide current optional note preferences.

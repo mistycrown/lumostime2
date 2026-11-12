@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayView.tsx
+ * @updated 2026-11-12: Places the hour gutter outside every horizontal scroller instead of counter-translating it from scroll events.
  * @updated 2026-11-12: Disables elastic overscroll on both axes so native swipes cannot stretch date columns or hour labels.
  * @updated 2026-11-12: Clips all dated bands outside the pinned gutter and propagates the view-only lock to content and resize gestures.
  * @updated 2026-11-12: Highlights drag destinations without rerendering all day canvases or duplicating the moved block.
@@ -55,9 +56,12 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   const workspaceRef = useRef<HTMLElement>(null);
   const rail = useTodoScheduleRail(workspaceRef);
   const horizontalRef = useRef<HTMLDivElement>(null);
+  const dateScrollRef = useRef<HTMLDivElement>(null);
+  const agendaScrollRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const bandsRef = useRef<HTMLDivElement>(null);
-  const { canvases, draggingRef, agendaTarget, dragActions } = useTimelineMultiDayDrop(horizontalRef, scrollRef, onScheduleTodo, readOnly);
-  const horizontalScroll = useTimelineMultiDayScroll({ dates, isMobile, scrollerRef: horizontalRef, draggingRef, onDateChange });
+  const { canvases, draggingRef, agendaTarget, dragActions } = useTimelineMultiDayDrop(viewportRef, scrollRef, onScheduleTodo, readOnly);
+  const horizontalScroll = useTimelineMultiDayScroll({ dates, isMobile, scrollerRef: horizontalRef, linkedScrollerRefs: [dateScrollRef, agendaScrollRef], draggingRef, onDateChange });
   const { renderDates, dayWidth, preserveVerticalRef } = horizontalScroll;
   const dragBaseRef = useRef(0);
   const [availableHeight, setAvailableHeight] = useState(600);
@@ -65,7 +69,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   const [hourHeight, setHourHeight] = useState(88);
   const resolveMoveDay = useCallback((x: number, y: number) => {
     const viewport = scrollRef.current?.getBoundingClientRect();
-    const root = horizontalRef.current;
+    const root = viewportRef.current;
     const horizontal = root?.getBoundingClientRect();
     if (!viewport || !root || !horizontal || y < viewport.top || y >= viewport.bottom || x < horizontal.left + 32 || x >= horizontal.right) return null;
     const column = [...root.querySelectorAll<HTMLElement>('[data-overview-column]')].find((element) => { const rect = element.getBoundingClientRect(); return x >= rect.left && x < rect.right; });
@@ -73,7 +77,7 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   }, []);
   const previewMove = useCallback((log: Log | null) => {
     draggingRef.current = Boolean(log);
-    const root = horizontalRef.current;
+    const root = viewportRef.current;
     root?.querySelectorAll('[data-block-drop-target]').forEach((element) => element.removeAttribute('data-block-drop-target'));
     if (log) root?.querySelector(`[data-overview-column="${formatDateKey(new Date(log.startTime))}"]`)?.setAttribute('data-block-drop-target', 'true');
   }, [draggingRef]);
@@ -83,16 +87,21 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   const todayKey = formatDateKey(new Date());
   const selectedKey = formatDateKey(selectedDate);
   const entriesByDate = useMemo(() => buildTodoDateEntryMap(todos, logs, dateKeys), [todos, logs, dateKeys]);
-  const gridStyle = { gridTemplateColumns: '32px minmax(0, 1fr)' };
-  // The date band starts after the 32px gutter, so clipping its scroll offset
-  // keeps transparent hour labels clear without painting over the background.
   const columnsStyle = {
     gridTemplateColumns: `repeat(${renderDates.length}, ${isMobile ? `${dayWidth}px` : 'minmax(0, 1fr)'})`,
-    clipPath: 'inset(0 0 0 var(--overview-scroll-left, 0px))'
+    width: isMobile ? renderDates.length * dayWidth : '100%',
+    minWidth: isMobile ? undefined : dates.length * 96
   };
   const canvasHeight = TIMELINE_TOP_PADDING + hourHeight * 24;
   const agendaHeight = resolveTimelineAgendaHeight(availableHeight, agendaRatio);
-  const pinnedGutterStyle = { transform: 'translateX(var(--overview-scroll-left, 0px))' };
+  const horizontalClassName = 'min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+  const scrollHandlers = {
+    onScroll: horizontalScroll.onScroll,
+    onWheel: horizontalScroll.onWheel,
+    onTouchStartCapture: horizontalScroll.onTouchStart,
+    onTouchEndCapture: horizontalScroll.onTouchEnd,
+    onTouchCancelCapture: horizontalScroll.onTouchEnd
+  };
 
   useLayoutEffect(() => {
     const bands = bandsRef.current;
@@ -100,7 +109,6 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
     if (!bands || !horizontal) return;
     const update = () => {
       setAvailableHeight(bands.clientHeight);
-      horizontal.style.setProperty('--overview-scroll-left', `${horizontal.scrollLeft}px`);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -115,12 +123,11 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
     const frame = requestAnimationFrame(() => {
       const horizontal = horizontalRef.current;
       if (horizontal && !isMobile) {
-        const selected = horizontal.querySelector<HTMLElement>(`[data-overview-date="${selectedKey}"]`);
+        const selected = viewportRef.current?.querySelector<HTMLElement>(`[data-overview-date="${selectedKey}"]`);
         const viewport = horizontal.getBoundingClientRect();
         const bounds = selected?.getBoundingClientRect();
-        if (bounds && bounds.left < viewport.left + 32) horizontal.scrollLeft += bounds.left - viewport.left - 32;
-        else if (bounds && bounds.right > viewport.right) horizontal.scrollLeft += bounds.right - viewport.right;
-        horizontal.style.setProperty('--overview-scroll-left', `${horizontal.scrollLeft}px`);
+        if (bounds && bounds.left < viewport.left) horizontalScroll.scrollTo(horizontal.scrollLeft + bounds.left - viewport.left);
+        else if (bounds && bounds.right > viewport.right) horizontalScroll.scrollTo(horizontal.scrollLeft + bounds.right - viewport.right);
       }
       if (!scrollRef.current) return;
       const now = new Date();
@@ -139,13 +146,11 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   };
 
   return <section ref={workspaceRef} className="flex min-h-0 flex-1 overflow-hidden" aria-label="脉络多日视图" data-timeline-overview data-overview-locked={readOnly}>
-    <div ref={horizontalRef} className="min-h-0 min-w-0 flex-1 overflow-x-auto overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-overview-horizontal
-      style={isMobile ? { scrollSnapType: 'x mandatory', scrollPaddingLeft: 32, overflowAnchor: 'none' } : undefined}
-      onScroll={horizontalScroll.onScroll} onWheel={horizontalScroll.onWheel} onTouchStartCapture={horizontalScroll.onTouchStart} onTouchEndCapture={horizontalScroll.onTouchEnd} onTouchCancelCapture={horizontalScroll.onTouchEnd}>
-      <div className="flex h-full min-h-0 flex-col" style={isMobile ? { width: 32 + renderDates.length * dayWidth } : { minWidth: 32 + dates.length * 96 }}>
-        <div data-overview-date-row className="grid h-7 shrink-0 border-b border-stone-200/70 dark:border-stone-700" style={gridStyle}>
-          <div data-overview-gutter className="sticky left-0 z-10 bg-transparent" aria-hidden="true" />
-          <div data-overview-clipped-band="dates" className="grid min-h-0 min-w-0" style={columnsStyle}>
+    <div ref={viewportRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-overview-horizontal>
+        <div data-overview-date-row className="flex h-7 shrink-0 border-b border-stone-200/70 dark:border-stone-700">
+          <div data-overview-gutter className="w-8 shrink-0 bg-transparent" aria-hidden="true" />
+          <div ref={dateScrollRef} {...scrollHandlers} data-overview-date-scroll="dates" data-overview-clipped-band="dates" className={horizontalClassName}>
+          <div className="grid h-full min-h-0" style={columnsStyle}>
           {renderDates.map((date, index) => {
             const today = dateKeys[index] === todayKey;
             return <div key={dateKeys[index]} data-overview-render-date={dateKeys[index]} data-overview-date={visibleKeys.includes(dateKeys[index]) ? dateKeys[index] : undefined} data-overview-selected={dateKeys[index] === selectedKey} style={isMobile ? { scrollSnapAlign: 'start' } : undefined} className="relative flex min-w-0 items-baseline justify-center gap-1.5 border-l border-stone-200/70 py-1 dark:border-stone-700/80">
@@ -155,38 +160,42 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
             </div>;
           })}
           </div>
+          </div>
         </div>
         <div ref={bandsRef} className="flex min-h-0 flex-1 flex-col" data-overview-bands>
-          <div className="grid shrink-0" style={{ ...gridStyle, height: agendaHeight }} data-overview-agenda aria-label="待办、排期与回顾">
-            <div data-overview-gutter className="relative z-10 flex flex-col items-center gap-2 bg-transparent pt-2 text-stone-400" style={pinnedGutterStyle}><ListTodo size={12} strokeWidth={1.5} /><span className="text-[9px] [writing-mode:vertical-rl] tracking-[0.2em]">待办</span></div>
-            <div data-overview-clipped-band="agenda" className="grid min-h-0 min-w-0" style={columnsStyle}>
+          <div className="flex shrink-0" style={{ height: agendaHeight }} data-overview-agenda aria-label="待办、排期与回顾">
+            <div data-overview-gutter className="flex w-8 shrink-0 flex-col items-center gap-2 bg-transparent pt-2 text-stone-400"><ListTodo size={12} strokeWidth={1.5} /><span className="text-[9px] [writing-mode:vertical-rl] tracking-[0.2em]">待办</span></div>
+            <div ref={agendaScrollRef} {...scrollHandlers} data-overview-date-scroll="agenda" data-overview-clipped-band="agenda" className={horizontalClassName}>
+            <div className="grid h-full min-h-0" style={columnsStyle}>
             {renderDates.map((date, index) => {
               const dateKey = dateKeys[index];
               const weekStart = formatDateKey(getTimelineReviewPeriod(date, 'weekly').start);
               const monthStart = formatDateKey(getTimelineReviewPeriod(date, 'monthly').start);
-              return <div key={dateKey} className="min-h-0 min-w-0" style={agendaTarget === dateKey ? { backgroundColor: 'rgba(109,130,114,0.12)', boxShadow: 'inset 0 0 0 1px #6d8272' } : undefined}><TimelineMultiDayAgendaColumn {...dragActions} dateKey={dateKey} entries={(entriesByDate[dateKey] || []).filter((entry) => entry.primaryKind !== 'inProgress')} todos={todos} categories={categories} reviewKinds={getTimelineReviewKinds(date)}
+              return <div key={dateKey} className="min-h-0 min-w-0" style={{ scrollSnapAlign: isMobile ? 'start' : undefined, ...(agendaTarget === dateKey ? { backgroundColor: 'rgba(109,130,114,0.12)', boxShadow: 'inset 0 0 0 1px #6d8272' } : {}) }}><TimelineMultiDayAgendaColumn {...dragActions} dateKey={dateKey} entries={(entriesByDate[dateKey] || []).filter((entry) => entry.primaryKind !== 'inProgress')} todos={todos} categories={categories} reviewKinds={getTimelineReviewKinds(date)}
                 reviews={{ daily: dailyReviews.some((review) => review.date === dateKey), weekly: weeklyReviews.some((review) => review.weekStartDate === weekStart), monthly: monthlyReviews.some((review) => review.monthStartDate === monthStart) }}
                 readOnly={readOnly} onOpenReview={(kind) => onOpenReview(kind, date)} onSelectTodo={onSelectTodo} onToggleTodoCompletion={onToggleTodoCompletion} /></div>;
             })}
+            </div>
             </div>
           </div>
           <TimelineBandDivider disabled={readOnly} label="长按调整待办与时间轴高度" onStart={() => { dragBaseRef.current = agendaHeight; }}
             onResize={(delta) => setAgendaRatio(resizeTimelineAgendaRatio(availableHeight, dragBaseRef.current, delta))}
             onStep={(delta) => setAgendaRatio(resizeTimelineAgendaRatio(availableHeight, agendaHeight, delta))} />
           <div ref={scrollRef} data-overview-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-none pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="grid" style={{ ...gridStyle, height: canvasHeight }}>
-              <div data-overview-gutter className="relative z-10 bg-transparent text-stone-400" style={pinnedGutterStyle} aria-hidden="true">
+            <div className="flex" style={{ height: canvasHeight }}>
+              <div data-overview-gutter className="relative w-8 shrink-0 bg-transparent text-stone-400" aria-hidden="true">
                 {Array.from({ length: 25 }, (_, hour) => <span key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] tabular-nums" style={{ top: TIMELINE_TOP_PADDING + hour * hourHeight }}>{String(hour).padStart(2, '0')}</span>)}
               </div>
-              <div data-overview-clipped-band="time" className="grid min-h-0 min-w-0" style={columnsStyle}>
-              {renderDates.map((date, index) => <div key={dateKeys[index]} data-overview-column={dateKeys[index]} className="relative flex min-h-0 min-w-0 border-l border-stone-200/70 dark:border-stone-700/80">
+              <div ref={horizontalRef} {...scrollHandlers} data-overview-date-scroll="time" data-overview-clipped-band="time" className={horizontalClassName} style={{ overflowAnchor: 'none' }}>
+              <div className="grid h-full min-h-0" style={columnsStyle}>
+              {renderDates.map((date, index) => <div key={dateKeys[index]} data-overview-column={dateKeys[index]} style={isMobile ? { scrollSnapAlign: 'start' } : undefined} className="relative flex min-h-0 min-w-0 border-l border-stone-200/70 dark:border-stone-700/80">
                 <TimelineScheduleCanvas {...canvasProps} readOnly={readOnly} resolveMoveDay={resolveMoveDay} onLogMovePreview={previewMove} todoCategories={todoCategories} ref={(canvas) => { if (canvas) canvases.current.set(dateKeys[index], canvas); else canvases.current.delete(dateKeys[index]); }} currentDate={date} embedded sharedHourHeight={hourHeight} onHourHeightChange={changeScale} />
               </div>)}
+              </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
     </div>
     {!isMobile && <TimelineMultiDayScheduleRail {...dragActions} readOnly={readOnly} rail={rail} todos={todos} todoCategories={todoCategories} onSelectTodo={onSelectTodo} />}
   </section>;

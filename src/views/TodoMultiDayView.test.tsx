@@ -1,5 +1,6 @@
 /**
  * @file TodoMultiDayView.test.tsx
+ * @updated 2026-11-12: Requires physically separate hour gutters and date scrollers without counter-translation.
  * @updated 2026-11-12: Covers persisted view-only locks, disabled content and retained navigation.
  * @input Persisted content modes and dated actual/planned logs
  * @output Rendering regressions for plans-only versus actual records and idle backfill
@@ -40,6 +41,9 @@ describe('Todo multi-day content modes', () => {
     expect(html).toContain('data-log-id="planned"');
     expect(html).toContain('data-log-id="actual"');
     expect(html).toContain('data-idle-time');
+    for (const band of ['dates', 'agenda', 'time']) expect(html).toContain(`data-overview-date-scroll="${band}"`);
+    expect(html).not.toContain('--overview-scroll-left');
+    expect(html).not.toContain('clip-path:');
   });
 
   test.each([null, 'false', 'true'])('restores the saved lock state: %s', (saved) => {

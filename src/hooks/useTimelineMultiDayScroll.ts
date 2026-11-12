@@ -1,5 +1,6 @@
 /**
  * @file useTimelineMultiDayScroll.ts
+ * @updated 2026-11-12: Synchronizes separate date/agenda/time scrollers while leaving the hour gutter outside horizontal scrolling.
  * @input Controlled dates, mobile viewport, horizontal scroller and drag activity
  * @output Native buffered date scrolling with invisible rebasing and preserved vertical time position
  * @pos Hook (Timeline)
@@ -10,10 +11,11 @@ import type { RefObject } from 'react';
 import { formatDateKey } from '../utils/todoScheduleUtils';
 import { getBufferedTimelineDates, getTimelineScrollShift, TIMELINE_MOBILE_BUFFER_DAYS } from '../utils/timelineMultiDayDragUtils';
 
-export const useTimelineMultiDayScroll = ({ dates, isMobile, scrollerRef, draggingRef, onDateChange }: {
+export const useTimelineMultiDayScroll = ({ dates, isMobile, scrollerRef, linkedScrollerRefs, draggingRef, onDateChange }: {
   dates: Date[];
   isMobile: boolean;
   scrollerRef: RefObject<HTMLDivElement | null>;
+  linkedScrollerRefs: RefObject<HTMLDivElement | null>[];
   draggingRef: RefObject<boolean>;
   onDateChange: (date: Date) => void;
 }) => {
@@ -25,10 +27,25 @@ export const useTimelineMultiDayScroll = ({ dates, isMobile, scrollerRef, draggi
   const pendingRef = useRef<{ key: string; remainder: number } | null>(null);
   const guardUntilRef = useRef(0);
   const preserveVerticalRef = useRef(false);
+  const activeScrollerRef = useRef<HTMLDivElement | null>(null);
+  const linkedRefs = useRef(linkedScrollerRefs);
+  linkedRefs.current = linkedScrollerRefs;
   const buffer = isMobile ? TIMELINE_MOBILE_BUFFER_DAYS : 0;
-  const dayWidth = Math.max(96, (width - 32) / dates.length);
+  const dayWidth = Math.max(96, width / dates.length);
   const rangeKey = dates.map(formatDateKey).join(',');
   const renderDates = useMemo(() => getBufferedTimelineDates(dates, buffer), [dates, buffer]);
+  const scrollers = useCallback(() => [scrollerRef, ...linkedRefs.current].flatMap(ref => ref.current ? [ref.current] : []), [scrollerRef]);
+  const activate = useCallback((source: HTMLDivElement) => {
+    activeScrollerRef.current = source;
+    for (const scroller of scrollers()) scroller.style.scrollSnapType = isMobile && scroller === source ? 'x mandatory' : 'none';
+  }, [isMobile, scrollers]);
+  const sync = useCallback((left: number) => {
+    for (const scroller of scrollers()) if (Math.abs(scroller.scrollLeft - left) > 0.1) scroller.scrollLeft = left;
+  }, [scrollers]);
+  const scrollTo = useCallback((left: number) => {
+    if (scrollerRef.current) activate(scrollerRef.current);
+    sync(left);
+  }, [activate, scrollerRef, sync]);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -49,13 +66,11 @@ export const useTimelineMultiDayScroll = ({ dates, isMobile, scrollerRef, draggi
     pendingRef.current = null;
     userScrollRef.current = false;
     guardUntilRef.current = Date.now() + 100;
-    const scroller = scrollerRef.current;
-    scroller.scrollLeft = buffer * dayWidth + (wasSwipe ? pending!.remainder : 0);
-    scroller.style.setProperty('--overview-scroll-left', `${scroller.scrollLeft}px`);
-  }, [rangeKey, isMobile, dayWidth, buffer, scrollerRef]);
+    scrollTo(buffer * dayWidth + (wasSwipe ? pending!.remainder : 0));
+  }, [rangeKey, isMobile, dayWidth, buffer, scrollerRef, scrollTo]);
 
   const finish = useCallback(() => {
-    const scroller = scrollerRef.current;
+    const scroller = activeScrollerRef.current || scrollerRef.current;
     if (!isMobile || !scroller || !userScrollRef.current || touchingRef.current || draggingRef.current || Date.now() < guardUntilRef.current || pendingRef.current) return;
     const shift = getTimelineScrollShift(scroller.scrollLeft, dayWidth, buffer);
     userScrollRef.current = false;
@@ -73,22 +88,23 @@ export const useTimelineMultiDayScroll = ({ dates, isMobile, scrollerRef, draggi
   }, []);
 
   useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller || !isMobile) return;
-    scroller.addEventListener('scrollend', scheduleFinish);
-    return () => scroller.removeEventListener('scrollend', scheduleFinish);
-  }, [scrollerRef, isMobile, scheduleFinish]);
+    if (!isMobile) return;
+    const elements = scrollers();
+    elements.forEach(scroller => scroller.addEventListener('scrollend', scheduleFinish));
+    return () => elements.forEach(scroller => scroller.removeEventListener('scrollend', scheduleFinish));
+  }, [scrollers, isMobile, scheduleFinish]);
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
 
   return {
-    renderDates, dayWidth, preserveVerticalRef,
-    onScroll: () => {
-      const scroller = scrollerRef.current;
-      if (scroller) scroller.style.setProperty('--overview-scroll-left', `${scroller.scrollLeft}px`);
+    renderDates, dayWidth, preserveVerticalRef, scrollTo,
+    onScroll: (event: { currentTarget: HTMLDivElement }) => {
+      const scroller = event.currentTarget;
+      if (activeScrollerRef.current && scroller !== activeScrollerRef.current) return;
+      sync(scroller.scrollLeft);
       if (isMobile) scheduleFinish();
     },
-    onTouchStart: () => { touchingRef.current = true; userScrollRef.current = true; if (timerRef.current) clearTimeout(timerRef.current); },
-    onWheel: (event: { deltaX: number; shiftKey: boolean }) => { if (event.deltaX || event.shiftKey) userScrollRef.current = true; },
+    onTouchStart: (event: { currentTarget: HTMLDivElement }) => { activate(event.currentTarget); touchingRef.current = true; userScrollRef.current = true; if (timerRef.current) clearTimeout(timerRef.current); },
+    onWheel: (event: { currentTarget: HTMLDivElement; deltaX: number; shiftKey: boolean }) => { if (event.deltaX || event.shiftKey) { activate(event.currentTarget); userScrollRef.current = true; } },
     onTouchEnd: () => { touchingRef.current = false; scheduleFinish(); }
   };
 };
