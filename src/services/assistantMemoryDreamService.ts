@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryDreamService.ts
+ * @updated 2026-11-12: Keeps undo snapshots only for the most recent organizer run and supports clearing history.
  * @updated 2026-11-12: Preserves failed request debug snapshots for organizer diagnostics.
  * @updated 2026-11-12: Supports visible progress, custom focus instructions, and persisted debug exchanges.
  * @updated 2026-11-11: Validates the target aspect category for updates that omit folderId.
@@ -24,8 +25,22 @@ const HISTORY = '{{SECRET_hhyfv7oi}}';
 const LEASE = '{{SECRET_qnkvd6la}}';
 let running = false;
 const abortIfNeeded = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException('已停止整理', 'AbortError'); };
+const normalizeRunHistory = (runs: MemoryDreamRun[]): MemoryDreamRun[] => runs.map((run, index) => ({
+  ...run,
+  undoAvailable: index === 0 && run.changes.length > 0 && !run.revertedAt,
+  changes: index === 0 && !run.revertedAt ? run.changes : run.changes.map(({ before: _before, ...change }) => change)
+}));
 export const assistantMemoryDreamService = {
-  listRuns(): MemoryDreamRun[] { return JSON.parse(localStorage.getItem(HISTORY) || '[]'); },
+  listRuns(): MemoryDreamRun[] {
+    const raw = localStorage.getItem(HISTORY) || '[]';
+    const runs = normalizeRunHistory(JSON.parse(raw));
+    if (JSON.stringify(runs) !== raw) localStorage.setItem(HISTORY, JSON.stringify(runs));
+    return runs;
+  },
+  clearRuns(): void {
+    localStorage.setItem(HISTORY, '[]');
+    notifyAIBackupDataChanged();
+  },
   async getCoverage(): Promise<Array<{ date: string; total: number; processed: number }>> {
     const checkpoint: Record<string, string> = JSON.parse(localStorage.getItem(CHECKPOINT) || '{}');
     const dates = new Map<string, { date: string; total: number; processed: number }>();
@@ -42,7 +57,7 @@ export const assistantMemoryDreamService = {
     const current = this.listRuns();
     const map = new Map<string, MemoryDreamRun>(current.map(run => [run.id, run]));
     for (const run of runs) if (run?.id && Array.isArray(run.changes) && (!map.has(run.id) || run.revertedAt)) map.set(run.id, run);
-    localStorage.setItem(HISTORY, JSON.stringify([...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))));
+    localStorage.setItem(HISTORY, JSON.stringify(normalizeRunHistory([...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)))));
   },
   async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false, range, focusInstruction, onProgress }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean; range?: MemoryEvidenceRange; focusInstruction?: string; onProgress?: (progress: { phase: 'collecting' | 'analyzing' | 'applying' | 'completed'; batchIndex: number; batchTotal: number; evidenceCount: number; message: string }) => void }): Promise<MemoryDreamRun> {
     if (!lockHeld && typeof navigator !== 'undefined' && navigator.locks) {
@@ -157,12 +172,12 @@ export const assistantMemoryDreamService = {
   },
   saveRun(run: MemoryDreamRun): void {
     const runs = this.listRuns().filter(item => item.id !== run.id);
-    localStorage.setItem(HISTORY, JSON.stringify([run, ...runs]));
+    localStorage.setItem(HISTORY, JSON.stringify(normalizeRunHistory([run, ...runs])));
     notifyAIBackupDataChanged();
   },
   async revertRun(id: string) {
-    const run = this.listRuns().find(item => item.id === id);
-    if (!run || run.revertedAt) throw new Error('该整理记录不可撤回');
+    const run = this.listRuns()[0];
+    if (!run || run.id !== id || !run.undoAvailable) throw new Error('仅最近一次整理可以撤回');
     const library = assistantMemoryLibraryService.getLibrary();
     if (run.libraryEpoch !== library.epoch) throw new Error('记忆库已重置，该次整理不可撤回');
     const conflicts: string[] = [];

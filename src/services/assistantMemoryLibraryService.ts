@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryLibraryService.ts
+ * @updated 2026-11-12: Empties deleted files while retaining compact anti-resurrection markers.
  * @input Versioned operations, legacy sources and backup merges
  * @output Atomic durable folder library, tombstones and actual changes
  * @updated 2026-11-11: Stores aspect categories separately and migrates old Dream topics into them.
@@ -44,6 +45,7 @@ function save(library: MemoryLibrary, notify = true): MemoryLibrary {
 const migrateInto = (library: MemoryLibrary, memory: unknown, dream: unknown): boolean => {
   let changed = false;
   for (const entry of migrateLegacyMemory(memory, dream)) {
+    if (library.purgedEntries?.some(marker => marker.id === entry.id || marker.contentHash === memoryFingerprint(entry.content.trim()))) continue;
     if (library.importedKeys.includes(entry.legacyKey!) || library.entries.some(item => item.id === entry.id)) continue;
     library.entries.push(entry);
     library.importedKeys.push(entry.legacyKey!);
@@ -161,6 +163,8 @@ export const assistantMemoryLibraryService = {
       }
       if (operation.type === 'create') {
         if (!content || !folder) { result.conflicts.push('缺少记忆内容或文件夹'); continue; }
+        if (options.actor !== 'user' && library.purgedEntries?.some(marker => marker.contentHash === memoryFingerprint(content.trim())
+          || operation.sourceRefs?.some(ref => marker.sourceHashes.includes(memoryFingerprint(JSON.stringify([ref.id, ref.version])))))) continue;
         if (operation.legacyKey && library.importedKeys.includes(operation.legacyKey)) continue;
         // Deleted text and its evidence remain excluded from automatic recreation and old retries.
         const duplicate = library.entries.find(entry => entry.content.trim() === content.trim());
@@ -293,6 +297,15 @@ export const assistantMemoryLibraryService = {
       entries: library.entries.map(entry => ({ ...entry, revision: entry.revision + 1, updatedAt: now(), deletedAt: entry.deletedAt || now(), deletionId: entry.deletionId || crypto.randomUUID() })) });
     assistantRuntimeStateService.clear();
   },
+  emptyTrash(): void {
+    const library = this.getLibrary();
+    const removed = library.entries.filter(entry => entry.deletedAt);
+    if (!removed.length) return;
+    const markers = new Map((library.purgedEntries || []).map(marker => [marker.id, marker]));
+    for (const entry of removed) markers.set(entry.id, { id: entry.id, contentHash: memoryFingerprint(entry.content.trim()),
+      sourceHashes: entry.sourceRefs.map(ref => memoryFingerprint(JSON.stringify([ref.id, ref.version]))) });
+    save({ ...library, updatedAt: now(), entries: library.entries.filter(entry => !entry.deletedAt), purgedEntries: [...markers.values()] });
+  },
   revertChanges(changeSet: MemoryApplyResult): MemoryApplyResult {
     const library = this.getLibrary();
     if (changeSet.epoch !== library.epoch) return { changes: [], conflicts: ['记忆库已重置'], epoch: library.epoch };
@@ -321,6 +334,9 @@ export const assistantMemoryLibraryService = {
     incoming = normalizeMemoryLibrary(incoming, parse(localStorage.getItem(LEGACY_DREAM_KEY)));
     const library = this.getLibrary();
     const before = JSON.stringify(library);
+    const purged = new Map([...(library.purgedEntries || []), ...(incoming.purgedEntries || [])].map(marker => [marker.id, marker]));
+    library.purgedEntries = [...purged.values()];
+    library.entries = library.entries.filter(entry => !purged.has(entry.id));
     for (const folder of incoming.folders) {
       const current = library.folders.find(item => item.id === folder.id);
       if (!current) library.folders.push(folder);
@@ -334,6 +350,7 @@ export const assistantMemoryLibraryService = {
       }
     }
     for (const entry of incoming.entries) {
+      if (purged.has(entry.id) || library.purgedEntries.some(marker => marker.contentHash === memoryFingerprint(entry.content.trim()))) continue;
       if (!entry.id || typeof entry.content !== 'string' || !library.folders.some(folder => folder.id === entry.folderId)) continue;
       const index = library.entries.findIndex(item => item.id === entry.id);
       if (index === -1) {

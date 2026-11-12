@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-12: Adds confirmed trash and organizer-history clearing controls.
  * @updated 2026-11-12: Expands truncated aspect descriptions independently from folder navigation.
  * @updated 2026-11-12: Restricts add controls to aspect categories and their contents.
  * @updated 2026-11-12: Routes manual organization through the visible foreground chat command.
@@ -48,6 +49,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteAspectId, setDeleteAspectId] = useState<string | null>(null);
   const [clearConfirm, setClearConfirm] = useState(false);
+  const [trashClearConfirm, setTrashClearConfirm] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const dirty = useRef(false);
   const controller = useRef<AbortController | null>(null);
@@ -139,7 +141,9 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
       </>}
       {!folderId && !editor && <>
         <details className="border-t py-4" style={{ borderColor: theme.panelBorder }}><summary className="cursor-pointer text-sm">读取预算</summary>{(() => { const pack = selectMemoryContext(library, query); return <div className="mt-3 space-y-2 text-xs" style={{ color: theme.textMuted }}><p>全文 {pack.entries.length} 条 · 目录 {pack.catalog?.length || 0} 条 · 约 {pack.estimatedTokens} tokens（估算）</p><p>未发送 {pack.omittedIds.length} 条</p></div>; })()}</details>
-        <details className="border-t py-4" style={{ borderColor: theme.panelBorder }}><summary className="cursor-pointer text-sm">已删除的记忆 · {library.entries.filter(entry => entry.deletedAt).length}</summary><div className="mt-3 divide-y" style={{ borderColor: theme.panelBorder }}>{library.entries.filter(entry => entry.deletedAt).map(entry => <article key={entry.id} className="flex items-start gap-3 py-4 text-sm"><p className="min-w-0 flex-1 whitespace-pre-wrap break-words leading-6">{entry.content}</p><button className={control} onClick={() => save({ type: 'restore', id: entry.id, expectedRevision: entry.revision })}>恢复</button></article>)}</div></details>
+        <details className="border-t py-4" style={{ borderColor: theme.panelBorder }}><summary className="cursor-pointer text-sm">已删除的记忆 · {library.entries.filter(entry => entry.deletedAt).length}</summary>
+          {library.entries.some(entry => entry.deletedAt) && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">{trashClearConfirm ? <><span>永久清空回收站？</span><button className={control} onClick={() => perform(() => { libraryService.emptyTrash(); setTrashClearConfirm(false); setNotice('回收站已清空'); })}>确认清空回收站</button><button className={control} onClick={() => setTrashClearConfirm(false)}>取消</button></> : <button className={control} onClick={() => setTrashClearConfirm(true)}>清空回收站</button>}</div>}
+          <div className="mt-3 divide-y" style={{ borderColor: theme.panelBorder }}>{library.entries.filter(entry => entry.deletedAt).map(entry => <article key={entry.id} className="flex items-start gap-3 py-4 text-sm"><p className="min-w-0 flex-1 whitespace-pre-wrap break-words leading-6">{entry.content}</p><button className={control} onClick={() => save({ type: 'restore', id: entry.id, expectedRevision: entry.revision })}>恢复</button></article>)}</div></details>
         <div className="space-y-4 border-t pt-6" style={{ borderColor: theme.panelBorder }}>
           <div className="flex items-center justify-between text-sm"><span>记忆</span><button role="switch" aria-checked={enabled} className={control} onClick={() => { if (enabled) controller.current?.abort(); onEnabledChange(!enabled); }}>{enabled ? '已开启' : '未开启'}</button></div>
           <div className="flex items-center justify-between text-sm"><span>自动整理</span><button role="switch" aria-checked={config.autoDreamEnabled} className={control} onClick={() => updateConfig({ autoDreamEnabled: !config.autoDreamEnabled })}>{config.autoDreamEnabled ? '已开启' : '未开启'}</button></div>
@@ -149,7 +153,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
           <button className={`${control} ml-2`} onClick={migrateLegacyFormat}>迁移旧版记忆格式</button>
         </div>
         <AIBackfillChatMemoryCoverage theme={theme} refreshKey={coverageRefresh} busy={!enabled} onOrganize={range => organize(range)} />
-        <AIBackfillChatMemoryDreamHistory runs={runs} onRevert={id => { void assistantMemoryDreamService.revertRun(id).then(result => { setRuns(assistantMemoryDreamService.listRuns()); setLibrary(libraryService.getLibrary()); setNotice(result.conflicts.length ? result.conflicts.join('; ') : '已撤回'); }).catch(error => setError(String(error))); }} />
+        <AIBackfillChatMemoryDreamHistory runs={runs} onClear={() => perform(() => { assistantMemoryDreamService.clearRuns(); setRuns([]); setNotice('整理记录已清空'); })} onRevert={id => { void assistantMemoryDreamService.revertRun(id).then(result => { setRuns(assistantMemoryDreamService.listRuns()); setLibrary(libraryService.getLibrary()); setNotice(result.conflicts.length ? result.conflicts.join('; ') : '已撤回'); }).catch(error => setError(String(error))); }} />
         <details className="border-t py-4" style={{ borderColor: theme.panelBorder }}><summary className="cursor-pointer text-sm">向量检索</summary><div className="mt-4 space-y-3">
           <label className="flex gap-2 text-sm"><input type="checkbox" checked={config.embedding.enabled} onChange={event => updateConfig({ embedding: { ...config.embedding, enabled: event.target.checked } })} className="accent-stone-600" />启用向量检索</label>
           {(['baseUrl', 'model', 'apiKey'] as const).map(key => <label key={key} className="block space-y-1 text-xs"><span>{({ baseUrl: '服务地址', model: '模型', apiKey: '密钥' })[key]}</span><input type={key === 'apiKey' ? 'password' : 'text'} autoComplete="off" value={config.embedding[key]} onChange={event => { const next = { ...config, embedding: { ...config.embedding, [key]: event.target.value } }; setConfig(next); }} onBlur={() => updateConfig({ embedding: config.embedding })} className={`${control} w-full`} style={{ backgroundColor: theme.inputBg }} /></label>)}

@@ -18,6 +18,24 @@ beforeEach(() => {
   vi.mocked(evidence.validateEvidenceRefs).mockResolvedValue(true);
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValue({ result: { operations: [] }, debug: {} } as any);
 });
+it('keeps only the latest undo snapshot and clearing history preserves memory and evidence checkpoints', async () => {
+  const entry = library.applyOperations([{ type: 'create', folderId: 'events', content: '初始内容' }], { actor: 'assistant', epoch: library.getLibrary().epoch }).changes[0].after;
+  const epoch = library.getLibrary().epoch;
+  const first = library.applyOperations([{ type: 'update', id: entry.id, expectedRevision: 1, content: '第一次整理' }], { actor: 'dream', epoch });
+  service.saveRun({ id: 'first', status: 'completed', startedAt: '2026-11-01', libraryEpoch: epoch, changes: first.changes, conflicts: [] });
+  const second = library.applyOperations([{ type: 'update', id: entry.id, expectedRevision: 2, content: '第二次整理' }], { actor: 'dream', epoch });
+  service.saveRun({ id: 'second', status: 'completed', startedAt: '2026-11-02', libraryEpoch: epoch, changes: second.changes, conflicts: [] });
+  expect(service.listRuns()[1]).toMatchObject({ undoAvailable: false });
+  expect(service.listRuns()[1].changes[0].before).toBeUndefined();
+  expect(service.listRuns()[0].changes[0].before?.content).toBe('第一次整理');
+  await expect(service.revertRun('first')).rejects.toThrow('仅最近一次');
+  await service.revertRun('second');
+  expect(library.getLibrary().entries[0].content).toBe('第一次整理');
+  expect(service.listRuns()[0].changes[0].before).toBeUndefined();
+  service.clearRuns();
+  expect(service.listRuns()).toEqual([]);
+  expect(library.getLibrary().entries[0].content).toBe('第一次整理');
+});
 it('does not call a model when no evidence changed', async () => {
   vi.mocked(evidence.collectMemoryEvidence).mockResolvedValue({ items: [], hasMore: false });
   expect((await service.organizeMemory({ reason: 'manual' })).status).toBe('no_evidence');

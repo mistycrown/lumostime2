@@ -4,6 +4,22 @@ import { assistantMemoryLibraryService as service } from './assistantMemoryLibra
 import { LEGACY_MEMORY_KEY, LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
 import { memoryFingerprint, migrateLegacyMemory } from '../utils/assistantMemoryMigration';
 import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
+it('empties trash while preventing old backups and the same AI evidence from resurrecting it', () => {
+  localStorage.clear();
+  const epoch = service.getLibrary().epoch;
+  const sourceRefs = [{ id: 'log:old', version: 'v1', occurredAt: '2026-11-01T00:00:00Z' }];
+  const created = service.applyOperations([{ type: 'create', folderId: 'events', title: '旧项目', content: '已删除的内容', sourceRefs }], { actor: 'assistant', epoch });
+  const oldBackup = service.getLibrary();
+  const entry = created.changes[0].after;
+  service.applyOperations([{ type: 'delete', id: entry.id, expectedRevision: entry.revision }], { actor: 'user', epoch });
+  service.emptyTrash();
+  expect(service.getLibrary().entries).toHaveLength(0);
+  expect(JSON.stringify(service.getLibrary().purgedEntries)).not.toContain(entry.content);
+  service.mergeLibrary(oldBackup);
+  expect(service.getLibrary().entries).toHaveLength(0);
+  const repeat = service.applyOperations([{ type: 'create', folderId: 'events', content: '同来源的改写', sourceRefs }], { actor: 'assistant', epoch });
+  expect(repeat.changes).toHaveLength(0);
+});
 const create = (content: string, actor: 'user' | 'assistant' | 'dream' = 'user', folderId = 'about-me') => service.applyOperations([{ type: 'create', content, folderId }], { actor, epoch: service.getLibrary().epoch });
 beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 describe('unified memory repository', () => {

@@ -43,6 +43,7 @@ export type MemoryOperation =
 export interface MemoryChange { before?: MemoryEntry; after: MemoryEntry }
 export interface MemoryApplyResult { changes: MemoryChange[]; conflicts: string[]; epoch: string }
 export interface MemoryLibrary {
+  purgedEntries?: Array<{ id: string; contentHash: string; sourceHashes: string[] }>;
   version: 2;
   schemaVersion?: 3 | 4 | 5;
   epoch: string;
@@ -62,6 +63,7 @@ export interface MemoryContextPack {
   omittedIds: string[];
 }
 export interface MemoryDreamRun {
+  undoAvailable?: boolean;
   libraryEpoch?: string;
   id: string;
   status: 'completed' | 'no_evidence' | 'failed' | 'busy' | 'disabled';
