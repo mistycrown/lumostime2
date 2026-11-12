@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatDreamFlow.ts
+ * @updated 2026-11-12: Makes failed organization retryable and keeps failed request diagnostics visible.
  * @updated 2026-11-12: Sends ranged, user-directed memory organization with live progress and debug detail.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Dream month selections, conversation history, and modal orchestration callbacks
@@ -269,7 +270,7 @@ export const runDreamCommand = async ({
     if (controller.signal.aborted || activeRequestRef.current?.pendingMessageId !== pendingMessageId) return;
     refreshDreamSnapshot();
     const dreamResult = {
-      assistantReply: run.status === 'failed' ? `整理未完成：${run.error}。已保存 ${run.changes.length} 项变更。` : run.status === 'no_evidence' ? '暂无新材料。' : run.status === 'busy' ? '正在整理中。' : run.status === 'disabled' ? '请先在 AI 设置中开启记忆。' : `记忆已整理，共 ${run.changes.length} 项变更。`,
+      assistantReply: run.status === 'failed' ? `整理未完成：${getRetryableAIErrorMessage(new Error(run.error || '整理失败'))}\n已保存 ${run.changes.length} 项变更。` : run.status === 'no_evidence' ? '暂无新材料。' : run.status === 'busy' ? '正在整理中。' : run.status === 'disabled' ? '请先在 AI 设置中开启记忆。' : `记忆已整理，共 ${run.changes.length} 项变更。`,
       debugSections: debugMode ? (run.debugExchanges || []).map((exchange, index) => ({
         label: `记忆整理 · 第 ${index + 1} 批模型调用`,
         exchange
@@ -277,6 +278,13 @@ export const runDreamCommand = async ({
     };
 
     replacePendingWithResult(sessionId, pendingMessageId, dreamResult.assistantReply, {
+      ...(run.status === 'failed' ? {
+        tone: 'error' as const,
+        retryInput: 'memory-organize',
+        retrySourceUserMessageId: nextUserMessageId,
+        dreamRetryYearMonth: selectedMonth.migrateLegacy ? '迁移旧版记忆' : `${selectedMonth.startDate.replaceAll('-', '')}-${selectedMonth.endDate.replaceAll('-', '')}${selectedMonth.focusInstruction ? ` ${selectedMonth.focusInstruction}` : ''}`,
+        ...(!dreamResult.debugSections.length ? { debugSections: getErrorDebugSections(new Error(run.error || '整理失败'), '记忆整理', debugMode) } : {})
+      } : {}),
       ...(dreamResult.debugSections.length ? { debugSections: dreamResult.debugSections } : {}),
       memoryUpdates: buildMemoryChangeSections({ changes: run.changes, conflicts: run.conflicts, epoch: run.libraryEpoch || '' })
     });

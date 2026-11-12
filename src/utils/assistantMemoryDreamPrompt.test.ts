@@ -20,12 +20,15 @@ it('keeps legacy month commands compatible', () => {
   });
 });
 it('shows progress and attaches each model exchange to the foreground result only in debug mode', async () => {
+  let debugFailure = false;
   const organize = vi.spyOn(assistantMemoryDreamService, 'organizeMemory').mockImplementation(async options => {
     options.onProgress?.({ phase: 'analyzing', batchIndex: 1, batchTotal: 1, evidenceCount: 2, message: '正在分析第 1 批材料' });
-    return { id: 'run', status: 'completed', startedAt: '', changes: [], conflicts: [], debugExchanges: [{} as any] };
+    return { id: 'run', status: debugFailure ? 'failed' : 'completed', error: debugFailure ? 'Request timed out' : undefined, startedAt: '', changes: [], conflicts: [], debugExchanges: [{} as any] };
   });
   try {
-    for (const debugMode of [true, false]) {
+    for (const testCase of [{ debugMode: true, failed: false }, { debugMode: false, failed: false }, { debugMode: true, failed: true }]) {
+      const { debugMode } = testCase;
+      debugFailure = testCase.failed;
       let session = { id: 's', messages: [] as any[] };
       const progress: string[] = [];
       const replace = vi.fn();
@@ -34,10 +37,15 @@ it('shows progress and attaches each model exchange to the foreground result onl
         activeRequestRef: { current: null },
         mutateSession: (_id: string, update: any) => { session = update(session); progress.push(session.messages.at(-1).content); },
         replacePendingWithResult: replace, refreshDreamSnapshot: vi.fn(), setInputText: vi.fn(), setIsLoading: vi.fn(),
+        getRetryableAIErrorMessage: () => '请求超时了，可以点击重试。',
         setIsHistoryPanelOpen: vi.fn(), setIsPersonaPanelOpen: vi.fn()
       } as any);
       expect(progress).toContain('正在分析第 1 批材料');
       expect(replace.mock.calls[0][3].debugSections?.length || 0).toBe(debugMode ? 1 : 0);
+      if (debugFailure) {
+        expect(replace.mock.calls[0][3]).toMatchObject({ tone: 'error', retryInput: 'memory-organize', dreamRetryYearMonth: '20261101-20261114 关注论文' });
+        expect(replace.mock.calls[0][2]).toContain('请求超时');
+      }
       expect(organize.mock.lastCall?.[0]).toMatchObject({ range: { start: '2026-11-01', end: '2026-11-14' }, focusInstruction: '关注论文' });
     }
   } finally { organize.mockRestore(); }

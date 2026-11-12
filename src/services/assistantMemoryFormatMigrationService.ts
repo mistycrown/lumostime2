@@ -43,6 +43,8 @@ export const assistantMemoryFormatMigrationService = {
     } catch (error) {
       run.status = 'failed';
       run.error = error instanceof Error ? error.message : '迁移失败';
+      const debug = (error as { debug?: import('./aiService').AIDebugExchange } | null)?.debug;
+      if (debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
     }
     run.completedAt = new Date().toISOString();
     assistantMemoryDreamService.saveRun(run);

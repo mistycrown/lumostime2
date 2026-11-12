@@ -119,6 +119,19 @@ it('retains checkpoint after source deletion or model failure', async () => {
   expect(library.getLibrary().entries).toHaveLength(0);
   expect(vi.mocked(evidence.collectMemoryEvidence).mock.calls[1][0]).toEqual({});
 });
+it('retains a timed-out request snapshot without advancing the evidence checkpoint', async () => {
+  const debug = { provider: 'openai', response: { status: 0, ok: false, body: { transportError: 'SocketTimeoutException' } } };
+  vi.mocked(aiService.requestStructuredJsonWithDebug).mockRejectedValueOnce(Object.assign(new Error('Request timed out'), { debug }));
+  const run = await service.organizeMemory({ reason: 'manual' });
+  expect(run).toMatchObject({ status: 'failed', changes: [], debugExchanges: [debug] });
+  expect(service.listRuns()[0].debugExchanges).toEqual([debug]);
+  vi.mocked(evidence.collectMemoryEvidence).mockImplementationOnce(async processed => {
+    expect(processed).toEqual({});
+    return { items: [item], hasMore: false };
+  });
+  await service.organizeMemory({ reason: 'manual' });
+  expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(2);
+});
 it('processes at most three batches and resumes from acknowledged source versions', async () => {
   vi.mocked(evidence.collectMemoryEvidence).mockImplementation(async processed => ({ items: [{ ...item, id: `source-${Object.keys(processed).length}` }], hasMore: true }));
   const firstRun = await service.organizeMemory({ reason: 'manual' });

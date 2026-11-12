@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryDreamService.ts
+ * @updated 2026-11-12: Preserves failed request debug snapshots for organizer diagnostics.
  * @updated 2026-11-12: Supports visible progress, custom focus instructions, and persisted debug exchanges.
  * @updated 2026-11-11: Validates the target aspect category for updates that omit folderId.
  * @input Incremental verified evidence and versioned canonical entries
@@ -143,6 +144,8 @@ export const assistantMemoryDreamService = {
     } catch (error) {
       run.status = 'failed';
       run.error = error instanceof Error ? error.message : '整理失败';
+      const debug = (error as { debug?: import('./aiService').AIDebugExchange } | null)?.debug;
+      if (debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
     } finally {
       clearInterval(renewal); running = false;
       if (JSON.parse(localStorage.getItem(LEASE) || 'null')?.owner === run.id) localStorage.removeItem(LEASE);
