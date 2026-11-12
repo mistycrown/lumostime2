@@ -1,10 +1,11 @@
 /**
  * @file AISettingsView.tsx
  * @description AI API configuration screen with preset management, provider templates, and model preset selection.
+ * @updated 2026-11-12: Preserve connection-test loading state across form updates and block duplicate requests.
  * @updated 2026-07-21: Replaced dark-mode save and delete glows with compact semantic borders and surfaces.
  * @updated 2026-05-14: Restyled the selectors to match the preference settings dropdown pattern and changed model selection to preset-first with a custom-input fallback.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bot,
@@ -221,6 +222,7 @@ export const AISettingsView: React.FC<AISettingsViewProps> = ({ onBack, onToast 
   const [providerOption, setProviderOption] = useState<ProviderOptionKey>('openai');
   const [selectedModelPreset, setSelectedModelPreset] = useState<string>(CUSTOM_MODEL_KEY);
   const [aiTestStatus, setAiTestStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
+  const aiTestInFlight = useRef(false);
   const [showApiKey, setShowApiKey] = useState(false);
   const [presetModalMode, setPresetModalMode] = useState<PresetModalMode>(null);
   const [presetNameDraft, setPresetNameDraft] = useState('');
@@ -259,9 +261,7 @@ export const AISettingsView: React.FC<AISettingsViewProps> = ({ onBack, onToast 
   }, []);
 
   useEffect(() => {
-    if (aiTestStatus !== 'idle') {
-      setAiTestStatus('idle');
-    }
+    setAiTestStatus((prev) => (prev === 'testing' ? prev : 'idle'));
 
     const nextProvider = detectProviderOption(aiConfigForm);
     setProviderOption(nextProvider);
@@ -429,6 +429,10 @@ export const AISettingsView: React.FC<AISettingsViewProps> = ({ onBack, onToast 
   };
 
   const handleSaveAIConfig = async () => {
+    if (aiTestInFlight.current) {
+      return;
+    }
+
     const normalizedConfig = normalizeConfig(aiConfigForm);
     if (!normalizedConfig.apiKey) {
       onToast('error', '请填写 API Key');
@@ -443,12 +447,13 @@ export const AISettingsView: React.FC<AISettingsViewProps> = ({ onBack, onToast 
       return;
     }
 
+    aiTestInFlight.current = true;
     setAiTestStatus('testing');
-    setAiConfigForm(normalizedConfig);
-    aiService.saveConfig(normalizedConfig);
-    setPresets(aiService.getPresets());
-
     try {
+      setAiConfigForm(normalizedConfig);
+      aiService.saveConfig(normalizedConfig);
+      setPresets(aiService.getPresets());
+
       const success = await aiService.checkConnection(normalizedConfig);
       setAiTestStatus(success ? 'success' : 'error');
       if (success) {
@@ -460,6 +465,8 @@ export const AISettingsView: React.FC<AISettingsViewProps> = ({ onBack, onToast 
     } catch (_error) {
       setAiTestStatus('error');
       onToast('error', '连接失败，请检查配置');
+    } finally {
+      aiTestInFlight.current = false;
     }
   };
 
@@ -592,6 +599,7 @@ export const AISettingsView: React.FC<AISettingsViewProps> = ({ onBack, onToast 
             <button
               onClick={handleSaveAIConfig}
               disabled={aiTestStatus === 'testing'}
+              aria-busy={aiTestStatus === 'testing'}
               className={`flex items-center justify-center gap-2 w-full py-3 rounded-xl border font-medium active:scale-[0.98] transition-all shadow-sm mt-4 ${
                 aiTestStatus === 'testing'
                   ? 'border-stone-500 bg-stone-400 text-white cursor-not-allowed'
