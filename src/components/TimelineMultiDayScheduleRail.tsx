@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayScheduleRail.tsx
+ * @updated 2026-11-12: Aligns month rail width/transparency, 28px tabs and 26px rows with long-press resizing.
  * @input Open todos, month-view grouping metadata and pointer drop actions
  * @output Desktop planning rail sharing month-view schedule categories and hierarchy
  * @pos Component (Timeline)
@@ -10,19 +11,21 @@ import { ChevronDown, GripVertical, PanelRightClose, PanelRightOpen } from 'luci
 import { TodoCategory, TodoItem } from '../types';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
 import { TimelineDraggableTodo, TimelineTodoDragActions } from './TimelineDraggableTodo';
+import type { useTodoScheduleRail } from '../hooks/useTodoScheduleRail';
+import { TodoScheduleRailDivider } from './TodoScheduleRailDivider';
 
 export const TimelineMultiDayScheduleRail: React.FC<TimelineTodoDragActions & {
-  todos: TodoItem[]; todoCategories: TodoCategory[]; onSelectTodo?: (todo: TodoItem) => void;
-}> = ({ todos, todoCategories, onSelectTodo, ...actions }) => {
+  todos: TodoItem[]; todoCategories: TodoCategory[]; onSelectTodo?: (todo: TodoItem) => void; rail: ReturnType<typeof useTodoScheduleRail>;
+}> = ({ todos, todoCategories, onSelectTodo, rail, ...actions }) => {
   const [tab, setTab] = useState<DesktopMonthSidebarTab>('scheduled');
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('lumostime_multi_day_rail_collapsed') === 'true');
   const [parents, setParents] = useState(new Set<string>());
   const sections = useMemo(() => buildDesktopMonthSidebarSections(todos.filter((todo) => !todo.abandonedAt), todoCategories, tab), [todos, todoCategories, tab]);
   const toggle = () => { setCollapsed(!collapsed); localStorage.setItem('lumostime_multi_day_rail_collapsed', String(!collapsed)); };
   if (collapsed) return <aside data-overview-schedule-rail="collapsed" className="shrink-0 border-l border-stone-200/70 px-1 pt-2 dark:border-stone-700"><button type="button" aria-label="展开排期栏" onClick={toggle} className="rounded p-1.5 text-stone-500 focus-visible:outline-stone-400"><PanelRightOpen size={16} /></button></aside>;
-  return <aside data-overview-schedule-rail className="flex w-56 shrink-0 flex-col border-l border-stone-200/70 dark:border-stone-700">
-    <div className="flex h-9 shrink-0 items-center justify-between border-b border-stone-200/70 px-3 text-xs text-stone-500 dark:border-stone-700"><span>排期</span><button type="button" aria-label="收起排期栏" onClick={toggle} className="rounded p-1 focus-visible:outline-stone-400"><PanelRightClose size={15} /></button></div>
-    <div className="desktop-month-sidebar-tabs flex shrink-0 gap-1 border-b border-stone-200/70 p-3 dark:border-stone-700" role="group" aria-label="排期类型">{([{ value: 'maybe', label: 'maybe' }, { value: 'scheduled', label: 'arrange' }, { value: 'deadline', label: 'due' }] as const).map(({ value, label }) => <button type="button" key={value} data-overview-schedule-tab={value} className="min-h-8 flex-1 rounded text-xs text-stone-500 outline-none aria-pressed:bg-stone-200/50 aria-pressed:text-stone-800 focus-visible:ring-1 focus-visible:ring-stone-400 dark:aria-pressed:bg-stone-700 dark:aria-pressed:text-stone-100" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}</div>
+  return <aside data-overview-schedule-rail data-schedule-rail style={{ width: rail.width }} className="relative flex shrink-0 flex-col border-l border-stone-200/70 dark:border-stone-700">
+    <TodoScheduleRailDivider {...rail} />
+    <div className="desktop-month-sidebar-tabs flex shrink-0 gap-1 border-b border-stone-200/70 dark:border-stone-700" role="group" aria-label="排期类型">{([{ value: 'maybe', label: 'maybe' }, { value: 'scheduled', label: 'arrange' }, { value: 'deadline', label: 'due' }] as const).map(({ value, label }) => <button type="button" key={value} data-overview-schedule-tab={value} className="flex-1 rounded text-xs text-stone-500 outline-none aria-pressed:bg-stone-200/50 aria-pressed:text-stone-800 focus-visible:ring-1 focus-visible:ring-stone-400 dark:aria-pressed:bg-stone-700 dark:aria-pressed:text-stone-100" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}<button type="button" aria-label="收起排期栏" onClick={toggle} className="!flex-none !w-7 text-stone-400"><PanelRightClose size={14} /></button></div>
     <div className="desktop-month-sidebar-scroll min-h-0 flex-1 overflow-y-auto p-3">
       {sections.map((section) => <section key={section.categoryId} className="desktop-month-task-group mb-4"><h3 className="mb-2 text-[11px] text-stone-400">{section.title}</h3>
         {section.rows.filter((row) => row.level !== 1 || !row.todo.parentTodoId || !parents.has(row.todo.parentTodoId)).map((row) => {

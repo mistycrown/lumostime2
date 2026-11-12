@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-12: Reuses the shared compact planner toolbar and original Todo date picker.
  * @updated 2026-11-09: Supports optional desktop sidebar selection and external schedule dragging while retaining mobile defaults.
  * @updated 2026-11-09: Exports month-view props for the responsive desktop calendar adapter.
  * @updated 2026-10-24: Shares existing detail badge labels and tones with journal PDF agendas.
@@ -68,6 +69,7 @@ import {
   TodoMonthFilterPreset
 } from '../utils/todoMonthFilterUtils';
 import { TodoScheduleTypeColorSettings as TodoScheduleTypeColorSettingsPanel } from './TodoScheduleTypeColorSettings';
+import { TodoScheduleToolbar, TodoScheduleLockButton, TODO_SCHEDULE_TOOL_CLASS } from './TodoScheduleToolbar';
 import { CustomSelect } from './CustomSelect';
 import {
   getResolvedTodoScheduleTypeColors,
@@ -465,7 +467,8 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
     const targetElement = targetWeek ? observerRefs.current[targetWeek.id] : null;
 
     if (scrollRef.current && targetElement) {
-      scrollRef.current.scrollTop = targetElement.offsetTop - (headerRef.current?.offsetHeight || 0);
+      const scroller = scrollRef.current;
+      scroller.scrollTo({ top: scroller.scrollTop + targetElement.getBoundingClientRect().top - scroller.getBoundingClientRect().top, behavior: 'instant' });
     }
   };
 
@@ -525,6 +528,14 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
 
   const jumpToCurrentMonth = () => {
     scrollToMonth(today);
+  };
+  const jumpToDate = (date: Date) => {
+    pendingReferenceDateKeyRef.current = formatDateKey(date);
+    freezeActiveMonthUntilScrollSettles(getMonthKey(date));
+    if (!ensureMonthLoaded(date)) return;
+    scrollToWeekContainingDate(date);
+    pendingReferenceDateKeyRef.current = null;
+    scheduleActiveMonthFreezeSettle();
   };
   useEffect(() => {
     if (monthJumpDate) scrollToMonth(monthJumpDate);
@@ -1332,91 +1343,14 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
           ref={headerRef}
           className={`month-view-header shrink-0 bg-[rgba(250,249,246,0.34)] ${useReducedEffects ? '' : ''}`}
         >
-          <div className="flex items-center justify-between border-b border-black px-3 py-2.5">
-            <div className="flex items-center space-x-1 select-none">
-              <button
-                type="button"
-                onClick={() => scrollToMonth(subMonths(activeMonthDate, 1))}
-                className="rounded-full p-1.5 opacity-50 transition-colors hover:bg-stone-200 hover:opacity-100"
-                title="上一月"
-              >
-                <ChevronLeft size={14} strokeWidth={2.5} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (onOpenDatePicker) {
-                    onOpenDatePicker(activeMonthDate);
-                    return;
-                  }
-
-                  scrollToWeekContainingDate(today);
-                }}
-                className="flex items-baseline space-x-1.5 px-1 text-left"
-                title={onOpenDatePicker ? (onSelectDay ? '跳到某个月' : '跳到某一天') : '跳到今天'}
-              >
-                <span className="text-[1.05rem] font-serif font-black italic leading-none transition-opacity hover:opacity-60">
-                  {activeMonthLabel}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => scrollToMonth(addMonths(activeMonthDate, 1))}
-                className="rounded-full p-1.5 opacity-50 transition-colors hover:bg-stone-200 hover:opacity-100"
-                title="下一月"
-              >
-                <ChevronRight size={14} strokeWidth={2.5} />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3 pr-1">
-              <div className="pointer-events-none flex items-center gap-2">
-                <span className="hidden text-[0.45rem] font-bold uppercase tracking-[0.2em] opacity-40 sm:inline">
-                  Monthly Agenda
-                </span>
-                <div className="hidden space-x-1 sm:flex">
-                  <span className="h-1.5 w-1.5 rounded-full bg-black"></span>
-                  <span className="h-1.5 w-1.5 rounded-full border border-black"></span>
-                  <span className="h-1.5 w-1.5 rounded-full border border-black"></span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={jumpToCurrentMonth}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] tracking-[0.14em] transition-colors ${isCurrentMonthActive
-                    ? 'bg-stone-100 text-slate-600'
-                    : 'text-slate-400 hover:bg-white/50 hover:text-slate-600'
-                  }`}
-              >
-                本月
-              </button>
-              <button
-                type="button"
-                onClick={onToggleScheduleLock}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] tracking-[0.14em] transition-colors ${isScheduleLocked
-                    ? 'bg-stone-900 text-[#faf9f6]'
-                    : 'text-slate-400 hover:bg-white/50 hover:text-slate-600'
-                  }`}
-                aria-pressed={isScheduleLocked}
-                title={isScheduleLocked ? '已锁定拖拽，点击恢复移动' : '锁定拖拽，防止误移动'}
-              >
-                {isScheduleLocked ? '解锁' : '锁定'}
-              </button>
-              <button
-                type="button"
-                onClick={openDensityMenu}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700"
-                title="月视图设置"
-                aria-label="月视图设置"
-                aria-expanded={isDensityMenuOpen}
-              >
-                <SlidersHorizontal size={14} />
-              </button>
-              {viewMenuNode}
-            </div>
-          </div>
+          <TodoScheduleToolbar label={activeMonthLabel} viewMenuNode={viewMenuNode}
+            navigation={{ currentDate: activeMonthDate, onDateChange: jumpToDate,
+              onPrevious: () => scrollToMonth(subMonths(activeMonthDate, 1)), onNext: () => scrollToMonth(addMonths(activeMonthDate, 1)),
+              onToday: () => jumpToDate(today), previousLabel: '上一月', nextLabel: '下一月' }}
+            actions={<>
+              <TodoScheduleLockButton locked={isScheduleLocked} onToggle={onToggleScheduleLock} />
+              <button type="button" onClick={openDensityMenu} className={TODO_SCHEDULE_TOOL_CLASS} title="显示设置" aria-label="显示设置" aria-expanded={isDensityMenuOpen}><SlidersHorizontal size={15} /></button>
+            </>} />
 
           <div className={`month-view-weekday-header ${MONTH_VIEW_CALENDAR_SIDE_INSET_CLASS_NAME} grid grid-cols-7 border-b border-black/90 bg-[rgba(250,249,246,0.16)] py-1.5 text-[0.6rem] font-bold uppercase tracking-widest`}>
             {WEEKDAY_LABELS.map((label) => (

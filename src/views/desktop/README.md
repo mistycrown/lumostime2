@@ -90,3 +90,5 @@ Update 2026-10-16: Today and month widget actions carry occurrence dates into th
 - Periodic refresh: provides a safety-net reload in case a sync event is missed.
 
 - Update 2026-10-14: `DesktopMonthCalendar.tsx` renders Plan entries using the shared schedule palette instead of Trace strips.
+
+- Update 2026-11-12: DesktopMonthCalendar exposes a weekday-row marker; the main month planner aligns it at 28px with the compact maybe/arrange/due rail header. Widget-specific calendar sizing stays unchanged.

@@ -2,7 +2,7 @@
 
 Update 2026-11-12: `MainLayout` hides the shared header quick-sync button while the achievement bottle is open, leaving its back button separate from the persistent desktop cloud-sync entry.
 
-Update 2026-11-12: Multi-day view now contains only a compact single-line agenda and the unchanged Bento time canvas. `TimelineMultiDayNavigation` merges date jumps and 1–14 day presets into a calendar panel beside Today. Review rows use solid books for existing reviews and dashed books for creation; weekly/monthly rows occur on Sundays/month ends. All left gutters are transparent.
+Update 2026-11-12: All four Todo planners share `TodoScheduleToolbar` (44px, 28px controls) and `TodoScheduleDateNavigation`. Clicking the original period label opens the existing `TodoDatePickerModal`, preserving its date/month quick-jump appearance. Multi-day count presets use its optional footer. Desktop month navigation spans the full workspace above its sidebar. Multi-day still reuses compact agenda/review rows and the Bento canvas.
 
 Update 2026-11-12: Multi-day controls and weekday/date headings now use compact 32px/36px rows, with a compact page action bar and smaller review/check spacing. `BottomNavigation` exposes an explicit Timeline reselection callback and three mode dots; native mobile taps are verified through two full timeline/Bento/multi-day cycles.
 
@@ -609,3 +609,5 @@ Components for theme and appearance customization.
 
 - Update 2026-11-12: TimelineMultiDayView exports its workspace props for TodoMultiDayView. TimelineScheduleCanvas accepts allowBackfill (default true); disabling it removes idle-time creation targets without changing plan gestures. AppRoutes wires the multi-day workspace through Todo with the existing record, plan and review callbacks.
 - Update 2026-11-12: TimelineScheduleCanvas shows linked `#tag` and `%scope` notes below the plan action title. TimelinePlanTodoEditor reuses hierarchical TodoAssociation selection with confirmation, cancellation and back/focus handling, preserving plan timing and notes while respecting recurring-plan locks. Single-day and multi-day canvases share todo categories.
+
+- Update 2026-11-12: TimelineScheduleCanvas resolves cross-day move targets in multi-day columns while preserving block duration and links; TimelineMultiDayView renders the target preview and clips outside drops. Month/multi-day rails share useTodoScheduleRail widths, 28px heading alignment, 26px task rows and month-style 28-percent paper tint. TodoScheduleRailDivider uses 350ms captured long press plus keyboard resizing.

@@ -507,3 +507,5 @@ describe('useLogForm', () => {
 2026-10-03：`useFeishuAutoSync.ts` 在主应用挂载飞书自动同步调度，监听成功落盘、网络恢复和前台生命周期事件。保存后防抖 2 秒，离开设置页继续工作，后台暂停；`useSyncManager.ts` 标记整批恢复，避免推断远端批量删除。
 
 - Update 2026-11-12: useTimelineMultiDayDrop clips drops to visible agenda/time bounds and routes each dated canvas handle. useTimelineMultiDayScroll keeps adjacent days mounted for native mobile momentum, rebases after scrolling settles, and preserves vertical time position.
+
+- Update 2026-11-12: useTodoScheduleRail shares a remembered width between month and multi-day planners, starts from the month default (240-300px), clamps width against available calendar space and restores cancelled drags.

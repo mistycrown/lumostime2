@@ -1,5 +1,6 @@
 /**
  * @file DesktopMonthCalendar.tsx
+ * @updated 2026-11-12: Marks the weekday heading for 28px alignment with the main planner scheduling rail.
  * @updated 2026-11-09: Supports embedded day selection, day details and blank-cell creation without changing widget defaults.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Todo items, logs, current week-page start date, and desktop widget drag callbacks
@@ -366,7 +367,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={`grid grid-cols-7 border-b py-1.5 text-[0.6rem] font-bold uppercase tracking-widest ${isDark ? 'border-stone-850/50 bg-stone-950/20 text-stone-500' : 'border-black/90 bg-[rgba(250,249,246,0.16)] text-stone-500'}`}>
+      <div data-schedule-weekday-row className={`grid grid-cols-7 border-b py-1.5 text-[0.6rem] font-bold uppercase tracking-widest ${isDark ? 'border-stone-850/50 bg-stone-950/20 text-stone-500' : 'border-black/90 bg-[rgba(250,249,246,0.16)] text-stone-500'}`}>
         {WEEKDAY_LABELS.map((label) => (
           <div key={label} className="text-center opacity-40">
             {label}

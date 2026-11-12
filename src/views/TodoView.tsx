@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-12: Shares the original period selector and unified compact toolbar across scheduling views.
  * @updated 2026-11-12: Adds multi-day as a peer of week/bento/month with shared Todo actions.
  * @updated 2026-11-10: Wraps scheduled date-section task trees in a dedicated desktop masonry container so subtasks stay inside their parent column.
  * @updated 2026-11-10: Marks expanded child groups for half-column sizing when a desktop masonry list has a single parent tree.
@@ -76,6 +77,7 @@ import { TodoDisplaySettingsModal, type TodoCompactDisplaySettings } from '../co
 import { TodoDuplicateModal } from '../components/TodoDuplicateModal';
 import { TodoQuickActionsModal } from '../components/TodoQuickActionsModal';
 import { ResponsiveTodoMonthView as TodoMonthView } from '../components/ResponsiveTodoMonthView';
+import { TodoScheduleToolbar, TodoScheduleLockButton } from '../components/TodoScheduleToolbar';
 import { TodoBentoWeekView } from '../components/TodoBentoWeekView';
 import { TodoMultiDayView, TodoMultiDayActions } from './TodoMultiDayView';
 import { buildTimelineScheduledTodo } from '../utils/timelineMultiDayDragUtils';
@@ -2419,7 +2421,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       <button
         type="button"
         onClick={() => setIsScheduleViewMenuOpen((previous) => !previous)}
-        className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700"
+        className="flex h-7 w-7 items-center justify-center rounded text-stone-500 outline-none transition-colors hover:bg-stone-200/50 focus-visible:ring-1 focus-visible:ring-stone-400"
         title="切换排期视图"
         aria-label="切换排期视图"
         aria-expanded={isScheduleViewMenuOpen}
@@ -2483,69 +2485,17 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
         <div className="page-background-overlay absolute inset-0 -z-10" style={{ backgroundColor: `rgba(250, 249, 246, ${scheduleOverlayOpacity})` }}></div>
 
-        <div data-schedule-view={scheduleViewMode} className={`desktop-todo-schedule relative z-10 flex h-full min-h-0 min-w-0 flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[var(--app-safe-area-top)] ${isWeekScheduleView ? 'px-4 md:px-8' : ''}`}>
+        <div data-schedule-view={scheduleViewMode} className={`desktop-todo-schedule relative z-10 flex h-full min-h-0 min-w-0 flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[var(--app-safe-area-top)] `}>
           {isWeekScheduleView ? (
             <>
-              <div className="shrink-0 border-b border-stone-300/70">
-                <div className="flex h-14 items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2 text-slate-500">
-                    <button
-                      type="button"
-                      onClick={goToPreviousWeek}
-                      className="rounded-full p-1.5 transition-colors hover:bg-white/60 hover:text-slate-700"
-                      title="上一周"
-                    >
-                      <ChevronLeft size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsWeekJumpPickerOpen(true)}
-                      className="rounded-full px-2 py-1 text-[13px] tracking-[0.16em] text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-700"
-                    >
-                      {currentWeekLabel}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={goToNextWeek}
-                      className="rounded-full p-1.5 transition-colors hover:bg-white/60 hover:text-slate-700"
-                      title="下一周"
-                    >
-                      <ChevronRight size={15} />
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={goToCurrentWeek}
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] tracking-[0.14em] transition-colors ${
-                        isCurrentWeek
-                          ? 'bg-stone-100 text-slate-600'
-                          : 'text-slate-400 hover:bg-white/50 hover:text-slate-600'
-                      }`}
-                    >
-                      本周
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsScheduleLocked((previous) => !previous)}
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] tracking-[0.14em] transition-colors ${
-                        isScheduleLocked
-                          ? 'bg-stone-900 text-[#faf9f6]'
-                          : 'text-slate-400 hover:bg-white/50 hover:text-slate-600'
-                      }`}
-                      aria-pressed={isScheduleLocked}
-                      title={isScheduleLocked ? '已锁定拖拽，点击恢复移动' : '锁定拖拽，防止误移动'}
-                    >
-                      {scheduleLockLabel}
-                    </button>
-                    {scheduleViewMenuNode}
-                  </div>
-                </div>
-              </div>
+              <TodoScheduleToolbar label={currentWeekLabel} viewMenuNode={scheduleViewMenuNode}
+                navigation={{ currentDate: scheduleWeekStart, onDateChange: (date) => setScheduleWeekStart(getStartOfWeek(date)),
+                  onPrevious: goToPreviousWeek, onNext: goToNextWeek, onToday: goToCurrentWeek, previousLabel: '上一周', nextLabel: '下一周' }}
+                actions={<TodoScheduleLockButton locked={isScheduleLocked} onToggle={() => setIsScheduleLocked((previous) => !previous)} />} />
 
               <div
                 ref={weekScrollContainerRef}
-                className="min-h-0 flex-1 overflow-y-auto no-scrollbar"
+                className="min-h-0 flex-1 overflow-y-auto px-4 md:px-8 no-scrollbar"
                 onTouchStart={handleWeekViewTouchStart}
                 onTouchMove={handleWeekViewTouchMove}
                 onTouchEnd={handleWeekViewTouchEnd}

@@ -1,5 +1,6 @@
 /**
  * @file TodoMultiDayView.tsx
+ * @updated 2026-11-12: Shares the original Todo date selector and compact toolbar geometry with the other planners.
  * @input Todo scheduling workspace data, review actions and shared record/plan mutation callbacks
  * @output Todo multi-day page with remembered content mode, responsive dates and gated backfill
  * @pos View (Todo schedule)
@@ -7,7 +8,8 @@
  */
 import React, { useMemo, useState } from 'react';
 import { TimelineMultiDayView, TimelineMultiDayViewProps } from '../components/TimelineMultiDayView';
-import { TimelineMultiDayNavigation } from '../components/TimelineMultiDayNavigation';
+import { TodoScheduleToolbar } from '../components/TodoScheduleToolbar';
+import { CalendarClock, Layers } from 'lucide-react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { getTimelineOverviewDates, normalizeTimelineDayCount } from '../utils/timelineMultiDayUtils';
 import { useSettings } from '../contexts/SettingsContext';
@@ -34,6 +36,9 @@ export const TodoMultiDayView: React.FC<TodoMultiDayViewProps> = ({ currentDate,
   const dayCount = isDesktop ? dayCounts.desktop : dayCounts.mobile;
   const dates = useMemo(() => getTimelineOverviewDates(currentDate, dayCount, isDesktop), [currentDate, dayCount, isDesktop]);
   const visibleLogs = useMemo(() => mode === 'all' ? logs : logs.filter((log) => log.isPlanned === true), [logs, mode]);
+  const firstDate = dates[0];
+  const lastDate = dates[dates.length - 1];
+  const periodLabel = dates.length === 1 ? `${firstDate.getMonth() + 1}.${firstDate.getDate()}` : `${firstDate.getMonth() + 1}.${firstDate.getDate()} - ${firstDate.getMonth() !== lastDate.getMonth() ? `${lastDate.getMonth() + 1}.` : ''}${lastDate.getDate()}`;
   const changeCount = (count: number) => {
     const device = isDesktop ? 'desktop' : 'mobile';
     const next = normalizeTimelineDayCount(count, isDesktop ? 7 : 3);
@@ -41,16 +46,13 @@ export const TodoMultiDayView: React.FC<TodoMultiDayViewProps> = ({ currentDate,
     localStorage.setItem(`lumostime_timeline_${device}_days`, String(next));
   };
   return <section className="flex min-h-0 flex-1 flex-col overflow-hidden" data-todo-multi-day>
-    <header className="flex h-11 shrink-0 items-center justify-between gap-1 border-b border-stone-200/70 px-2 text-stone-600 dark:border-stone-700 dark:text-stone-300 md:px-4">
-      <div className="flex min-w-0 items-center gap-1"><span className="hidden text-xs md:inline">多日视图</span><span className="mobile-only-control">{viewMenuNode}</span>
-        <div role="group" aria-label="多日显示模式" className="flex items-center gap-0.5 md:ml-3">
-          {([{ value: 'plans', label: '仅计划' }, { value: 'all', label: '计划与记录' }] as const).map(({ value, label }) => <button key={value} type="button" data-todo-multi-day-mode={value} aria-pressed={mode === value}
+    <TodoScheduleToolbar label={periodLabel} viewMenuNode={viewMenuNode}
+      navigation={{ currentDate, dayCount, onDateChange: props.onDateChange, onDayCountChange: changeCount }}
+      actions={<div role="group" aria-label="多日显示模式" className="flex items-center gap-0.5">
+          {([{ value: 'plans', label: '仅计划', icon: CalendarClock }, { value: 'all', label: '计划与记录', icon: Layers }] as const).map(({ value, label, icon: Icon }) => <button key={value} type="button" data-todo-multi-day-mode={value} aria-pressed={mode === value} aria-label={label} title={label}
             onClick={() => { setMode(value); localStorage.setItem('lumostime_todo_multi_day_content', value); }}
-            className="h-7 whitespace-nowrap rounded px-1.5 text-[11px] text-stone-400 outline-none hover:bg-stone-100 aria-pressed:bg-stone-200/50 aria-pressed:text-stone-800 focus-visible:ring-1 focus-visible:ring-stone-400 dark:hover:bg-stone-800 dark:aria-pressed:bg-stone-700 dark:aria-pressed:text-stone-100">{label}</button>)}
-        </div>
-      </div>
-      <TimelineMultiDayNavigation currentDate={currentDate} dayCount={dayCount} onDateChange={props.onDateChange} onDayCountChange={changeCount} />
-    </header>
+            className="flex h-7 w-7 items-center justify-center whitespace-nowrap rounded text-[11px] text-stone-400 outline-none hover:bg-stone-100 aria-pressed:bg-stone-200/50 aria-pressed:text-stone-800 focus-visible:ring-1 focus-visible:ring-stone-400 dark:hover:bg-stone-800 dark:aria-pressed:bg-stone-700 dark:aria-pressed:text-stone-100 md:w-auto md:px-1.5"><Icon size={15} className="md:hidden" /><span className="sr-only md:not-sr-only">{label}</span></button>)}
+        </div>} />
     <TimelineMultiDayView {...props} dates={dates} selectedDate={currentDate} isMobile={!isDesktop} logs={visibleLogs} allowBackfill={mode === 'all'} isDarkMode={themeMode === 'dark' || (themeMode === 'system' && systemDark)} isPrivacyMode={isPrivacyMode}
       onAddLog={(start, end) => { if (mode === 'all') onAddLog(start, end); }} />
   </section>;

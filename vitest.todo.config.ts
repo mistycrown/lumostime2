@@ -1,5 +1,6 @@
 /**
  * @file vitest.todo.config.ts
+ * @updated 2026-11-12: Covers shared rail width bounds and duration-preserving cross-day block movement.
  * @updated 2026-11-12: Verifies Todo multi-day content modes and backfill gating.
  * @updated 2026-11-12: Includes multi-day drag scheduling and continuous mobile date regressions.
  * @updated 2026-11-12: Covers three-band resizing and date-specific multi-day review navigation.
@@ -36,6 +37,7 @@ export default defineConfig({
       'src/utils/todoRecurringPlanUtils.test.ts',
       'src/utils/todoCompletionModeUtils.test.ts',
       'src/hooks/useTodoManager.test.ts',
+      'src/hooks/useTodoScheduleRail.test.ts',
       'src/hooks/useTodoQuickActions.test.ts',
       'src/components/TodoQuickActionsModal.test.tsx',
       'src/components/TodoDetailModal.test.tsx',

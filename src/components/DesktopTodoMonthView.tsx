@@ -1,19 +1,23 @@
 /**
  * @file DesktopTodoMonthView.tsx
+ * @updated 2026-11-12: Shares persistent rail widths and captured long-press resizing with multi-day scheduling.
+ * @updated 2026-11-12: Uses the shared full-width planner toolbar and original Todo date picker.
  * @updated 2026-11-10: Lets the wide-screen schedule rail span the toolbar and calendar rows.
  * @input Live month-view data, shared settings, date navigation and scheduling callbacks
  * @output Week-paged desktop calendar with planning/day-detail sidebars
  * @pos Component (Todo scheduling)
  * @updated 2026-11-09: Restores one-week wheel paging and desktop color/filter display controls.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTodoScheduleRail } from '../hooks/useTodoScheduleRail';
+import { TodoScheduleRailDivider } from './TodoScheduleRailDivider';
 import { addWeeks, format, startOfWeek, subWeeks } from 'date-fns';
 import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, Lock, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHorizontal, Trash2, Unlock, X } from 'lucide-react';
 import { DesktopMonthCalendar } from '../views/desktop/DesktopMonthCalendar';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
 import { parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
 import { TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
-import { TodoDatePickerModal } from './TodoDatePickerModal';
+import { TodoScheduleToolbar, TodoScheduleLockButton, TODO_SCHEDULE_TOOL_CLASS } from './TodoScheduleToolbar';
 import { TodoMonthViewProps } from './TodoMonthView';
 import { TodoScheduleTypeColorSettings as TodoScheduleTypeColorSettingsPanel } from './TodoScheduleTypeColorSettings';
 import { CustomSelect } from './CustomSelect';
@@ -31,6 +35,8 @@ const ACTIVE_PRESET_KEY = 'todoMonthViewActiveDisplayFilterPreset';
 const COLOR_MODE_KEY = 'todoMonthViewMarkerColorMode';
 
 export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
+  const workspaceRef = useRef<HTMLElement>(null);
+  const rail = useTodoScheduleRail(workspaceRef);
   const { todos, logs, todoCategories, activityCategories, scopes, referenceDate, entryJumpSignal, onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false } = props;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('todoDesktopMonthSidebarCollapsed') === 'true');
   const [activeTab, setActiveTab] = useState<DesktopMonthSidebarTab>('scheduled');
@@ -38,7 +44,6 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingType, setDraggingType] = useState<DesktopMonthSidebarTab | null>(null);
   const [dayEntries, setDayEntries] = useState<TodoDateEntry[]>([]);
-  const [pickerMonth, setPickerMonth] = useState<Date | null>(null);
   const [showDisplaySettings, setShowDisplaySettings] = useState(false);
   const [pageStartDate, setPageStartDate] = useState(() => startOfWeek(referenceDate, { weekStartsOn: 1 }));
   const [markerColorMode, setMarkerColorMode] = useState<'schedule' | 'category'>(() => localStorage.getItem(COLOR_MODE_KEY) === 'category' ? 'category' : 'schedule');
@@ -155,22 +160,17 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
   };
 
   return (
-    <section className="desktop-month-workspace" data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} aria-label="桌面月历排期">
-      <header className="desktop-month-toolbar">
-        <div className="desktop-month-page-navigation">
-          <button type="button" aria-label="上一页" onClick={() => setPageStartDate(value => subWeeks(value, rowsPerPage))}><ChevronLeft size={17} /></button>
-          <button type="button" className="desktop-month-page-label" onClick={() => setPickerMonth(pageStartDate)} title="跳到某个月">{pageLabel}</button>
-          <button type="button" aria-label="下一页" onClick={() => setPageStartDate(value => addWeeks(value, rowsPerPage))}><ChevronRight size={17} /></button>
-          <button type="button" className="desktop-month-today" onClick={() => setPageStartDate(currentPageStart)}>本页</button>
-        </div>
-        <div className="desktop-month-tools">
-          <button type="button" className="desktop-month-sidebar-toggle" aria-label={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} title={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => { stopDrag(); setSidebarCollapsed(value => !value); }}>
-            {sidebarCollapsed ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}
+    <section ref={workspaceRef} style={{ '--todo-schedule-rail-width': `${rail.width}px` } as React.CSSProperties} className="desktop-month-workspace" data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} aria-label="桌面月历排期">
+      <TodoScheduleToolbar className="desktop-month-toolbar" label={pageLabel} viewMenuNode={props.viewMenuNode}
+        navigation={{ currentDate: pageStartDate, onDateChange: (date) => setPageStartDate(startOfWeek(date, { weekStartsOn: 1 })),
+          onPrevious: () => setPageStartDate(value => subWeeks(value, rowsPerPage)), onNext: () => setPageStartDate(value => addWeeks(value, rowsPerPage)),
+          onToday: () => setPageStartDate(currentPageStart), previousLabel: '上一页', nextLabel: '下一页' }}
+        actions={<div className="desktop-month-tools">
+          <button type="button" className={TODO_SCHEDULE_TOOL_CLASS} aria-label={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} title={sidebarCollapsed ? '展开排期侧栏' : '收起排期侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => { stopDrag(); setSidebarCollapsed(value => !value); }}>
+            {sidebarCollapsed ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
           </button>
-          <button type="button" aria-label={isScheduleLocked ? '已锁定拖拽，点击恢复移动' : '锁定拖拽，防止误移动'} title={isScheduleLocked ? '已锁定拖拽，点击恢复移动' : '锁定拖拽，防止误移动'} aria-pressed={isScheduleLocked} onClick={props.onToggleScheduleLock}>
-            {isScheduleLocked ? <Lock size={15} /> : <Unlock size={15} />}
-          </button>
-          <button type="button" aria-label="显示设置" aria-expanded={showDisplaySettings} onClick={() => setShowDisplaySettings(value => !value)}><SlidersHorizontal size={15} /></button>
+          <TodoScheduleLockButton locked={isScheduleLocked} onToggle={props.onToggleScheduleLock} />
+          <button type="button" className={TODO_SCHEDULE_TOOL_CLASS} aria-label="显示设置" aria-expanded={showDisplaySettings} onClick={() => setShowDisplaySettings(value => !value)}><SlidersHorizontal size={15} /></button>
           {showDisplaySettings && <div className="desktop-month-display-settings">
             <div className="desktop-month-setting-row" role="group" aria-label="条目颜色">
               <button type="button" aria-pressed={markerColorMode === 'schedule'} onClick={() => setColorMode('schedule')}>按排期着色</button>
@@ -201,8 +201,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
               {([2, 3, 4] as const).map(rows => <button type="button" key={rows} aria-pressed={rowsPerPage === rows} onClick={() => { setRowsPerPage(rows); localStorage.setItem('todoMonthViewRowsPerScreen', String(rows)); }}>{rows}周</button>)}
             </div>
           </div>}
-        </div>
-      </header>
+        </div>} />
       <div className="desktop-month-body">
         <div className="desktop-month-grid">
           <DesktopMonthCalendar todos={filteredTodos} logs={logs} pageStartDate={pageStartDate} weeksPerPage={rowsPerPage}
@@ -213,7 +212,8 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
             onSelectedDayEntriesChange={setDayEntries}
             onWheelPageChange={direction => setPageStartDate(value => direction === 'next' ? addWeeks(value, 1) : subWeeks(value, 1))} />
         </div>
-        {!sidebarCollapsed && <aside className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
+        {!sidebarCollapsed && <aside data-schedule-rail className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
+          <TodoScheduleRailDivider {...rail} />
           {selectedDay ? <>
             <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button></div>
             <div className="desktop-month-sidebar-scroll">
@@ -241,10 +241,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
           </>}
         </aside>}
       </div>
-      <TodoDatePickerModal isOpen={pickerMonth !== null} mode="month" title="跳到某个月" value={format(pickerMonth || referenceDate, 'yyyy-MM')} onSelect={value => {
-        const date = parseDateKey(`${value}-01`);
-        if (date) { setPageStartDate(startOfWeek(date, { weekStartsOn: 1 })); setSelectedDay(null); }
-      }} onClose={() => setPickerMonth(null)} />
+
     </section>
   );
 };

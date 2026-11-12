@@ -224,3 +224,7 @@ npm run convert-achievement-bottle-icons
 - Update 2026-11-12: test-timeline-multi-day.mjs verifies production Electron task drags from agenda/desktop rail, schedule versus time-block destinations, preserved data and cancelled drops, plus real mobile touch scrolling across month boundaries with vertical scroll retention and mounted adjacent dates.
 
 - Update 2026-11-12: test-timeline-multi-day.mjs verifies the Todo peer entry on desktop/mobile, legacy preference migration, plans-only filtering, native blank-click backfill gating and content preference retention alongside drag/review/swipe checks.
+
+- Update 2026-11-12: test-timeline-multi-day.mjs measures toolbar top/left/width and 44px/28px heights across all four planners on desktop/mobile, checks paging round trips and original Date Picker/month quick-jump styling, and captures verified-Chinese screenshots alongside prior interaction checks.
+
+- Update 2026-11-12: Multi-day smoke checks now also exercise shared month/multi-day sidebar width/tint, compact row/header geometry and deliberate resize gestures, native mouse/touch block moves between dates, metadata preservation and outside-drop cancellation. Test seeding writes the isolated IndexedDB store after initialization to avoid startup migration races.

@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.test.ts
+ * @updated 2026-11-12: Covers whole-block cross-day movement with preserved clock time/duration and daily bounds.
  * @input Sample time intervals including overlap boundaries
  * @output Regression coverage for parallel schedule block columns, actionable idle-time gaps, planning time ranges, and quick-color ranges
  * @pos Test
@@ -30,10 +31,24 @@ import {
   PLAN_ACTION_INTERACTION_GUARD_MS,
   scheduleTimelineRecordDetailOpen,
   shiftTimeRangeWithinDay,
+  moveTimelineRangeToDay,
   TIMELINE_TOP_PADDING
 } from './TimelineScheduleCanvas';
 
 describe('layoutParallelScheduleBlocks', () => {
+  test('moves a range across year boundaries without changing clock time or duration', () => {
+    const source = { startTime: new Date(2026, 11, 31, 9, 25).getTime(), endTime: new Date(2026, 11, 31, 11, 10).getTime() };
+    const moved = moveTimelineRangeToDay(source, new Date(2027, 0, 2).getTime());
+    expect(new Date(moved.startTime)).toEqual(new Date(2027, 0, 2, 9, 25));
+    expect(new Date(moved.endTime)).toEqual(new Date(2027, 0, 2, 11, 10));
+    expect(moved.endTime-moved.startTime).toBe(source.endTime-source.startTime);
+    expect(new Date(source.startTime).getDate()).toBe(31);
+  });
+  test('moves late ranges to a different date without spilling into another day', () => {
+    const moved = moveTimelineRangeToDay({ startTime: new Date(2026, 10, 12, 23, 45).getTime(), endTime: new Date(2026, 10, 13, 0, 15).getTime() }, new Date(2026, 10, 14).getTime());
+    expect(new Date(moved.startTime)).toEqual(new Date(2026, 10, 14, 23, 30));
+    expect(new Date(moved.endTime)).toEqual(new Date(2026, 10, 15));
+  });
   test('blocks pointer clicks briefly after plan actions open but leaves keyboard activation available', () => {
     const openedAt = 10_000;
 

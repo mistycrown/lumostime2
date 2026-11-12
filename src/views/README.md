@@ -379,3 +379,5 @@ Update 2026-11-10: `TimelineView` adds 多日视图 with 1–14 adjustable days,
 
 - Update 2026-11-12: TodoMultiDayView is a peer of week/bento/month in TodoView. Its compact header remembers plans-only or plans-with-records; only the latter exposes idle backfill. Responsive day counts, dragging and continuous mobile dates are preserved. TimelineView now only offers timeline and Bento.
 - Update 2026-11-12: TimelineView passes todo categories into the Bento canvas so plan actions can replace linked todos with the shared category/hierarchy picker.
+
+- Update 2026-11-12: TodoView, TodoBentoWeekView, both month planners and TodoMultiDayView share one 44px toolbar, consistent period arrows, Today action and mobile view menu. All date selectors reuse the original TodoDatePickerModal; multi-day count settings stay inside its footer. Mobile multi-day display modes use accessible compact icons.

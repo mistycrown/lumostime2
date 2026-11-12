@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayView.tsx
+ * @updated 2026-11-12: Resolves whole-block cross-day moves and shares compact resizable month-style scheduling rails.
  * @updated 2026-11-12: Shares todo categories with each plan replacement picker.
  * @updated 2026-11-12: Exposes shared workspace props to the Todo multi-day page.
  * @input Visible dates, dated agendas/reviews and existing Bento record/plan actions
@@ -7,10 +8,10 @@
  * @pos Component (Timeline)
  * @updated 2026-11-12: Adds clipped todo drops, a desktop scheduling rail and buffered native mobile day scrolling.
  */
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ListTodo } from 'lucide-react';
-import { DailyReview, MonthlyReview, TodoCategory, TodoItem, WeeklyReview } from '../types';
-import { buildTodoDateEntryMap, formatDateKey } from '../utils/todoScheduleUtils';
+import { DailyReview, Log, MonthlyReview, TodoCategory, TodoItem, WeeklyReview } from '../types';
+import { buildTodoDateEntryMap, formatDateKey, parseDateKey } from '../utils/todoScheduleUtils';
 import { DEFAULT_TIMELINE_AGENDA_RATIO, getTimelineReviewKinds, getTimelineReviewPeriod, normalizeTimelineAgendaRatio, resizeTimelineAgendaRatio, resolveTimelineAgendaHeight, type TimelineReviewKind } from '../utils/timelineMultiDayLayout';
 import { TimelineScheduleCanvas, TIMELINE_TOP_PADDING, type TimelineScheduleCanvasProps } from './TimelineScheduleCanvas';
 import { TimelineBandDivider } from './TimelineBandDivider';
@@ -19,6 +20,7 @@ import { TimelineMultiDayScheduleRail } from './TimelineMultiDayScheduleRail';
 import { useTimelineMultiDayDrop } from '../hooks/useTimelineMultiDayDrop';
 import { useTimelineMultiDayScroll } from '../hooks/useTimelineMultiDayScroll';
 import type { TimelineScheduleKind } from '../utils/timelineMultiDayDragUtils';
+import { useTodoScheduleRail } from '../hooks/useTodoScheduleRail';
 
 export interface TimelineMultiDayViewProps extends Omit<TimelineScheduleCanvasProps, 'currentDate'> {
   dates: Date[];
@@ -47,6 +49,8 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
 }) => {
   const { todos, logs, categories } = canvasProps;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLElement>(null);
+  const rail = useTodoScheduleRail(workspaceRef);
   const horizontalRef = useRef<HTMLDivElement>(null);
   const bandsRef = useRef<HTMLDivElement>(null);
   const { canvases, draggingRef, agendaTarget, dragActions } = useTimelineMultiDayDrop(horizontalRef, scrollRef, onScheduleTodo);
@@ -56,6 +60,19 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
   const [availableHeight, setAvailableHeight] = useState(600);
   const [agendaRatio, setAgendaRatio] = useState(readAgendaRatio);
   const [hourHeight, setHourHeight] = useState(88);
+  const [movePreview, setMovePreview] = useState<Log | null>(null);
+  const resolveMoveDay = useCallback((x: number, y: number) => {
+    const viewport = scrollRef.current?.getBoundingClientRect();
+    const root = horizontalRef.current;
+    const horizontal = root?.getBoundingClientRect();
+    if (!viewport || !root || !horizontal || y < viewport.top || y >= viewport.bottom || x < horizontal.left + 32 || x >= horizontal.right) return null;
+    const column = [...root.querySelectorAll<HTMLElement>('[data-overview-column]')].find((element) => { const rect = element.getBoundingClientRect(); return x >= rect.left && x < rect.right; });
+    return column ? parseDateKey(column.dataset.overviewColumn || '')?.getTime() ?? null : null;
+  }, []);
+  const previewMove = useCallback((log: Log | null) => { draggingRef.current = Boolean(log); setMovePreview(log); }, [draggingRef]);
+  const previewDateKey = movePreview ? formatDateKey(new Date(movePreview.startTime)) : null;
+  const sourcePreviewLog = movePreview ? logs.find((log) => log.id === movePreview.id) : null;
+  const showMovePreview = sourcePreviewLog && previewDateKey !== formatDateKey(new Date(sourcePreviewLog.startTime));
   const dateKeys = useMemo(() => renderDates.map(formatDateKey), [renderDates]);
   const visibleKeys = dates.map(formatDateKey);
   const rangeKey = visibleKeys.join(',');
@@ -111,16 +128,16 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
     requestAnimationFrame(() => { if (scroller) scroller.scrollTop = TIMELINE_TOP_PADDING + visibleHour * next; });
   };
 
-  return <section className="flex min-h-0 flex-1 overflow-hidden" aria-label="脉络多日视图" data-timeline-overview>
+  return <section ref={workspaceRef} className="flex min-h-0 flex-1 overflow-hidden" aria-label="脉络多日视图" data-timeline-overview>
     <div ref={horizontalRef} className="min-h-0 min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-overview-horizontal
       style={isMobile ? { scrollSnapType: 'x mandatory', scrollPaddingLeft: 32, overflowAnchor: 'none' } : undefined}
       onScroll={horizontalScroll.onScroll} onWheel={horizontalScroll.onWheel} onTouchStartCapture={horizontalScroll.onTouchStart} onTouchEndCapture={horizontalScroll.onTouchEnd} onTouchCancelCapture={horizontalScroll.onTouchEnd}>
       <div className="flex h-full min-h-0 flex-col" style={isMobile ? { width: 32 + renderDates.length * dayWidth } : { minWidth: 32 + dates.length * 96 }}>
-        <div data-overview-date-row className="grid h-9 shrink-0 border-b border-stone-200/70 dark:border-stone-700" style={gridStyle}>
+        <div data-overview-date-row className="grid h-7 shrink-0 border-b border-stone-200/70 dark:border-stone-700" style={gridStyle}>
           <div data-overview-gutter className="sticky left-0 z-10 bg-transparent" aria-hidden="true" />
           {renderDates.map((date, index) => {
             const today = dateKeys[index] === todayKey;
-            return <div key={dateKeys[index]} data-overview-render-date={dateKeys[index]} data-overview-date={visibleKeys.includes(dateKeys[index]) ? dateKeys[index] : undefined} data-overview-selected={dateKeys[index] === selectedKey} style={isMobile ? { scrollSnapAlign: 'start' } : undefined} className="relative flex min-w-0 items-baseline justify-center gap-1.5 border-l border-stone-200/70 py-2 dark:border-stone-700/80">
+            return <div key={dateKeys[index]} data-overview-render-date={dateKeys[index]} data-overview-date={visibleKeys.includes(dateKeys[index]) ? dateKeys[index] : undefined} data-overview-selected={dateKeys[index] === selectedKey} style={isMobile ? { scrollSnapAlign: 'start' } : undefined} className="relative flex min-w-0 items-baseline justify-center gap-1.5 border-l border-stone-200/70 py-1 dark:border-stone-700/80">
               {dateKeys[index] === selectedKey && <span className="absolute inset-x-5 bottom-0 h-0.5 bg-stone-600 dark:bg-stone-300" />}
               <span className={`text-[10px] tracking-[0.12em] ${today ? 'text-stone-700 dark:text-stone-200' : 'text-stone-400'}`}>{WEEKDAY_LABELS[date.getDay()]}</span>
               <span className={`font-serif text-lg tabular-nums leading-none ${today ? 'text-stone-900 dark:text-stone-50' : 'text-stone-600 dark:text-stone-300'}`} aria-current={today ? 'date' : undefined}>{date.getDate()}</span>
@@ -147,14 +164,19 @@ export const TimelineMultiDayView: React.FC<TimelineMultiDayViewProps> = ({
               <div data-overview-gutter className="relative z-10 bg-transparent text-stone-400" style={pinnedGutterStyle} aria-hidden="true">
                 {Array.from({ length: 25 }, (_, hour) => <span key={hour} className="absolute right-2 -translate-y-1/2 text-[10px] tabular-nums" style={{ top: TIMELINE_TOP_PADDING + hour * hourHeight }}>{String(hour).padStart(2, '0')}</span>)}
               </div>
-              {renderDates.map((date, index) => <div key={dateKeys[index]} data-overview-column={dateKeys[index]} className="flex min-h-0 min-w-0 border-l border-stone-200/70 dark:border-stone-700/80">
-                <TimelineScheduleCanvas {...canvasProps} todoCategories={todoCategories} ref={(canvas) => { if (canvas) canvases.current.set(dateKeys[index], canvas); else canvases.current.delete(dateKeys[index]); }} currentDate={date} embedded sharedHourHeight={hourHeight} onHourHeightChange={changeScale} />
+              {renderDates.map((date, index) => <div key={dateKeys[index]} data-overview-column={dateKeys[index]} className="relative flex min-h-0 min-w-0 border-l border-stone-200/70 dark:border-stone-700/80">
+                <TimelineScheduleCanvas {...canvasProps} resolveMoveDay={resolveMoveDay} onLogMovePreview={previewMove} todoCategories={todoCategories} ref={(canvas) => { if (canvas) canvases.current.set(dateKeys[index], canvas); else canvases.current.delete(dateKeys[index]); }} currentDate={date} embedded sharedHourHeight={hourHeight} onHourHeightChange={changeScale} />
+                {showMovePreview && movePreview && previewDateKey === dateKeys[index] && <div data-overview-block-move-preview className="pointer-events-none absolute inset-x-1 z-20 overflow-hidden rounded border border-dashed border-stone-500 bg-stone-100/80 px-1.5 py-1 text-[10px] text-stone-600 dark:bg-stone-800/80 dark:text-stone-200"
+                  style={{ top: TIMELINE_TOP_PADDING + ((movePreview.startTime - date.getTime()) / 3600000) * hourHeight, height: Math.max(14, ((movePreview.endTime - movePreview.startTime) / 3600000) * hourHeight) }}>
+                  <div className="truncate tabular-nums">{new Date(movePreview.startTime).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}</div>
+                  <div className="truncate">{movePreview.title || todos.find((todo) => todo.id === movePreview.linkedTodoId)?.title || movePreview.note || '时间块'}</div>
+                </div>}
               </div>)}
             </div>
           </div>
         </div>
       </div>
     </div>
-    {!isMobile && <TimelineMultiDayScheduleRail {...dragActions} todos={todos} todoCategories={todoCategories} onSelectTodo={onSelectTodo} />}
+    {!isMobile && <TimelineMultiDayScheduleRail {...dragActions} rail={rail} todos={todos} todoCategories={todoCategories} onSelectTodo={onSelectTodo} />}
   </section>;
 };

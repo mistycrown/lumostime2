@@ -1,5 +1,6 @@
 /**
  * @file test-timeline-multi-day.mjs
+ * @updated 2026-11-12: Measures shared 44px planner toolbars and verifies the original date picker on desktop/mobile.
  * @updated 2026-11-12: Verifies Todo migration/peer entries, persisted content modes and native backfill gating.
  * @input Local production preview, isolated Electron profile and verified Chinese font
  * @output Desktop/mobile calendar, compact agenda, review and native time-editing checks plus screenshots
@@ -17,7 +18,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\/$/.test(origin)) throw new Error('
 await access('C:/Windows/Fonts/msyh.ttc');
 const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-multi-day-'));
 
-const seed = () => {
+const seed = async () => {
   const key = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
@@ -42,6 +43,13 @@ const seed = () => {
   localStorage.setItem('lumostime_todos', JSON.stringify(todos));
   localStorage.setItem('lumostime_logs', JSON.stringify(logs));
   localStorage.setItem('lumostime_timeline_layout', 'multi-day');
+  const db = await new Promise((resolve, reject) => { const request = indexedDB.open('lumostime_app_storage'); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction('app_data', 'readwrite');
+    for (const name of ['todos', 'logs', 'categories', 'todoCategories']) transaction.objectStore('app_data').put({ key: name, value: JSON.parse(window.localStorage.getItem('lumostime_' + name)) });
+    transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error);
+  });
+  db.close();
   return { today: key(today), monday: key(monday), sunday: key(sunday), monthEnd: key(monthEnd), nextMonth: key(nextMonth) };
 };
 
@@ -88,6 +96,30 @@ const run = async (win, url, output, seedFunction) => {
     }
     await win.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
+  const moveBlockToDate = async (id, date, touch = false, outside = false) => {
+    await mouseAt('mousePressed',{x:15,y:350}); await mouseAt('mouseReleased',{x:15,y:350}); await delay(350);
+    const start = await point(`[data-log-id="${id}"]`);
+    const column = await point(`[data-overview-column="${date}"]`);
+    const end = { x: outside ? 5 : column.x, y: start.y };
+    const input = async (type, p) => touch ? win.webContents.debugger.sendCommand('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{...p,id:1}]}) : mouseAt(type,p);
+    await input(touch?'touchStart':'mousePressed',start); await delay(620); await input(touch?'touchEnd':'mouseReleased',start); await delay(80);
+    await input(touch?'touchStart':'mousePressed',start);
+    for(let step=1;step<=12;step++) { await input(touch?'touchMove':'mouseMoved',{x:start.x+(end.x-start.x)*step/12,y:end.y}); await delay(30); }
+    if(!outside) check(await evaluate('Boolean(document.querySelector("[data-overview-block-move-preview]"))'), 'Cross-day block preview follows destination');
+    await input(touch?'touchEnd':'mouseReleased',end); await delay(400);
+  };
+  const checkRail = async (deviceMode) => {
+    const width = await evaluate('document.querySelector("[data-schedule-rail]").getBoundingClientRect().width');
+    check(await evaluate(`(() => {const rail=document.querySelector('[data-schedule-rail]');const tabs=rail.querySelector('.desktop-month-sidebar-tabs').getBoundingClientRect();const heading=document.querySelector('[data-schedule-weekday-row],[data-overview-date-row]').getBoundingClientRect();return Math.abs(tabs.height-heading.height)<1&&[...rail.querySelectorAll('.desktop-month-sidebar-row')].every(row=>row.getBoundingClientRect().height<=27);})()`), deviceMode + ' rail tabs align with weekday row and tasks are compact');
+    const separator = await point('[data-schedule-rail-divider]');
+    await mouseAt('mousePressed',separator); await mouseAt('mouseMoved',{x:separator.x-35,y:separator.y}); await mouseAt('mouseReleased',{x:separator.x-35,y:separator.y}); await delay(100);
+    check(await evaluate(`Math.abs(document.querySelector('[data-schedule-rail]').getBoundingClientRect().width-${width})<1`), deviceMode + ' short separator gesture does not resize');
+    await mouseAt('mousePressed',separator); await delay(430);
+    await mouseAt('mouseMoved',{x:separator.x-48,y:separator.y}); await mouseAt('mouseReleased',{x:separator.x-48,y:separator.y}); await delay(150);
+    const next = await evaluate('document.querySelector("[data-schedule-rail]").getBoundingClientRect().width');
+    check(next > width + 30, deviceMode + ' long press widens scheduling rail');
+    return next;
+  };
   const openCalendar = () => click('[aria-label="选择日期与展示天数"]');
   const setCount = async days => {
     await openCalendar(); await click(`[data-overview-day-count="${days}"]`); await click('[aria-label="关闭日期选择"]');
@@ -98,7 +130,7 @@ const run = async (win, url, output, seedFunction) => {
     await until(`Boolean(document.querySelector('[data-overview-date="${date}"][data-overview-selected=true]'))`, 'Calendar jumps to ' + date);
   };
   const today = async () => {
-    await evaluate('[...document.querySelectorAll("[data-overview-navigation] button")].find(button => button.textContent === "今天").click()'); await delay(150);
+    await evaluate('document.querySelector("[data-schedule-date-today]").click()'); await delay(150);
   };
   const showNine = async () => { await evaluate('document.querySelector("[data-overview-scroll]").scrollTop = 8 * 88'); await delay(150); };
   const aligned = () => evaluate(`(() => {
@@ -119,8 +151,42 @@ const run = async (win, url, output, seedFunction) => {
     await click('header button'); await until('Boolean(document.querySelector("[data-timeline-overview]"))', 'Returns from review');
     check(await evaluate(`document.querySelector('[data-overview-review="${date}"] [data-review-kind="${kind}"]').dataset.reviewExists === 'true'`), 'Created review switches to solid book');
   };
+  const checkPlannerToolbars = async (device) => {
+    let firstTop;
+    let firstLeft;
+    for (const [mode, label] of [['week', '周视图'], ['bento', '八宫格'], ['month', '月视图'], ['multi-day', '多日视图']]) {
+      if (device === 'desktop') await click(`.desktop-view-choice[aria-label="${label}"]`);
+      else { await click('[aria-label="切换排期视图"]'); await click(`[data-todo-schedule-view="${mode}"]`); }
+      await until(`Boolean(document.querySelector('[data-schedule-view="${mode}"] [data-todo-schedule-toolbar]'))`, 'Shared toolbar: ' + device + '/' + mode);
+      await delay(200);
+      const geometry = await evaluate(`(() => { const toolbar=document.querySelector('[data-todo-schedule-toolbar]'); const b=toolbar.getBoundingClientRect();const root=document.querySelector('[data-schedule-view]').getBoundingClientRect();const buttons=[...toolbar.querySelectorAll('[data-schedule-date-navigation] button,[data-schedule-date-today],[data-schedule-toolbar-actions] > button')].map(e=>e.getBoundingClientRect());return {height:b.height,top:b.top,left:b.left,width:b.width,rootWidth:root.width,buttonHeights:buttons.map(e=>e.height),fits:buttons.every(e=>e.left>=b.left&&e.right<=b.right)&&document.documentElement.scrollWidth<=window.innerWidth}; })()`);
+      check(Math.abs(geometry.height - 44) < 1 && geometry.buttonHeights.every(height=>Math.abs(height-28)<1), 'Consistent toolbar/control height: ' + device + '/' + mode);
+      check(geometry.fits && Math.abs(geometry.width-geometry.rootWidth)<1, 'Full-width balanced controls: ' + device + '/' + mode);
+      if (firstTop === undefined) { firstTop=geometry.top; firstLeft=geometry.left; }
+      check(Math.abs(geometry.top-firstTop)<1 && Math.abs(geometry.left-firstLeft)<1, 'No toolbar jump switching views: ' + device + '/' + mode);
+      const period = await evaluate('document.querySelector("[data-schedule-calendar-trigger]").textContent');
+      await click('[data-schedule-date-next]'); await click('[data-schedule-date-previous]'); await delay(350);
+      check(await evaluate(`document.querySelector('[data-schedule-calendar-trigger]').textContent === ${JSON.stringify(period)}`), 'Period paging roundtrip: ' + device + '/' + mode);
+      await click('[data-schedule-calendar-trigger]');
+      check(await evaluate('Boolean(document.querySelector(".todo-date-picker-backdrop .todo-date-picker")) && document.querySelector(".todo-date-picker").textContent.includes("Date Picker") && getComputedStyle(document.querySelector(".todo-date-picker")).borderRadius === "32px"'), 'Original date picker retained: ' + device + '/' + mode);
+      await capture(device + '-toolbar-' + mode + '-picker');
+      await click('.todo-date-picker [aria-label="下个月"]');
+      await click('.todo-date-picker [title="快速切换月份"]');
+      check(await evaluate('document.querySelector(".todo-date-picker").textContent.includes("Quick Jump")'), 'Original month/year quick jump: ' + device + '/' + mode);
+      const targetMonth = Number(dates.nextMonth.slice(5,7));
+      await evaluate(`[...document.querySelectorAll('.todo-date-picker button')].find(button=>button.textContent.trim()==='${targetMonth}月').click()`); await delay(150);
+      const targetDate = await evaluate(`(() => {const d=new Date('${dates.nextMonth}T12:00:00');const end=new Date(d.getFullYear(),d.getMonth()+1,0);return end.getFullYear()+'-'+String(end.getMonth()+1).padStart(2,'0')+'-'+String(end.getDate()).padStart(2,'0');})()`);
+      await click(`[data-overview-calendar-date="${targetDate}"]`); await delay(350);
+      const attribute = ({week:'data-week-drop-date',bento:'data-bento-drop-date',month:'data-month-drop-date','multi-day':'data-overview-date'})[mode];
+      check(await evaluate(`(() => {const el=document.querySelector('[${attribute}="${targetDate}"]');if(!el)return false;const b=el.getBoundingClientRect();const root=document.querySelector('[data-schedule-view]').getBoundingClientRect();return b.bottom>root.top+44&&b.top<root.bottom&&b.right>root.left&&b.left<root.right;})()`), 'Date picker exposes selected day including month-end: ' + device + '/' + mode);
+      await click('[data-schedule-date-today]');
+      await capture(device + '-toolbar-' + mode);
+    }
+    passed.push(device + ': four aligned 44px toolbars, 28px controls, original date picker, month quick jump and period paging');
+  };
 
   await win.loadURL(url); await until('Boolean(document.querySelector(".app-workspace"))', 'App startup');
+  await until('!document.body.innerText.includes("正在加载本地数据")', 'Storage initialized before seeding'); await delay(350);
   const dates = await evaluate(`(${seedFunction})()`); win.webContents.reload();
   await until('Boolean(document.querySelector(".desktop-nav-item[aria-label=脉络]"))', 'Reloaded app');
   await click('.desktop-nav-item[aria-label="脉络"]');
@@ -128,6 +194,14 @@ const run = async (win, url, output, seedFunction) => {
   await click('.desktop-nav-item[aria-label="待办"]'); await until('Boolean(document.querySelector("[data-todo-multi-day]"))', 'Migrated multi-day renders inside Todo');
   await until('!document.body.innerText.includes("正在加载本地数据")', 'Initial data ready');
   win.webContents.debugger.attach('1.3');
+  await checkPlannerToolbars('desktop');
+  const railWidth = await checkRail('multi-day');
+  const railBackground = await evaluate('getComputedStyle(document.querySelector("[data-schedule-rail]")).backgroundColor');
+  await click('.desktop-view-choice[aria-label="月视图"]');
+  check(await evaluate(`Math.abs(document.querySelector('[data-schedule-rail]').getBoundingClientRect().width-${railWidth})<1 && getComputedStyle(document.querySelector('[data-schedule-rail]')).backgroundColor===${JSON.stringify(railBackground)}`), 'Month and multi-day share width preference and transparency');
+  await checkRail('month');
+  await click('.desktop-view-choice[aria-label="多日视图"]');
+  passed.push('Month/multi-day rails share width and transparency, compact tabs/rows and guarded long-press resizing');
   check(await evaluate('Boolean(document.querySelector(\'[aria-label="待办视图"] [aria-label="周视图"]\')) && Boolean(document.querySelector(\'[aria-label="待办视图"] [aria-label="八宫格"]\')) && Boolean(document.querySelector(\'[aria-label="待办视图"] [aria-label="月视图"]\')) && document.querySelector(\'[aria-label="待办视图"] [aria-label="多日视图"]\').getAttribute("aria-pressed")==="true"'), 'Multi-day is a peer of existing Todo schedule views');
   check(await evaluate('!document.querySelector(\'[data-log-id="record-0"]\') && Boolean(document.querySelector(\'[data-log-id="plan"]\')) && !document.querySelector("[data-idle-time]")'), 'Plans-only default hides actual records and backfill');
   await showNine();
@@ -203,6 +277,17 @@ const run = async (win, url, output, seedFunction) => {
   await click('[data-log-id="plan"]'); await until('Boolean(document.querySelector("[aria-label=计划操作]"))', 'Existing plan actions open');
   await delay(300); await click('[aria-label="关闭计划操作"]');
   passed.push('Unchanged Bento details, native long-press/time resizing, planned-block actions and dated todo completion');
+  await showNine();
+  const nextDate = await evaluate(`(() => {const d=new Date('${dates.today}T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);})()`);
+  const planBeforeMove = await evaluate('JSON.parse(localStorage.getItem("lumostime_logs")).find(log=>log.id==="plan")');
+  await moveBlockToDate('plan', nextDate);
+  await until(`JSON.parse(localStorage.getItem('lumostime_logs')).find(log=>log.id==='plan').startTime!==${planBeforeMove.startTime}`, 'Native desktop plan moves across days');
+  const movedPlan = await evaluate('JSON.parse(localStorage.getItem("lumostime_logs")).find(log=>log.id==="plan")');
+  check(movedPlan.duration===planBeforeMove.duration && movedPlan.linkedTodoId===planBeforeMove.linkedTodoId && movedPlan.note===planBeforeMove.note, 'Cross-day plan preserves duration, todo and note');
+  await moveBlockToDate('plan',nextDate,false,true);
+  check(await evaluate(`JSON.parse(localStorage.getItem('lumostime_logs')).find(log=>log.id==='plan').startTime===${movedPlan.startTime}`), 'Dropping block outside cancels cross-day edit');
+  await moveBlockToDate('record-0',dates.sunday);
+  await until(`new Date(JSON.parse(localStorage.getItem('lumostime_logs')).find(log=>log.id==='record-0').startTime).getDate()===Number('${dates.sunday}'.slice(-2))`, 'Actual record also moves across days');
 
   await setCount(5); const firstDate = await evaluate('document.querySelector("[data-overview-date]").dataset.overviewDate');
   await click('[aria-label="后5日"]'); await click('[aria-label="前5日"]');
@@ -213,7 +298,12 @@ const run = async (win, url, output, seedFunction) => {
   check(await evaluate('getComputedStyle(document.querySelector("[data-overview-schedule-rail] .desktop-month-sidebar-row")).display === "flex"'), 'Planning rail remains styled below wide desktop breakpoint');
   win.setContentSize(390, 844); await until('document.querySelectorAll("[data-overview-date]").length === 3', 'Phone default three days');
   check(await evaluate('!document.querySelector("[data-overview-schedule-rail]")'), 'Phone hides desktop rail');
+  await checkPlannerToolbars('mobile');
   await today(); await showNine();
+  const nextNextDate = await evaluate(`(() => {const d=new Date('${nextDate}T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);})()`);
+  await moveBlockToDate('plan',nextNextDate,true);
+  await until(`new Date(JSON.parse(localStorage.getItem('lumostime_logs')).find(log=>log.id==='plan').startTime).getDate()===Number('${nextNextDate}'.slice(-2))`, 'Native touch plan drag moves into adjacent day');
+  passed.push('Native mouse/touch cross-day moves, preserved plan links/durations and cancelled outside block drops');
   await delay(500);
   check(await evaluate(`document.querySelector('[data-overview-date]').dataset.overviewDate === '${dates.today}'`), 'Today anchors first mobile date');
   check(await evaluate(`Math.abs(document.querySelector('[data-overview-date="${dates.today}"]').getBoundingClientRect().left - document.querySelector('[data-overview-horizontal]').getBoundingClientRect().left - 32) < 2`), 'Today is visually aligned after desktop/mobile resize');
@@ -287,7 +377,7 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 app.setPath('userData', path.join(__dirname, 'profile'));
-setTimeout(() => { console.error('Multi-day smoke timeout'); app.exit(1); }, 90000);
+setTimeout(() => { console.error('Multi-day smoke timeout'); app.exit(1); }, 150000);
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 1440, height: 900, useContentSize: true, webPreferences: { backgroundThrottling: false, offscreen: true } });
   win.webContents.on('console-message', event => { if (event.level === 'error' || event.level === 3) console.error('RENDERER_ERROR=' + event.message); });

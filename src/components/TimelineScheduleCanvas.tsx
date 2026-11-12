@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-12: Adds whole-block cross-day previews/commits and cancelled-drop recovery for multi-day editing.
  * @updated 2026-11-12: Adds guarded planned-todo replacement and linked tag/scope notes below the action title.
  * @updated 2026-11-12: Gates idle-time backfill independently from draggable planned blocks.
  * @updated 2026-11-12: Allows a multi-day todo drag to dismiss inline editing and start in the same gesture.
@@ -91,6 +92,8 @@ export interface TimelineScheduleCanvasProps {
   sharedHourHeight?: number;
   onHourHeightChange?: (height: number) => void;
   allowBackfill?: boolean;
+  resolveMoveDay?: (clientX: number, clientY: number) => number | null;
+  onLogMovePreview?: (log: Log | null) => void;
 }
 
 export interface TimelineQuickColorActivity {
@@ -173,6 +176,14 @@ const snapMinute = (minute: number): number => clamp(
   0,
   DAY_MINUTES
 );
+
+export const moveTimelineRangeToDay = (range: { startTime: number; endTime: number }, targetDay: number): { startTime: number; endTime: number } => {
+  const source = new Date(range.startTime);
+  const target = new Date(targetDay);
+  target.setHours(source.getHours(), source.getMinutes(), source.getSeconds(), source.getMilliseconds());
+  const startTime = target.getTime();
+  return shiftTimeRangeWithinDay(startTime, startTime + (range.endTime - range.startTime), 0, targetDay);
+};
 
 export const getPlannedTimeRange = (minute: number): { startMinutes: number; endMinutes: number } => {
   const startMinutes = clamp(snapMinute(minute), 0, DAY_MINUTES - 30);
@@ -334,7 +345,9 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   embedded = false,
   sharedHourHeight,
   onHourHeightChange,
-  allowBackfill = true
+  allowBackfill = true,
+  resolveMoveDay,
+  onLogMovePreview
 }, ref) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pinchRef = useRef<{ distance: number; hourHeight: number } | null>(null);
@@ -349,6 +362,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     anchorMinute: number;
     baseRange: TimeOverride;
     hadExistingOverride: boolean;
+    targetDayStart: number | null;
   } | null>(null);
   const quickColorRangeRef = useRef<QuickColorRangeSession | null>(null);
   const timeOverridesRef = useRef<Record<string, TimeOverride>>({});
@@ -555,7 +569,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
 
       if (!activeEditingLogId || isEditingBlock) return;
 
-      if (target.closest('[data-timeline-todo-drag]')) {
+      if (target.closest('[data-timeline-todo-drag], [data-schedule-rail-divider]')) {
         clearLongPress();
         setEditingMode(null);
         return;
@@ -664,15 +678,19 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     });
   };
 
-  const updateMoveDraft = (clientY: number) => {
+  const updateMoveDraft = (clientX: number, clientY: number) => {
     const move = moveRef.current;
     const minute = getMinuteAtClientY(clientY);
     if (!move || minute === null) return;
 
     const deltaMinutes = minute - move.anchorMinute;
     const nextRange = shiftTimeRangeWithinDay(move.baseRange.startTime, move.baseRange.endTime, deltaMinutes, dayStart.getTime());
+    const targetDay = resolveMoveDay ? resolveMoveDay(clientX, clientY) : dayStart.getTime();
     const currentRange = timeOverridesRef.current[move.log.id];
-    if (currentRange?.startTime === nextRange.startTime && currentRange?.endTime === nextRange.endTime) return;
+    if (currentRange?.startTime === nextRange.startTime && currentRange?.endTime === nextRange.endTime && move.targetDayStart === targetDay) return;
+    move.targetDayStart = targetDay;
+    const previewRange = targetDay === null ? null : moveTimelineRangeToDay(nextRange, targetDay);
+    onLogMovePreview?.(previewRange ? { ...move.log, ...previewRange } : null);
 
     setTimeOverrides((previous) => {
       const next = { ...previous, [move.log.id]: nextRange };
@@ -719,7 +737,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
       pointerId: event.pointerId,
       anchorMinute: minute,
       baseRange: currentRange,
-      hadExistingOverride: Boolean(timeOverridesRef.current[log.id])
+      hadExistingOverride: Boolean(timeOverridesRef.current[log.id]),
+      targetDayStart: resolveMoveDay ? resolveMoveDay(event.clientX, event.clientY) : dayStart.getTime()
     };
   };
 
@@ -727,14 +746,21 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     const move = moveRef.current;
     if (!move) return;
 
+    if (resolveMoveDay && move.targetDayStart === null) { cancelMove(); return; }
+
     const override = timeOverridesRef.current[move.log.id];
-    if (override && (override.startTime !== move.baseRange.startTime || override.endTime !== move.baseRange.endTime)) {
+    const crossDay = move.targetDayStart !== null && move.targetDayStart !== dayStart.getTime();
+    const finalRange = override && crossDay ? moveTimelineRangeToDay(override, move.targetDayStart!) : override;
+    if (finalRange && (finalRange.startTime !== move.baseRange.startTime || finalRange.endTime !== move.baseRange.endTime)) {
       onUpdateLog({
         ...move.log,
-        ...override,
-        duration: Math.max(0, Math.round((override.endTime - override.startTime) / 1000))
+        ...finalRange,
+        duration: Math.max(0, Math.round((finalRange.endTime - finalRange.startTime) / 1000))
       });
     }
+
+    if (crossDay) { setEditingMode(null); pinchBlockTapSuppressionUntilRef.current = Date.now() + PINCH_BLOCK_TAP_SUPPRESSION_MS; }
+    onLogMovePreview?.(null);
 
     moveRef.current = null;
     setTimeOverrides((previous) => {
@@ -747,6 +773,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   const cancelMove = () => {
     const move = moveRef.current;
     if (!move) return;
+    onLogMovePreview?.(null);
 
     moveRef.current = null;
     setTimeOverrides((previous) => {
@@ -825,7 +852,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     const move = moveRef.current;
     if (move?.log.id === log.id && move.pointerId === event.pointerId) {
       event.preventDefault();
-      updateMoveDraft(event.clientY);
+      updateMoveDraft(event.clientX, event.clientY);
       return;
     }
 
@@ -838,14 +865,14 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     if (press.mode === 'edit') {
       if (!moveRef.current && distance > BLOCK_GESTURE_THRESHOLD) {
         startMove(log, event);
-        updateMoveDraft(event.clientY);
+        updateMoveDraft(event.clientX, event.clientY);
       }
       return;
     }
 
     if (press.active && !moveRef.current) {
       startMove(log, event);
-      updateMoveDraft(event.clientY);
+      updateMoveDraft(event.clientX, event.clientY);
       return;
     }
     if (press.active) return;
@@ -1277,6 +1304,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                     width: `calc(${100 / columnCount}% - ${((columnCount - 1) * 4) / columnCount}px)`,
                     borderColor: color,
                     backgroundColor: background,
+                    opacity: moveRef.current?.log.id === log.id && moveRef.current.targetDayStart !== null && moveRef.current.targetDayStart !== dayStart.getTime() ? 0.3 : undefined,
                     outline: isNewlyCreated ? `2px solid ${color}` : undefined,
                     outlineOffset: isNewlyCreated ? '1px' : undefined
                   }}

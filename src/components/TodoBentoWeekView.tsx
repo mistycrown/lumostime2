@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-12: Shares the compact planner toolbar while keeping the original Todo date-picker style.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Todo items, logs, one parent-owned week start, and schedule interaction callbacks
  * @output Single-week 2x4 bento schedule UI backed by real todo data
@@ -32,6 +33,7 @@ import {
 } from 'date-fns';
 import { ChevronLeft, ChevronRight, CircleAlert, Flag, SlidersHorizontal } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { TodoScheduleToolbar, TodoScheduleLockButton, TODO_SCHEDULE_TOOL_CLASS } from './TodoScheduleToolbar';
 import { Log, TodoCategory, TodoItem } from '../types';
 import {
   buildWeekTodoBuckets,
@@ -664,74 +666,13 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
     <div className="flex min-h-0 min-w-0 flex-1 w-full">
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-transparent">
         <div className={`flex min-h-0 flex-1 flex-col ${isDisplaySettingsOpen ? 'pointer-events-none blur-[6px] opacity-90' : ''}`}>
-          <div className="shrink-0 border-b border-stone-300/70">
-            <div className="flex h-14 items-center justify-between gap-3 px-3 md:px-5">
-              <div className="flex min-w-0 items-center gap-2 text-slate-500">
-                <button
-                  type="button"
-                  onClick={onGoToPreviousWeek}
-                  className="rounded-full p-1.5 transition-colors hover:bg-white/60 hover:text-slate-700"
-                  title="上一周"
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenWeekPicker}
-                  className="rounded-full px-2 py-1 text-[13px] tracking-[0.16em] text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-700"
-                  title="跳到某一天"
-                >
-                  {headerWeekLabel}
-                </button>
-                <button
-                  type="button"
-                  onClick={onGoToNextWeek}
-                  className="rounded-full p-1.5 transition-colors hover:bg-white/60 hover:text-slate-700"
-                  title="下一周"
-                >
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onGoToCurrentWeek}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] tracking-[0.14em] transition-colors ${
-                    isCurrentWeek
-                      ? 'bg-stone-100 text-slate-600'
-                      : 'text-slate-400 hover:bg-white/50 hover:text-slate-600'
-                  }`}
-                >
-                  本周
-                </button>
-                <button
-                  type="button"
-                  onClick={onToggleScheduleLock}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] tracking-[0.14em] transition-colors ${
-                    isScheduleLocked
-                      ? 'bg-stone-900 text-[#faf9f6]'
-                      : 'text-slate-400 hover:bg-white/50 hover:text-slate-600'
-                  }`}
-                  aria-pressed={isScheduleLocked}
-                  title={isScheduleLocked ? '已锁定拖拽，点击恢复移动' : '锁定拖拽，防止误移动'}
-                >
-                  {isScheduleLocked ? '解锁' : '锁定'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsDisplaySettingsOpen(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700"
-                  title="Display settings"
-                  aria-label="Display settings"
-                  aria-expanded={isDisplaySettingsOpen}
-                >
-                  <SlidersHorizontal size={14} />
-                </button>
-                {viewMenuNode}
-              </div>
-            </div>
-          </div>
+          <TodoScheduleToolbar label={headerWeekLabel} viewMenuNode={viewMenuNode}
+            navigation={{ currentDate: weekStartDate, onDateChange: (date) => navigateToWeekStart(startOfWeek(date, { weekStartsOn: 1 })),
+              onPrevious: onGoToPreviousWeek, onNext: onGoToNextWeek, onToday: onGoToCurrentWeek, previousLabel: '上一周', nextLabel: '下一周' }}
+            actions={<>
+              <TodoScheduleLockButton locked={isScheduleLocked} onToggle={onToggleScheduleLock} />
+              <button type="button" onClick={() => setIsDisplaySettingsOpen(true)} className={TODO_SCHEDULE_TOOL_CLASS} title="显示设置" aria-label="显示设置" aria-expanded={isDisplaySettingsOpen}><SlidersHorizontal size={15} /></button>
+            </>} />
 
           <div className={`min-h-0 min-w-0 flex-1 touch-pan-y overscroll-contain ${displayMode === 'all' ? 'overflow-y-auto no-scrollbar' : 'overflow-hidden'}`}>
             <div

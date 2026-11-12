@@ -1,5 +1,6 @@
 /**
  * @file TodoDatePickerModal.tsx
+ * @updated 2026-11-12: Keeps the original planner date styling with an optional day-count footer and accessible date targets.
  * @updated 2026-07-21: Added dark-mode date-picker surface and outline-based selected dates.
  * @input open state, selected date/month value, optional multi-date value set, initial month value, callbacks
  * @output Standalone date/month picker modal for todo planning fields, Maybe-date multi-select, and Memoir month jumping
@@ -39,6 +40,7 @@ interface TodoDatePickerModalProps {
   onSelectMultiple?: (values: string[]) => void;
   onClear?: () => void;
   onClose: () => void;
+  footer?: React.ReactNode;
 }
 
 type PickerView = 'calendar' | 'month';
@@ -105,7 +107,8 @@ const TodoDatePickerModalContent: React.FC<TodoDatePickerModalProps> = ({
   onSelect,
   onSelectMultiple,
   onClear,
-  onClose
+  onClose,
+  footer
 }) => {
   const isMonthOnly = mode === 'month';
   const isMultiDate = mode === 'multi-date';
@@ -231,7 +234,7 @@ const TodoDatePickerModalContent: React.FC<TodoDatePickerModalProps> = ({
 
   return (
     <div className="todo-date-picker-backdrop fixed inset-0 z-[120] flex items-center justify-center bg-[rgba(245,241,236,0.72)] px-5 py-8 backdrop-blur-sm">
-      <div className="todo-date-picker w-full max-w-[23rem] overflow-hidden rounded-[2rem] border border-stone-200 bg-[#fbf8f3] shadow-[0_24px_60px_rgba(0,0,0,0.08)]">
+      <div className="todo-date-picker max-h-[calc(100dvh-4rem)] w-full max-w-[23rem] overflow-y-auto rounded-[2rem] border border-stone-200 bg-[#fbf8f3] shadow-[0_24px_60px_rgba(0,0,0,0.08)]" role="dialog" aria-modal="true" aria-label={title}>
         <div className="border-b border-stone-200 px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -245,6 +248,7 @@ const TodoDatePickerModalContent: React.FC<TodoDatePickerModalProps> = ({
               onClick={onClose}
               className="rounded-full p-2 text-stone-400 transition-colors hover:bg-white hover:text-stone-600"
               title="关闭"
+              aria-label="关闭日期选择"
             >
               <X size={18} />
             </button>
@@ -258,6 +262,7 @@ const TodoDatePickerModalContent: React.FC<TodoDatePickerModalProps> = ({
               onClick={handleHeaderPrevious}
               className="rounded-full border border-stone-200 p-2 text-stone-500 transition-colors hover:bg-white hover:text-stone-700"
               title={pickerView === 'month' ? '上一年' : '上个月'}
+              aria-label={pickerView === 'month' ? '上一年' : '上个月'}
             >
               <ChevronLeft size={16} />
             </button>
@@ -287,6 +292,7 @@ const TodoDatePickerModalContent: React.FC<TodoDatePickerModalProps> = ({
               onClick={handleHeaderNext}
               className="rounded-full border border-stone-200 p-2 text-stone-500 transition-colors hover:bg-white hover:text-stone-700"
               title={pickerView === 'month' ? '下一年' : '下个月'}
+              aria-label={pickerView === 'month' ? '下一年' : '下个月'}
             >
               <ChevronRight size={16} />
             </button>
@@ -324,6 +330,8 @@ const TodoDatePickerModalContent: React.FC<TodoDatePickerModalProps> = ({
                 return (
                   <button
                     key={day.toISOString()}
+                    data-overview-calendar-date={dateKey}
+                    aria-label={dateKey}
                     type="button"
                     onClick={() => handleDaySelect(dateKey)}
                     disabled={isDisabled}
@@ -427,6 +435,7 @@ const TodoDatePickerModalContent: React.FC<TodoDatePickerModalProps> = ({
             )}
           </div>
         )}
+        {footer}
       </div>
     </div>
   );
