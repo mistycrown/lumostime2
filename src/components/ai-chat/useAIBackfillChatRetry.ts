@@ -67,6 +67,10 @@ export function useAIBackfillChatRetry(options: Record<string, any>) {
       if (!message.retryInput || isLoading || retryingMessageIdRef.current) {
         return;
       }
+      if (message.retryInput === 'dream') {
+        addToast('info', '旧 Dream 已停用，请使用「整理记忆」。');
+        return;
+      }
   
       if (message.role !== 'assistant' || !activeSession) {
         return;
@@ -108,7 +112,7 @@ export function useAIBackfillChatRetry(options: Record<string, any>) {
         retrySourceUserMessageId: resolveRetrySourceUserMessageId(message)
       };
   
-      if (message.retryInput === 'dream' && message.dreamRetryYearMonth && activeSession) {
+      if (message.retryInput === 'memory-organize' && message.dreamRetryYearMonth && activeSession) {
         const selectedMonth = parseDreamMonthSelection(message.dreamRetryYearMonth, getLocalDateStr);
         if (!selectedMonth) {
           retryingMessageIdRef.current = null;

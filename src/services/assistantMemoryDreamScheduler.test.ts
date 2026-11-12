@@ -5,7 +5,16 @@ import { assistantMemoryDreamService } from './assistantMemoryDreamService';
 import { assistantMemoryDreamScheduler as service } from './assistantMemoryDreamScheduler';
 import { assistantMemoryConfigService as config } from './assistantMemoryConfigService';
 import { assistantAgentConfigService } from './assistantAgentConfigService';
+import { aiChatStorageService } from './aiChatStorageService';
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: true }); });
+it('persists automatic organization as a user command with progress and an assistant result', async () => {
+  const now = Date.now(); service.getRuntime(now);
+  await service.runDueDream(now + 86400000);
+  const sessions = aiChatStorageService.getSessions() as any[];
+  expect(sessions[0].messages[0]).toMatchObject({ role: 'user', content: expect.stringContaining('自动整理记忆') });
+  expect(sessions[0].messages[1]).toMatchObject({ role: 'assistant', content: expect.stringContaining('自动整理完成') });
+  expect(sessions[0].messages[1].tone).not.toBe('pending');
+});
 it.each([24, 72, 168, 336] as const)('starts after 24h, then follows %s hour cadence', async hours => {
   const now = Date.now(); config.saveConfig({ dreamIntervalHours: hours });
   expect(await service.runDueDream(now)).toBe('not_due');

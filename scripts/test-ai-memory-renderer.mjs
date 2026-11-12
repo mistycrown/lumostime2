@@ -1,6 +1,6 @@
 /** @file test-ai-memory-renderer.mjs @input Isolated real React memory UI and synthetic model @output CRUD smoke and verified Chinese screenshots @updated 2026-11-11: Uses canonical event operations for organizer smoke. */
 import { build } from 'esbuild';
-import { access, copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -11,11 +11,13 @@ await access('C:/Windows/Fonts/msyh.ttc');
 await build({ entryPoints: ['src/components/__tests__/aiMemoryRendererHarness.tsx'], bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
   define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
   plugins: [{ name: 'synthetic-evidence-and-model', setup(builder) {
+    builder.onResolve({ filter: /\?raw$/ }, args => ({ path: path.resolve(args.resolveDir, args.path.replace(/\?raw$/, '')), namespace: 'raw-prompt' }));
+    builder.onLoad({ filter: /.*/, namespace: 'raw-prompt' }, async args => ({ contents: await readFile(args.path, 'utf8'), loader: 'text' }));
     builder.onResolve({ filter: /\/aiService$/ }, () => ({ path: 'model', namespace: 'offline' }));
     builder.onResolve({ filter: /\/assistantMemoryEvidenceService$/ }, () => ({ path: 'evidence', namespace: 'offline' }));
     builder.onLoad({ filter: /.*/, namespace: 'offline' }, ({ path: name }) => ({ contents: name === 'model'
       ? `export const aiService = { requestStructuredJsonWithDebug: async () => ({ result: { operations: [{ type:'create', folderId:'events', title:'实验进展整理', keywords:['实验进展'], content:'整理后的进展：论文实验已完成初步验证。', sourceIds:['synthetic'] }] } }) };`
-      : `export const evidenceLocalDate = value => value.slice(0,10); export const collectAllMemoryEvidence = async () => [{id:'synthetic',version:'v1',occurredAt:'2026-11-10T00:00:00Z',content:'论文实验完成初步验证'}]; export const assistantMemoryEvidenceService = { collectMemoryEvidence: async processed => ({ items: processed.synthetic ? [] : [{id:'synthetic',version:'v1',occurredAt:'2026-11-10T00:00:00Z',content:'论文实验完成初步验证'}],hasMore:false }), validateEvidenceRefs: async () => true };`, loader: 'js' }));
+      : `export const evidenceLocalDate = value => value.slice(0,10); export const collectAllMemoryEvidence = async () => [{id:'synthetic',version:'v1',occurredAt:'2026-11-10T00:00:00Z',content:'论文实验完成初步验证'}]; export const assistantMemoryEvidenceService = { getProjectContext: async () => ({todos:[],categories:[]}), collectMemoryEvidence: async processed => ({ items: processed.synthetic ? [] : [{id:'synthetic',version:'v1',occurredAt:'2026-11-10T00:00:00Z',content:'论文实验完成初步验证'}],hasMore:false }), validateEvidenceRefs: async () => true };`, loader: 'js' }));
   } }]
 });
 const css = (await readdir('dist/assets')).find(file => file.startsWith('index-') && file.endsWith('.css'));

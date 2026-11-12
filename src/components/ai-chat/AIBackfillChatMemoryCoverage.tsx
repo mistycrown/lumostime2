@@ -5,7 +5,7 @@
  * @updated 2026-11-11: Lets start and end dates be chosen from coverage days.
  */
 import React, { useEffect, useState } from 'react';
-import { dreamService } from '../../services/dreamService';
+import { assistantMemoryDreamService } from '../../services/assistantMemoryDreamService';
 import type { MemoryEvidenceRange } from '../../services/assistantMemoryEvidenceService';
 import { memoryControlClass as control, type MemoryTheme } from './AIBackfillChatMemoryEntryEditor';
 const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -26,7 +26,7 @@ export function AIBackfillChatMemoryCoverage({ theme, refreshKey, busy, onOrgani
   const [weeksBack, setWeeksBack] = useState(0);
   const [picking, setPicking] = useState<'start' | 'end'>('start');
   const [error, setError] = useState('');
-  useEffect(() => { let alive = true; void dreamService.getCoverage().then(items => { if (alive) setCoverage(items); }).catch(() => undefined); return () => { alive = false; }; }, [refreshKey]);
+  useEffect(() => { let alive = true; void assistantMemoryDreamService.getCoverage().then(items => { if (alive) setCoverage(items); }).catch(() => undefined); return () => { alive = false; }; }, [refreshKey]);
   const byDate = new Map(coverage.map(item => [item.date, item]));
   const dates = Array.from({ length: 42 }, (_, index) => daysAgo(41 + weeksBack * 7 - index));
   const startDate = parse(start);

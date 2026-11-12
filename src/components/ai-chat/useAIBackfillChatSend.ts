@@ -103,6 +103,10 @@ export function useAIBackfillChatSend(options: Record<string, any>) {
       if (!trimmedText || isStopActionVisible || !activeSession) {
         return;
       }
+      if (/^dream(?:\s|$)/i.test(trimmedText)) {
+        addToast('info', '旧 Dream 已停用，请使用「整理记忆」。');
+        return;
+      }
 
       if (activeSession.templateMeta?.templateType === 'settings_assistant') {
         await handleSettingsAssistantTurn(activeSession, trimmedText, options);
@@ -139,8 +143,18 @@ export function useAIBackfillChatSend(options: Record<string, any>) {
         return;
       }
   
-      if (trimmedText === 'dream' && !options?.replaceMessageId) {
+      if (trimmedText === '整理记忆' && !options?.replaceMessageId) {
         handleStartDreamMonthSelection(activeSession.id);
+        return;
+      }
+
+      const rangedDreamCommand = trimmedText.match(/^整理记忆\s*(?:[：:]\s*)?(.+)$/);
+      if (trimmedText === '迁移旧版记忆' && !options?.replaceMessageId) {
+        await handleSubmitDreamMonthSelection(activeSession, trimmedText);
+        return;
+      }
+      if (rangedDreamCommand && !options?.replaceMessageId) {
+        await handleSubmitDreamMonthSelection(activeSession, rangedDreamCommand[1]);
         return;
       }
   

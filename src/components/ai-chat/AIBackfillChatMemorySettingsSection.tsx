@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-12: Routes manual organization through the visible foreground chat command.
  * @updated 2026-11-11: Shows aspect attention categories above their memory entries.
  * @input Existing theme and shared memory switch
  * @output Unified folder library, manual CRUD, semantic config and Dream controls
@@ -12,7 +13,7 @@ import { CustomSelect } from '../CustomSelect';
 import { assistantMemoryLibraryService as libraryService } from '../../services/assistantMemoryLibraryService';
 import { assistantMemoryConfigService } from '../../services/assistantMemoryConfigService';
 import { assistantMemoryEmbeddingService } from '../../services/assistantMemoryEmbeddingService';
-import { dreamService } from '../../services/dreamService';
+import { assistantMemoryDreamService } from '../../services/assistantMemoryDreamService';
 import type { MemoryAspect, MemoryEntry, MemoryLibrary, MemoryOperation } from '../../types/assistantMemory';
 import { AIBackfillChatMemoryEntryEditor, memoryControlClass as control, type MemoryTheme } from './AIBackfillChatMemoryEntryEditor';
 import { AIBackfillChatMemoryAspectEditor } from './AIBackfillChatMemoryAspectEditor';
@@ -21,7 +22,7 @@ import { AIBackfillChatMemoryCoverage } from './AIBackfillChatMemoryCoverage';
 import { selectMemoryContext } from '../../services/assistantMemoryRetrievalService';
 import type { MemoryEvidenceRange } from '../../services/assistantMemoryEvidenceService';
 
-export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledChange, initialFolderId }: { theme: MemoryTheme; enabled: boolean; onEnabledChange: (value: boolean) => void; initialFolderId?: string | null }) {
+export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledChange, initialFolderId, onOrganizeRequest }: { theme: MemoryTheme; enabled: boolean; onEnabledChange: (value: boolean) => void; initialFolderId?: string | null; onOrganizeRequest?: (command: string) => void }) {
   const [library, setLibrary] = useState<MemoryLibrary | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -31,9 +32,8 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
   const [aspectEditor, setAspectEditor] = useState<MemoryAspect | 'new' | null>(null);
   const [query, setQuery] = useState('');
   const [config, setConfig] = useState(() => assistantMemoryConfigService.getConfig());
-  const [runs, setRuns] = useState(() => dreamService.listRuns());
+  const [runs, setRuns] = useState(() => assistantMemoryDreamService.listRuns());
   const [coverageRefresh, setCoverageRefresh] = useState(0);
-  const [busy, setBusy] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteAspectId, setDeleteAspectId] = useState<string | null>(null);
   const [clearConfirm, setClearConfirm] = useState(false);
@@ -42,7 +42,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
   const controller = useRef<AbortController | null>(null);
   const perform = (action: () => void) => { try { setError(''); action(); setLibrary(libraryService.getLibrary()); } catch (e) { setError(e instanceof Error ? e.message : '保存失败'); } };
   useEffect(() => {
-    const refresh = () => { try { setLibrary(libraryService.getLibrary()); setRuns(dreamService.listRuns()); } catch (e) { setError(String(e)); } };
+    const refresh = () => { try { setLibrary(libraryService.getLibrary()); setRuns(assistantMemoryDreamService.listRuns()); setCoverageRefresh(value => value + 1); } catch (e) { setError(String(e)); } };
     refresh(); return libraryService.subscribe(refresh);
   }, []);
   useEffect(() => { setFolderId(initialFolderId || null); setAspectId(null); }, [initialFolderId]);
@@ -73,15 +73,12 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     dirty.current = false; setAspectEditor(null);
   });
   const updateConfig = (patch: Parameters<typeof assistantMemoryConfigService.saveConfig>[0]) => perform(() => setConfig(assistantMemoryConfigService.saveConfig(patch)));
-  const organize = async (range?: MemoryEvidenceRange) => {
-    setBusy(true); setError(''); setNotice(''); controller.current = new AbortController();
-    try {
-      const run = await dreamService.organizeMemory({ reason: 'manual', signal: controller.current.signal, range });
-      setNotice(run.status === 'failed' ? '' : run.status === 'no_evidence' ? '暂无新材料' : run.status === 'busy' ? '正在整理中' : run.status === 'disabled' ? '请先开启记忆' : `已整理 · ${run.changes.length} 项变更`);
-      if (run.error) setError(run.error);
-      setRuns(dreamService.listRuns());
-      setCoverageRefresh(value => value + 1);
-    } catch (e) { setError(String(e)); } finally { setBusy(false); }
+  const migrateLegacyFormat = () => {
+    onOrganizeRequest?.('迁移旧版记忆');
+  };
+  const organize = (range?: MemoryEvidenceRange) => {
+    const command = range ? `整理记忆 ${range.start.replaceAll('-', '')}-${range.end.replaceAll('-', '')}` : '整理记忆';
+    onOrganizeRequest?.(command);
   };
   const folder = library?.folders.find(item => item.id === folderId);
   const aspect = library?.aspects?.find(item => item.id === aspectId && !item.deletedAt);
@@ -138,10 +135,11 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
           <div className="flex items-center justify-between text-sm"><span>自动整理</span><button role="switch" aria-checked={config.autoDreamEnabled} className={control} onClick={() => updateConfig({ autoDreamEnabled: !config.autoDreamEnabled })}>{config.autoDreamEnabled ? '已开启' : '未开启'}</button></div>
           <CustomSelect ariaLabel="整理频率" label="整理频率" value={String(config.dreamIntervalHours)} options={[{ value: '24', label: '每天' }, { value: '72', label: '每三天' }, { value: '168', label: '每周' }, { value: '336', label: '每两周' }]} onChange={value => updateConfig({ dreamIntervalHours: Number(value) as 24 | 72 | 168 | 336 })} />
           <p className="text-xs" style={{ color: theme.textMuted }}>上次整理 {runs.find(run => run.status === 'completed')?.completedAt ? new Date(runs.find(run => run.status === 'completed')!.completedAt!).toLocaleString() : '暂无'}</p>
-          <button className={control} disabled={!enabled || busy} onClick={() => void organize()}>{busy ? '整理中…' : '立即整理 · Dream'}</button>{busy && <button className={`${control} ml-2`} onClick={() => controller.current?.abort()}>停止</button>}
+          <button className={control} disabled={!enabled} onClick={() => organize()}>在前台整理记忆</button>
+          <button className={`${control} ml-2`} onClick={migrateLegacyFormat}>迁移旧版记忆格式</button>
         </div>
-        <AIBackfillChatMemoryCoverage theme={theme} refreshKey={coverageRefresh} busy={busy || !enabled} onOrganize={range => void organize(range)} />
-        <AIBackfillChatMemoryDreamHistory runs={runs} onRevert={id => { void dreamService.revertRun(id).then(result => { setRuns(dreamService.listRuns()); setLibrary(libraryService.getLibrary()); setNotice(result.conflicts.length ? result.conflicts.join('; ') : '已撤回'); }).catch(error => setError(String(error))); }} />
+        <AIBackfillChatMemoryCoverage theme={theme} refreshKey={coverageRefresh} busy={!enabled} onOrganize={range => organize(range)} />
+        <AIBackfillChatMemoryDreamHistory runs={runs} onRevert={id => { void assistantMemoryDreamService.revertRun(id).then(result => { setRuns(assistantMemoryDreamService.listRuns()); setLibrary(libraryService.getLibrary()); setNotice(result.conflicts.length ? result.conflicts.join('; ') : '已撤回'); }).catch(error => setError(String(error))); }} />
         <details className="border-t py-4" style={{ borderColor: theme.panelBorder }}><summary className="cursor-pointer text-sm">向量检索</summary><div className="mt-4 space-y-3">
           <label className="flex gap-2 text-sm"><input type="checkbox" checked={config.embedding.enabled} onChange={event => updateConfig({ embedding: { ...config.embedding, enabled: event.target.checked } })} className="accent-stone-600" />启用向量检索</label>
           {(['baseUrl', 'model', 'apiKey'] as const).map(key => <label key={key} className="block space-y-1 text-xs"><span>{({ baseUrl: '服务地址', model: '模型', apiKey: '密钥' })[key]}</span><input type={key === 'apiKey' ? 'password' : 'text'} autoComplete="off" value={config.embedding[key]} onChange={event => { const next = { ...config, embedding: { ...config.embedding, [key]: event.target.value } }; setConfig(next); }} onBlur={() => updateConfig({ embedding: config.embedding })} className={`${control} w-full`} style={{ backgroundColor: theme.inputBg }} /></label>)}

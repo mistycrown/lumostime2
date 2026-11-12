@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.fn() } }));
 vi.mock('./assistantMemoryEvidenceService', () => ({ evidenceLocalDate: (value: string) => value.slice(0, 10), collectAllMemoryEvidence: vi.fn(async () => []),
-  assistantMemoryEvidenceService: { collectMemoryEvidence: vi.fn(), validateEvidenceRefs: vi.fn(async () => true) } }));
+  assistantMemoryEvidenceService: { getProjectContext: vi.fn(async () => ({ todos: [{ id: 'project', title: '真实论文项目' }], categories: [] })), collectMemoryEvidence: vi.fn(), validateEvidenceRefs: vi.fn(async () => true) } }));
 import { aiService } from './aiService';
 import { assistantMemoryEvidenceService as evidence } from './assistantMemoryEvidenceService';
 import { collectAllMemoryEvidence } from './assistantMemoryEvidenceService';
@@ -22,6 +22,20 @@ it('does not call a model when no evidence changed', async () => {
   vi.mocked(evidence.collectMemoryEvidence).mockResolvedValue({ items: [], hasMore: false });
   expect((await service.organizeMemory({ reason: 'manual' })).status).toBe('no_evidence');
   expect(aiService.requestStructuredJsonWithDebug).not.toHaveBeenCalled();
+});
+it('passes the focus instruction and reports organizer progress/debug exchanges', async () => {
+  const progress: string[] = [];
+  const run = await service.organizeMemory({
+    reason: 'manual',
+    range: { start: '2026-11-01', end: '2026-11-10' },
+    focusInstruction: '重点关注论文项目的状态变化',
+    onProgress: item => progress.push(item.phase)
+  });
+  const request = vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0][0];
+  expect(JSON.parse(request.userPrompt).focusInstruction).toBe('重点关注论文项目的状态变化');
+  expect(JSON.parse(request.userPrompt).projectContext.todos[0].title).toBe('真实论文项目');
+  expect(run.debugExchanges).toHaveLength(1);
+  expect(progress).toEqual(['collecting', 'analyzing', 'applying', 'completed']);
 });
 it('limits organizer instructions to canonical memory and excludes principle/self-belief tools', async () => {
   await service.organizeMemory({ reason: 'manual' });

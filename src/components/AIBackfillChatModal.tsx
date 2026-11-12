@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-12: Opens visible memory organization and legacy migration commands from settings.
  * @updated 2026-11-11: Opens canonical home memory folders and shows reminders within call settings.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-10: Keeps the persistent desktop navigation visible beside the main-app assistant.
@@ -2997,7 +2998,15 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
               isOpen={isPersonaPanelOpen}
               onClose={() => { setIsPersonaPanelOpen(false); setHomeMemoryFolderId(null); }}
               onTabChange={setActiveSettingsMainTab}
-              memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} initialFolderId={homeMemoryFolderId} />}
+              memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} initialFolderId={homeMemoryFolderId} onOrganizeRequest={command => {
+                setIsPersonaPanelOpen(false); setIsHomeView(false);
+                if (activeSession?.templateMeta) {
+                  const session = createDefaultSession(activePersona.id);
+                  setSessions(current => [...current, session]); setActiveSessionId(session.id);
+                }
+                setInputText(command);
+                focusComposerAtEnd();
+              }} />}
               personaContent={(
                 <AIBackfillChatPersonaSettingsSection
                   accentMix={accentMix}

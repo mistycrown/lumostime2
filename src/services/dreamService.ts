@@ -9,11 +9,8 @@ import { assistantMemoryDreamService } from './assistantMemoryDreamService';
 import { assistantMemoryLibraryService } from './assistantMemoryLibraryService';
 import { LEGACY_DREAM_KEY } from '../constants/assistantMemoryStorageKeys';
 import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
-import type { AIDebugExchange } from './aiService';
-import type { DreamPatch, DreamState, DreamTopic, DreamUpdateCard } from '../types/assistant';
-export interface DreamWorkflowResult { assistantReply: string; patch: DreamPatch; cards: DreamUpdateCard[]; debug?: AIDebugExchange }
+import type { DreamPatch, DreamState, DreamTopic } from '../types/assistant';
 export const dreamService = {
-  organizeMemory: assistantMemoryDreamService.organizeMemory.bind(assistantMemoryDreamService),
   getCoverage: assistantMemoryDreamService.getCoverage.bind(assistantMemoryDreamService),
   listRuns: assistantMemoryDreamService.listRuns.bind(assistantMemoryDreamService),
   restoreRuns: assistantMemoryDreamService.restoreRuns.bind(assistantMemoryDreamService),
@@ -60,12 +57,4 @@ export const dreamService = {
   deleteEntry(_id: string): DreamState { throw new Error('请在记忆文件夹中删除'); },
   applyPatch(_patch: DreamPatch): DreamState { throw new Error('旧 Dream 写入已停用，请重新整理记忆'); },
   buildContext(_options?: { query?: string; maxEntries?: number }): string | undefined { return undefined; },
-  async runDreamWorkflow(_params: unknown): Promise<DreamWorkflowResult> {
-    const run = await this.organizeMemory({ reason: 'manual' });
-    if (run.status === 'failed') throw new Error(run.error);
-    return { assistantReply: run.status === 'no_evidence' ? '暂无新材料。' : `记忆整理完成，共 ${run.changes.length} 项变更。`,
-      patch: { updatedAt: run.completedAt || run.startedAt },
-      cards: run.changes.map(change => ({ topicId: change.after.folderId, topicTitle: change.after.folderId,
-        action: change.after.deletedAt ? 'deleted' : change.before ? 'updated' : 'created', content: change.after.content, updatedAt: change.after.updatedAt })) };
-  }
 };

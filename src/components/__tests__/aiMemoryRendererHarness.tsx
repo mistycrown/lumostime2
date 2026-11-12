@@ -17,12 +17,13 @@ localStorage.setItem(LEGACY_MEMORY_KEY, JSON.stringify({ profileMemory: Array.fr
 localStorage.setItem(LEGACY_DREAM_KEY, JSON.stringify({ version: 1, updatedAt: '2026-09-01T00:00:00Z', topics: [{ id: 'custom', title: '论文推进', note: '关注实际进展', enabled: true }], entries: [{ id: 'old', topicId: 'custom', content: '上午更适合写作', observedRangeStart: '2026-08-01', observedRangeEnd: '2026-08-10' }] }));
 assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: true });
 const root = createRoot(document.getElementById('root')!);
+let organizationCommand = '';
 function Harness() {
   const [enabled, setEnabled] = useState(true); const [dark, setDark] = useState(false);
   window.__setMemoryDark = value => { setDark(value); document.documentElement.classList.toggle('dark', value); document.body.style.backgroundColor = value ? '#20201e' : '#faf9f6'; };
   const theme = getAIChatTheme(true, dark);
   return <div className="relative h-screen"><AIBackfillChatSettingsOverlay isOpen activeTab="memory" onClose={() => {}} onTabChange={() => {}} personaContent={<div />} callContent={<div />} theme={theme}
-    memoryContent={<AIBackfillChatMemorySettingsSection theme={theme} enabled={enabled} onEnabledChange={value => { setEnabled(value); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: value }); }} />} /></div>;
+    memoryContent={<AIBackfillChatMemorySettingsSection theme={theme} enabled={enabled} onOrganizeRequest={command => { organizationCommand = command; }} onEnabledChange={value => { setEnabled(value); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: value }); }} />} /></div>;
 }
 root.render(<Harness />);
 const passed: string[] = [];
@@ -87,10 +88,11 @@ async function run() {
   check(service.getLibrary().entries.some(entry => entry.title === '论文实验' && entry.timeline?.[0]?.description === '开始初步验证'), 'event metadata and timeline persisted');
   await clickLabel('返回文件夹');
   passed.push('event title / keywords / written date / timeline');
-  await click('立即整理'); await pause(); await pause();
-  check(dreamService.listRuns()[0]?.status === 'completed', 'manual Dream');
-  check(service.getLibrary().entries.some(entry => entry.content.includes('整理后的进展')), 'Dream canonical write');
-  passed.push('manual Dream uses shared library');
+  await click('在前台整理记忆'); await pause();
+  check(organizationCommand === '整理记忆', 'manual organization opens foreground command');
+  await click('迁移旧版记忆格式'); await pause();
+  check(organizationCommand === '迁移旧版记忆', 'legacy migration opens foreground command');
+  passed.push('manual organization and migration route through foreground');
   const calendar = [...document.querySelectorAll('summary')].find(item => item.textContent?.includes('整理日历'))!;
   check(calendar, 'coverage calendar exists'); calendar.click(); await pause();
   const calendarDays = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="六周整理覆盖情况"] button[data-date]')];
@@ -103,12 +105,12 @@ async function run() {
   check(document.querySelector<HTMLInputElement>('input[aria-label="整理结束日期"]')?.value === calendarDays[41].dataset.date?.replace(/-/g, ''), 'calendar picks end date');
   await fill('input[aria-label="整理开始日期"]', '20261101'); await fill('input[aria-label="整理结束日期"]', '20261111');
   await click('整理选定日期'); await pause();
-  check(dreamService.listRuns()[0]?.rangeStart === '2026-11-01', 'selected historical date range applied');
+  check(organizationCommand === '整理记忆 20261101-20261111', 'selected historical date range passed to foreground');
   calendar.scrollIntoView(); await capture('memory-calendar-mobile-light');
   passed.push('clickable coverage calendar / digit entry / historical range');
   const time = Date.now(); assistantMemoryDreamScheduler.getRuntime(time);
   check(await assistantMemoryDreamScheduler.runDueDream(time) === 'not_due', 'first-day no model');
-  check(await assistantMemoryDreamScheduler.runDueDream(time + 86400000) === 'no_evidence', 'automatic catchup/no new evidence');
+  check(await assistantMemoryDreamScheduler.runDueDream(time + 86400000) === 'completed', 'automatic organization runs');
   passed.push('automatic catchup / no redundant request');
   window.__setMemoryDark!(true); await pause(); await capture('memory-directory-mobile-dark');
   await click('方面'); await capture('memory-folder-desktop-dark');

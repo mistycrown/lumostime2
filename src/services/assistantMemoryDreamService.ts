@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryDreamService.ts
+ * @updated 2026-11-12: Supports visible progress, custom focus instructions, and persisted debug exchanges.
  * @updated 2026-11-11: Validates the target aspect category for updates that omit folderId.
  * @input Incremental verified evidence and versioned canonical entries
  * @output Actual applied Dream changes, checkpoint and reversible run history
@@ -42,14 +43,14 @@ export const assistantMemoryDreamService = {
     for (const run of runs) if (run?.id && Array.isArray(run.changes) && (!map.has(run.id) || run.revertedAt)) map.set(run.id, run);
     localStorage.setItem(HISTORY, JSON.stringify([...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))));
   },
-  async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false, range }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean; range?: MemoryEvidenceRange }): Promise<MemoryDreamRun> {
+  async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false, range, focusInstruction, onProgress }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean; range?: MemoryEvidenceRange; focusInstruction?: string; onProgress?: (progress: { phase: 'collecting' | 'analyzing' | 'applying' | 'completed'; batchIndex: number; batchTotal: number; evidenceCount: number; message: string }) => void }): Promise<MemoryDreamRun> {
     if (!lockHeld && typeof navigator !== 'undefined' && navigator.locks) {
       return navigator.locks.request('lumostime-memory-dream', { ifAvailable: true }, lock => lock
-        ? this.organizeMemory({ reason, signal, maxBatches, lockHeld: true, range })
+        ? this.organizeMemory({ reason, signal, maxBatches, lockHeld: true, range, focusInstruction, onProgress })
         : Promise.resolve({ id: crypto.randomUUID(), status: 'busy', startedAt: new Date().toISOString(), changes: [], conflicts: [] }));
     }
     const run: MemoryDreamRun = { id: crypto.randomUUID(), status: 'completed', startedAt: new Date().toISOString(), changes: [], conflicts: [],
-      rangeStart: range?.start, rangeEnd: range?.end, evidenceDates: [] };
+      rangeStart: range?.start, rangeEnd: range?.end, evidenceDates: [], ...(focusInstruction?.trim() ? { focusInstruction: focusInstruction.trim() } : {}), debugExchanges: [], processedEvidenceCount: 0, batchCount: 0 };
     if (range && (!/^\d{4}-\d{2}-\d{2}$/.test(range.start) || !/^\d{4}-\d{2}-\d{2}$/.test(range.end)
       || memoryDate(range.start) !== range.start || memoryDate(range.end) !== range.end
       || range.start > range.end || Date.parse(range.end) - Date.parse(range.start) > 31 * 86400000)) {
@@ -69,8 +70,11 @@ export const assistantMemoryDreamService = {
       for (let index = 0; index < Math.min(3, maxBatches); index++) {
         abortIfNeeded(signal);
         if (!assistantMemoryConfigService.isEnabled() || (reason === 'scheduled' && !assistantMemoryConfigService.getConfig().autoDreamEnabled)) throw new DOMException('已停止整理', 'AbortError');
+        onProgress?.({ phase: 'collecting', batchIndex: index + 1, batchTotal: Math.min(3, maxBatches), evidenceCount: run.processedEvidenceCount || 0, message: `正在读取第 ${index + 1} 批材料` });
         const batch = await assistantMemoryEvidenceService.collectMemoryEvidence(runProcessed, asOf, 200, range);
         if (!batch.items.length) { if (index === 0) run.status = 'no_evidence'; break; }
+        run.batchCount = index + 1;
+        run.processedEvidenceCount = (run.processedEvidenceCount || 0) + batch.items.length;
         const library = assistantMemoryLibraryService.getLibrary();
         if (run.libraryEpoch && run.libraryEpoch !== library.epoch) throw new Error('记忆库已重置，已停止整理');
         run.libraryEpoch = library.epoch;
@@ -82,15 +86,17 @@ export const assistantMemoryDreamService = {
         const selected = related.filter(entry => { used += entry.content.length + 200; return used < 16000; });
         const topics = (library.aspects || []).filter(aspect => !aspect.deletedAt && aspect.enabled)
           .map(aspect => ({ id: aspect.id, title: aspect.title, note: aspect.note || '' }));
-        const { result } = await aiService.requestStructuredJsonWithDebug<{ operations: MemoryOperation[] }>({
+        onProgress?.({ phase: 'analyzing', batchIndex: index + 1, batchTotal: Math.min(3, maxBatches), evidenceCount: run.processedEvidenceCount || 0, message: `正在分析第 ${index + 1} 批材料` });
+        const { result, debug } = await aiService.requestStructuredJsonWithDebug<{ operations: MemoryOperation[] }>({
           systemPrompt: await assistantPromptService.getDreamModePrompt(),
-          userPrompt: JSON.stringify({ reason, range, lastOrganizedAt: this.listRuns().find(item => item.status === 'completed')?.completedAt, folders: library.folders, topics,
-            entries: selected, evidence: batch.items }),
+          userPrompt: JSON.stringify({ reason, range, focusInstruction: focusInstruction?.trim() || undefined, lastOrganizedAt: this.listRuns().find(item => item.status === 'completed')?.completedAt, folders: library.folders, topics,
+            projectContext: await assistantMemoryEvidenceService.getProjectContext(), entries: selected, evidence: batch.items }),
           normalizeResult: (raw: any) => {
             if (!Array.isArray(raw?.operations)) throw new Error('整理结果格式无效，原记忆已保留。');
             return raw;
           }
         }, { signal });
+        if (debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
         abortIfNeeded(signal);
         if (!assistantMemoryConfigService.isEnabled() || (reason === 'scheduled' && !assistantMemoryConfigService.getConfig().autoDreamEnabled)) throw new DOMException('已停止整理', 'AbortError');
         const refs = batch.items.map(({ content: _, ...ref }) => ref);
@@ -112,6 +118,7 @@ export const assistantMemoryDreamService = {
           if (operation.type === 'delete') operations.push(operation);
           else if (operation.type === 'create' || operation.type === 'update') operations.push({ ...operation, sourceRefs });
         }
+        onProgress?.({ phase: 'applying', batchIndex: index + 1, batchTotal: Math.min(3, maxBatches), evidenceCount: run.processedEvidenceCount || 0, message: `正在写入第 ${index + 1} 批记忆` });
         const applied = assistantMemoryLibraryService.applyOperations(operations, { actor: 'dream', epoch: library.epoch, operationId: `${run.id}:${index}` });
         run.changes.push(...applied.changes); run.conflicts.push(...applied.conflicts);
         // Persist the actual change log before acknowledging evidence. Retry-safe operation IDs are retained.
@@ -141,6 +148,7 @@ export const assistantMemoryDreamService = {
       if (JSON.parse(localStorage.getItem(LEASE) || 'null')?.owner === run.id) localStorage.removeItem(LEASE);
     }
     run.completedAt = new Date().toISOString();
+    onProgress?.({ phase: 'completed', batchIndex: run.batchCount || 0, batchTotal: Math.min(3, maxBatches), evidenceCount: run.processedEvidenceCount || 0, message: run.status === 'no_evidence' ? '没有发现新的整理材料' : run.status === 'failed' ? '整理失败' : '记忆整理完成' });
     this.saveRun(run);
     return run;
   },

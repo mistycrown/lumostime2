@@ -2,7 +2,7 @@
  * @file assistantMemoryEvidenceService.ts
  * @input Persisted chat and repository records plus processed source versions
  * @output Stable, bounded evidence batches; edits of old records are reprocessed
- * @updated 2026-11-11: Supports bounded historical date-range reorganization and coverage reporting.
+ * @updated 2026-11-12: Supplies exact todo/project names and relationships for event organization.
  */
 import { aiChatStorageService } from './aiChatStorageService';
 import { dataRepository } from '../repositories/dataRepository';
@@ -30,12 +30,12 @@ export async function collectAllMemoryEvidence(): Promise<MemoryEvidence[]> {
   };
   for (const session of aiChatStorageService.getSessions() as any[]) {
     for (const message of session.messages || []) {
-      if (message.role === 'user' && message.content !== 'dream') append(`chat:${session.id}:${message.id}`, String(message.content || ''), message.createdAt, '用户对话');
+      if (message.role === 'user' && !/^(?:dream(?:\s|$)|自动整理记忆|整理记忆|迁移旧版记忆)/i.test(message.content || '')) append(`chat:${session.id}:${message.id}`, String(message.content || ''), message.createdAt, '用户对话');
     }
   }
   // Repository snapshots supply sample records on a fresh install. Dream must only learn persisted user data.
-  if (data.hasStoredLogs !== false) for (const log of data.logs as any[]) if (!log.isPlanned) append(`log:${log.id}`, JSON.stringify({ title: log.title, note: log.note, startTime: log.startTime, endTime: log.endTime, categoryId: log.categoryId, activityId: log.activityId }), log.startTime, '日志');
-  if (data.hasStoredTodos !== false) for (const todo of data.todos as any[]) append(`todo:${todo.id}`, JSON.stringify({ title: todo.title, note: todo.note, status: todo.status, isCompleted: todo.isCompleted, completedAt: todo.completedAt, dueDate: todo.dueDate }), todo.updatedAt || todo.createdAt, '待办');
+  if (data.hasStoredLogs !== false) for (const log of data.logs as any[]) if (!log.isPlanned) append(`log:${log.id}`, JSON.stringify({ title: log.title, note: log.note, startTime: log.startTime, endTime: log.endTime, categoryId: log.categoryId, activityId: log.activityId, linkedTodoId: log.linkedTodoId }), log.startTime, '日志');
+  if (data.hasStoredTodos !== false) for (const todo of data.todos as any[]) append(`todo:${todo.id}`, JSON.stringify({ title: todo.title, parentTodoId: todo.parentTodoId, categoryId: todo.categoryId, note: todo.note, abandonedAt: todo.abandonedAt, isCompleted: todo.isCompleted, completedAt: todo.completedAt, scheduledDate: todo.scheduledDate, deadlineDate: todo.deadlineDate }), todo.updatedAt || todo.completedAt || todo.createdAt, '待办');
   const actualReviews = [
     ...(reviews.hasStoredDailyReviews === false ? [] : reviews.dailyReviews),
     ...reviews.weeklyReviews,
@@ -45,6 +45,17 @@ export async function collectAllMemoryEvidence(): Promise<MemoryEvidence[]> {
   return result.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
 }
 export const assistantMemoryEvidenceService = {
+  async getProjectContext() {
+    const data = await dataRepository.loadDataContextSnapshot();
+    if (data.hasStoredTodos === false) return { todos: [], categories: [] };
+    return {
+      todos: data.todos.map(todo => ({ id: todo.id, title: todo.title, parentTodoId: todo.parentTodoId,
+        categoryId: todo.categoryId, kind: todo.kind, note: todo.note, isCompleted: todo.isCompleted,
+        abandonedAt: todo.abandonedAt, completedAt: todo.completedAt, scheduledDate: todo.scheduledDate,
+        deadlineDate: todo.deadlineDate, linkedActivityId: todo.linkedActivityId })),
+      categories: (data.todoCategories || []).map(category => ({ id: category.id, name: category.name }))
+    };
+  },
   async collectMemoryEvidence(processed: Record<string, string>, asOf = Date.now(), maxItems = 200, range?: MemoryEvidenceRange): Promise<MemoryEvidenceBatch> {
     const pending = (await collectAllMemoryEvidence()).filter(item => processed[item.id] !== item.version
       && Date.parse(item.occurredAt) <= asOf && (!range || (evidenceLocalDate(item.occurredAt) >= range.start && evidenceLocalDate(item.occurredAt) <= range.end)));

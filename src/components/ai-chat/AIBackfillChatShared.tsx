@@ -266,6 +266,8 @@ export interface DreamMonthRangeSelection {
   label: string;
   startDate: string;
   endDate: string;
+  focusInstruction?: string;
+  migrateLegacy?: boolean;
 }
 
 export interface AIChatSession {
@@ -368,8 +370,8 @@ export const DEFAULT_DREAM_ENTRY_DRAFTS: DreamEntryDrafts = {
   content: ''
 };
 
-export const DREAM_MONTH_SELECTION_PROMPT = '要对哪个年月进行 dream？请回复 6 位阿拉伯数字，例如 202601。';
-export const DREAM_MONTH_SELECTION_INVALID_PROMPT = '这个年月我没读懂。请回复 6 位阿拉伯数字，例如 202601。';
+export const DREAM_MONTH_SELECTION_PROMPT = '要整理哪段时间的记忆？请回复 YYYYMMDD-YYYYMMDD，可在后面补充关注说明，例如 20260101-20260114 重点关注论文项目。';
+export const DREAM_MONTH_SELECTION_INVALID_PROMPT = '这段日期我没读懂。请回复 YYYYMMDD-YYYYMMDD，例如 20260101-20260114。';
 
 export const ASSISTANT_SCHEDULED_TASK_WEEKDAY_OPTIONS = [
   { value: 1, label: '一' },

@@ -2,7 +2,7 @@
  * @file assistantMemory.ts
  * @input Memory library operations and evidence
  * @output Versioned library, retrieval and maintenance contracts
- * @updated 2026-11-11: Adds nested aspect categories distinct from memory files.
+ * @updated 2026-11-12: Carries organizer debug exchanges and progress context for visible Dream runs.
  */
 export interface MemoryFolder { id: string; name: string; builtIn?: boolean; updatedAt: string }
 export interface MemoryAspect { id: string; title: string; note?: string; enabled: boolean; createdAt: string; updatedAt: string; deletedAt?: string }
@@ -72,6 +72,10 @@ export interface MemoryDreamRun {
   evidenceDates?: string[];
   changes: MemoryChange[];
   conflicts: string[];
+  focusInstruction?: string;
+  debugExchanges?: import('../services/aiService').AIDebugExchange[];
+  processedEvidenceCount?: number;
+  batchCount?: number;
   error?: string;
   revertedAt?: string;
 }

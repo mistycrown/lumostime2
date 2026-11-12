@@ -11,6 +11,18 @@ beforeEach(() => {
   vi.mocked(dataRepository.loadDataContextSnapshot).mockResolvedValue({ logs: [], todos: [] } as any);
   vi.mocked(dataRepository.loadReviewEntriesSnapshot).mockResolvedValue({ dailyReviews: [], weeklyReviews: [], monthlyReviews: [] } as any);
 });
+it('includes accurate project names and parent relationships even outside a historical evidence range', async () => {
+  vi.mocked(dataRepository.loadDataContextSnapshot).mockResolvedValue({ logs: [], todos: [
+    { id: 'p', title: '正式项目名称', createdAt: 1 },
+    { id: 'c', title: '数据验证', parentTodoId: 'p', isCompleted: true, categoryId: 'research' }
+  ], todoCategories: [{ id: 'research', name: '科研' }] } as any);
+  const context = await service.getProjectContext();
+  expect(context.todos).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'p', title: '正式项目名称' }),
+    expect.objectContaining({ parentTodoId: 'p', isCompleted: true })
+  ]));
+  expect(context.categories).toEqual([{ id: 'research', name: '科研' }]);
+});
 it('ignores repository sample records while keeping persisted sources', async () => {
   vi.mocked(dataRepository.loadDataContextSnapshot).mockResolvedValue({
     logs: [{ id: 'sample-log', startTime: 1 }],

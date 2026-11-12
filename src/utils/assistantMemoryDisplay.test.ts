@@ -15,10 +15,11 @@ it('shows folder, aspect, and event identity in applied memory summaries', () =>
     { type: 'create', folderId: 'entities', title: '林老师', content: '项目导师。' }
   ], { actor: 'assistant', epoch: library.epoch });
 
-  expect(buildMemoryChangeSections(applied).map(section => section.label)).toEqual([
-    '关于我 · 新增记忆',
-    '方面 · 实验复盘 · 新增记忆',
-    '事件 · 论文项目 · 新增记忆',
-    '实体 · 林老师 · 新增记忆'
+  expect(buildMemoryChangeSections(applied).map(section => section.label)).toEqual(['关于我', '方面', '事件', '实体']);
+  expect(buildMemoryChangeSections(applied).map(section => section.items[0])).toEqual([
+    '工作 · 新增记忆：用户从事设计工作。',
+    '实验复盘 · 复盘方式 · 新增记忆：先记录失败原因。',
+    '论文项目 · 新增记忆：正在推进论文项目。',
+    '林老师 · 新增记忆：项目导师。'
   ]);
 });

@@ -1,6 +1,6 @@
 /**
  * @file AIBackfillChatDreamFlow.ts
- * @updated 2026-11-12: Reports organizer writes in the shared memory update card.
+ * @updated 2026-11-12: Sends ranged, user-directed memory organization with live progress and debug detail.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Dream month selections, conversation history, and modal orchestration callbacks
  * @output Shared Dream month parsing helpers plus the main Dream execution flow
@@ -8,7 +8,7 @@
  * @description Extracts the Dream month parsing and workflow execution path from AIBackfillChatModal so the modal keeps only the UI entrypoints and state coordination.
  * @updated 2026-05-15: Moved Dream month parsing and the main Dream command runner out of AIBackfillChatModal.
  */
-import { dreamService } from '../../services/dreamService';
+import { assistantMemoryDreamService } from '../../services/assistantMemoryDreamService';
 import { buildMemoryChangeSections } from '../../utils/assistantMemoryDisplay';
 import type { AIConversationTurn } from '../../services/aiService';
 import type {
@@ -23,6 +23,8 @@ import type {
 } from './AIBackfillChatShared';
 import type { AppliedChatAction } from '../../services/assistantActionExecutor';
 import type { AssistantReasoningSummary } from '../../types/assistant';
+import { memoryDate } from '../../utils/assistantMemoryStructure';
+import { assistantMemoryFormatMigrationService } from '../../services/assistantMemoryFormatMigrationService';
 
 interface ActiveRequestState {
   controller: AbortController;
@@ -110,14 +112,33 @@ export const parseDreamMonthSelection = (
   if (!trimmed) {
     return null;
   }
+  if (trimmed === '迁移旧版记忆') return { yearMonth: trimmed, year: 0, month: 0, label: trimmed, startDate: '', endDate: '', migrateLegacy: true };
 
   const normalizedInput = trimmed
-    .replace(/^dream(?:\s*[·•:：-]\s*|\s+)/i, '')
     .replace(/[。．，,！!？?；;：:]+$/g, '')
     .trim();
-  const directMatch = normalizedInput.match(/^(\d{4})(\d{2})$/);
-  const separatorMatch = normalizedInput.match(/^(\d{4})\s*[-/]\s*(\d{1,2})$/);
-  const chineseMatch = normalizedInput.match(/^(\d{4})\s*年\s*(\d{1,2})\s*月$/);
+  const rangeMatch = normalizedInput.match(/^(\d{8})\s*(?:-|至|到)\s*(\d{8})(?:\s+(.+))?$/);
+  if (rangeMatch) {
+    const toDate = (value: string): string => `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+    const startDate = toDate(rangeMatch[1]);
+    const endDate = toDate(rangeMatch[2]);
+    if (memoryDate(startDate) !== startDate || memoryDate(endDate) !== endDate || startDate > endDate
+      || Date.parse(`${endDate}T12:00:00`) - Date.parse(`${startDate}T12:00:00`) > 31 * 86400000) return null;
+    const focusInstruction = rangeMatch[3]?.trim();
+    return {
+      yearMonth: `${rangeMatch[1]}-${rangeMatch[2]}`,
+      year: Number(rangeMatch[1].slice(0, 4)),
+      month: Number(rangeMatch[1].slice(4, 6)),
+      label: `${startDate} 至 ${endDate}`,
+      startDate,
+      endDate,
+      ...(focusInstruction ? { focusInstruction } : {})
+    };
+  }
+  const legacyInput = normalizedInput.replace(/^dream(?:\s*[·•:：-]\s*|\s+)/i, '').trim();
+  const directMatch = legacyInput.match(/^(\d{4})(\d{2})$/);
+  const separatorMatch = legacyInput.match(/^(\d{4})\s*[-/]\s*(\d{1,2})$/);
+  const chineseMatch = legacyInput.match(/^(\d{4})\s*年\s*(\d{1,2})\s*月$/);
   const matchedGroups = directMatch || separatorMatch || chineseMatch;
   if (!matchedGroups) {
     return null;
@@ -140,7 +161,7 @@ export const normalizeDreamRetryYearMonth = (
     return undefined;
   }
 
-  return parseDreamMonthSelection(value, getLocalDateStr)?.yearMonth;
+  return parseDreamMonthSelection(value, getLocalDateStr) ? value.trim() : undefined;
 };
 
 export const runDreamCommand = async ({
@@ -186,7 +207,7 @@ export const runDreamCommand = async ({
           ? {
             id: pendingMessageId,
             role: 'assistant',
-            content: '正在整理记忆。',
+            content: '正在准备整理记忆。',
             createdAt: now,
             tone: 'pending'
           }
@@ -204,14 +225,14 @@ export const runDreamCommand = async ({
             : [{
               id: nextUserMessageId,
               role: 'user' as const,
-              content: 'dream',
+              content: selectedMonth.migrateLegacy ? '迁移旧版记忆' : `整理记忆：${selectedMonth.startDate} 至 ${selectedMonth.endDate}${selectedMonth.focusInstruction ? `\n关注：${selectedMonth.focusInstruction}` : ''}`,
               createdAt: now
             }]
         ),
         {
           id: pendingMessageId,
           role: 'assistant',
-          content: '正在整理记忆。',
+          content: '正在准备整理记忆。',
           createdAt: now + 1,
           tone: 'pending'
         }
@@ -232,24 +253,31 @@ export const runDreamCommand = async ({
   };
 
   try {
-    const run = await dreamService.organizeMemory({ reason: 'manual', signal: controller.signal });
+    const updateProgress = (content: string) => mutateSession(sessionId, current => ({ ...current, messages: current.messages.map(message => message.id === pendingMessageId ? { ...message, content } : message) }));
+    const run = selectedMonth.migrateLegacy ? await assistantMemoryFormatMigrationService.migrate(controller.signal, updateProgress) : await assistantMemoryDreamService.organizeMemory({
+      reason: 'manual',
+      signal: controller.signal,
+      range: { start: selectedMonth.startDate, end: selectedMonth.endDate },
+      focusInstruction: selectedMonth.focusInstruction,
+      onProgress: progress => mutateSession(sessionId, current => ({
+        ...current,
+        messages: current.messages.map(message => message.id === pendingMessageId
+          ? { ...message, content: progress.message }
+          : message)
+      }))
+    });
     if (controller.signal.aborted || activeRequestRef.current?.pendingMessageId !== pendingMessageId) return;
-    if (run.status === 'failed') throw new Error(run.error || 'Dream failed');
     refreshDreamSnapshot();
     const dreamResult = {
-      assistantReply: run.status === 'no_evidence' ? '暂无新材料。' : run.status === 'busy' ? '正在整理中。' : run.status === 'disabled' ? '请先在 AI 设置中开启记忆。' : `记忆已整理，共 ${run.changes.length} 项变更。`,
-      debug: undefined
+      assistantReply: run.status === 'failed' ? `整理未完成：${run.error}。已保存 ${run.changes.length} 项变更。` : run.status === 'no_evidence' ? '暂无新材料。' : run.status === 'busy' ? '正在整理中。' : run.status === 'disabled' ? '请先在 AI 设置中开启记忆。' : `记忆已整理，共 ${run.changes.length} 项变更。`,
+      debugSections: debugMode ? (run.debugExchanges || []).map((exchange, index) => ({
+        label: `记忆整理 · 第 ${index + 1} 批模型调用`,
+        exchange
+      })) : []
     };
 
     replacePendingWithResult(sessionId, pendingMessageId, dreamResult.assistantReply, {
-      ...(debugMode && dreamResult.debug
-        ? {
-          debugSections: [{
-            label: 'Dream 整理',
-            exchange: dreamResult.debug
-          }]
-        }
-        : {}),
+      ...(dreamResult.debugSections.length ? { debugSections: dreamResult.debugSections } : {}),
       memoryUpdates: buildMemoryChangeSections({ changes: run.changes, conflicts: run.conflicts, epoch: run.libraryEpoch || '' })
     });
   } catch (error) {
@@ -257,7 +285,7 @@ export const runDreamCommand = async ({
 
     if (isAbortError(error)) {
       if (isCurrentPendingRequest) {
-        replacePendingWithResult(sessionId, pendingMessageId, '已停止这次 Dream 整理。', {
+        replacePendingWithResult(sessionId, pendingMessageId, '已停止这次记忆整理。', {
           tone: 'system'
         });
       }
@@ -270,9 +298,9 @@ export const runDreamCommand = async ({
 
     replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
       tone: 'error',
-      retryInput: 'dream',
+      retryInput: 'memory-organize',
       retrySourceUserMessageId: nextUserMessageId,
-      dreamRetryYearMonth: selectedMonth.yearMonth,
+      dreamRetryYearMonth: selectedMonth.migrateLegacy ? '迁移旧版记忆' : `${selectedMonth.startDate.replaceAll('-', '')}-${selectedMonth.endDate.replaceAll('-', '')}${selectedMonth.focusInstruction ? ` ${selectedMonth.focusInstruction}` : ''}`,
       debugSections: getErrorDebugSections(error, 'Dream 整理', debugMode)
     });
   } finally {
