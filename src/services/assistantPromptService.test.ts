@@ -42,6 +42,16 @@ describe('assistantPromptService', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
+  it('keeps explicit self-beliefs separate from the broad about-me profile', async () => {
+    const { assistantPromptService } = await import('./assistantPromptService');
+    const memoryRules = await assistantPromptService.getMemoryRulesPrompt();
+    const foregroundTools = await assistantPromptService.getForegroundToolsPrompt();
+
+    expect(memoryRules).toContain('Create or update a self-belief only when the user explicitly states their own self-assessment or self-concept');
+    expect(memoryRules).toContain('about-me is the general profile for durable information about the user');
+    expect(foregroundTools).toContain('不得根据工作、身份、偏好、行为、高光经历、历史记录或 AI 自己的判断推断并创建自我认知');
+  });
+
   it('throws when a bundled prompt asset is empty', async () => {
     vi.doMock('../prompts/assistant/foreground-tools.md?raw', () => ({
       default: '   '

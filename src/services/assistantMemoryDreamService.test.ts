@@ -23,6 +23,13 @@ it('does not call a model when no evidence changed', async () => {
   expect((await service.organizeMemory({ reason: 'manual' })).status).toBe('no_evidence');
   expect(aiService.requestStructuredJsonWithDebug).not.toHaveBeenCalled();
 });
+it('limits organizer instructions to canonical memory and excludes principle/self-belief tools', async () => {
+  await service.organizeMemory({ reason: 'manual' });
+  const [request] = vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0];
+  expect(request.systemPrompt).toContain('Never return toolCalls or edit the separate principles or self-belief libraries');
+  expect(request.systemPrompt).not.toContain('create_principle');
+  expect(request.systemPrompt).not.toContain('create_self_belief');
+});
 it('passes aspect categories as attention priorities, excluding disabled categories', async () => {
   await service.organizeMemory({ reason: 'manual' });
   const firstInput = JSON.parse(vi.mocked(aiService.requestStructuredJsonWithDebug).mock.calls[0][0].userPrompt);
