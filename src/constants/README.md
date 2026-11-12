@@ -33,8 +33,7 @@ Update 2026-07-29: `storageKeys.ts` now persists the Chronicle layout, todo-colu
 Update 2026-07-30: `storageKeys.ts` now persists the todo and quick-color split sidebars as responsive 26%-70% ratios, migrating old pixel widths where needed.
 
 Update 2026-05-12: `timelineQuickActions.ts` now includes a `collections` quick-action key so the timeline header can deep-link into `设置 > 内容 > Collections`.
-Update 2026-05-13: `dreamModePrompt.ts` now frames Dream as a long-horizon person-understanding workflow centered on inner traits, rhythms, wellbeing, and execution-pressure patterns, while `dreamTopicPresets.ts` now seeds those four newer built-in domains with longer prompt-style notes.
-Update 2026-05-12: `dreamModePrompt.ts` now centralizes the shared Dream workflow system prompt, and `dreamTopicPresets.ts` now centralizes the built-in Dream concern-topic presets so the Dream system can seed default tabs from one shared constants definition.
+Update 2026-11-12: Dream's organizer prompt moved to `src/prompts/assistant/dream-mode.md` and is loaded through `assistantPromptService`; this directory no longer owns a Dream prompt constant.
 Update 2026-05-06: `aiPersonaSystemPrompts.ts` now centralizes the six built-in AI chat persona system prompts so `AIBackfillChatModal.tsx` can reference shared long-form prompt copy instead of inlining it.
 Update 2026-03-12: `storageKeys.ts` now includes timeline appearance storage keys for normal timeline record nodes.
 Update 2026-03-21: `redemptionHashes.ts` now normalizes legacy `Xor` / `xor` fields so key-index-0 redemption codes validate correctly.
@@ -60,7 +59,6 @@ Update 2026-03-21: `redemptionHashes.ts` now normalizes legacy `Xor` / `xor` fie
 
 ### AI & Dream
 - `aiPersonaSystemPrompts.ts`: 内置 AI 聊天 persona 的共享 system prompt 文案
-- `dreamModePrompt.ts`: Dream 工作流共享 system prompt 文案
 - `dreamTopicPresets.ts`: Dream 默认关注领域预设，供 Dream 首次初始化与后续统一维护
 
 ### Security

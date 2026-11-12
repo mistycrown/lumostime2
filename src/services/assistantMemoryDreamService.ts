@@ -14,7 +14,7 @@ import { normalizeMemoryOperations } from '../utils/assistantMemoryOperations';
 import type { MemoryDreamRun, MemoryOperation, MemorySourceRef } from '../types/assistantMemory';
 import { lexicalMemoryScore } from './assistantMemoryRetrievalService';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
-import { DREAM_MODE_SYSTEM_PROMPT } from '../constants/dreamModePrompt';
+import { assistantPromptService } from './assistantPromptService';
 import { memoryDate } from '../utils/assistantMemoryStructure';
 
 const CHECKPOINT = '{{SECRET_ekfuzwy4}}';
@@ -83,7 +83,7 @@ export const assistantMemoryDreamService = {
         const topics = (library.aspects || []).filter(aspect => !aspect.deletedAt && aspect.enabled)
           .map(aspect => ({ id: aspect.id, title: aspect.title, note: aspect.note || '' }));
         const { result } = await aiService.requestStructuredJsonWithDebug<{ operations: MemoryOperation[] }>({
-          systemPrompt: DREAM_MODE_SYSTEM_PROMPT,
+          systemPrompt: await assistantPromptService.getDreamModePrompt(),
           userPrompt: JSON.stringify({ reason, range, lastOrganizedAt: this.listRuns().find(item => item.status === 'completed')?.completedAt, folders: library.folders, topics,
             entries: selected, evidence: batch.items }),
           normalizeResult: (raw: any) => {

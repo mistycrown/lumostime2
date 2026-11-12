@@ -36,7 +36,6 @@ import { assistantPromptService } from './assistantPromptService';
 import { assistantMemoryRetrievalService } from './assistantMemoryRetrievalService';
 import { assistantReminderQueueService } from './assistantReminderQueueService';
 import { assistantRuntimeStateService } from './assistantRuntimeStateService';
-import reminderRules from '../prompts/assistant/reminder-rules.md?raw';
 import { buildAssistantTodoReminderPermissionPrompt, getAssistantTodoReminderStatus } from './assistantTodoReminderService';
 import { formatAssistantDateTimeForDisplay } from '../utils/assistantTime';
 import type {
@@ -307,7 +306,7 @@ const buildSystemPrompt = async (input: AssistantUnifiedTurnInput): Promise<stri
       ? ['', '=== Volatile State Anchors ===', stringifyJson(volatileStateContext)]
       : []),
     ...(todoReminderPermissionPrompt ? ['', todoReminderPermissionPrompt] : []),
-    '=== Reminder Rules ===', reminderRules,
+    '=== Reminder Rules ===', await assistantPromptService.getReminderRulesPrompt(),
     '=== Reminder Context ===', stringifyJson(assistantReminderQueueService.listReminders().filter(item => item.status === 'pending').map(buildPromptReminder)),
     ...(memoryContext ? ['', '=== Memory Context ===', stringifyJson({ libraryEpoch: memoryContext.libraryEpoch, aspects: memoryContext.aspects, entries: memoryContext.entries, catalog: memoryContext.catalog, estimatedTokens: memoryContext.estimatedTokens, syncedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 24 * 3600000).toISOString() })] : []),
     ...(runtimeState ? ['', '=== Runtime State ===', stringifyJson(runtimeState)] : [])

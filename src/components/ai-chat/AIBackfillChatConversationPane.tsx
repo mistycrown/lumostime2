@@ -1,6 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
- * @updated 2026-11-12: Renders expandable memory changes in the shared application-results style.
+ * @updated 2026-11-12: Shows memory updates beside context status with a collapsed metadata toggle.
  * @updated 2026-11-11: Renders local goal and achievement rule proposals with explicit controls.
  * @updated 2026-11-09: Renders confirmed scene time-block previews in assistant messages.
  * @updated 2026-11-09: Renders locally persisted setup previews with explicit business commands.
@@ -649,6 +649,21 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
                   <span>{formatConversationTime(message.createdAt)}</span>
                   <span className="hidden text-[#b4a79a] sm:inline">·</span>
                   <span>{activeSession?.contextCacheEnabled ? `上下文开启 · ${activePersona.contextMessageLimit}轮` : '单轮'}</span>
+                  {message.memoryUpdates && message.memoryUpdates.length > 0 && (
+                    <>
+                      <span className="hidden text-[#b4a79a] sm:inline">·</span>
+                      <button
+                        type="button"
+                        onClick={() => setMemoryUpdateExpansion(message.id)}
+                        className="transition-colors hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
+                        style={{ color: theme.textMuted }}
+                        aria-expanded={isMemoryUpdatesExpanded}
+                        aria-controls={`memory-updates-${message.id}`}
+                      >
+                        记忆更新
+                      </button>
+                    </>
+                  )}
                   {message.dreamUpdates && message.dreamUpdates.length > 0 && (
                     <>
                       <span className="hidden text-[#b4a79a] sm:inline">·</span>
@@ -705,7 +720,7 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
               </div>
             )}
 
-            {allDisplayPartsRevealed && ((message.appliedActions && message.appliedActions.length > 0) || message.memoryUpdates?.length || message.assistantLetterResult || message.dailyReviewWriteback || message.dailyNewspaperWriteback || message.weeklyNewspaperWriteback || message.weeklyReviewWriteback || message.monthlyNewspaperWriteback || message.monthlyReviewWriteback) && (
+            {allDisplayPartsRevealed && ((message.appliedActions && message.appliedActions.length > 0) || message.assistantLetterResult || message.dailyReviewWriteback || message.dailyNewspaperWriteback || message.weeklyNewspaperWriteback || message.weeklyReviewWriteback || message.monthlyNewspaperWriteback || message.monthlyReviewWriteback) && (
               <div
                 className="space-y-2 border-l pl-3 pr-1 py-1"
                 style={{
@@ -746,36 +761,6 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
                   </div>
                 </div>
                 <div className="space-y-2">
-                  {message.memoryUpdates && message.memoryUpdates.length > 0 && (
-                    <div className="border-l-2 pl-3 pr-1 py-1" style={{ borderColor: theme.activeBorder }}>
-                      <button
-                        type="button"
-                        aria-expanded={isMemoryUpdatesExpanded}
-                        aria-controls={`memory-updates-${message.id}`}
-                        onClick={() => setMemoryUpdateExpansion(message.id)}
-                        className="flex w-full items-center gap-2 text-left transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
-                        style={{ color: theme.textPrimary }}
-                      >
-                        <span className="min-w-0 flex-1 text-[13px]">记忆更新</span>
-                        <span className="shrink-0 text-[11px] tabular-nums" style={{ color: theme.textMuted }}>
-                          {message.memoryUpdates.reduce((count, section) => count + section.items.length, 0)} 项
-                        </span>
-                        <ChevronDown size={14} className={`shrink-0 transition-transform ${isMemoryUpdatesExpanded ? 'rotate-180' : ''}`} style={{ color: theme.textMuted }} />
-                      </button>
-                      {isMemoryUpdatesExpanded && (
-                        <div id={`memory-updates-${message.id}`} className="mt-2 space-y-2">
-                          {message.memoryUpdates.map((section, sectionIndex) => (
-                            <div key={`${message.id}-memory-${sectionIndex}`}>
-                              <p className="text-[11px]" style={{ color: theme.textMuted }}>{section.label}</p>
-                              <div className="mt-1 space-y-1 whitespace-pre-wrap break-words text-[13px] leading-6" style={{ color: theme.textPrimary }}>
-                                {section.items.map((item, itemIndex) => <p key={`${message.id}-memory-${sectionIndex}-${itemIndex}`}>{item}</p>)}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
                   {message.appliedActions?.map((action) => (
                     <React.Fragment key={`${message.id}-action-${action.actionId}`}>
                       {renderAppliedAction(message.id, action)}
@@ -878,6 +863,23 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
                     />
                   )}
                 </div>
+              </div>
+            )}
+
+            {allDisplayPartsRevealed && !isUser && message.memoryUpdates && message.memoryUpdates.length > 0 && isMemoryUpdatesExpanded && (
+              <div
+                id={`memory-updates-${message.id}`}
+                className="space-y-2 border-l pl-3 pr-1 py-1"
+                style={{ borderColor: theme.activeBorder }}
+              >
+                {message.memoryUpdates.map((section, sectionIndex) => (
+                  <div key={`${message.id}-memory-${sectionIndex}`} className="border-l-2 pl-3 pr-1 py-1" style={{ borderColor: theme.activeBorder }}>
+                    <p className="text-[11px]" style={{ color: theme.textMuted }}>{section.label}</p>
+                    <div className="mt-1 space-y-1 whitespace-pre-wrap break-words text-[13px] leading-6" style={{ color: theme.textPrimary }}>
+                      {section.items.map((item, itemIndex) => <p key={`${message.id}-memory-${sectionIndex}-${itemIndex}`}>{item}</p>)}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 

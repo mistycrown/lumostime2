@@ -17,6 +17,7 @@ describe('assistantPromptService', () => {
     vi.unmock('../prompts/assistant/foreground-mode.md?raw');
     vi.unmock('../prompts/assistant/foreground-tools.md?raw');
     vi.unmock('../prompts/assistant/memory-rules.md?raw');
+    vi.unmock('../prompts/assistant/reminder-rules.md?raw');
   });
 
   it('loads prompt content from bundled assistant markdown sources', async () => {
@@ -46,10 +47,15 @@ describe('assistantPromptService', () => {
     const { assistantPromptService } = await import('./assistantPromptService');
     const memoryRules = await assistantPromptService.getMemoryRulesPrompt();
     const foregroundTools = await assistantPromptService.getForegroundToolsPrompt();
+    const dreamMode = await assistantPromptService.getDreamModePrompt();
+    const reminderRules = await assistantPromptService.getReminderRulesPrompt();
 
     expect(memoryRules).toContain('Create or update a self-belief only when the user explicitly states their own self-assessment or self-concept');
     expect(memoryRules).toContain('about-me is the general profile for durable information about the user');
     expect(foregroundTools).toContain('不得根据工作、身份、偏好、行为、高光经历、历史记录或 AI 自己的判断推断并创建自我认知');
+    expect(dreamMode).toContain('Never return toolCalls or edit the separate principles or self-belief libraries');
+    expect(reminderRules).toContain('独立提醒的使用');
+    expect(reminderRules).toContain('reminderActions');
   });
 
   it('throws when a bundled prompt asset is empty', async () => {

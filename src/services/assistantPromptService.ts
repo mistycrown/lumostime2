@@ -11,17 +11,21 @@
 import assistantBasePromptSource from '../prompts/assistant/assistant-base.md?raw';
 import backgroundModePromptSource from '../prompts/assistant/background-mode.md?raw';
 import assistantLetterModePromptSource from '../prompts/assistant/assistant-letter-mode.md?raw';
+import dreamModePromptSource from '../prompts/assistant/dream-mode.md?raw';
 import foregroundModePromptSource from '../prompts/assistant/foreground-mode.md?raw';
 import foregroundToolsPromptSource from '../prompts/assistant/foreground-tools.md?raw';
 import memoryRulesPromptSource from '../prompts/assistant/memory-rules.md?raw';
+import reminderRulesPromptSource from '../prompts/assistant/reminder-rules.md?raw';
 
 type PromptAssetKey =
   | 'assistantBase'
   | 'foregroundMode'
   | 'backgroundMode'
   | 'assistantLetterMode'
+  | 'dreamMode'
   | 'foregroundTools'
-  | 'memoryRules';
+  | 'memoryRules'
+  | 'reminderRules';
 
 const PROMPT_SOURCES: Record<PromptAssetKey, { assetPath: string; source: string }> = {
   assistantBase: {
@@ -40,6 +44,10 @@ const PROMPT_SOURCES: Record<PromptAssetKey, { assetPath: string; source: string
     assetPath: 'src/prompts/assistant/assistant-letter-mode.md',
     source: assistantLetterModePromptSource
   },
+  dreamMode: {
+    assetPath: 'src/prompts/assistant/dream-mode.md',
+    source: dreamModePromptSource
+  },
   foregroundTools: {
     assetPath: 'src/prompts/assistant/foreground-tools.md',
     source: foregroundToolsPromptSource
@@ -47,6 +55,10 @@ const PROMPT_SOURCES: Record<PromptAssetKey, { assetPath: string; source: string
   memoryRules: {
     assetPath: 'src/prompts/assistant/memory-rules.md',
     source: memoryRulesPromptSource
+  },
+  reminderRules: {
+    assetPath: 'src/prompts/assistant/reminder-rules.md',
+    source: reminderRulesPromptSource
   }
 };
 
@@ -82,11 +94,19 @@ export const assistantPromptService = {
     return loadPromptAsset('assistantLetterMode');
   },
 
+  async getDreamModePrompt(): Promise<string> {
+    return loadPromptAsset('dreamMode');
+  },
+
   async getForegroundToolsPrompt(): Promise<string> {
     return loadPromptAsset('foregroundTools');
   },
 
   async getMemoryRulesPrompt(): Promise<string> {
     return loadPromptAsset('memoryRules');
+  },
+
+  async getReminderRulesPrompt(): Promise<string> {
+    return loadPromptAsset('reminderRules');
   }
 };

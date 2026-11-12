@@ -120,11 +120,11 @@
 
 ## 第三阶段：memory / reminder 入口
 
-- 所有 memory / reminder 的 schema 与函数调用规则，统一遵循 [memory-rules.md](./memory-rules.md)。
+- memory 操作规则遵循 [memory-rules.md](./memory-rules.md)；提醒的创建、移除和使用时机遵循 [reminder-rules.md](./reminder-rules.md)。
 - `reminder_request`
-  reminder 的返回规则见 [memory-rules.md](./memory-rules.md)。
+  独立提醒按 [reminder-rules.md](./reminder-rules.md) 返回；待办日期提醒按下方 todo action 规则返回。
 - `memory_relevant`
-  memory / reminder 调用规则见 [memory-rules.md](./memory-rules.md)。
+  memory 查询/修改遵循 [memory-rules.md](./memory-rules.md)；需要未来跟进时再遵循 [reminder-rules.md](./reminder-rules.md)。
 
 ## 第四阶段：原则库 / 自我认知写入
 

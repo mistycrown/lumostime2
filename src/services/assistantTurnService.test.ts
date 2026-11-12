@@ -21,7 +21,8 @@ vi.mock('./aiService', () => ({
 vi.mock('./assistantPromptService', () => ({
   assistantPromptService: {
     getForegroundToolsPrompt: vi.fn(),
-    getMemoryRulesPrompt: vi.fn()
+    getMemoryRulesPrompt: vi.fn(),
+    getReminderRulesPrompt: vi.fn()
   }
 }));
 
@@ -75,6 +76,7 @@ describe('assistantTurnService', () => {
     vi.clearAllMocks();
     vi.mocked(assistantPromptService.getForegroundToolsPrompt).mockResolvedValue('foreground tools prompt');
     vi.mocked(assistantPromptService.getMemoryRulesPrompt).mockResolvedValue('memory rules prompt');
+    vi.mocked(assistantPromptService.getReminderRulesPrompt).mockResolvedValue('reminder rules prompt');
     vi.mocked(aiService.requestAssistantUnifiedTurnWithDebug).mockResolvedValue({
       output: {
         mode: 'foreground',
@@ -127,6 +129,8 @@ describe('assistantTurnService', () => {
     expect(request?.systemPrompt).toContain('=== Memory Context ===');
     expect(request?.systemPrompt).not.toContain('"profileMemory": [');
     expect(request?.systemPrompt).toContain('=== Reminder Context ===');
+    expect(request?.systemPrompt).toContain('=== Reminder Rules ===');
+    expect(request?.systemPrompt).toContain('reminder rules prompt');
     expect(request?.systemPrompt).not.toContain('"updatedAt": "2026-04-27T09:00:00.000Z"');
     expect(request?.systemPrompt).not.toContain('=== Recent Logs Digest ===');
     expect(request?.systemPrompt).toContain('"currentLocalDate": "2026-04-27"');

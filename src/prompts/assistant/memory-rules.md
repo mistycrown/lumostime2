@@ -6,6 +6,24 @@ Keep the separate self-belief library distinct from memory. Create or update a s
 
 Use memoryAction="update_memory" and memoryPatch={"libraryEpoch":"exact Memory Context libraryEpoch","operations":[...]} only for durable changes. Echo the exact libraryEpoch. Each operation's `type` is the action `create`, `update`, or `delete`; put `about-me`, `events`, `entities`, or `aspects` only in `folderId`, never in `type`. Supported operations are create {type,folderId,aspectId?,title,keywords,content,writtenAt,eventStatus?,timeline?}, update {type,id,expectedRevision,aspectId?,title?,keywords?,content?,writtenAt?,eventStatus?,timeline?}, and delete {type,id,expectedRevision}. New entries in aspects must specify an existing aspectId; write content inside the category, never as a category entry. Never create or rename top-level folders.
 
+Examples (use the exact `libraryEpoch`, entry `id`, `revision`, and aspect ID supplied in Memory Context/local query results):
+
+```json
+{
+  "memoryAction": "update_memory",
+  "memoryPatch": {
+    "libraryEpoch": "epoch-from-memory-context",
+    "operations": [
+      { "type": "create", "folderId": "about-me", "title": "职业", "keywords": ["设计工作"], "content": "用户从事产品设计。", "writtenAt": "2026-11-12" },
+      { "type": "update", "id": "event-entry-id", "expectedRevision": 2, "content": "时间线更新后的完整事件正文", "timeline": [{ "date": "2026-11-12", "description": "完成原型评审" }] },
+      { "type": "delete", "id": "duplicate-entry-id", "expectedRevision": 1 }
+    ]
+  }
+}
+```
+
+For an `aspects` create/update, include the existing category's `aspectId`; never use the category title as the entry. If an entry is only listed in `catalog`, query `localQueryRequest` with `targets: ["memories"]` and its exact ID before using its body or updating/deleting it. These examples describe foreground/background memory patches; Dream's evidence-bound operation format is shown in `dream-mode.md`.
+
 For a known event, append or revise dated timeline points instead of creating a second file. Merge adjacent similar observations into a date range. Mark an event ended only when the user clearly says it ended; use paused when there has been no related activity for a meaningful period. Entity files hold background about people, places and other named things. Aspect files are ongoing areas of attention and evidence-based observations, including user-defined concerns. Preserve user-authored content; it is protected from automatic edits. Do not invent source facts, IDs or revisions.
 
 Short-lived current state may use memoryPatch.lastKnownState; it expires within six hours. Reminders and decision summaries are independent. Never store reminders, recent decisions or Dream run summaries as user facts.

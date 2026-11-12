@@ -81,7 +81,7 @@
 - 如果用户想“创建一个任务，并顺手拆成几个子任务”，优先返回一个 `create_todo`，并把直接子任务放进 `create_todo.args.subtasks`。
 - 对 `update_todo`，如果已有清晰匹配的 todo，就复用它。
 - 对 `create_subtask`，只有主任务明确时才创建子任务。
-- 对 `reminder_request`，具体 reminder 调用规则见 `memory-rules.md`。
+- 对 `reminder_request`，独立 reminder 调用规则见 `reminder-rules.md`；待办提醒规则见 `foreground-tools.md`。
 - 对 `daily_planning`，如果计划足够具体，就转成 todos；如果太模糊，就问一个短追问。
 - 对 `clarify_missing_information`，只问一个短而有针对性的问题。
-- 对 `memory_relevant`，具体 memory / reminder 调用规则见 `memory-rules.md`。
+- 对 `memory_relevant`，memory 调用规则见 `memory-rules.md`；需要未来跟进时再按 `reminder-rules.md` 创建提醒。
