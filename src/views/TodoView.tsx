@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-13: Applies reduced effects to every todo row and avoids idle/background compositor layers on mobile WebViews.
  * @updated 2026-11-12: Makes the toolbar view menu discoverable with desktop labels and a mobile grid icon.
  * @updated 2026-11-12: Shares the original period selector and unified compact toolbar across scheduling views.
  * @updated 2026-11-12: Adds multi-day as a peer of week/bento/month with shared Todo actions.
@@ -151,6 +152,7 @@ const SwipeableTodoItem: React.FC<{
   onStartFocus: (todo: TodoItem) => void;
   onDuplicate: (todo: TodoItem) => void;
   viewMode: 'loose' | 'compact';
+  useReducedEffects: boolean;
   scheduleMatchLabels?: string[];
   scheduleLabelStyle?: 'default' | 'schedule';
   hierarchyDepth?: 0 | 1;
@@ -174,6 +176,7 @@ const SwipeableTodoItem: React.FC<{
   onStartFocus,
   onDuplicate,
   viewMode,
+  useReducedEffects,
   scheduleMatchLabels = [],
   scheduleLabelStyle = 'default',
   hierarchyDepth = 0,
@@ -494,11 +497,12 @@ const SwipeableTodoItem: React.FC<{
             : `grid ${showLooseRightActions ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'} gap-x-3 gap-y-3 p-4 rounded-2xl border min-h-[5rem] mb-0 items-start`
           }
           ${todo.isCompleted
-            ? (viewMode === 'compact' ? 'bg-stone-50/50' : 'bg-stone-50/80 backdrop-blur-md border-stone-100') // Compact completed style
-            : (viewMode === 'compact' ? 'bg-white' : 'bg-white/80 backdrop-blur-md border-stone-100 shadow-sm')
+            ? (viewMode === 'compact' ? 'bg-stone-50/50' : 'bg-stone-50/80 border-stone-100') // Compact completed style
+            : (viewMode === 'compact' ? 'bg-white' : 'bg-white/80 border-stone-100 shadow-sm')
           }
+          ${viewMode === 'loose' && !useReducedEffects ? 'backdrop-blur-md' : ''}
         `}
-        style={{ transform: `translateX(${translateX}px)`, ...(viewMode === 'loose' && cardBackground.active ? cardBackground.style : {}) }}
+        style={{ transform: translateX === 0 ? 'none' : `translateX(${translateX}px)`, ...(viewMode === 'loose' && cardBackground.active ? cardBackground.style : {}) }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -2479,7 +2483,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
               backgroundSize: 'cover',
               backgroundPosition: 'center',
               backgroundRepeat: 'no-repeat',
-              transform: 'translateZ(0)'
+              transform: useReducedEffects ? 'none' : 'translateZ(0)'
             }}
           />
         )}
@@ -2724,7 +2728,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             backgroundRepeat: 'no-repeat',
-            transform: 'translateZ(0)'
+            transform: useReducedEffects ? 'none' : 'translateZ(0)'
           }}
         />
       )}
@@ -3057,6 +3061,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                     onStartFocus={onStartFocus}
                     onDuplicate={handleOpenDuplicateModal}
                     viewMode={viewMode}
+                    useReducedEffects={useReducedEffects}
                     scheduleMatchLabels={entry.scheduleMatchLabels}
                     isFirst={index === 0}
                     isLast={index === group.todos.length - 1}
@@ -3096,6 +3101,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                           onStartFocus={onStartFocus}
                           onDuplicate={handleOpenDuplicateModal}
                           viewMode={viewMode}
+                          useReducedEffects={useReducedEffects}
                           scheduleMatchLabels={entry.scheduleMatchLabels}
                           scheduleLabelStyle="schedule"
                           hierarchyDepth={entry.hierarchyDepth}
@@ -3133,6 +3139,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                                 onStartFocus={onStartFocus}
                                 onDuplicate={handleOpenDuplicateModal}
                                 viewMode={viewMode}
+                                useReducedEffects={useReducedEffects}
                                 scheduleMatchLabels={childEntry.scheduleMatchLabels}
                                 scheduleLabelStyle="schedule"
                                 hierarchyDepth={1}
@@ -3169,6 +3176,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                       onStartFocus={onStartFocus}
                       onDuplicate={handleOpenDuplicateModal}
                       viewMode={viewMode}
+                      useReducedEffects={useReducedEffects}
                       scheduleMatchLabels={entry.scheduleMatchLabels}
                       scheduleLabelStyle="schedule"
                       hierarchyDepth={entry.hierarchyDepth}
@@ -3206,6 +3214,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                             onStartFocus={onStartFocus}
                             onDuplicate={handleOpenDuplicateModal}
                             viewMode={viewMode}
+                            useReducedEffects={useReducedEffects}
                             scheduleMatchLabels={childEntry.scheduleMatchLabels}
                             scheduleLabelStyle="schedule"
                             hierarchyDepth={1}
@@ -3235,6 +3244,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                     onStartFocus={onStartFocus}
                     onDuplicate={handleOpenDuplicateModal}
                     viewMode={viewMode}
+                    useReducedEffects={useReducedEffects}
                     scheduleMatchLabels={entry.scheduleMatchLabels}
                     isFirst={index === 0}
                     isLast={index === selectedTodoEntriesForRender.length - 1}
@@ -3259,6 +3269,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                       onStartFocus={onStartFocus}
                       onDuplicate={handleOpenDuplicateModal}
                       viewMode={viewMode}
+                      useReducedEffects={useReducedEffects}
                       scheduleMatchLabels={group.parentEntry.scheduleMatchLabels}
                       childSummary={group.childCount > 0 ? {
                         completed: group.completedChildCount,
@@ -3293,6 +3304,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                             onStartFocus={onStartFocus}
                             onDuplicate={handleOpenDuplicateModal}
                             viewMode={viewMode}
+                            useReducedEffects={useReducedEffects}
                             scheduleMatchLabels={entry.scheduleMatchLabels}
                             hierarchyDepth={1}
                             isFirst={childIndex === 0}
