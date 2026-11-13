@@ -1,6 +1,7 @@
 /**
  * @file fontService.ts
  * @description 字体管理服务 - 管理内置字体与本地上传字体的切换、持久化与恢复
+ * @updated 2026-11-13: Removes the file size limit for local font uploads.
  * @updated 2026-10-12: Exports a font by ID without changing the application's selected font.
  * @updated 2026-09-30: Retries custom font registration with a data URL when Android WebView rejects an ArrayBuffer source.
  * @updated 2026-09-30: Accepts archive Blobs with an explicit filename so Android imports do not depend on synthetic File metadata.
@@ -28,7 +29,6 @@ interface AddCustomFontResult extends FontMutationResult {
 }
 
 const BASE_FALLBACK_FONT_FAMILY = '"Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", "Microsoft YaHei", serif';
-const MAX_FONT_FILE_SIZE = 20 * 1024 * 1024; // 20MB
 const ALLOWED_FONT_FORMATS: FontFormat[] = ['woff2', 'woff', 'ttf', 'otf'];
 
 // 内置字体列表
@@ -244,13 +244,6 @@ class FontService {
       return {
         success: false,
         message: '仅支持 woff2 / woff / ttf / otf 字体文件'
-      };
-    }
-
-    if (file.size > MAX_FONT_FILE_SIZE) {
-      return {
-        success: false,
-        message: '字体文件过大，请控制在 20MB 内'
       };
     }
 

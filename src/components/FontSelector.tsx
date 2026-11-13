@@ -1,6 +1,7 @@
 /**
  * @file FontSelector.tsx
  * @description 字体选择器组件，支持上传本地字体、切换应用字体，并删除已上传字体及其本地存储文件
+ * @updated 2026-11-13: Removes the size recommendation now that local font uploads have no file size limit.
  * @updated 2026-11-10: Adds desktop layout markers for the sponsorship font tab.
  */
 
@@ -219,7 +220,7 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
           {isUploading ? '上传中...' : '上传本地字体文件'}
         </button>
         <p className="mt-2 text-xs text-stone-500">
-          支持 .woff2 / .woff / .ttf / .otf，建议单文件小于 20MB
+          支持 .woff2 / .woff / .ttf / .otf
         </p>
       </div>
 
