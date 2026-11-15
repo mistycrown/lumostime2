@@ -332,3 +332,5 @@ Update 2026-10-13: `desktopWidgetService.ts` mirrors Electron's authoritative en
 Update 2026-11-10: `timelineLayoutService.ts` includes 多日视图 in persisted options and exposes the shared three-layout navigation cycle.
 
 - Update 2026-11-12: timelineLayoutService restores the two-mode Chronicle cycle. migrateTimelineMultiDayPreference moves old multi-day selections into Todo once while retaining responsive day counts.
+
+- Update 2026-11-15: `activitySetupProposal.ts` accepts an omitted temporary ref only when an existing ID is explicitly supplied, preserves identity/history checks, and reports indexed field errors for model repairs.

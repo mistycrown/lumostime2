@@ -1,5 +1,6 @@
 /**
  * @file test-settings-assistant-renderer.mjs
+ * @updated 2026-11-15: Loads raw Markdown prompts used by current chat dependencies.
  * @updated 2026-11-09: Accepts an isolated production CSS directory for complete-system preview verification.
  * @updated 2026-11-09: Captures confirmed scene plans and verifies native payload compatibility offline.
  * @updated 2026-11-09: Verifies confirmed activity setup and conditional IndexedDB transactions.
@@ -22,6 +23,7 @@ await access('C:/Windows/Fonts/msyh.ttc');
 await build({
   entryPoints: ['src/components/__tests__/settingsAssistantRendererHarness.tsx'],
   bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
+  loader: { '.md': 'text' },
   define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{"DEV":false,"VITE_APP_VERSION":"test"}' },
   plugins: [{ name: 'offline-settings-model', setup(builder) {
     builder.onResolve({ filter: /(^|\/)aiService$/ }, () => ({ path: mocks }));

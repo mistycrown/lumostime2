@@ -107,3 +107,5 @@ const emoji = getTimePalEmoji('cat');
 - `storageKeys.ts`: 新增 - 统一管理所有 localStorage 键名，提供类型安全的工具函数
 
 > ⚠️ 本文档最后更新：2026-02-09
+
+- Update 2026-11-15: `settingsAssistantSkills.ts` documents required refs for new activity-system objects and optional refs for existing objects with explicit IDs; colliding refs still require explicit disambiguation.

@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProposal.ts
+ * @updated 2026-11-15: Accepts id-only existing entities and reports exact proposal field errors.
  * @updated 2026-11-09: Persists a full display-only system snapshot alongside each new proposal.
  * @updated 2026-11-09: Separates edited identities and reference lookup by entity type without rewriting old IDs.
  * @updated 2026-11-09: Checks forward and restored plans for stable IDs, parents and historical attribute metadata.
@@ -17,37 +18,47 @@ import { buildActivitySetupPreview } from './activitySetupPreview';
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const only = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every((key) => keys.includes(key));
 const string = (value: unknown, max = 120): value is string => typeof value === 'string' && !!value.trim() && value.length <= max;
-const invalid = (): never => { throw new Error('活动体系方案格式无效，请重新生成。'); };
-const list = (value: unknown, max: number): unknown[] => Array.isArray(value) && value.length <= max ? value : invalid();
+const invalid = (path: string, expected: string): never => { throw new Error(`活动体系方案格式无效（${path}：${expected}），请重新生成。`); };
+const list = (value: unknown, max: number, path: string): unknown[] => Array.isArray(value) && value.length <= max ? value : invalid(path, `必须是最多 ${max} 项的数组`);
 
 export function parseActivitySetupProposal(value: unknown): ActivitySetupProposal {
-  if (!object(value) || !only(value, ['title', 'categories', 'scopes', 'todoCategories', 'todos', 'links']) || !string(value.title)) return invalid();
-  const entity = (raw: unknown, extras: string[] = []): ActivitySetupEntity => {
-    if (!object(raw) || !only(raw, ['ref', 'id', 'name', 'icon', 'uiIcon', ...extras]) || !string(raw.ref, 100)
-      || !/^[a-zA-Z0-9_-]+$/.test(raw.ref) || !string(raw.name) || (raw.id !== undefined && !string(raw.id, 150))) return invalid();
-    validateActivitySetupIcons(raw.icon, raw.uiIcon);
-    return { ref: raw.ref, ...(raw.id ? { id: raw.id as string } : {}), name: raw.name.trim(), icon: raw.icon as string, uiIcon: raw.uiIcon as string };
+  if (!object(value) || !only(value, ['title', 'categories', 'scopes', 'todoCategories', 'todos', 'links'])) return invalid('proposal', '仅支持 title、categories、scopes、todoCategories、todos、links');
+  if (!string(value.title)) return invalid('title', '必须是非空字符串，最多 120 字符');
+  const entity = (raw: unknown, path: string, extras: string[] = []): ActivitySetupEntity => {
+    if (!object(raw) || !only(raw, ['ref', 'id', 'name', 'icon', 'uiIcon', ...extras])) return invalid(path, '必须是对象且不能包含未支持的字段');
+    if (raw.id !== undefined && !string(raw.id, 150)) return invalid(`${path}.id`, '必须是已有对象的非空真实 ID，最多 150 字符');
+    // Only an explicit existing ID can replace an omitted ref; never infer identity from a name.
+    const ref = raw.ref === undefined ? raw.id : raw.ref;
+    if (!string(ref, 100) || !/^[a-zA-Z0-9_-]+$/.test(ref)) return invalid(`${path}.ref`, '新增对象必须提供唯一 ref（1–100 位字母、数字、下划线或连字符）；已有对象可省略并使用符合此格式的 id');
+    if (!string(raw.name)) return invalid(`${path}.name`, '必须是非空字符串，最多 120 字符');
+    try { validateActivitySetupIcons(raw.icon, raw.uiIcon); }
+    catch (error) { return invalid(`${path}.icon/uiIcon`, error instanceof Error ? error.message : '请提供 emoji 和目录中的合法 uiicon'); }
+    return { ref, ...(raw.id ? { id: raw.id as string } : {}), name: raw.name.trim(), icon: raw.icon as string, uiIcon: raw.uiIcon as string };
   };
-  const categories = list(value.categories ?? [], 12).map((raw) => {
-    const item = entity(raw, ['activities']);
-    return { ...item, activities: list((raw as Record<string, unknown>).activities ?? [], 24).map((entry) => entity(entry)) };
+  const categories = list(value.categories ?? [], 12, 'categories').map((raw, index) => {
+    const path = `categories[${index}]`;
+    const item = entity(raw, path, ['activities']);
+    return { ...item, activities: list((raw as Record<string, unknown>).activities ?? [], 24, `${path}.activities`).map((entry, child) => entity(entry, `${path}.activities[${child}]`)) };
   });
-  const scopes = list(value.scopes ?? [], 16).map((raw) => entity(raw));
-  const todoCategories = list(value.todoCategories ?? [], 16).map((raw) => entity(raw));
-  const todos = list(value.todos ?? [], 30).map((raw) => {
-    const item = entity(raw, ['categoryRef', 'activityRef', 'scopeRefs']);
+  const scopes = list(value.scopes ?? [], 16, 'scopes').map((raw, index) => entity(raw, `scopes[${index}]`));
+  const todoCategories = list(value.todoCategories ?? [], 16, 'todoCategories').map((raw, index) => entity(raw, `todoCategories[${index}]`));
+  const todos = list(value.todos ?? [], 30, 'todos').map((raw, index) => {
+    const path = `todos[${index}]`;
+    const item = entity(raw, path, ['categoryRef', 'activityRef', 'scopeRefs']);
     const data = raw as Record<string, unknown>;
-    if (!string(data.categoryRef, 150) || (data.activityRef !== undefined && !string(data.activityRef, 150))) return invalid();
-    const scopeRefs = list(data.scopeRefs ?? [], 16);
-    if (scopeRefs.some((ref) => !string(ref, 150))) return invalid();
+    if (!string(data.categoryRef, 150)) return invalid(`${path}.categoryRef`, '必须引用待办分类的 ref 或真实 ID');
+    if (data.activityRef !== undefined && !string(data.activityRef, 150)) return invalid(`${path}.activityRef`, '必须引用活动的 ref 或真实 ID');
+    const scopeRefs = list(data.scopeRefs ?? [], 16, `${path}.scopeRefs`);
+    if (scopeRefs.some((ref) => !string(ref, 150))) return invalid(`${path}.scopeRefs`, '每项必须引用领域的 ref 或真实 ID');
     return { ...item, categoryRef: data.categoryRef, ...(data.activityRef ? { activityRef: data.activityRef as string } : {}), scopeRefs: scopeRefs as string[] };
   });
-  const links = list(value.links ?? [], 60).map((raw) => {
-    if (!object(raw) || !only(raw, ['activityRef', 'scopeRef']) || !string(raw.activityRef, 150) || !string(raw.scopeRef, 150)) return invalid();
+  const links = list(value.links ?? [], 60, 'links').map((raw, index) => {
+    if (!object(raw) || !only(raw, ['activityRef', 'scopeRef']) || !string(raw.activityRef, 150) || !string(raw.scopeRef, 150)) return invalid(`links[${index}]`, '仅支持非空 activityRef 和 scopeRef，引用对应类型的 ref 或真实 ID');
     return { activityRef: raw.activityRef, scopeRef: raw.scopeRef };
   });
   const entries = [...categories, ...categories.flatMap((category) => category.activities), ...scopes, ...todoCategories, ...todos];
-  if (entries.length > 80 || (!entries.length && !links.length) || new Set(entries.map((item) => item.ref)).size !== entries.length) return invalid();
+  if (entries.length > 80 || (!entries.length && !links.length)) return invalid('proposal', '方案须非空且对象总数不能超过 80');
+  if (new Set(entries.map((item) => item.ref)).size !== entries.length) return invalid('ref', '本方案内 ref 必须唯一；不同类型的已有对象 ID 相同时，请提供不同的显式 ref');
   return { title: value.title.trim(), categories, scopes, todoCategories, todos, links };
 }
 

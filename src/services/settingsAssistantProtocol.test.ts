@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantProtocol.test.ts
+ * @updated 2026-11-15: Covers id-only existing updates and indexed activity-field repair feedback.
  * @input Successful context reads followed by malformed model replies and transport failures
  * @output Bounded schema repair, retained diagnostics and unchanged execution permissions
  * @pos Test (Settings Assistant Protocol)
@@ -31,6 +32,33 @@ const reads = { kind: 'read', requests: [
 ] };
 
 describe('strict settings reply repair', () => {
+  it('prepares an id-only existing category without wasting format repair attempts', async () => {
+    const existing = { id: 'life', name: '生活', icon: '🏠', uiIcon: 'ui:home', activities: [
+      { ref: 'petcare', name: '照顾猫', icon: '🐱', uiIcon: 'ui:pet' }
+    ] };
+    const requestModel = modelFor([reads, { kind: 'proposal', proposal: { title: '养猫生活', categories: [existing] } }]);
+    const onProposal = vi.fn(); const onOutputValidation = vi.fn();
+    await runSettingsAssistantTurn({ ...options(), requestModel, onProposal, onOutputValidation,
+      readContext: (request) => settingsAssistantResult(request.tool === 'read_context' ? request.moduleId : 'read_skill', [{}]) });
+    expect(onProposal).toHaveBeenCalledOnce();
+    expect(onProposal.mock.calls[0][0].categories[0]).toMatchObject({ id: 'life', ref: 'life' });
+    expect(onOutputValidation).not.toHaveBeenCalled();
+    expect(requestModel).toHaveBeenCalledTimes(2);
+  });
+
+  it('feeds an indexed missing-ref error back to the model before preparing a corrected proposal', async () => {
+    const proposal = activitySetupExample();
+    const { ref: omitted, ...newScope } = proposal.scopes[0];
+    const requestModel = modelFor([reads, { kind: 'proposal', proposal: { ...proposal, scopes: [newScope] } }, { kind: 'proposal', proposal }]);
+    const onProposal = vi.fn();
+    await runSettingsAssistantTurn({ ...options(), requestModel, onProposal,
+      readContext: (request) => settingsAssistantResult(request.tool === 'read_context' ? request.moduleId : 'read_skill', [{}]) });
+    const repair = JSON.parse(requestModel.mock.calls[2][0].userPrompt);
+    expect(repair.outputValidation.expected).toContain('scopes[0].ref');
+    expect(repair.outputValidation.expected).toContain('新增对象必须提供唯一 ref');
+    expect(onProposal).toHaveBeenCalledExactlyOnceWith(proposal);
+  });
+
   it('keeps completed two-page reads and the failed raw reply while correcting unexpected top-level fields', async () => {
     const snapshot = settingsAssistantPaginationFixture();
     snapshot.categories!.forEach((category, index) => { category.activities = category.activities.slice(0, index < 2 ? 5 : 4); });

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-15: Explains id-only updates and explicit refs for colliding existing IDs.
  * @updated 2026-11-11: Adds guided goal-series and achievement-bottle rule skills.
  * @updated 2026-11-09: Lets the model select emoji independently of the uiicon reference catalog.
  * @updated 2026-11-09: Explains typed existing IDs versus globally unique proposal refs.
@@ -27,7 +28,7 @@ export const ACTIVITY_SYSTEM_SKILL = {
     '区分标签分类 Category、具体活动 Activity、长期方向 Scope、待办分类 TodoCategory 和具体待办 TodoItem。',
     '整理有用、不过度细分的体系，允许用户调整。待办的活动和默认领域、活动到领域的自动关联都要落到真实字段。',
     '每个对象都提供 icon（emoji，自行选择，无需emoji参考目录）和 uiIcon（ui:类型，从已读取的图标目录选择）；图像编号是目录信息，不是可直接存储的 uiIcon。',
-    '保留未要求改动的原有信息和关系；修改现有对象必须提供其真实 id，ref 是本方案唯一的简短临时引用。',
+    '保留未要求改动的原有信息和关系；修改现有对象必须提供其真实 id，ref 是本方案唯一的简短临时引用。新增对象必须提供ref；已有对象省略ref时使用id，但若id不符合ref格式或与本方案其他ref重名，必须显式提供不同的ref。',
     '真实ID按对象类型区分：标签分类study与待办分类study、活动dev与待办分类dev可以同时存在。不要改写旧ID消除这种合法重用；每个对象使用本方案唯一ref，关联字段按其目标类型解析。',
     '现有活动必须保留ID和所属分类，保留活动属性定义、选项ID、归档状态等历史依赖。不能用新建同名标签替代旧标签，也不能通过改名实现合并。删除、合并、跨分类移动涉及迁移，告知用户到标签管理中操作。',
     '分类/活动/领域/待办改名可能影响按名称筛选的统计、目标、成就和自动打卡。应用会在预览、保存和撤销时核验；若因现有筛选引用被拒绝，说明需先处理对应规则，不要绕过检查或声称历史数据已迁移。',
