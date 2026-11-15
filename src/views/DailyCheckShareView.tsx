@@ -3,7 +3,7 @@
  * @input One daily check, initial calendar month and existing history data sources
  * @output Paper habit share preview, layout controls and PNG saving
  * @pos View (Daily Check Sharing)
- * @updated 2026-11-15: Adds paper cards with metric-only automatic ledgers and native image saving.
+ * @updated 2026-11-15: Replaces four original layouts with six v2 paper cards for every daily-check type.
  * @updated 2026-11-15: Scopes sharing to the detail item, removes paper controls and uses default Song typography.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -14,7 +14,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import type { CheckItem, CheckTemplate, DailyReview, Log } from '../types';
 import type { FilterContext } from '../utils/filterUtils';
 import type { ToastType } from '../components/Toast';
-import { canShareDailyCheckLedger, DAILY_CHECK_SHARE_FONT_FAMILY, DAILY_CHECK_SHARE_INKS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard, type DailyCheckShareLayout } from '../components/ShareCard/DailyCheckShareCard';
+import { DAILY_CHECK_SHARE_FONT_FAMILY, DAILY_CHECK_SHARE_INKS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard, type DailyCheckShareLayout } from '../components/ShareCard/DailyCheckShareCard';
 import { getDailyCheckMonthHistory, getDailyCheckOverviewAnchorDate } from '../utils/dailyCheckStatsUtils';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
@@ -34,12 +34,11 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
   item, initialMonth, checkTemplates, dailyReviews, logs, filterContext, currentDate, onBack, onToast
 }) => {
   const [monthOffset, setMonthOffset] = useState(0);
-  const [layout, setLayout] = useState<DailyCheckShareLayout>('stamp');
+  const [layout, setLayout] = useState<DailyCheckShareLayout>('orbit');
   const [ink, setInk] = useState(DAILY_CHECK_SHARE_INKS[0].color);
   const [roughness, setRoughness] = useState(72);
   const [exporting, setExporting] = useState(false);
   const [fontReady, setFontReady] = useState(false);
-  const [createdAt] = useState(() => new Date());
   const previewRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onBack);
   closeRef.current = onBack;
@@ -66,8 +65,6 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
   const history = useMemo(() => getDailyCheckMonthHistory({
     itemId: item.id, anchorDate: month, dailyReviews, checkTemplates, logs, filterContext
   }), [item, month, dailyReviews, checkTemplates, logs, filterContext]);
-  const ledgerAllowed = canShareDailyCheckLedger(item);
-  const activeLayout = layout === 'ledger' && !ledgerAllowed ? 'stamp' : layout;
 
   const saveImage = async () => {
     if (!previewRef.current || exporting || !fontReady) return;
@@ -86,7 +83,7 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
         const fontEmbedCSS = await getFontEmbedCSS(snapshot);
         dataUrl = await toPng(snapshot, {
           pixelRatio: 3, width: 490, height: 640, style: { position: 'static', left: 'auto', top: 'auto' },
-          backgroundColor: '#F8F7F2', fontEmbedCSS, cacheBust: false
+          backgroundColor: layout === 'cyan' ? ink : '#F8F7F2', fontEmbedCSS, cacheBust: false
         });
       } finally {
         snapshot.remove();
@@ -132,7 +129,7 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
     </div>
     <main className="min-h-0 flex-1 overflow-y-auto bg-[#eae8e0] px-4 py-6">
       <div className="mx-auto w-full max-w-[400px] overflow-hidden rounded-[13px] shadow-xl">
-        <div ref={previewRef}><DailyCheckShareCard item={item} month={month} history={history} layout={activeLayout} ink={ink} roughness={roughness} createdAt={createdAt} /></div>
+        <div ref={previewRef}><DailyCheckShareCard item={item} month={month} history={history} layout={layout} ink={ink} roughness={roughness} /></div>
       </div>
     </main>
     <div className="max-h-[40vh] shrink-0 overflow-y-auto border-t border-stone-100 bg-white px-4 py-4">
@@ -144,9 +141,9 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
         </section>
         <section>
           <div className="mb-3 flex items-center gap-2 text-xs font-bold text-stone-700"><Layout size={14} />布局模板</div>
-          <div className="grid grid-cols-4 gap-2">{DAILY_CHECK_SHARE_LAYOUTS.map(option => <button type="button" key={option.id} disabled={exporting || (option.id === 'ledger' && !ledgerAllowed)}
-            aria-pressed={activeLayout === option.id} title={option.id === 'ledger' && !ledgerAllowed ? '仅支持时长或时刻自动日课' : option.name}
-            onClick={() => setLayout(option.id)} className={`rounded-full border px-1 py-1.5 text-[10px] transition-colors disabled:opacity-30 ${activeLayout === option.id ? 'border-stone-400 bg-stone-100 text-stone-900' : 'border-stone-300 text-stone-600 hover:border-stone-400'}`}>{option.name}</button>)}</div>
+          <div className="grid grid-cols-3 gap-2">{DAILY_CHECK_SHARE_LAYOUTS.map(option => <button type="button" key={option.id} disabled={exporting}
+            aria-pressed={layout === option.id} title={option.name}
+            onClick={() => setLayout(option.id)} className={`rounded-full border px-1 py-1.5 text-[10px] transition-colors disabled:opacity-30 ${layout === option.id ? 'border-stone-400 bg-stone-100 text-stone-900' : 'border-stone-300 text-stone-600 hover:border-stone-400'}`}>{option.name}</button>)}</div>
         </section>
         <div className="text-xs text-stone-500">
           <label className="flex flex-col gap-2">印章颗粒<input aria-label="印章颗粒" type="range" min={0} max={100} value={roughness} disabled={exporting} onChange={event => setRoughness(Number(event.target.value))} /></label>

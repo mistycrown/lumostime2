@@ -1,22 +1,23 @@
 /**
  * @file DailyCheckShareCard.tsx
  * @input Daily-check month snapshots, paper layout and ink settings
- * @output Four SVG share cards based on the paper habit card reference
+ * @output Six SVG share cards based on the v2 paper habit reference
  * @pos Component (ShareCard)
- * @updated 2026-11-15: Adds stamp, metric ledger, weekly attendance and monthly receipt layouts.
- * @updated 2026-11-15: Uses the app's default Song typeface with fixed paper grain.
+ * @updated 2026-11-15: Replaces the original four layouts with orbit, postage, timeline, ticket, collage and cyanotype.
+ * @updated 2026-11-15: Retains default Song typography and fixed paper grain.
  */
 import React, { useId } from 'react';
 import type { CheckItem } from '../../types';
-import { formatTimeValue } from '../../utils/autoCheckUtils';
-import { formatDurationMinutes, getDailyCheckDisplayType, type DailyCheckCalendarPoint } from '../../utils/dailyCheckStatsUtils';
+import type { DailyCheckCalendarPoint } from '../../utils/dailyCheckStatsUtils';
 
-export type DailyCheckShareLayout = 'stamp' | 'ledger' | 'punch' | 'receipt';
+export type DailyCheckShareLayout = 'orbit' | 'postage' | 'timeline' | 'ticket' | 'collage' | 'cyan';
 export const DAILY_CHECK_SHARE_LAYOUTS = [
-  { id: 'stamp', name: '印章月历' },
-  { id: 'ledger', name: '时间档案' },
-  { id: 'punch', name: '周次考勤卡' },
-  { id: 'receipt', name: '月度统计票据' }
+  { id: 'orbit', name: '环形打卡' },
+  { id: 'postage', name: '邮票集册' },
+  { id: 'timeline', name: '周记时间轴' },
+  { id: 'ticket', name: '打卡入场券' },
+  { id: 'collage', name: '纸片拼贴' },
+  { id: 'cyan', name: '蓝晒底片' }
 ] satisfies { id: DailyCheckShareLayout; name: string }[];
 export const DAILY_CHECK_SHARE_INKS = [
   { name: '群青蓝', color: '#31528A' },
@@ -25,15 +26,10 @@ export const DAILY_CHECK_SHARE_INKS = [
   { name: '石墨灰', color: '#48515A' }
 ];
 
-export const canShareDailyCheckLedger = (item: CheckItem): boolean => {
-  const type = getDailyCheckDisplayType(item);
-  return item.type === 'auto' && (type === 'duration' || type === 'time');
-};
-
 const PAPER = '#F8F7F2';
 const TEXT = '#303733';
 const MUTED = '#8D928D';
-const RULE = '#D3D5CF';
+const PALE = '#F4F2E7';
 export const DAILY_CHECK_SHARE_FONT_FAMILY = '"Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", "Microsoft YaHei", serif';
 const MONO = `"Courier New", ${DAILY_CHECK_SHARE_FONT_FAMILY}`;
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -51,9 +47,9 @@ const Text = ({ x, y, children, size = 14, fill = TEXT, family = DAILY_CHECK_SHA
   x: number; y: number; children: React.ReactNode; size?: number; fill?: string;
   family?: string; anchor?: 'middle' | 'end'; weight?: number; spacing?: number;
 }) => <text x={x} y={y} fontFamily={family} fontSize={size} fill={fill} textAnchor={anchor} fontWeight={weight} letterSpacing={spacing}>{children}</text>;
-const Rule = ({ x = 43, y, end = 447, color = RULE, dashed = false }: {
+const Rule = ({ x = 43, y, end = 447, color = '#D3D5CF', dashed = false }: {
   x?: number; y: number; end?: number; color?: string; dashed?: boolean;
-}) => <line x1={x} y1={y} x2={end} y2={y} stroke={color} strokeWidth={1} strokeDasharray={dashed ? '3 5' : undefined} />;
+}) => <line x1={x} y1={y} x2={end} y2={y} stroke={color} strokeWidth={1} strokeDasharray={dashed ? '4 6' : undefined} />;
 
 const Stamp = ({ x, y, radius, day, ink, roughness, prefix }: {
   x: number; y: number; radius: number; day: number; ink: string; roughness: number; prefix: string;
@@ -93,124 +89,165 @@ interface DailyCheckShareCardProps {
   layout: DailyCheckShareLayout;
   ink: string;
   roughness?: number;
-  createdAt: Date;
 }
 
-export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({
-  item, month, history, layout, ink, roughness = 72, createdAt
-}) => {
+export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, month, history, layout, ink, roughness = 72 }) => {
   const prefix = useId().replace(/:/g, '');
   const days = history.filter(point => point.inMonth);
   const weeks = Array.from({ length: Math.ceil(history.length / 7) }, (_, index) => history.slice(index * 7, index * 7 + 7).filter(point => point.inMonth));
   const completed = days.filter(point => point.isCompleted).length;
   const total = days.length;
-  const type = getDailyCheckDisplayType(item);
-  const titleSize = Array.from(item.content).length > 9 ? 25 : Array.from(item.content).length > 6 ? 31 : 42;
+  const rate = total ? Math.round(completed / total * 100) : 0;
+  const characters = Array.from(item.content);
+  const title = characters.length > 13 ? `${characters.slice(0, 12).join('')}…` : item.content;
+  const titleSize = characters.length > 9 ? 25 : characters.length > 7 ? 32 : 42;
+  const year = month.getFullYear();
+  const monthNumber = pad(month.getMonth() + 1);
   const rng = random(32912);
-  const monthLabel = `${month.getFullYear()}.${pad(month.getMonth() + 1)}`;
-  const createdLabel = `创建于 ${createdAt.getFullYear()}.${pad(createdAt.getMonth() + 1)}.${pad(createdAt.getDate())} ${pad(createdAt.getHours())}:${pad(createdAt.getMinutes())}`;
-  const stamp = (x: number, y: number, radius: number, point: DailyCheckCalendarPoint) => (
-    <Stamp x={x} y={y} radius={radius} day={point.date.getDate()} ink={ink} roughness={roughness} prefix={prefix} />
+  const barcodeRandom = random(25);
+  const mark = (point: DailyCheckCalendarPoint, x: number, y: number, radius: number, color = ink, outline = '#D1D4CC') => (
+    <g data-day={point.date.getDate()} data-completed={point.isCompleted}>
+      <title>{point.dateLabel} · {point.isCompleted ? '已完成' : point.hasRecord ? '未完成' : '无记录'}</title>
+      {point.isCompleted ? <Stamp x={x} y={y} radius={radius} day={point.date.getDate()} ink={color} roughness={roughness} prefix={prefix} />
+        : <circle cx={x} cy={y} r={radius - 1} fill="none" stroke={outline} strokeWidth={1.1} />}
+    </g>
   );
-  if (layout === 'ledger' && !canShareDailyCheckLedger(item)) return null;
 
   return <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 640" width="490" height="640"
-    role="img" aria-label={`${item.content} ${monthLabel} ${DAILY_CHECK_SHARE_LAYOUTS.find(entry => entry.id === layout)?.name}`}
+    role="img" aria-label={`${item.content} ${year}.${monthNumber} ${DAILY_CHECK_SHARE_LAYOUTS.find(entry => entry.id === layout)?.name}`}
     style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 13 }}>
-    <rect width={490} height={640} rx={17} fill={PAPER} />
+    <rect width={490} height={640} rx={17} fill={layout === 'cyan' ? ink : PAPER} />
     {Array.from({ length: 710 }, (_, index) => <circle key={index} cx={12 + rng() * 466} cy={12 + rng() * 616}
-      r={0.12 + rng() * 0.55} fill="#73766D" opacity={(0.018 + rng() * 0.085) * 0.45} />)}
-    {layout !== 'receipt' && <>
-      <Text x={43} y={102} size={titleSize} weight={700}>{item.content.length > 14 ? `${item.content.slice(0, 13)}…` : item.content}</Text>
-      <Text x={447} y={82} size={16} fill="#777D77" anchor="end" spacing={2} family={MONO}>{month.getFullYear()}</Text>
-      <Text x={447} y={125} size={24} anchor="end">{['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][month.getMonth()]}月</Text>
-      <Rule y={161} />
-    </>}
-    {layout === 'stamp' && <>
-      {['一', '二', '三', '四', '五', '六', '日'].map((label, index) => <Text key={label} x={71 + index * 58} y={212} size={12} fill="#9CA19B" anchor="middle">{label}</Text>)}
-      {history.map((point, index) => {
-        if (!point.inMonth) return null;
-        const x = 71 + index % 7 * 58;
-        const y = 254 + Math.floor(index / 7) * (weeks.length === 6 ? 46 : 58);
-        return <g key={index}><title>{point.dateLabel} · {point.isCompleted ? '已完成' : point.hasRecord ? '未完成' : '无记录'}</title>
-          {point.isCompleted ? stamp(x, y, 17.7, point) : <line x1={x - 4.4} y1={y} x2={x + 4.4} y2={y} stroke="#D2D6D0" />}
+      r={0.12 + rng() * 0.55} fill={layout === 'cyan' ? '#F7F4E6' : '#73766D'} opacity={(0.018 + rng() * 0.085) * 0.45} />)}
+    {layout === 'orbit' && <>
+      <Text x={43} y={62} size={10} fill={MUTED} family={MONO} spacing={1.6}>CIRCULAR HABIT INDEX / NO. 05</Text>
+      <Text x={43} y={120} size={titleSize} weight={700}>{title}</Text>
+      <Text x={447} y={92} size={13} fill={MUTED} family={MONO} anchor="end" spacing={1.3}>{year}</Text>
+      <Text x={447} y={122} size={15} fill={ink} family={MONO} anchor="end">{monthNumber} / {pad(total)}</Text><Rule y={151} />
+      <circle cx={245} cy={348} r={144} fill="none" stroke="#D7D9D1" strokeDasharray="1.4 6.8" />
+      <circle cx={245} cy={348} r={117} fill="none" stroke="#E2E3DD" strokeWidth={0.8} />
+      <circle cx={245} cy={348} r={96} fill="none" stroke="#EAEAE4" />
+      {days.map((point, index) => {
+        const angle = -Math.PI / 2 + 2 * Math.PI * index / total;
+        const day = point.date.getDate();
+        return <g key={day}>{mark(point, 245 + Math.cos(angle) * 144, 348 + Math.sin(angle) * 144, 11.1)}
+          {(day % 5 === 0 || day === 1) && <Text x={245 + Math.cos(angle) * 171} y={352 + Math.sin(angle) * 171} size={10} fill="#A1A69D" family={MONO} anchor="middle">{pad(day)}</Text>}
         </g>;
       })}
-      <Rule y={555} /><Text x={43} y={592} size={11} fill="#A4A7A0" spacing={1} family={MONO}>{createdLabel}</Text>
+      <Text x={245} y={315} size={11} fill="#9CA197" anchor="middle" family={MONO} spacing={2}>TOTAL DAYS</Text>
+      <Text x={245} y={396} size={85} fill={ink} anchor="middle" family={MONO} weight={700} spacing={-4}>{pad(completed)}</Text>
+      <Text x={245} y={424} size={11} fill="#91978D" anchor="middle" family={MONO} spacing={1}>/ {total} COMPLETED</Text><Rule y={550} />
+      <Text x={43} y={584} size={11} fill="#8D938B" family={MONO} spacing={0.6}>EVERY DAY HAS ITS ORBIT.</Text>
+      <Text x={447} y={584} size={21} fill={ink} family={MONO} weight={700} anchor="end">{rate}%</Text>
+      <Text x={44} y={615} size={9} fill="#B0B4AD" family={MONO} spacing={1}>PERSONAL ARCHIVE · SERIES 005</Text>
     </>}
-    {layout === 'ledger' && <>
-      {[182, 186, 211, 537, 540].map(y => <Rule key={y} x={45} end={444} y={y} />)}
-      {[45, 112, 238, 303, 444].map(x => <line key={x} x1={x} y1={182} x2={x} y2={537} stroke="#D6D9D3" strokeWidth={0.8} />)}
-      {[45, 238].map(x => <g key={x}>
-        <Text x={x + 30} y={204} size={11} fill={MUTED} anchor="middle">日</Text>
-        <Text x={x + 119} y={204} size={11} fill={MUTED} anchor="middle" spacing={1.5}>{type === 'duration' ? '时长' : '时刻'}</Text>
-      </g>)}
-      {Array.from({ length: 16 }, (_, index) => {
-        const y = 211 + (index + 1) * 20.2;
-        return <g key={index}><Rule x={45} end={444} y={y} color="#D8DAD4" />
-          {[0, 1].map(side => {
-            const point = days[index + side * 16];
-            if (!point) return null;
-            const x = side ? 238 : 45;
-            const value = point.value;
-            const metric = value === null || !Number.isFinite(value) ? '—' : type === 'duration' ? formatDurationMinutes(value) : formatTimeValue(value);
-            return <g key={side}>
-              <Text x={x + 30} y={y - 5.5} size={12} fill="#818780" anchor="middle" family={MONO}>{pad(point.date.getDate())}</Text>
-              <Text x={x + 119} y={y - 5.3} size={metric.length > 8 ? 11 : 14} fill={value === null ? '#BBC0B8' : ink} anchor="middle" family={MONO} weight={600}>{metric}</Text>
-            </g>;
-          })}
-        </g>;
-      })}
-      <Text x={45} y={582} size={11} fill="#A4A7A0" spacing={1} family={MONO}>{createdLabel}</Text>
-    </>}
-    {layout === 'punch' && <>
-      <Text x={44} y={188} size={11} fill="#858B81" family={MONO} spacing={1.7}>WEEKLY ATTENDANCE CARD</Text>
-      <Text x={447} y={188} size={11} fill="#858B81" family={MONO} anchor="end">{pad(month.getMonth() + 1)} / {month.getFullYear()}</Text>
-      {weeks.map((week, row) => {
-        const y = (weeks.length === 6 ? 225 : 231) + row * (weeks.length === 6 ? 50 : 56);
-        return <g key={row}>
-          <Text x={48} y={y + 8} size={12} fill="#858B81" family={MONO}>W{pad(row + 1)}</Text><Rule x={96} end={448} y={y + 25} />
-          {Array.from({ length: 7 }, (_, col) => {
-            const point = week.find(entry => (entry.date.getDay() + 6) % 7 === col);
-            const x = 119 + col * 49;
-            return <g key={col}>
-              <rect x={x - 19} y={y - 16} width={39} height={39} rx={5} fill="none" stroke="#DBDDD7" strokeWidth={0.8} />
-              {point && <>{point.isCompleted ? stamp(x, y + 3, 12.4, point) : <circle cx={x} cy={y + 3} r={11.3} fill="none" stroke="#D6DAD2" />}
-                <Text x={x} y={y + 38} size={8} fill="#A6AAA3" anchor="middle" family={MONO}>{pad(point.date.getDate())}</Text></>}
-            </g>;
-          })}
-        </g>;
-      })}
-      <Rule y={weeks.length === 6 ? 548 : 533} />
-      <Text x={44} y={weeks.length === 6 ? 577 : 562} size={10} fill="#999E96" family={MONO} spacing={1.8}>PUNCHES</Text>
-      <Text x={162} y={weeks.length === 6 ? 577 : 562} size={21} fill={ink} weight={700} family={MONO}>{pad(completed)} / {pad(total)}</Text>
-      <Text x={446} y={weeks.length === 6 ? 577 : 562} size={10} fill="#949A91" anchor="end" family={MONO}>KEEP GOING / {month.getFullYear()}</Text>
-      <Text x={44} y={609} size={9} fill="#A9ACA5" family={MONO} spacing={1}>LUMOSTIME · PERSONAL HABIT ARCHIVE</Text>
-    </>}
-    {layout === 'receipt' && <>
-      <Text x={45} y={62} size={10} fill="#999D96" family={MONO} spacing={1.6}>PRIVATE RECORD / PAPER NO. 004</Text><Rule y={79} />
-      <Text x={43} y={136} size={titleSize} weight={700}>{item.content.length > 14 ? `${item.content.slice(0, 13)}…` : item.content}</Text>
-      <Text x={447} y={160} size={12} fill={MUTED} anchor="end" family={MONO}>{monthLabel}</Text><Rule y={178} />
-      <Text x={46} y={215} size={12} fill="#92978F" family={MONO} spacing={1.7}>MONTHLY COMPLETION</Text>
-      <Text x={43} y={304} size={100} fill={ink} family={MONO} weight={700} spacing={-5}>{pad(completed)}</Text>
-      <Text x={232} y={302} size={30} fill="#899088" family={MONO}>/ {total}</Text>
-      <Text x={447} y={295} size={26} anchor="end" weight={600} family={MONO}>{total ? Math.round(completed / total * 100) : 0}%</Text><Rule x={45} end={445} y={332} />
-      {days.map((point, index) => <rect key={index} x={46.4 + index * 400 / total} y={348} width={400 / total - 2.6} height={30} rx={1.4} fill={point.isCompleted ? ink : '#E1E3DC'} />)}
-      <Text x={45} y={407} size={10} fill="#999F97" family={MONO} spacing={1.5}>WEEK</Text>
-      <Text x={302} y={407} size={10} fill="#999F97" family={MONO}>COMPLETED</Text>
-      <Text x={445} y={407} size={10} fill="#999F97" family={MONO} anchor="end">RATE</Text>
-      {weeks.map((week, index) => {
-        const done = week.filter(point => point.isCompleted).length;
-        const y = 436 + index * 29;
+    {layout === 'postage' && <>
+      <Text x={45} y={65} size={10} fill={MUTED} family={MONO} spacing={1}>PERSONAL POSTAGE / A SHEET OF LITTLE DAYS</Text>
+      <Text x={45} y={123} size={titleSize} weight={700}>{title}</Text>
+      <Text x={450} y={125} size={65} fill={ink} family={MONO} anchor="end" weight={700}>{monthNumber}</Text><Rule x={45} end={445} y={148} color="#C9CDC3" />
+      <Text x={47} y={172} size={9} fill="#949B91" family={MONO} spacing={1}>COLLECT ONE STAMP FOR EACH FINISHED DAY</Text>
+      {Array.from({ length: 36 }, (_, index) => {
+        const x = 45 + index % 6 * 68.5;
+        const y = 189 + Math.floor(index / 6) * 59;
+        const point = days[index];
         return <g key={index}>
-          <Text x={45} y={y} size={12} fill="#777D75" family={MONO}>W{pad(index + 1)} / {pad(week[0].date.getDate())}—{pad(week[week.length - 1].date.getDate())}</Text>
-          <Text x={335} y={y} size={13} fill={ink} family={MONO} anchor="end" weight={600}>{done} / {week.length}</Text>
-          <Text x={445} y={y} size={13} family={MONO} anchor="end">{Math.round(done / week.length * 100)}%</Text><Rule x={45} end={445} y={y + 9} color="#E0E2DC" />
+          <rect x={x + 2} y={y + 1} width={57.5} height={51} rx={point ? 1 : 2} fill={point ? '#F6F6F0' : 'none'} stroke={point ? '#BFC8BC' : '#ECEDE8'} strokeDasharray={point ? '3 2' : '2 5'} />
+          {point && <><rect x={x + 6} y={y + 5} width={49.5} height={43} fill="none" stroke="#E0E4DA" strokeWidth={0.8} />
+            {mark(point, x + 30, y + 21, 11.4)}
+            <Text x={x + 30} y={y + 44} size={9} fill={point.isCompleted ? ink : '#A9AEA5'} anchor="middle" family={MONO} weight={point.isCompleted ? 600 : 400}>{pad(point.date.getDate())}</Text></>}
         </g>;
       })}
-      <Rule x={45} end={445} y={weeks.length > 5 ? 599 : 587} dashed />
-      <Text x={45} y={weeks.length > 5 ? 617 : 605} size={10} fill="#A0A49C" family={MONO} spacing={1}>EVERY SMALL DAY COUNTS.</Text>
-      <Text x={445} y={weeks.length > 5 ? 617 : 605} size={10} fill="#A0A49C" family={MONO} anchor="end">LUMOSTIME</Text>
+      <Rule x={45} end={445} y={564} color="#CACEC7" /><Text x={45} y={590} size={10} fill="#969B93" family={MONO} spacing={1.4}>STAMP COLLECTION</Text>
+      <Text x={446} y={590} size={18} fill={ink} anchor="end" family={MONO} weight={700}>{completed} / {total}</Text>
+      <Text x={45} y={618} size={9} fill="#A7ABA3" family={MONO} spacing={1}>ISSUED {year}.{monthNumber} · NO. 006</Text>
+    </>}
+    {layout === 'timeline' && <>
+      <Text x={45} y={67} size={10} fill={MUTED} family={MONO} spacing={1.1}>THE LITTLE CHRONICLE / 007</Text>
+      <Text x={45} y={124} size={titleSize} weight={700}>{title}</Text>
+      <Text x={448} y={120} size={14} fill={MUTED} family={MONO} anchor="end">{year} / {monthNumber}</Text><Rule y={155} />
+      <line x1={79} y1={204} x2={79} y2={204 + (weeks.length - 1) * (weeks.length === 6 ? 61 : 71)} stroke="#C2C9BE" strokeWidth={2} />
+      {weeks.map((week, index) => {
+        const y = 204 + index * (weeks.length === 6 ? 61 : 71);
+        const done = week.filter(point => point.isCompleted).length;
+        return <g key={index}>
+          <circle cx={79} cy={y} r={7} fill={PAPER} stroke={done ? ink : '#B6BDB3'} strokeWidth={2} />
+          {done > 0 && <circle cx={79} cy={y} r={2.8} fill={ink} />}
+          <Text x={43} y={y + 4} size={12} fill="#8A9286" anchor="end" family={MONO}>{pad(index + 1)}</Text>
+          <Text x={110} y={y - 11} size={15} family={MONO} weight={700} spacing={0.2}>WEEK {pad(index + 1)}</Text>
+          <Text x={110} y={y + 13} size={10} fill="#959C90" family={MONO}>{pad(week[0].date.getDate())}—{pad(week[week.length - 1].date.getDate())} / {done} DONE</Text>
+          <Rule x={245} end={449} y={y + 22} color="#E1E4DD" />
+          {week.map((point, dayIndex) => <React.Fragment key={point.date.getDate()}>{mark(point, 263 + dayIndex * 28.6, y - 5, 9.8)}</React.Fragment>)}
+        </g>;
+      })}
+      <Rule y={570} /><Text x={45} y={605} size={10} fill="#939991" family={MONO} spacing={0.4}>A RECORD OF SMALL, ORDINARY EFFORTS.</Text>
+      <Text x={447} y={605} size={13} fill={ink} anchor="end" family={MONO} weight={700}>{pad(completed)} / {pad(total)}</Text>
+    </>}
+    {layout === 'ticket' && <>
+      <rect x={28} y={37} width={434} height={566} rx={7} fill="none" stroke="#B9BEB5" />
+      <rect x={29} y={38} width={432} height={171} rx={5} fill={ink} />
+      <Text x={56} y={72} size={10} fill="#E2E9F0" family={MONO} spacing={1.4}>ADMISSION / TO A BETTER DAY</Text>
+      <Text x={54} y={124} size={titleSize} fill="#F7F6F0" weight={700}>{title}</Text>
+      <Text x={56} y={172} size={13} fill="#E1E7EF" family={MONO} spacing={1}>{year} / {monthNumber}</Text>
+      <Text x={440} y={174} size={83} fill="#FAF7E9" family={MONO} weight={700} anchor="end">{pad(completed)}</Text>
+      <Text x={437} y={194} size={10} fill="#E2E7EC" family={MONO} anchor="end" spacing={1.3}>VISITS</Text><Rule x={51} end={436} y={245} color="#C5CAC1" dashed />
+      <circle cx={29} cy={245} r={11} fill="#EAE9E4" /><circle cx={461} cy={245} r={11} fill="#EAE9E4" />
+      <Text x={56} y={281} size={11} fill="#92988F" family={MONO} spacing={1.5}>A MONTH OF SHOWING UP</Text>
+      <Text x={57} y={325} size={39} fill={ink} family={MONO} weight={700}>{rate}%</Text>
+      <Text x={438} y={314} size={10} fill="#92988F" family={MONO} anchor="end" spacing={0.7}>NO EXCUSES. JUST DAYS.</Text>
+      <Text x={438} y={336} size={10} fill="#92988F" family={MONO} anchor="end">{pad(total)} DAYS / {pad(completed)} PUNCHED</Text>
+      {days.map((point, index) => {
+        const x = 62 + index % 11 * 36;
+        const y = 385 + Math.floor(index / 11) * 46;
+        return <g key={index}>{mark(point, x, y, 10.7)}<Text x={x} y={y + 24} size={8} fill="#A3A9A0" family={MONO} anchor="middle">{pad(point.date.getDate())}</Text></g>;
+      })}
+      <Rule x={53} end={438} y={521} color="#C7CCC3" dashed /><Text x={55} y={548} size={10} fill="#828B7F" family={MONO} spacing={0.7}>TICKET № 0008</Text>
+      {Array.from({ length: 42 }, (_, index) => <rect key={index} x={55 + index * 6} y={561} width={barcodeRandom() > 0.52 ? 3 : 1.2} height={20 + barcodeRandom() * 15} fill={TEXT} opacity={0.65} />)}
+      <Text x={437} y={582} size={11} fill={ink} family={MONO} anchor="end" weight={700}>KEEP THIS</Text>
+      <Text x={437} y={596} size={9} fill="#8F968D" family={MONO} anchor="end">LITTLE MOMENT</Text>
+    </>}
+    {layout === 'collage' && <>
+      <Text x={47} y={65} size={10} fill={MUTED} family={MONO} spacing={1.3}>A PAGE FROM MY ORDINARY DAYS</Text>
+      <Text x={46} y={115} size={titleSize} weight={700}>{title}</Text>
+      <Text x={448} y={112} size={13} fill={MUTED} family={MONO} anchor="end">{year}.{monthNumber}</Text><Rule x={45} end={445} y={144} />
+      <Text x={46} y={164} size={10} fill="#A2A79F" family={MONO} spacing={1}>THREE FRAGMENTS / ONE MONTH</Text>
+      {[
+        { x: 48, y: 187, w: 227, h: 204, angle: -4.7, days: days.slice(0, 10), label: '01 / EARLY DAYS', color: '#F1F0E9' },
+        { x: 239, y: 211, w: 200, h: 195, angle: 5, days: days.slice(10, 20), label: '02 / IN BETWEEN', color: '#EEEFE8' },
+        { x: 80, y: 398, w: 348, h: 167, angle: -2.2, days: days.slice(20), label: '03 / KEEP GOING', color: '#F4F3EC' }
+      ].map((fragment, index) => {
+        const columns = index === 2 ? 6 : 5;
+        return <g key={index} transform={`rotate(${fragment.angle} ${fragment.x + fragment.w / 2} ${fragment.y + fragment.h / 2})`}>
+          <rect x={fragment.x + 5} y={fragment.y + 7} width={fragment.w} height={fragment.h} fill="#DADCD4" rx={3} opacity={0.47} />
+          <rect x={fragment.x} y={fragment.y} width={fragment.w} height={fragment.h} fill={fragment.color} rx={3} stroke="#D3D7CD" strokeWidth={0.8} />
+          <rect x={fragment.x + fragment.w / 2 - 17} y={fragment.y - 6} width={34} height={15} fill="#E1DCCD" rx={1} opacity={0.72} />
+          <Text x={fragment.x + 17} y={fragment.y + 28} size={10} fill="#7B837A" family={MONO} weight={700} spacing={0.5}>{fragment.label}</Text>
+          <Rule x={fragment.x + 16} end={fragment.x + fragment.w - 16} y={fragment.y + 39} color="#CDD3C8" />
+          {fragment.days.map((point, dayIndex) => {
+            const x = fragment.x + 18 + dayIndex % columns * (fragment.w - (index === 0 ? 70 : 36)) / (columns - 1);
+            const y = fragment.y + (index === 2 ? 70 : 80) + Math.floor(dayIndex / columns) * (index === 2 ? 56 : 59);
+            return <g key={dayIndex}>{mark(point, x, y, 10.2)}<Text x={x} y={y + 23} size={9} fill="#8F968C" anchor="middle" family={MONO}>{pad(point.date.getDate())}</Text></g>;
+          })}
+        </g>;
+      })}
+      <Text x={45} y={604} size={10} fill="#8E978C" family={MONO} spacing={0.5}>COLLECT YOUR DAYS, NOT YOUR PERFECTION.</Text>
+      <Text x={447} y={625} size={13} fill={ink} family={MONO} anchor="end" weight={700}>{pad(completed)} / {pad(total)}</Text>
+    </>}
+    {layout === 'cyan' && <>
+      <Text x={44} y={62} size={10} fill="#C6D5E2" family={MONO} spacing={1.6}>CYANOTYPE / PERSONAL NEGATIVE</Text>
+      <Text x={43} y={116} size={titleSize} fill={PALE} weight={700}>{title}</Text>
+      <Text x={447} y={117} size={15} fill="#C6D5E2" anchor="end" family={MONO}>{year} · {monthNumber}</Text><Rule y={152} color="#C6D5E2" />
+      <Text x={46} y={180} size={10} fill="#A9BDD0" family={MONO} spacing={1.2}>DAY NUMBER</Text>
+      <Text x={440} y={180} size={10} fill="#A9BDD0" family={MONO} anchor="end" spacing={0.9}>INK / LIGHT / TIME</Text>
+      {days.map((point, index) => {
+        const x = 75 + index % 5 * 84.5;
+        const y = 213 + Math.floor(index / 5) * 48;
+        return <g key={index}>{mark(point, x, y, 13.3, PALE, '#A9BDD0')}
+          <Text x={x + 22} y={y + 4} size={10} fill={point.isCompleted ? PALE : '#A9BDD0'} family={MONO} weight={point.isCompleted ? 700 : 400}>{pad(point.date.getDate())}</Text>
+        </g>;
+      })}
+      <Rule y={555} color="#C6D5E2" /><Text x={44} y={583} size={11} fill="#C6D5E2" family={MONO} spacing={1.3}>DAYS IN LIGHT</Text>
+      <Text x={447} y={593} size={26} fill={PALE} family={MONO} weight={700} anchor="end">{pad(completed)} / {pad(total)}</Text>
+      <Text x={44} y={619} size={9} fill="#A9BDD0" family={MONO} spacing={1}>ARCHIVED ON BLUE / NO.010</Text>
     </>}
   </svg>;
 };

@@ -3,7 +3,7 @@
  * @input Actual overview/detail/share views, production CSS and synthetic daily-review/log records
  * @output Renderer assertions, preview screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
- * @updated 2026-11-15: Verifies paper layouts, metric eligibility, month boundaries and saving on mobile/desktop.
+ * @updated 2026-11-15: Verifies all six v2 layouts, completion data, month boundaries and saving on mobile/desktop.
  * @updated 2026-11-15: Verifies individual detail sharing, Song typography and removal of paper-grain controls.
  */
 import { createRequire } from 'node:module';
@@ -25,7 +25,7 @@ import { createRoot } from 'react-dom/client';
 import { DailyCheckOverviewView } from './src/views/DailyCheckOverviewView';
 import { DailyCheckDetailView } from './src/views/DailyCheckDetailView';
 import { DailyCheckShareView } from './src/views/DailyCheckShareView';
-import { DailyCheckShareCard } from './src/components/ShareCard/DailyCheckShareCard';
+import { DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard } from './src/components/ShareCard/DailyCheckShareCard';
 import { getDailyCheckMonthHistory } from './src/utils/dailyCheckStatsUtils';
 import { runRegisteredHardwareBackHandler } from './src/utils/hardwareBackHandlerStack';
 const root = createRoot(document.getElementById('root'));
@@ -38,7 +38,7 @@ const config = { filterExpression: '专注', operator: '>=', targetValue: 90 };
 const duration = { id: 'duration', content: '专注时长', type: 'auto', isCompleted: false, autoConfig: { ...config, comparisonType: 'duration' } };
 const time = { id: 'time', content: '早起时刻', type: 'auto', isCompleted: false, autoConfig: { ...config, comparisonType: 'earliestStart', operator: '<=', targetValue: 480 } };
 const count = { id: 'count', content: '记录次数', type: 'auto', isCompleted: false, autoConfig: { ...config, comparisonType: 'count' } };
-const night = { id: 'night', content: '按时入睡', type: 'auto', isCompleted: false, autoConfig: { ...config, comparisonType: 'nightEarliestStart', operator: '<=', targetValue: 1440 } };
+const night = { id: 'night', content: '按时入睡', type: 'auto', isCompleted: false, autoConfig: { ...config, comparisonType: 'nightEarliestStart', operator: '<=', targetValue: 1560 } };
 const items = [manual, duration, time, count, night];
 const checkTemplates = [{ id: 'group', title: '日课', enabled: true, isDaily: true, order: 0, items }];
 const dailyReviews = Array.from({ length: 31 }, (_, index) => ({ id: 'review-' + index, date: '2026-08-' + String(index + 1).padStart(2, '0'), checkItems: items.map(item => ({ ...item, isCompleted: item.id === 'manual' && index % 2 === 0 })) }));
@@ -66,12 +66,16 @@ const save = async name => {
   const canvas = document.createElement('canvas'); canvas.width = 1470; canvas.height = 1920;
   const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
   const paper = context.getImageData(735, 30, 1, 1).data;
-  check(paper[0] > 230 && paper[1] > 230 && paper[2] > 220, 'Paper background missing');
-  if (name === 'stamp') {
-    // August 1, 2026 is Saturday: first completed stamp sits in column 6.
-    const pixels = context.getImageData((71 + 5 * 58) * 3 - 15, 254 * 3 - 15, 30, 30).data;
+  const isCyan = button('蓝晒底片').getAttribute('aria-pressed') === 'true';
+  check(isCyan ? paper[2] > paper[0] + 25 && paper[0] < 130 : paper[0] > 230 && paper[1] > 230 && paper[2] > 220, 'Paper background missing');
+  if (name === 'orbit' || name === 'cyan') {
+    const x = name === 'orbit' ? 245 : 75;
+    const y = name === 'orbit' ? 204 : 213;
+    const pixels = context.getImageData(x * 3 - 15, y * 3 - 15, 30, 30).data;
     let inkPixels = 0;
-    for (let index = 0; index < pixels.length; index += 4) if (pixels[index + 2] > pixels[index] + 25 && pixels[index] < 130) inkPixels++;
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (name === 'orbit' ? pixels[index + 2] > pixels[index] + 25 && pixels[index] < 130 : pixels[index] > 200 && pixels[index + 1] > 200) inkPixels++;
+    }
     check(inkPixels > 450, 'SVG mask lost the completed ink stamp: ' + inkPixels);
   }
   window.__exports = { ...window.__exports, [name]: downloaded };
@@ -87,47 +91,54 @@ async function run() {
   button('下个月').click(); await wait(); button('分享日课').click(); await until(() => button('保存日课卡片'), 'Detail sharing did not reopen');
   check(!document.querySelector('[aria-label="选择分享日课"]'), 'Single-check sharing still allows switching items');
   check(!document.querySelector('[aria-label="纸张纹理"]') && document.querySelectorAll('.daily-check-share-view input[type="range"]').length === 1, 'Paper-grain setting is still present');
-  const title = document.querySelector('svg[role="img"] text');
+  const title = [...document.querySelectorAll('svg[role="img"] text')].find(node => node.textContent === manual.content);
   check(title.getAttribute('font-family').startsWith('"Noto Serif SC"') && !title.getAttribute('font-family').includes('Noto Sans'), 'Card title is not using the default Song font');
-  check(button('时间档案').disabled, 'Manual check enables ledger');
-  await save('stamp'); await capture('stamp-mobile');
-  for (const layout of ['周次考勤卡', '月度统计票据']) { button(layout).click(); await wait(); await save(layout === '周次考勤卡' ? 'punch' : 'receipt'); await capture(layout === '周次考勤卡' ? 'punch-mobile' : 'receipt-mobile'); }
-  check(document.querySelector('svg[role="img"]').textContent.includes('52%'), 'Receipt completion rate is not 16/31');
+  check(DAILY_CHECK_SHARE_LAYOUTS.length === 6 && ['印章月历', '时间档案', '周次考勤卡', '月度统计票据'].every(name => !button(name)), 'Original layouts still exist');
+  for (const layout of DAILY_CHECK_SHARE_LAYOUTS) {
+    button(layout.name).click(); await wait();
+    const card = document.querySelector('svg[role="img"]');
+    check(card.querySelectorAll('[data-day]').length === 31 && card.querySelectorAll('[data-completed="true"]').length === 16, layout.name + ': day/completion data changed');
+    if (layout.id === 'collage') {
+      const bounds = card.querySelector('[data-day="5"]').getBoundingClientRect();
+      const visible = [-2, 0, 2].some(dx => [-2, 0, 2].some(dy => document.elementFromPoint(bounds.x + bounds.width / 2 + dx, bounds.y + bounds.height / 2 + dy)?.closest('[data-day]')?.getAttribute('data-day') === '5'));
+      check(visible, 'Overlapping collage paper covers the early-days stamps: ' + JSON.stringify({ bounds, hit: document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)?.outerHTML.slice(0, 250) }));
+    }
+    await save(layout.id); await capture(layout.id + '-mobile');
+  }
+  button('环形打卡').click(); await wait();
+  check(document.querySelector('svg[role="img"]').textContent.includes('52%'), 'Orbit completion rate is not 16/31');
   passed.push('Only individual details open sharing; selected month and return navigation survive; Song typography and a single grain control replace sans/paper controls');
-  passed.push('Three general layouts export at 1470×1920 with real completion totals and stamp pixels');
-  await selectItem('duration'); check(!button('时间档案').disabled, 'Duration ledger disabled'); button('时间档案').click(); await wait();
-  let svg = document.querySelector('svg[role="img"]');
-  check(svg.textContent.includes('时长') && svg.textContent.includes('1h 15m') && !svg.textContent.includes('时间戳'), 'Duration ledger does not use actual below-target duration');
-  await save('duration'); await capture('duration-mobile');
-  await selectItem('time'); button('时间档案').click(); await wait();
-  svg = document.querySelector('svg[role="img"]');
-  check(svg.textContent.includes('时刻') && svg.textContent.includes('07:30'), 'Clock ledger does not use actual time');
-  await save('time'); await capture('time-mobile');
-  await selectItem('count'); check(button('时间档案').disabled && button('印章月历').getAttribute('aria-pressed') === 'true', 'Changing to count retains illegal ledger');
-  await selectItem('manual'); check(button('时间档案').disabled, 'Manual check enables ledger after item switching');
-  passed.push('Ledger eligibility follows automatic duration/time types; actual below-target metrics survive and invalid switches reset layout');
+  passed.push('All six replacement layouts export at 1470×1920 with real completion totals, intact blue stamps and pale cyanotype stamps');
+  for (const [id, expectedCompleted] of [['duration', 0], ['time', 1], ['count', 0]]) {
+    await selectItem(id);
+    check(DAILY_CHECK_SHARE_LAYOUTS.every(layout => !button(layout.name).disabled), 'A replacement layout is disabled for ' + id);
+    check(document.querySelector('svg[role="img"]').querySelectorAll('[data-completed="true"]').length === expectedCompleted, 'Automatic completion data is incorrect for ' + id);
+  }
+  await selectItem('manual');
+  passed.push('All six layouts support manual, duration, clock and count checks using their existing completion rules');
   button('上个月').click(); await wait(); check(document.querySelector('svg[role="img"]').getAttribute('aria-label').includes('2026.07'), 'Previous month fails');
-  button('月度统计票据').click(); await wait(); check(document.querySelector('svg[role="img"]').textContent.includes('0%'), 'Missing reviews fabricate records');
+  check(document.querySelector('svg[role="img"]').textContent.includes('0%'), 'Missing reviews fabricate records');
   button('下个月').click(); await wait(); button('朱砂红').click(); await wait();
   check(document.querySelector('svg[role="img"] [fill="#985746"]'), 'Ink selection does not update SVG');
-  for (const date of [new Date(2024, 1, 1), new Date(2026, 1, 1), new Date(2026, 7, 1)]) {
+  for (const date of [new Date(2024, 1, 1), new Date(2026, 1, 1), new Date(2026, 3, 1), new Date(2026, 7, 1)]) {
     const history = getDailyCheckMonthHistory({ itemId: manual.id, anchorDate: date, checkTemplates, dailyReviews, logs, filterContext });
-    for (const layout of ['stamp', 'punch', 'receipt']) {
-      root.render(<DailyCheckShareCard item={manual} month={date} history={history} layout={layout} ink="#31528A" createdAt={date} />); await wait();
-      check(document.querySelector('svg[role="img"]') && !document.body.textContent.includes('NaN'), 'Month geometry fails');
+    for (const layout of DAILY_CHECK_SHARE_LAYOUTS) {
+      root.render(<DailyCheckShareCard item={manual} month={date} history={history} layout={layout.id} ink="#31528A" />); await wait();
+      const card = document.querySelector('svg[role="img"]');
+      check(card && !document.body.textContent.includes('NaN'), 'Month geometry fails');
+      check(card.querySelectorAll('[data-day]').length === new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate(), 'Layout truncates days for ' + layout.name);
     }
   }
-  passed.push('Month navigation, empty months, ink switching, leap February and six-week August render correctly');
+  passed.push('Month navigation, empty months, ink switching and 28/29/30/31-day months render all dates in every layout');
   root.render(<DailyCheckShareView key="night" {...props} item={night} currentDate={new Date(2026, 8, 1)} />); await until(() => button('保存日课卡片'), 'Night sharing did not render');
   check(document.querySelector('svg[role="img"]').getAttribute('aria-label').includes('2026.08'), 'Night check loses previous-night month');
-  button('时间档案').click(); await wait();
-  check(document.querySelector('svg[role="img"]').textContent.includes('01:30 次日'), 'Night ledger loses next-day clock labeling');
+  check(document.querySelector('svg[role="img"] [data-day="31"]').getAttribute('data-completed') === 'true', 'Night check loses next-day completion');
   await save('night');
   passed.push('Night-earliest checks retain previous-night ownership across month boundaries');
   let closed = false;
   root.render(<DailyCheckShareView key="hardware-back" {...props} onBack={() => { closed = true; }} />); await wait();
   check(runRegisteredHardwareBackHandler() && closed, 'Hardware back does not close sharing');
-  button('周次考勤卡').click(); await wait(); await capture('punch-desktop');
+  button('纸片拼贴').click(); await wait(); await capture('collage-desktop');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Share page overflows horizontally');
   passed.push('Hardware back closes sharing; mobile and desktop layouts stay within the viewport');
   HTMLAnchorElement.prototype.click = click;
@@ -180,6 +191,7 @@ app.whenReady().then(async () => {
     await new Promise(resolve => setTimeout(resolve, 70));
   }
   const exports = await window.webContents.executeJavaScript('window.__exports || {}');
+  if (result?.error) await fs.writeFile(path.join(__dirname, 'failure.png'), (await window.webContents.capturePage()).toPNG());
   for (const [name, value] of Object.entries(exports)) await fs.writeFile(path.join(__dirname, name + '-export.png'), Buffer.from(value.split(',')[1], 'base64'));
   console.log(JSON.stringify({ ...result, directory: __dirname }, null, 2));
   app.exit(result && !result.error ? 0 : 1);
