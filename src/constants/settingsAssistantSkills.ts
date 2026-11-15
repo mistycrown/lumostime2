@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-15: Starts new-user planning from an empty personal context rather than built-in examples.
  * @updated 2026-11-15: Allows reviewed unused-label deletions and program-guided default-system redesign.
  * @updated 2026-11-15: Explains id-only updates and explicit refs for colliding existing IDs.
  * @updated 2026-11-11: Adds guided goal-series and achievement-bottle rule skills.
@@ -26,7 +27,8 @@ export const ACTIVITY_SYSTEM_SKILL = {
     '先了解用户的生活角色、常见活动、长期关注方向、近期项目；每次只问最必要的问题，和用户共同讨论。',
     '先读取setup.structure核对已有分类、活动、领域、待办分类和待办。应用自动续页；truncated=false才表示所选视图已读完。按countsByKind区分各类数量，不能把totalCount称为活动数。',
     '如大集合仍有截断，使用kinds分别读取，例如["category","activity"]、["scope"]、["todoCategory","todo"]；读取本身无需再次征得同意，不要停在第一页后说无法读全或让用户授权下一轮再查。按需读取icons.catalog。',
-    '依据setup.structure.setupProfile中程序判定的isDefaultTagSystem，而不是凭名称猜测是否是默认体系。默认体系可从用户生活需求重新拟，不必保留全部内置标签；已定制体系优先复用。onboardingCandidate仅是默认体系且无记录/计时的线索，不能断言用户从未使用。',
+    '先看程序提供的setupProfile。isNewUser=true表示标签仍是内置默认、日志为空或完整初始示例且无进行中的计时；个人上下文已省略内置标签、领域、目标和待办示例。这些不代表用户职业、生活或真实计划，不能据此追问论文、课程等，也不必再查默认ID，直接根据用户需求从零拟个人体系。',
+    '新用户的新增对象仍提供唯一ref，不需要猜已有默认ID；同名默认项由程序在本机安全复用，未在方案中明确删除的内置项不会自动清空。isNewUser=false时仍按当前真实体系增量调整，不隐藏个人修改。',
     '区分标签分类 Category、具体活动 Activity、长期方向 Scope、待办分类 TodoCategory 和具体待办 TodoItem。',
     '整理有用、不过度细分的体系，允许用户调整。待办的活动和默认领域、活动到领域的自动关联都要落到真实字段。',
     '每个对象都提供 icon（emoji，自行选择，无需emoji参考目录）和 uiIcon（ui:类型，从已读取的图标目录选择）；图像编号是目录信息，不是可直接存储的 uiIcon。',

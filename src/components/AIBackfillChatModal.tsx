@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-15: Classifies initial logs locally and gives the assistant personal-only onboarding context.
  * @updated 2026-11-15: Supplies usage counts and explicit confirmed activity execution to the settings assistant.
  * @updated 2026-11-12: Clears homepage folder navigation when switching settings tabs or closing settings.
  * @updated 2026-11-12: Opens visible memory organization and legacy migration commands from settings.
@@ -98,6 +99,8 @@ import { useSettings } from '../contexts/SettingsContext';
 import type { AIChatUnreadTarget } from '../contexts/AIChatWindowContext';
 import { AppView } from '../types';
 import { readSettingsAssistantContext } from '../services/settingsAssistantContext';
+import { classifySettingsAssistantLogs } from '../services/settingsAssistantInitialData';
+import { getActivitySetupProfile } from '../services/activitySetupProfile';
 import { settingsAssistantResult } from '../services/settingsAssistantContext';
 import { getActivitySetupIconCatalog } from '../services/activitySetupIcons';
 import { useActivitySetupCommands } from './ai-chat/useActivitySetupCommands';
@@ -563,8 +566,11 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     isDataReady && isCategoryScopeReady,
     (next: GoalSetupState) => { setGoals(next.goals); setMajorGoals(next.majorGoals); }
   );
+  const activitySetupUsage = useMemo(() => ({ timeRecordCount: logs.length, activeTimerCount: activeSessions.length, timeRecordState: classifySettingsAssistantLogs(logs) }), [logs, activeSessions.length]);
+  const activitySetupProfile = useMemo(() => isDataReady && isCategoryScopeReady ? getActivitySetupProfile(categories, activitySetupUsage) : undefined, [isDataReady, isCategoryScopeReady, categories, activitySetupUsage]);
   const activitySetupCommands = useActivitySetupCommands({
     state: { categories, scopes, todos, todoCategories, autoLinkRules },
+    usage: activitySetupUsage,
     ready: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady,
     dependencies: [logs, goals, majorGoals, activeSessions, collectionEntries, achievementRules,
       settings.filters, settings.appRules, settings.appAwarenessTemplates, settings.appAwarenessActiveRun,
@@ -2526,6 +2532,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleDebugCommand,
     handleSettingsAssistantTurn: (session: AIChatSession, text: string, retryOptions?: ForegroundSendOptions) => runSettingsAssistantChatTurn({
       session, text, retryOptions, activeRequestRef, conversationHistoryCache,
+      setupProfile: activitySetupProfile,
       buildRetryConversationHistory, mutateSession, replacePendingWithResult,
       prepareProposal: isDesktopWidgetMode ? undefined : activitySetupCommands.prepare,
       loadProposal: activitySetupCommands.load,
@@ -2541,8 +2548,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
         : readSettingsAssistantContext(request, () => ({
         ...settingsAssistantSnapshotRef.current,
         settings: { ...settingsAssistantSnapshotRef.current.settings },
-        timeRecordCount: logs.length,
-        activeTimerCount: activeSessions.length,
+        ...activitySetupUsage,
         tagDeletionAvailability: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady ? activitySetupCommands.inspectDeletions() : undefined
       })),
       platform: isDesktopWidgetMode ? 'electron-widget' : window.desktopWidget ? 'electron' : Capacitor.getPlatform(),

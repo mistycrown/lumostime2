@@ -631,3 +631,5 @@ Components for theme and appearance customization.
 - Update 2026-11-15: `AssociatedTodoList.tsx` paginates tag, category and scope associations by ten root tasks per page. Expanded subtasks stay with their parent, completion summaries cover the whole list, and page bounds adjust when tasks are removed.
 
 - Update 2026-11-15: The settings assistant receives aggregate usage and per-tag deletion availability. Activity-system drafts show complete ordinary-language discussion before user confirmation; emoji lead each preview row and uiicons align at the end. Explicit confirmation messages execute only the latest reviewed local plan, and all cards refresh after the command result.
+
+- Update 2026-11-15: `AIBackfillChatModal.tsx` classifies initial logs locally and supplies a new-user profile before the first model request. New-user activity previews omit untouched examples while preserving local records and the confirmation/undo workflow.

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-15: Explains omitted seed contexts for program-verified new users.
  * @updated 2026-11-15: Documents default-system detection and explicitly confirmed unused-label removal.
  * @updated 2026-11-11: Documents confirmed goal and achievement rule planning and historical recalculation.
  * @updated 2026-11-09: Describes uiicon-only references; emoji are selected independently by the model.
@@ -17,7 +18,7 @@ import type { SettingsAssistantHelpTopic } from '../types/settingsAssistant';
 export const SETTINGS_ASSISTANT_PROFILE = {
   id: 'settings_assistant',
   name: '设置助手',
-  version: 6,
+  version: 7,
   confirmationRequired: true,
   maxReadRounds: 4,
   maxRequestsPerRound: 3,

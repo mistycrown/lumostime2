@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-15: Supplies new-user evidence and avoids replaying generated seed-system messages.
  * @updated 2026-11-15: Shows full discussion and binds explicit chat confirmation to the latest reviewed plan.
  * @updated 2026-11-11: Prepares goal and achievement plans and preserves their local status in follow-up turns.
  * @updated 2026-11-09: Retains failed model exchanges and safe validation paths alongside repair attempts.
@@ -19,6 +20,7 @@ import type { AIChatDebugSection, AIChatSession } from './AIBackfillChatShared';
 import { prepareForegroundTurn } from './AIBackfillChatForegroundTurn';
 import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupProposal } from '../../types/activitySetup';
 import { formatActivitySetupDiscussion } from '../../services/activitySetupDiscussion';
+import type { getActivitySetupProfile } from '../../services/activitySetupProfile';
 import type { SceneSetupPlan, SceneSetupProposal } from '../../types/sceneSetup';
 import type { GoalSetupPlan, GoalSetupProposal } from '../../types/goalSetup';
 import type { AchievementSetupPlan, AchievementSetupProposal } from '../../types/achievementSetup';
@@ -26,6 +28,7 @@ import type { AchievementSetupPlan, AchievementSetupProposal } from '../../types
 interface SettingsAssistantChatTurnOptions {
   session: AIChatSession;
   text: string;
+  setupProfile?: ReturnType<typeof getActivitySetupProfile>;
   retryOptions?: { replaceMessageId?: string; retrySourceUserMessageId?: string };
   activeRequestRef: MutableRefObject<{ controller: AbortController; sessionId: string; pendingMessageId: string } | null>;
   conversationHistoryCache: Map<string, AIConversationTurn[]>;
@@ -145,7 +148,9 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
     }
     const reply = await runSettingsAssistantTurn({
       message: text,
-      history: [...historyBeforeCurrent, ...planHistory],
+      history: [...historyBeforeCurrent.filter((turn) => !options.setupProfile?.isNewUser || turn.role !== 'assistant'
+        || !session.messages.some((message) => message.activitySetupPlanId && message.content === turn.content)), ...planHistory],
+      setupProfile: options.setupProfile,
       reviewedActivityPlan,
       platform: options.platform,
       signal: controller.signal,

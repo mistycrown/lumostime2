@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-15: Verifies new-user seed exclusion, local ID reuse and preserved demo records.
  * @updated 2026-11-15: Verifies trailing uiicons, natural-language deletion drafts and chat-confirmed execution.
  * @updated 2026-11-11: Exercises goal and achievement previews, confirmations, restoration and undo.
  * @updated 2026-11-09: Verifies complete hierarchies, unchanged objects, exact markers, dual icons and legacy snapshot hydration.
@@ -32,6 +33,9 @@ import { createActivitySetupCommands } from '../../services/activitySetupCommand
 import { IndexedDbStorageRepository } from '../../repositories/storageRepository';
 import { REPOSITORY_KEYS } from '../../repositories/dataRepository';
 import { defaultActivitySetupState, emptyActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
+import { INITIAL_GOALS, INITIAL_LOGS } from '../../constants';
+import { classifySettingsAssistantLogs } from '../../services/settingsAssistantInitialData';
+import { getActivitySetupProfile } from '../../services/activitySetupProfile';
 import { ActivitySetupPlanCard } from '../ai-chat/ActivitySetupPlanCard';
 import { SceneSetupPlanCard } from '../ai-chat/SceneSetupPlanCard';
 import { GoalSetupPlanCard } from '../ai-chat/GoalSetupPlanCard';
@@ -73,6 +77,7 @@ const activityCommands = createActivitySetupCommands({
   getState: () => setupState,
   applyState: (next) => { setupState = structuredClone(next); Object.assign(snapshot, setupState); },
   getDependencies: () => setupDependencies,
+  getUsage: () => ({ timeRecordCount: snapshot.timeRecordCount, timeRecordState: snapshot.timeRecordState, activeTimerCount: snapshot.activeTimerCount }),
   persistence: {
     initialize: async () => undefined,
     getData: (key) => repository.get('data', key), getMeta: (key) => repository.get('meta', key),
@@ -85,6 +90,7 @@ let stop: () => void;
 let restore: () => void;
 let state: AIChatSession;
 let navigation = '';
+let newSettingsSession: () => void;
 const snapshot: SettingsAssistantSnapshot = {
   ...setupState,
   ready: true,
@@ -116,10 +122,12 @@ function Probe() {
     activeSession: session, isLoading, setSessions, setActiveSessionId: setActiveId,
     setIsNewSessionDialogOpen: setIsDialogOpen, setIsHistoryPanelOpen: noop, setIsHomeView: noop, setInputText: setInput
   } as unknown as Parameters<typeof useAIBackfillChatSessionCommandHandlers>[0]);
+  newSettingsSession = commands.handleCreateSettingsAssistantSession;
   send = useAIBackfillChatSend({
     activeSession: session, isStopActionVisible: isLoading || requestId !== null,
     handleSettingsAssistantTurn: (current: AIChatSession, text: string) => runSettingsAssistantChatTurn({
       session: current, text, activeRequestRef, conversationHistoryCache: new Map([[session.id, session.messages.map(({ role, content }) => ({ role, content }))]]),
+      setupProfile: getActivitySetupProfile(setupState.categories, snapshot),
       buildRetryConversationHistory: () => [], mutateSession, replacePendingWithResult: replace,
       readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()]) : readSettingsAssistantContext(request, () => snapshot),
@@ -443,5 +451,35 @@ void (async () => {
   check(JSON.stringify(setupState) === JSON.stringify(beforeRemoval), 'Deletion undo did not restore tags and automatic links');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Deletion changed historical logs');
   passed.push('Natural-language full draft → explicit removal list → restore → chat confirmation without model execution → live status refresh → undo restores tags/links and preserves history');
+  setupState = defaultActivitySetupState(); Object.assign(snapshot, setupState);
+  snapshot.goals = structuredClone(INITIAL_GOALS); snapshot.majorGoals = [];
+  snapshot.timeRecordCount = INITIAL_LOGS.length; snapshot.timeRecordState = classifySettingsAssistantLogs(INITIAL_LOGS); snapshot.activeTimerCount = 0;
+  setupDependencies = [INITIAL_LOGS, INITIAL_GOALS];
+  for (const [collection, key] of Object.entries({ categories: REPOSITORY_KEYS.CATEGORIES, scopes: REPOSITORY_KEYS.SCOPES,
+    todos: REPOSITORY_KEYS.TODOS, todoCategories: REPOSITORY_KEYS.TODO_CATEGORIES })) await repository.set('data', key, setupState[collection as keyof typeof setupState]);
+  await repository.set('data', REPOSITORY_KEYS.LOGS, INITIAL_LOGS);
+  localStorage.setItem('lumostime_autoLinkRules', '[]');
+  const originalNewUserState = structuredClone(setupState); const previousSession = state.id;
+  newSettingsSession(); await until(() => state.id !== previousSession, 'Fresh onboarding session missing');
+  const newUserCalls = modelCalls.length;
+  await send('新用户设置阅读体系');
+  const onboardingCard = () => document.querySelector<HTMLElement>('section[aria-label="活动与关联方案"]')!;
+  await until(() => onboardingCard()?.textContent?.includes('个人体系 · 内置示例已省略'), 'Personal-only new-user preview missing');
+  check(modelCalls.slice(newUserCalls).every((call) => !/博士课题|完成毕业论文第三章|Q1 广韵文献攻坚/.test(call)), 'Seed configuration leaked into new-user model context');
+  const emptyStructure = modelCalls.slice(newUserCalls).map((call) => JSON.parse(call)).flatMap((call) => call.results).find((item) => item.result.source === 'setup.structure')?.result;
+  check(emptyStructure?.setupProfile?.isNewUser === true && emptyStructure?.items.length === 0, 'Initial logs were mistaken for personal history');
+  check(!onboardingCard().textContent?.includes('博士课题') && !state.messages.at(-1)?.content.includes('完成毕业论文第三章'), 'Local draft reintroduced omitted examples');
+  check(JSON.stringify(setupState) === JSON.stringify(originalNewUserState), 'New-user discussion changed real data');
+  await capture('settings-assistant-new-user-desktop'); await capture('settings-assistant-new-user-mobile');
+  await send('确认执行');
+  check(setupState.categories.filter((item) => item.id === 'study').length === 1, 'Default category name reuse created duplicates');
+  check(setupState.todos.length === originalNewUserState.todos.length + 1, 'Personal task did not save alongside preserved examples');
+  check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(INITIAL_LOGS), 'New-user setup deleted or migrated demo logs');
+  const latestOnboardingCard = () => [...document.querySelectorAll<HTMLElement>('section[aria-label="活动与关联方案"]')].at(-1)!;
+  await until(() => latestOnboardingCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'New-user result did not refresh');
+  latestOnboardingCard().querySelector<HTMLButtonElement>('button:not([role="tab"])')!.click();
+  await until(() => latestOnboardingCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'New-user setup did not undo');
+  check(JSON.stringify(setupState) === JSON.stringify(originalNewUserState), 'New-user undo did not preserve original seed state');
+  passed.push('New-user defaults + initial logs → empty personal model context → personal-only draft → local default-name reuse → explicit confirmation → preserved initial logs → undo');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

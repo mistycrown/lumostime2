@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProfile.ts
+ * @updated 2026-11-15: Recognizes new users with empty or verified initial logs and omits seed counts.
  * @input Current categories and optional aggregate usage counts
  * @output Deterministic default-tag detection without exposing historical records
  * @pos Service (Settings Assistant Context)
@@ -15,14 +16,27 @@ const structure = (categories: Category[]) => categories.map((category) => ({
   })).sort((a, b) => a.id.localeCompare(b.id))
 })).sort((a, b) => a.id.localeCompare(b.id));
 
-export function getActivitySetupProfile(categories: Category[], usage: { timeRecordCount?: number; activeTimerCount?: number } = {}) {
+export interface ActivitySetupUsage {
+  timeRecordCount?: number;
+  activeTimerCount?: number;
+  timeRecordState?: 'empty' | 'initial' | 'personal';
+}
+
+export function getActivitySetupProfile(categories: Category[], usage: ActivitySetupUsage = {}) {
   const isDefaultTagSystem = JSON.stringify(structure(categories)) === JSON.stringify(structure(CATEGORIES));
+  const recordState = usage.timeRecordState ?? (usage.timeRecordCount === 0 ? 'empty' : 'unknown');
+  const isNewUser = isDefaultTagSystem && ['empty', 'initial'].includes(recordState) && usage.activeTimerCount === 0;
   return {
     isDefaultTagSystem,
-    onboardingCandidate: isDefaultTagSystem && usage.timeRecordCount === 0 && usage.activeTimerCount === 0,
-    usage,
-    basis: '内置分类及活动的ID、名称、归属、归档状态和属性；忽略排序、颜色与图标差异。默认体系不等于从未使用。',
-    guidance: isDefaultTagSystem
+    isNewUser,
+    onboardingCandidate: isNewUser,
+    initialDefaultsOmitted: isNewUser,
+    usage: { timeRecordCount: recordState === 'initial' ? 0 : usage.timeRecordCount,
+      activeTimerCount: usage.activeTimerCount, timeRecordState: usage.timeRecordState },
+    basis: '程序核对内置标签结构及日志是否为空或完整初始示例，并检查是否存在进行中的计时。仅匹配日志ID不足以判定初始数据。',
+    guidance: isNewUser
+      ? '用户尚未建立个人标签体系；内置标签、领域、待办和目标示例不代表用户背景，已从个人上下文省略。直接围绕用户描述从零拟定，不需要索取默认ID；程序在本地处理默认同名项的复用。'
+      : isDefaultTagSystem
       ? '可根据用户需求重新拟定体系，不必保留所有内置标签。先完整说明保留、新增、修改和删除；无引用的标签经用户确认可删除，有引用的标签需先处理关联。'
       : '当前标签体系已定制。根据用户要求讨论调整，不能默认重置。'
   };

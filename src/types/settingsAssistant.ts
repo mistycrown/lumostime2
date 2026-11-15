@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-15: Carries local seed-log classification without sending original logs.
  * @updated 2026-11-15: Supplies aggregate onboarding evidence separately from private history.
  * @updated 2026-11-11: Adds goal and achievement proposal types and bounded context modules.
  * @updated 2026-11-09: Describes typed structure filters and explicit pagination coverage.
@@ -35,6 +36,7 @@ export interface SettingsAssistantSnapshot {
   todoCategories?: TodoCategory[];
   autoLinkRules?: AutoLinkRule[];
   timeRecordCount?: number;
+  timeRecordState?: 'empty' | 'initial' | 'personal';
   activeTimerCount?: number;
   tagDeletionAvailability?: ReturnType<typeof import('../services/activitySetupSafety').inspectActivitySetupDeletions>;
 }

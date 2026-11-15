@@ -1,5 +1,6 @@
 /**
  * @file activitySetup.ts
+ * @updated 2026-11-15: Marks personal-only onboarding previews without changing stored domain data.
  * @updated 2026-11-15: Models explicitly reviewed category/activity deletions and removal previews.
  * @updated 2026-11-09: Adds optional display-only snapshots of the complete proposed system and exact change markers.
  * @input Activity-system skill proposals and existing domain state
@@ -55,6 +56,7 @@ export interface ActivitySetupPreviewEntity {
   isArchived?: boolean;
 }
 export interface ActivitySetupPreview {
+  initialDefaultsOmitted?: true;
   removed?: (ActivitySetupPreviewEntity & { kind: 'category' | 'activity' })[];
   categories: (ActivitySetupPreviewEntity & { activities: ActivitySetupPreviewEntity[] })[];
   scopes: ActivitySetupPreviewEntity[];

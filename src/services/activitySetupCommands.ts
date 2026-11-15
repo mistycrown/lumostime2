@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.ts
+ * @updated 2026-11-15: Resolves hidden default names locally for new-user drafts without modifying seed records.
  * @updated 2026-11-15: Rechecks declared deletions and restores removed automatic links on undo.
  * @updated 2026-11-09: Reconstructs missing legacy previews on read without changing stored transaction metadata.
  * @updated 2026-11-09: Tracks undo removals by typed identity while preserving conservative reference checks.
@@ -13,7 +14,9 @@ import { dataRepository, REPOSITORY_KEYS } from '../repositories/dataRepository'
 import { storageRepository, type StorageWrite } from '../repositories/storageRepository';
 import type { AutoLinkRule } from '../types';
 import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupState } from '../types/activitySetup';
-import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges } from './activitySetupProposal';
+import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges, parseActivitySetupProposal } from './activitySetupProposal';
+import { getActivitySetupProfile, type ActivitySetupUsage } from './activitySetupProfile';
+import { normalizeNewUserActivityProposal, personalActivitySetupPreview } from './settingsAssistantInitialData';
 import { buildActivitySetupPreview } from './activitySetupPreview';
 import { activitySetupIdentityGroups, activitySetupIdentityKey, assertActivitySetupHistorySafe, inspectActivitySetupDeletions } from './activitySetupSafety';
 
@@ -40,6 +43,7 @@ export interface ActivitySetupCommandOptions {
   getState: () => ActivitySetupState;
   applyState: (state: ActivitySetupState) => void;
   getDependencies: () => unknown[];
+  getUsage?: () => ActivitySetupUsage;
   persistence?: ActivitySetupPersistence;
   writeRules?: (expected: AutoLinkRule[], next: AutoLinkRule[]) => void;
 }
@@ -199,7 +203,9 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     },
     prepare: async (raw: unknown) => {
       const state = structuredClone(options.getState());
-      const plan = await buildActivitySetupPlan(state, raw);
+      const isNewUser = !!options.getUsage && getActivitySetupProfile(state.categories, options.getUsage()).isNewUser;
+      const plan = await buildActivitySetupPlan(state, isNewUser ? normalizeNewUserActivityProposal(state, parseActivitySetupProposal(raw)) : raw);
+      if (isNewUser) plan.preview = personalActivitySetupPreview(plan, state);
       assertActivitySetupHistorySafe(state, materializeActivitySetupChanges(state, plan), options.getDependencies(), false, plan.deletions);
       await repository.setMeta(key(plan.id), plan);
       return plan;

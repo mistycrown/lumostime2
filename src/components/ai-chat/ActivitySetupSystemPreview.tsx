@@ -1,5 +1,6 @@
 /**
  * @file ActivitySetupSystemPreview.tsx
+ * @updated 2026-11-15: Labels new-user previews that omit unchanged built-in examples.
  * @updated 2026-11-15: Aligns emoji before names and uiicons at the end of each row.
  * @input Complete display-only setup snapshot with exact create/update markers
  * @output Four accessible sections, category/activity and task trees, and explicit associations
@@ -71,7 +72,7 @@ export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetup
   };
   return <div data-setup-system>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-stone-500">
-      <span>完整体系 · 4 个部分</span>
+      <span>{preview.initialDefaultsOmitted ? '个人体系 · 内置示例已省略' : '完整体系 · 4 个部分'}</span>
       <span className="inline-flex items-center gap-3">{created > 0 && <span>新增 {created}</span>}{updated > 0 && <span>修改 {updated}</span>}</span>
     </div>
     {Boolean(preview.removed?.length) && <div className="mb-3 border-b border-stone-300/50 pb-3" data-setup-removed>

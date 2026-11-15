@@ -111,3 +111,5 @@ const emoji = getTimePalEmoji('cat');
 - Update 2026-11-15: `settingsAssistantSkills.ts` documents required refs for new activity-system objects and optional refs for existing objects with explicit IDs; colliding refs still require explicit disambiguation.
 
 - Update 2026-11-15: Settings assistant profile v6 teaches program-guided redesign of default tags, explicit unused-label deletion and full discussion before confirmation. Deletion availability is supplied per tag; unavailable evidence must not be presented as proof of no references.
+
+- Update 2026-11-15: Profile v7 treats verified new-user initial data as examples rather than personal context; skills start planning from the user's description without requesting hidden default IDs.

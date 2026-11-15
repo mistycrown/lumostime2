@@ -1,5 +1,6 @@
 /**
  * @file useActivitySetupCommands.ts
+ * @updated 2026-11-15: Supplies locally classified new-user evidence for default-name reuse.
  * @updated 2026-11-15: Includes persisted active timers when checking unused-label deletion.
  * @updated 2026-11-09: Includes widget, TimePal and month-filter references without invoking migrations.
  * @input Live core state, dependency snapshots and existing application state setters
@@ -12,12 +13,14 @@ import { TIMEPAL_KEYS, USER_DATA_KEYS } from '../../constants/storageKeys';
 import { createActivitySetupCommands } from '../../services/activitySetupCommands';
 import { readWidgetReferenceDependenciesFromStorage } from '../../services/widgetService';
 import type { ActivitySetupState } from '../../types/activitySetup';
+import type { ActivitySetupUsage } from '../../services/activitySetupProfile';
 
 interface Options {
   state: ActivitySetupState;
   ready: boolean;
   applyState: (state: ActivitySetupState) => void;
   dependencies: unknown[];
+  usage?: ActivitySetupUsage;
 }
 
 export function useActivitySetupCommands(options: Options) {
@@ -29,6 +32,7 @@ export function useActivitySetupCommands(options: Options) {
       return ref.current.state;
     },
     applyState: (state) => ref.current.applyState(state),
+    getUsage: () => ref.current.usage ?? {},
     getDependencies: () => [
       ...ref.current.dependencies,
       ...['sceneGroupState', 'sceneTimeSlots', USER_DATA_KEYS.ACTIVE_SESSIONS, USER_DATA_KEYS.ROUTINES, USER_DATA_KEYS.ACTIVE_ROUTINE_RUN,

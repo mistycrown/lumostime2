@@ -1,5 +1,6 @@
 /**
  * @file activitySetupDiscussion.ts
+ * @updated 2026-11-15: Distinguishes personal-only onboarding previews from deletion of local examples.
  * @input A validated read-only plan containing the complete proposed structure
  * @output Human-readable discussion bound to exactly the plan awaiting confirmation
  * @pos Service (Settings Assistant Presentation)
@@ -14,7 +15,9 @@ export function formatActivitySetupDiscussion(plan: ActivitySetupPlan): string |
   const preview = plan.preview;
   if (!preview) return undefined;
   const sections = [
-    `我建议按下面这套体系整理，先请你核对；目前还没有修改配置。`,
+    preview.initialDefaultsOmitted
+      ? '下面是根据你的需求拟定的个人体系，内置示例已省略，目前还没有修改配置。未列出的内置项暂时保留，本方案不会自动删除它们。'
+      : '我建议按下面这套体系整理，先请你核对；目前还没有修改配置。',
     `**${escape(plan.title)}**`,
     '**一、活动标签**\n' + (preview.categories.map((category) => `- ${name(category)}\n${category.activities.map((activity) => `  - ${name(activity)}`).join('\n')}`).join('\n') || '暂无活动分类。'),
     '**二、领域**\n' + (preview.scopes.map((scope) => `- ${name(scope)}`).join('\n') || '暂无领域。'),
