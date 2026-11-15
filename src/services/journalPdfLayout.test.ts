@@ -12,6 +12,7 @@
  * @updated 2026-10-24: Verifies styled Markdown and long lists stay searchable and within A4/A5 column bounds.
  * @updated 2026-10-25: Covers unclassified planned blocks, task-title fallback and unchanged actual-log activity labels.
  * @updated 2026-10-29: Covers review sidebar overflow and Markdown throughout authored journal content.
+ * @updated 2026-11-15: Verifies weekly plan removal restores block width and daily rich-record filters skip empty dates.
  */
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
@@ -41,6 +42,57 @@ const make = async (size: 'a4' | 'a5', patch: Partial<JournalExportOptions> = {}
 };
 
 describe('PDF pagination with bundled Chinese font', () => {
+  it.each(['a4', 'a5'] as const)('restores full actual-block width when weekly plans are hidden on %s', async (paper) => {
+    const source = { ...data, logs: [
+      { id: 'actual', categoryId: 'c', activityId: 'a', note: '实际记录', startTime: new Date(2026, 9, 19, 9).getTime(), endTime: new Date(2026, 9, 19, 10).getTime(), duration: 3600 },
+      { id: 'planned', categoryId: '__plan__', activityId: '__plan__', title: '计划标题', isPlanned: true, startTime: new Date(2026, 9, 19, 9).getTime(), endTime: new Date(2026, 9, 19, 10).getTime(), duration: 3600 }
+    ] };
+    const widths: number[][] = [];
+    for (const includeWeeklyPlannedBlocks of [undefined, false]) {
+      const w = await make(paper, { includeWeeklyPlannedBlocks }, source);
+      const blocks: number[] = []; const rect = w.roundedRect.bind(w);
+      const calls: string[] = []; const text = w.text.bind(w);
+      w.roundedRect = (x, y, width, ...args) => { blocks.push(width); rect(x, y, width, ...args); };
+      w.text = (value, ...args) => { calls.push(value); text(value, ...args); };
+      writeWeeklyTimeline(w, '2026-10-19', w.model.days);
+      widths.push(blocks);
+      expect(calls.includes('计划标题')).toBe(includeWeeklyPlannedBlocks !== false);
+      expect(w.model.days[0].logs).toHaveLength(2);
+      expect(w.model.days[0].actualSeconds).toBe(3600);
+    }
+    expect(widths[0]).toHaveLength(2);
+    expect(widths[1]).toHaveLength(1);
+    expect(widths[1][0]).toBeGreaterThan(widths[0][0] * 2);
+  });
+  it.each(['a4', 'a5'] as const)('exports only daily rich records and skips unmatched dates on %s', async (paper) => {
+    const base = { categoryId: 'c', activityId: 'a', startTime: new Date(2026, 9, 19, 9).getTime(), endTime: new Date(2026, 9, 19, 10).getTime(), duration: 3600 };
+    const source = { ...data, logs: [
+      { ...base, id: 'note', title: '备注记录', note: '保留备注内容' },
+      { ...base, id: 'photo', title: '图片记录', images: ['photo'] },
+      { ...base, id: 'comment', title: '评论记录', comments: [{ id: 'comment', createdAt: 0, content: '保留评论内容' }] },
+      { ...base, id: 'plan', isPlanned: true, title: '带备注计划', note: '保留计划备注' },
+      { ...base, id: 'plain', title: '不导出普通记录' },
+      { ...base, id: 'blank', title: '不导出空白备注', note: '  \n ', comments: [{ id: 'blank', createdAt: 0, content: ' ' }] },
+      { ...base, id: 'other-day', title: '不导出次日记录', startTime: new Date(2026, 9, 20, 9).getTime(), endTime: new Date(2026, 9, 20, 10).getTime() }
+    ], dailyReviews: [{ id: 'review', date: '2026-10-20', createdAt: 0, updatedAt: 0, answers: [], summary: '不导出整日总结', checkItems: [{ id: 'check', content: '不导出日课', isCompleted: true }] }] };
+    const parts = ['dayPlans', 'dayLogs', 'dayChecks', 'daySummary', 'dayReview'] satisfies NonNullable<JournalExportOptions['parts']>;
+    for (const dailyNotesOnly of [false, true]) {
+      const w = await make(paper, { sections: journalSectionsForParts(parts), parts, dailyNotesOnly, includeEmptyDays: true }, source);
+      w.photos.set('photo', await w.pdf.embedPng('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=='));
+      const calls: string[] = []; const text = w.text.bind(w);
+      const titles: string[] = []; const startPage = w.startPage.bind(w);
+      w.text = (value, ...args) => { calls.push(value); text(value, ...args); };
+      w.startPage = (title, ...args) => { titles.push(title); startPage(title, ...args); };
+      await composeJournalPdf(w);
+      const output = calls.join('');
+      for (const value of ['备注记录', '保留备注内容', '图片记录', '评论记录', '保留评论内容', '带备注计划', '保留计划备注']) expect(output).toContain(value);
+      for (const value of ['不导出普通记录', '不导出空白备注', '不导出次日记录', '不导出整日总结', '不导出日课']) expect(output.includes(value)).toBe(!dailyNotesOnly);
+      expect(titles.some((title) => title.startsWith('2026-10-20'))).toBe(!dailyNotesOnly);
+      expect(w.model.days[0].logs).toHaveLength(6);
+      expect(w.model.days[0].actualSeconds).toBe(5 * 3600);
+      expect((await PDFDocument.load(await w.pdf.save())).getPageCount()).toBe(w.pageCount);
+    }
+  });
   it.each(['a4', 'a5'] as const)('preserves styled review sidebar content through %s continuation pages', async (paper) => {
     const w = await make(paper);
     const narrative = '# 回顾标题\n\n**重要片刻**与*轻松时光*。\n\n- [x] 第一件事\n\n> 引用内容\n\n' + Array.from({ length: 60 }, (_, index) => `- 回顾第${index}项 **完整内容**和[资料](https://example.com/review)。`).join('\n');

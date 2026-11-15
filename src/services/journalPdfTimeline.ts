@@ -9,6 +9,7 @@
  * @updated 2026-10-23: Joins daily columns, rounds each Log block and treats Saturday/Sunday like other days.
  * @updated 2026-10-24: Keeps one hour axis per spread, pale grids, short activity/note labels and no legend.
  * @updated 2026-10-25: Uses plan/task titles for planned blocks instead of the missing-activity placeholder.
+ * @updated 2026-11-15: Filters optional planned blocks before overlap lanes are allocated.
  */
 import { JOURNAL_COLORS as C } from './journalPdfTheme';
 import type { JournalDay } from '../utils/journalExport';
@@ -55,7 +56,8 @@ export const writeWeeklyTimeline = (w: JournalPdfWriter, week: string, days: Jou
   days.forEach((day) => {
     const index = dates.indexOf(day.date);
     if (index < panel.start || index >= panel.start + panel.count) return;
-    layoutJournalTimeline(day.logs, day.date).forEach((block) => {
+    const logs = w.model.options.includeWeeklyPlannedBlocks === false ? day.logs.filter((log) => !log.source.isPlanned) : day.logs;
+    layoutJournalTimeline(logs, day.date).forEach((block) => {
       const log = block.log;
       const laneWidth = (column - 2) / block.laneCount;
       const x = x0 + (index - panel.start) * column + 1 + block.lane * laneWidth;

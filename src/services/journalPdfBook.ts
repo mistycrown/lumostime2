@@ -10,11 +10,12 @@
  * @updated 2026-10-24: Honors independent annual/month/week/day part selections while retaining nested ordering.
  * @updated 2026-10-24: Adds independently selectable annual and weekly time distributions beside the existing monthly statistics.
  * @updated 2026-10-29: Renders Markdown in standalone reviews, annual summaries and goal descriptions.
+ * @updated 2026-11-15: Restricts optional daily details to rich records and skips dates with no matching records.
  */
 import { JOURNAL_COLORS as C } from './journalPdfTheme';
 import type { Goal, MajorGoal } from '../types';
 import { formatGoalValue } from '../utils/goalUtils';
-import { getJournalDayPlans, journalHasPart, shiftJournalDate, type JournalDay, type JournalPart } from '../utils/journalExport';
+import { getJournalDailyDetail, getJournalDayPlans, journalHasPart, shiftJournalDate, type JournalDay, type JournalPart } from '../utils/journalExport';
 import { dateLabel, rangeLabel, stats, writeCheckMatrix, writePlans, type JournalPdfProgress, type JournalPdfWriter } from './journalPdfLayout';
 import { journalReviewLines, writeJournalCalendar, type JournalReview } from './journalPdfOverview';
 import { writeWeeklyTimeline } from './journalPdfTimeline';
@@ -159,7 +160,9 @@ export const composeJournalBook = async (w: JournalPdfWriter, onProgress?: (prog
             w.heading(dateLabel(day.date)); writePlans(w, day, !has('monthAgenda') && !has('dayPlans'), true);
           });
         }
-        for (const day of monthWeekDays) {
+        for (const originalDay of monthWeekDays) {
+          const day = getJournalDailyDetail(originalDay, model.options);
+          if (model.options.dailyNotesOnly && !day.logs.length) continue;
           const detail = (has('dayPlans') && getJournalDayPlans(day).length || has('dayChecks') && day.checks.length || has('daySummary') && (day.review?.summary || day.review?.moodEmoji)) || selected.has('daily') && model.options.includeEmptyDays;
           const logs = has('dayLogs') && (day.logs.length || model.options.includeEmptyDays);
           const review = has('dayReview') && (model.options.parts ? journalReviewLines(day.review ? { ...day.review, summary: undefined } : undefined, model.reviewTemplates).length > 0 : hasReview(day.review));

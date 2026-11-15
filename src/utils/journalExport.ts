@@ -13,6 +13,7 @@
  * @updated 2026-10-24: Maps nineteen independent parts to backward-compatible chapters and accepts per-export appearance.
  * @updated 2026-10-24: Exposes original calendar badges and merges dated events with linked planned blocks.
  * @updated 2026-10-24: Groups settings switches by rendered page, keeping embedded reviews and daily content together.
+ * @updated 2026-11-15: Adds optional weekly planned blocks and daily rich-record-only projection.
  */
 import type { Category, CheckItem, DailyReview, DataCollection, DataCollectionEntry, Goal, Log, MajorGoal, MonthlyReview, ReviewTemplate, Scope, TodoCategory, TodoItem, WeeklyReview } from '../types';
 import { buildTodoDateEntryMap, formatDateKey, getStartOfWeek, parseDateKey, type TodoDateEntry } from './todoScheduleUtils';
@@ -90,6 +91,8 @@ export interface JournalExportOptions {
   paperSize: 'a4' | 'a5';
   includeCover: boolean;
   includeEmptyDays: boolean;
+  includeWeeklyPlannedBlocks?: boolean;
+  dailyNotesOnly?: boolean;
   parts?: JournalPart[];
   accentColor?: string;
   printedFontId?: string;
@@ -151,6 +154,21 @@ export interface JournalModel {
   majorGoalIds: string[];
   reviewTemplates: ReviewTemplate[];
 }
+
+/** Filter daily details only; overview totals and source records retain the complete day. */
+export const getJournalDailyDetail = (day: JournalDay, options: JournalExportOptions): JournalDay => {
+  if (!options.dailyNotesOnly) return day;
+  const logs = day.logs.filter(({ source }) => Boolean(source.note?.trim() || source.images?.length || source.comments?.some((comment) => comment.content.trim())));
+  return {
+    ...day,
+    logs,
+    todos: [],
+    checks: [],
+    review: undefined,
+    actualSeconds: logs.filter((log) => !log.source.isPlanned).reduce((sum, log) => sum + log.seconds, 0),
+    hasContent: logs.length > 0
+  };
+};
 
 export const shiftJournalDate = (key: string, days: number): string => {
   const date = parseDateKey(key)!;

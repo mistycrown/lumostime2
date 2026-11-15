@@ -12,11 +12,12 @@
  * @updated 2026-10-24: Loads mood stickers only for selected mood/summary content; reaction image references are excluded.
  * @updated 2026-10-24: Preserves legacy review-only summary stickers when guidance and narrative are separated.
  * @updated 2026-10-24: Saves native PDFs in bounded binary chunks with byte progress instead of one large Base64 bridge message.
+ * @updated 2026-11-15: Loads daily stickers from filtered daily details while retaining annual mood assets.
  */
 import { PDFDocument } from 'pdf-lib';
 import { Capacitor } from '@capacitor/core';
 import { Directory } from '@capacitor/filesystem';
-import { buildJournalModel, journalHasPart, type JournalExportData, type JournalExportOptions } from '../utils/journalExport';
+import { buildJournalModel, getJournalDailyDetail, journalHasPart, type JournalExportData, type JournalExportOptions } from '../utils/journalExport';
 import { composeJournalPdf, JOURNAL_FONT_FAMILY, journalGraphemes, JournalPdfWriter, type JournalPdfProgress, type JournalSymbols } from './journalPdfLayout';
 import { getResolvedTodoScheduleTypeColors, todoScheduleColorService } from './todoScheduleColorService';
 import { embedJournalStickers } from './journalPdfStickers';
@@ -103,7 +104,8 @@ export const createJournalPdf = async (
   const logDetails = (['dayLogs', 'dayPlans', 'monthAgenda', 'weekPlans'] as const).some((part) => journalHasPart(options, part));
   if ((['mood', 'oneLine', 'daySummary'] as const).some((part) => journalHasPart(options, part)) || (!options.parts && options.sections.includes('reviews'))) {
     onProgress?.({ message: '正在加载每日贴纸', pages: 0 });
-    const icons = model.days.map((day) => day.review?.moodEmoji || '');
+    const moodDays = (['mood', 'oneLine'] as const).some((part) => journalHasPart(options, part)) ? model.days : model.days.map((day) => getJournalDailyDetail(day, options));
+    const icons = moodDays.map((day) => day.review?.moodEmoji || '');
     const stickers = await embedJournalStickers(pdf, icons, signal);
     stickers.forEach((image, key) => writer.stickers.set(key, image));
   }

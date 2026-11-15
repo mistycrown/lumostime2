@@ -10,6 +10,7 @@
  * @updated 2026-10-24: Adds verified theme/two-font controls, nineteen independent parts and the shared dropdown.
  * @updated 2026-10-24: Uses page-level selection, neutral settings controls and the shared color palette without overriding dropdown styles.
  * @updated 2026-10-24: Displays native write progress separately from the rendered PDF page count.
+ * @updated 2026-11-15: Offers weekly planned-block visibility and daily rich-record-only export.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import './JournalPdfExportPanel.css';
@@ -37,7 +38,8 @@ export const JournalPdfExportPanel: React.FC<JournalPdfExportPanelProps> = ({ da
       sections: ['yearly', 'monthly', 'weekly', 'daily', 'timeline', 'logs', 'checks', 'reviews'],
       parts: journalPartsForPages(allPages),
       accentColor: '#000000', printedFontId: 'default', contentFontId: 'lxgw-wenkai',
-      paperSize: 'a4', includeCover: true, includeEmptyDays: false
+      paperSize: 'a4', includeCover: true, includeEmptyDays: false,
+      includeWeeklyPlannedBlocks: true, dailyNotesOnly: false
     };
   });
   const [startInput, setStartInput] = useState(() => options.startDate.replace(/-/g, ''));
@@ -125,6 +127,10 @@ export const JournalPdfExportPanel: React.FC<JournalPdfExportPanelProps> = ({ da
         <div className="journal-export-section">
           <div className="journal-export-section-title"><span>导出页面</span><button type="button" onClick={() => setPages(selectedPages.length === allPages.length ? [] : allPages)}>{selectedPages.length === allPages.length ? '清空' : '全选'}</button></div>
           {JOURNAL_PAGE_GROUPS.map((group) => <div className="journal-export-part-group" key={group.label}><h4>{group.label}</h4><div className="journal-export-options">{group.items.map((item) => <label key={item.id}><input type="checkbox" checked={selectedPages.includes(item.id)} onChange={() => togglePage(item.id)} />{item.label}</label>)}</div></div>)}
+        </div>
+        <div className="journal-export-options !grid-cols-1">
+          <label><input type="checkbox" checked={options.includeWeeklyPlannedBlocks !== false} disabled={!selectedPages.includes('weekTimeline')} onChange={(event) => update({ includeWeeklyPlannedBlocks: event.target.checked })} />周时间轴包含计划块</label>
+          <label><input type="checkbox" checked={Boolean(options.dailyNotesOnly)} disabled={!selectedPages.includes('daily')} onChange={(event) => update({ dailyNotesOnly: event.target.checked })} />一日一页仅导出含备注、图片或评论的记录</label>
         </div>
         <div className="journal-export-paper"><span>纸张</span><CustomSelect ariaLabel="PDF 纸张" disabled={isExporting} value={options.paperSize} options={[{ value: 'a4', label: 'A4 横版' }, { value: 'a5', label: 'A5 竖版' }]} onChange={(value) => update({ paperSize: value as 'a4' | 'a5' })} /></div>
         {unlocked && <div className="journal-export-appearance">

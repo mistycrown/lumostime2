@@ -10,6 +10,7 @@
  * @updated 2026-10-24: Checks page switches, shared palettes/dropdowns and monochrome settings in light/dark modes; supports --ui-only.
  * @updated 2026-10-24: Adds --large-book to export complete 1100-day A4/A5 journals through the actual settings panel.
  * @updated 2026-10-24: Adds --native-save to exercise the Android chunk bridge and progress UI with a 96-page uploaded-font PDF.
+ * @updated 2026-11-15: Adds --content-filters to verify optional weekly plans and rich-only daily exports through the panel.
  */
 import { createRequire } from 'node:module';
 import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -25,6 +26,7 @@ const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-journal-'));
 const uiOnly = process.argv.includes('--ui-only');
 const largeBook = process.argv.includes('--large-book');
 const nativeSave = process.argv.includes('--native-save');
+const contentFilters = process.argv.includes('--content-filters');
 await build({
   plugins: nativeSave ? [{ name: 'native-journal-filesystem', setup(builder) {
     builder.onResolve({ filter: /^@capacitor\/filesystem$/ }, () => ({ path: 'filesystem', namespace: 'journal-native' }));
@@ -206,6 +208,25 @@ async function run() {
  check([...document.querySelectorAll('.journal-export-part-group input[type=checkbox]')].every(input=>input.checked),'Select all omitted pages');
  await capture('journal-mobile');
  check(document.documentElement.scrollWidth <= innerWidth,'Mobile form overflows horizontally');
+ if (${JSON.stringify(contentFilters)}) {
+  check(label('周时间轴包含计划块').checked,'Weekly plans should remain enabled by default');
+  check(!label('一日一页仅导出含备注、图片或评论的记录').checked,'Daily filtering should be opt-in');
+  button('清空').click();await wait();
+  check(label('周时间轴包含计划块').disabled&&label('一日一页仅导出含备注、图片或评论的记录').disabled,'Filters should follow their selected page groups');
+  label('周时间轴与回顾').click();await wait();label('一日一页').click();await wait();
+  label('周时间轴包含计划块').click();label('一日一页仅导出含备注、图片或评论的记录').click();await wait();
+  for(const paper of ['a4','a5']) {
+   if(paper==='a5'){document.querySelector('[aria-label="PDF 纸张"]').click();await wait();document.querySelector('[data-select-value="a5"]').click();await wait();}
+   const previous=window.__exports.length;
+   toast=null;button('导出手账 PDF').click();
+   await until(()=>{if(toast?.type==='error')throw new Error(toast.message);return window.__exports.length===previous+1&&toast?.type==='success';},'Filtered '+paper+' export failed');
+   window.__exports[previous].name='journal-filtered-'+paper+'.pdf';
+  }
+  await capture('journal-content-filters');
+  check(document.documentElement.scrollWidth<=innerWidth,'Content filter labels overflow on mobile');
+  passed.push('Weekly plan and daily rich-record filters toggle independently and export real A4/A5 PDFs through the settings panel');
+  window.__result={passed};return;
+ }
  if (${JSON.stringify(uiOnly)}) { await verifyAppearance(); window.__result={passed}; return; }
  // Simulate a font resource failure before any successful export.
  const originalFetch=window.fetch.bind(window);
