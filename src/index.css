@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 2026-11-15: Hide the complete mobile navigation while typing in Memoir. */
+body:has(.memoir-view input:focus, .memoir-view textarea:focus) .mobile-navigation {
+  display: none;
+}
+
 /* Keep transparent index surfaces above the shared background image. */
 .transparent-title-bar-active .record-page-background-image,
 .transparent-title-bar-active .scene-page-background-image,

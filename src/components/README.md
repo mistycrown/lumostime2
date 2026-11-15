@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-15: The global stylesheet hides the entire `BottomNavigation`, including custom backgrounds and decorations, while a Memoir input has focus. It restores automatically on blur or when the comment form is removed.
+
 Update 2026-11-12: `TodoScheduleDateNavigation` offers six day-count presets from 5 through 10 when enabled; Todo multi-day only enables this footer on wide screens.
 
 Update 2026-11-12: The multi-day hour gutter is a fixed-width sibling outside all horizontal scrolling. Date headings, agendas and time blocks use linked native horizontal scrollers, replacing scroll-event counter-transforms and dynamic clipping. Vertical scrolling keeps hour labels and time blocks in the same container.
