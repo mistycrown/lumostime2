@@ -1,8 +1,9 @@
 /**
  * @file AssociatedTodoList.tsx
+ * @updated 2026-11-15: Paginates associated todos in groups of ten roots while keeping subtasks with their parent.
  * @updated 2026-10-18: Shows abandoned associations with an icon and date without a text status label.
  * @input Filtered associated todos, logs, and todo edit/toggle callbacks
- * @output Shared associated-todo section with one-level parent/subtask hierarchy
+ * @output Paginated associated-todo section with one-level parent/subtask hierarchy
  * @pos Component (Todo association display)
  * @description Renders the associated todo list used by tag, category, and scope detail pages, preserving completion and duration metadata while nesting direct subtasks beneath their parent tasks.
  * @updated 2026-06-13: Moved the parent expand/collapse button to the right side of associated todo rows.
@@ -16,7 +17,7 @@
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Ban, Check, ChevronRight } from 'lucide-react';
 import { Log, TodoItem } from '../types';
 import { buildTodoTreeItems } from '../utils/todoHierarchyUtils';
@@ -38,6 +39,8 @@ interface AssociatedTodoRow {
   hasChildren: boolean;
   isExpanded: boolean;
 }
+
+const TODOS_PER_PAGE = 10;
 
 const formatTodoDuration = (seconds: number): string => {
   const hours = Math.floor(seconds / 3600);
@@ -65,6 +68,14 @@ export const AssociatedTodoList: React.FC<AssociatedTodoListProps> = ({
   showCompletionSummary = false
 }) => {
   const [expandedParentIds, setExpandedParentIds] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const treeItems = useMemo(() => buildTodoTreeItems(todos), [todos]);
+  const totalPages = Math.max(1, Math.ceil(treeItems.length / TODOS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, totalPages));
+  }, [totalPages]);
 
   const durationByTodoId = useMemo(() => {
     const durationMap = new Map<string, number>();
@@ -83,7 +94,7 @@ export const AssociatedTodoList: React.FC<AssociatedTodoListProps> = ({
   const rows = useMemo<AssociatedTodoRow[]>(() => {
     const expandedParentIdSet = new Set(expandedParentIds);
 
-    return buildTodoTreeItems(todos).flatMap((item) => {
+    return treeItems.slice((currentPage - 1) * TODOS_PER_PAGE, currentPage * TODOS_PER_PAGE).flatMap((item) => {
       const isExpanded = expandedParentIdSet.has(item.todo.id);
       const parentRow: AssociatedTodoRow = {
         todo: item.todo,
@@ -106,7 +117,7 @@ export const AssociatedTodoList: React.FC<AssociatedTodoListProps> = ({
         }))
       ];
     });
-  }, [expandedParentIds, todos]);
+  }, [currentPage, expandedParentIds, treeItems]);
 
   const toggleParentExpanded = (todoId: string) => {
     setExpandedParentIds((currentIds) => (
@@ -191,6 +202,27 @@ export const AssociatedTodoList: React.FC<AssociatedTodoListProps> = ({
           })
         )}
       </div>
+      {totalPages > 1 && (
+        <nav aria-label="关联待办分页" className="mt-4 flex items-center justify-end gap-4 border-t border-stone-100 pt-4 text-xs text-stone-500">
+          <button
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() => setPage(currentPage - 1)}
+            className="rounded px-2 py-1 transition-colors hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400 disabled:cursor-default disabled:text-stone-300"
+          >
+            上一页
+          </button>
+          <span aria-live="polite" className="tabular-nums">{currentPage} / {totalPages}</span>
+          <button
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() => setPage(currentPage + 1)}
+            className="rounded px-2 py-1 transition-colors hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400 disabled:cursor-default disabled:text-stone-300"
+          >
+            下一页
+          </button>
+        </nav>
+      )}
     </div>
   );
 };
