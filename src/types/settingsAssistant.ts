@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-15: Supplies aggregate onboarding evidence separately from private history.
  * @updated 2026-11-11: Adds goal and achievement proposal types and bounded context modules.
  * @updated 2026-11-09: Describes typed structure filters and explicit pagination coverage.
  * @updated 2026-11-09: Adds time-block skill reads and scene-only proposals.
@@ -33,6 +34,9 @@ export interface SettingsAssistantSnapshot {
   todos?: TodoItem[];
   todoCategories?: TodoCategory[];
   autoLinkRules?: AutoLinkRule[];
+  timeRecordCount?: number;
+  activeTimerCount?: number;
+  tagDeletionAvailability?: ReturnType<typeof import('../services/activitySetupSafety').inspectActivitySetupDeletions>;
 }
 
 export type SettingsAssistantModuleId =
@@ -77,6 +81,7 @@ export interface SettingsAssistantContextResult {
   readPages?: number;
   paginationStopReason?: 'page_limit' | 'size_limit' | 'read_error' | 'invalid_page' | 'changed';
   error?: string;
+  setupProfile?: ReturnType<typeof import('../services/activitySetupProfile').getActivitySetupProfile>;
 }
 
 export type SettingsAssistantStep =

@@ -1,12 +1,13 @@
 /**
  * @file activitySetupSafety.ts
+ * @updated 2026-11-15: Allows explicitly declared unused-tag deletion with live reference checks.
  * @updated 2026-11-09: Validates IDs within each entity type, matching the shipped study/dev defaults.
  * @input Before/after setup state and local rule dependencies
  * @output Fail-closed checks for stable references, metadata and name-based statistics
  * @pos Service (Settings Assistant Safety)
  * @updated 2026-11-09: Rejects implicit migrations and renames that change saved filter matching.
  */
-import type { ActivitySetupState } from '../types/activitySetup';
+import type { ActivitySetupDeletion, ActivitySetupState } from '../types/activitySetup';
 import { parseFilterExpression } from '../utils/filterUtils';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -23,8 +24,14 @@ export const activitySetupIdentityGroups = (state: ActivitySetupState) => [
   { kind: 'todo', label: '待办', items: state.todos }
 ] as const;
 
-/** Only additions and the proposal's whitelisted fields may change in a forward plan. */
-function assertStableStructure(before: ActivitySetupState, after: ActivitySetupState) {
+/** Forward changes allow whitelisted edits and explicitly declared category/activity removals. */
+function assertStableStructure(before: ActivitySetupState, after: ActivitySetupState, deletions: ActivitySetupDeletion[]) {
+  const deletedCategories = new Set(deletions.filter((item) => item.kind === 'category').map((item) => item.id));
+  const deletedActivities = new Set(deletions.filter((item) => item.kind === 'activity').map((item) => item.id));
+  for (const category of before.categories) if (deletedCategories.has(category.id)) category.activities.forEach((activity) => deletedActivities.add(activity.id));
+  if (after.categories.some((category) => deletedCategories.has(category.id) || category.activities.some((activity) => deletedActivities.has(activity.id)))) {
+    throw new Error('删除清单中的对象仍存在于方案中，不能删除并迁移同一标签。');
+  }
   for (const group of activitySetupIdentityGroups(after)) {
     const ids = group.items.map((item) => item.id);
     if (new Set(ids).size !== ids.length) throw new Error(`${group.label}中存在重复对象 ID，不能保存。`);
@@ -37,8 +44,10 @@ function assertStableStructure(before: ActivitySetupState, after: ActivitySetupS
   };
   for (const category of before.categories) {
     const next = after.categories.find((item) => item.id === category.id);
+    if (!next && deletedCategories.has(category.id)) continue;
     preserve(category, next, ['name', 'icon', 'uiIcon', 'activities']);
     for (const activity of category.activities) {
+      if (deletedActivities.has(activity.id) && !next!.activities.some((item) => item.id === activity.id)) continue;
       preserve(activity, next!.activities.find((item) => item.id === activity.id), ['name', 'icon', 'uiIcon']);
     }
   }
@@ -64,11 +73,47 @@ function collectExpressions(value: unknown, result: Set<string>) {
   }
 }
 
+/** Projects availability only; original records and private fields never enter model context. */
+export function inspectActivitySetupDeletions(state: ActivitySetupState, dependencies: unknown[]) {
+  const references = new Set<string>();
+  const collect = (value: unknown) => {
+    if (typeof value === 'string') references.add(value);
+    else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value === 'object') Object.values(value).forEach(collect);
+  };
+  dependencies.forEach(collect);
+  const expressions = new Set<string>(); dependencies.forEach((item) => collectExpressions(item, expressions));
+  const keywords = [...expressions].map(parseFilterExpression).flatMap((item) => [...item.tags.flat(), ...item.excludedTags]).map((word) => word.toLowerCase());
+  const status = (id: string, name: string, used: boolean) => {
+    if (used || references.has(id)) return { canDelete: false, reason: '已有记录、计时或配置引用，需先处理关联' };
+    if (keywords.some((word) => name.toLowerCase().includes(word))) return { canDelete: false, reason: '现有名称筛选规则引用了该标签' };
+    return { canDelete: true };
+  };
+  const activities = Object.fromEntries(state.categories.flatMap((category) => category.activities.map((activity) => [activity.id,
+    status(activity.id, activity.name, state.todos.some((todo) => todo.linkedActivityId === activity.id))])));
+  const categories = Object.fromEntries(state.categories.map((category) => [category.id,
+    status(category.id, category.name, state.todos.some((todo) => todo.linkedCategoryId === category.id) || category.activities.some((activity) => !activities[activity.id].canDelete))]));
+  return { categories, activities };
+}
+
 export function assertActivitySetupHistorySafe(
-  before: ActivitySetupState, after: ActivitySetupState, dependencies: unknown[], undo = false
+  before: ActivitySetupState, after: ActivitySetupState, dependencies: unknown[], undo = false, deletions: ActivitySetupDeletion[] = []
 ) {
   // Validate the original forward direction even when restoring an earlier state.
-  assertStableStructure(undo ? after : before, undo ? before : after);
+  assertStableStructure(undo ? after : before, undo ? before : after, deletions);
+  const remainingCategories = new Set(after.categories.map((item) => item.id));
+  const remainingActivities = new Set(after.categories.flatMap((item) => item.activities.map((activity) => activity.id)));
+  const removedCategories = new Set(before.categories.filter((item) => !remainingCategories.has(item.id)).map((item) => item.id));
+  const removedActivities = new Set(before.categories.flatMap((item) => item.activities).filter((item) => !remainingActivities.has(item.id)).map((item) => item.id));
+  const removed = new Set([...removedCategories, ...removedActivities]);
+  const referencesRemoved = (value: unknown): boolean => typeof value === 'string' ? removed.has(value)
+    : Array.isArray(value) ? value.some(referencesRemoved)
+      : !!value && typeof value === 'object' && Object.values(value).some(referencesRemoved);
+  if (removed.size && (dependencies.some(referencesRemoved)
+    || after.todos.some((todo) => removedActivities.has(todo.linkedActivityId || '') || removedCategories.has(todo.linkedCategoryId || ''))
+    || after.autoLinkRules.some((rule) => removedActivities.has(rule.activityId)))) {
+    throw new Error('标签仍被历史记录、计时、待办或其他配置使用，请先处理关联，不能直接删除。');
+  }
   const expressions = new Set<string>();
   collectExpressions(dependencies, expressions);
   const conditions = [...expressions].map(parseFilterExpression);

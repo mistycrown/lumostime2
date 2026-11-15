@@ -1,5 +1,6 @@
 /**
  * @file useActivitySetupCommands.ts
+ * @updated 2026-11-15: Includes persisted active timers when checking unused-label deletion.
  * @updated 2026-11-09: Includes widget, TimePal and month-filter references without invoking migrations.
  * @input Live core state, dependency snapshots and existing application state setters
  * @output Stable confirmed-change commands backed by current React state
@@ -30,7 +31,7 @@ export function useActivitySetupCommands(options: Options) {
     applyState: (state) => ref.current.applyState(state),
     getDependencies: () => [
       ...ref.current.dependencies,
-      ...['sceneGroupState', 'sceneTimeSlots', USER_DATA_KEYS.ROUTINES, USER_DATA_KEYS.ACTIVE_ROUTINE_RUN,
+      ...['sceneGroupState', 'sceneTimeSlots', USER_DATA_KEYS.ACTIVE_SESSIONS, USER_DATA_KEYS.ROUTINES, USER_DATA_KEYS.ACTIVE_ROUTINE_RUN,
         TIMEPAL_KEYS.FILTER_ACTIVITIES, 'todoMonthViewDisplayFilterPresets'].map((name) => JSON.parse(localStorage.getItem(name) || 'null')),
       { filterExpression: localStorage.getItem('todoMonthViewHiddenFilterExpression') || '' },
       ...readWidgetReferenceDependenciesFromStorage()

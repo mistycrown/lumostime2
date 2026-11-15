@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-15: Verifies trailing uiicons, natural-language deletion drafts and chat-confirmed execution.
  * @updated 2026-11-11: Exercises goal and achievement previews, confirmations, restoration and undo.
  * @updated 2026-11-09: Verifies complete hierarchies, unchanged objects, exact markers, dual icons and legacy snapshot hydration.
  * @updated 2026-11-09: Previews/confirms/undoes shipped cross-type IDs while keeping old logs and IDs unchanged.
@@ -122,7 +123,7 @@ function Probe() {
       buildRetryConversationHistory: () => [], mutateSession, replacePendingWithResult: replace,
       readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()]) : readSettingsAssistantContext(request, () => snapshot),
-      prepareProposal: activityCommands.prepare, loadProposal: activityCommands.load, platform: 'web', debugMode: text === '测试回复格式纠正',
+      prepareProposal: activityCommands.prepare, loadProposal: activityCommands.load, confirmProposal: activityCommands.confirm, platform: 'web', debugMode: text === '测试回复格式纠正',
       prepareSceneProposal: sceneCommands.prepare, loadSceneProposal: sceneCommands.load,
       prepareGoalProposal: goalCommands.prepare, loadGoalProposal: goalCommands.load,
       prepareAchievementProposal: achievementCommands.prepare, loadAchievementProposal: achievementCommands.load,
@@ -232,7 +233,7 @@ void (async () => {
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Mobile horizontal overflow');
   passed.push('Desktop/mobile layout without horizontal overflow');
   await send('设置阅读体系');
-  await until(() => document.body.textContent?.includes('确认并设置'), 'Proposal preview missing');
+  await until(() => [...document.querySelectorAll('button')].some((button) => button.textContent === '确认并设置'), 'Proposal preview missing');
   check(setupState.todos.length === 0, 'Proposal wrote data before confirmation');
   const planId = state.messages.at(-1)?.activitySetupPlanId;
   check(planId, 'Prepared plan id was not attached');
@@ -262,7 +263,7 @@ void (async () => {
   check(setupState.todos.length === 0 && setupState.autoLinkRules.length === 0, 'Undo left created objects or links');
   passed.push('Preview → confirm → persisted links and dual icons → restore → undo');
   await send('再次设置阅读体系');
-  await until(() => document.body.textContent?.includes('确认并设置'), 'Second proposal missing');
+  await until(() => [...document.querySelectorAll('button')].some((button) => button.textContent === '取消方案'), 'Second proposal missing');
   clickText('取消方案');
   await until(() => document.body.textContent?.includes('已取消，未修改应用数据'), 'Cancel result missing');
   check(setupState.todos.length === 0, 'Cancelled proposal wrote core data');
@@ -331,9 +332,9 @@ void (async () => {
   const pastLog = [{ id: 'past', categoryId: 'self', activityId: 'dev', duration: 3600, note: '保留历史内容' }];
   setupDependencies = pastLog; await repository.set('data', REPOSITORY_KEYS.LOGS, pastLog);
   await send('测试默认体系同ID');
-  await until(() => document.body.textContent?.includes('调整学习与开发入口'), 'Shipped default IDs did not produce a preview');
   const lastActivityCard = () => [...document.querySelectorAll('section[aria-label="活动与关联方案"]')].reverse()
     .find((card) => card.querySelector('h3')?.textContent === '调整学习与开发入口')!;
+  await until(() => lastActivityCard()?.querySelector('[data-setup-system]'), 'Shipped default IDs did not produce a preview');
   const currentPanel = () => lastActivityCard().querySelector('[role="tabpanel"]')!;
   const pickPart = async (name: string) => {
     const tab = [...lastActivityCard().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((item) => item.textContent?.startsWith(name))!;
@@ -342,8 +343,13 @@ void (async () => {
   check(lastActivityCard().querySelectorAll('[role="tab"]').length === 4, 'The system sections are not explicit');
   check(currentPanel().textContent?.includes('通勤'), 'Unchanged activities are missing');
   check(!currentPanel().querySelector('[data-setup-group="life"] [data-setup-change]'), 'Unchanged category or activities received change markers');
-  check(currentPanel().querySelector('[data-setup-group="study"] summary [data-setup-icons]')?.children.length === 2, 'Emoji and uiicon were not rendered side by side');
+  const studyRow = currentPanel().querySelector<HTMLElement>('[data-setup-group="study"] summary [data-setup-entity]')!;
+  check(studyRow.querySelector('[data-setup-icons]')?.children.length === 1, 'Leading icon slot must contain only emoji');
+  check(studyRow.lastElementChild?.querySelector('[data-setup-icon="uiicon"]'), 'The uiicon is not at the end of the row');
+  check(studyRow.querySelector('[data-setup-icon="uiicon"]')!.getBoundingClientRect().left > studyRow.getBoundingClientRect().right - 25, 'Trailing uiicon is not aligned to the right');
   check(!currentPanel().textContent?.includes(' · 学习'), 'Icon-name microcopy remains visible');
+  const activityScroller = currentPanel().querySelector<HTMLElement>('[data-setup-scroll]')!;
+  activityScroller.scrollTop += studyRow.getBoundingClientRect().top - activityScroller.getBoundingClientRect().top - 12;
   await capture('settings-assistant-full-system-desktop');
   await capture('settings-assistant-full-system-mobile');
   await pickPart('领域');
@@ -412,5 +418,30 @@ void (async () => {
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Goal or achievement operation changed historical records');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'New setup cards overflow mobile');
   passed.push('Achievement skill → impact preview → confirmation → session restore → undo and recalculation adapter');
+  setupState.categories.push({ id: 'unused-ui-category', name: '闲置分类', icon: '📁', uiIcon: 'ui:folder', themeColor: '#78716c', activities: [
+    { id: 'unused-ui-activity', name: '闲置活动', icon: '📖', uiIcon: 'ui:book', color: 'bg-stone-100' }
+  ] });
+  setupState.autoLinkRules.push({ id: 'unused-ui-rule', activityId: 'unused-ui-activity', scopeId: setupState.scopes[0].id });
+  Object.assign(snapshot, setupState); setupDependencies = pastLog;
+  await repository.set('data', REPOSITORY_KEYS.CATEGORIES, setupState.categories);
+  localStorage.setItem('lumostime_autoLinkRules', JSON.stringify(setupState.autoLinkRules));
+  const beforeRemoval = structuredClone(setupState);
+  await send('测试删除标签');
+  const removalCard = () => [...document.querySelectorAll<HTMLElement>('section[aria-label="活动与关联方案"]')].reverse().find((card) => card.querySelector('h3')?.textContent === '删除闲置标签')!;
+  await until(() => removalCard()?.querySelector('[data-setup-removed]'), 'Removal preview missing');
+  check(state.messages.at(-1)?.content.includes('拟删除的标签') && state.messages.at(-1)?.content.includes('通勤'), 'Natural-language discussion does not include the full structure and deletion list');
+  check(JSON.stringify(setupState) === JSON.stringify(beforeRemoval), 'Discussion wrote data before confirmation');
+  await capture('settings-assistant-delete-discussion-desktop'); await capture('settings-assistant-delete-discussion-mobile');
+  restore(); await delay();
+  const beforeConfirmCalls = modelCalls.length;
+  await send('确认执行');
+  await until(() => removalCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Explicit chat confirmation did not update plan status');
+  check(modelCalls.length === beforeConfirmCalls, 'Chat confirmation sent another model request instead of executing the reviewed plan');
+  check(!setupState.categories.some((item) => item.id === 'unused-ui-category') && !setupState.autoLinkRules.some((item) => item.id === 'unused-ui-rule'), 'Confirmed unused-label removal did not save');
+  removalCard().querySelector<HTMLButtonElement>('button:not([role="tab"])')!.click();
+  await until(() => removalCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'Confirmed deletion did not undo');
+  check(JSON.stringify(setupState) === JSON.stringify(beforeRemoval), 'Deletion undo did not restore tags and automatic links');
+  check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Deletion changed historical logs');
+  passed.push('Natural-language full draft → explicit removal list → restore → chat confirmation without model execution → live status refresh → undo restores tags/links and preserves history');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

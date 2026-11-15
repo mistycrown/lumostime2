@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProposal.ts
+ * @updated 2026-11-15: Builds explicit unused-tag removals and reversible before/after changes.
  * @updated 2026-11-15: Accepts id-only existing entities and reports exact proposal field errors.
  * @updated 2026-11-09: Persists a full display-only system snapshot alongside each new proposal.
  * @updated 2026-11-09: Separates edited identities and reference lookup by entity type without rewriting old IDs.
@@ -10,7 +11,7 @@
  * @updated 2026-11-08: Builds stable dual-icon changes while preserving existing domain metadata.
  */
 import type { Activity, Category, Scope, TodoCategory, TodoItem } from '../types';
-import type { ActivitySetupEntity, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
+import type { ActivitySetupDeletion, ActivitySetupEntity, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
 import { validateActivitySetupIcons } from './activitySetupIcons';
 import { activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
 import { buildActivitySetupPreview } from './activitySetupPreview';
@@ -22,7 +23,7 @@ const invalid = (path: string, expected: string): never => { throw new Error(`�
 const list = (value: unknown, max: number, path: string): unknown[] => Array.isArray(value) && value.length <= max ? value : invalid(path, `必须是最多 ${max} 项的数组`);
 
 export function parseActivitySetupProposal(value: unknown): ActivitySetupProposal {
-  if (!object(value) || !only(value, ['title', 'categories', 'scopes', 'todoCategories', 'todos', 'links'])) return invalid('proposal', '仅支持 title、categories、scopes、todoCategories、todos、links');
+  if (!object(value) || !only(value, ['title', 'categories', 'scopes', 'todoCategories', 'todos', 'links', 'deletions'])) return invalid('proposal', '仅支持 title、categories、scopes、todoCategories、todos、links、deletions');
   if (!string(value.title)) return invalid('title', '必须是非空字符串，最多 120 字符');
   const entity = (raw: unknown, path: string, extras: string[] = []): ActivitySetupEntity => {
     if (!object(raw) || !only(raw, ['ref', 'id', 'name', 'icon', 'uiIcon', ...extras])) return invalid(path, '必须是对象且不能包含未支持的字段');
@@ -57,9 +58,14 @@ export function parseActivitySetupProposal(value: unknown): ActivitySetupProposa
     return { activityRef: raw.activityRef, scopeRef: raw.scopeRef };
   });
   const entries = [...categories, ...categories.flatMap((category) => category.activities), ...scopes, ...todoCategories, ...todos];
-  if (entries.length > 80 || (!entries.length && !links.length)) return invalid('proposal', '方案须非空且对象总数不能超过 80');
+  const deletions = list(value.deletions ?? [], 80, 'deletions').map((raw, index): ActivitySetupDeletion => {
+    if (!object(raw) || !only(raw, ['kind', 'id']) || (raw.kind !== 'category' && raw.kind !== 'activity') || !string(raw.id, 150)) return invalid(`deletions[${index}]`, '仅允许 kind=category/activity 和已有对象的真实 id');
+    return { kind: raw.kind, id: raw.id };
+  });
+  if (new Set(deletions.map((item) => activitySetupIdentityKey(item.kind, item.id))).size !== deletions.length) return invalid('deletions', '同一对象不能重复删除');
+  if (entries.length + deletions.length > 80 || (!entries.length && !links.length && !deletions.length)) return invalid('proposal', '方案须非空且对象总数不能超过 80');
   if (new Set(entries.map((item) => item.ref)).size !== entries.length) return invalid('ref', '本方案内 ref 必须唯一；不同类型的已有对象 ID 相同时，请提供不同的显式 ref');
-  return { title: value.title.trim(), categories, scopes, todoCategories, todos, links };
+  return { title: value.title.trim(), categories, scopes, todoCategories, todos, links, ...(deletions.length ? { deletions } : {}) };
 }
 
 export async function activitySetupRevision(state: ActivitySetupState): Promise<string> {
@@ -156,19 +162,41 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
     const scope = next.scopes.find((item) => item.id === scopeId)!;
     summary.push({ label: `自动关联：${activity.name} → ${scope.name}`, icon: activity.icon, uiIcon: activity.uiIcon || 'ui:tags', action: 'create' });
   }
+  const deletedActivities = new Set<string>();
+  for (const deletion of proposal.deletions ?? []) {
+    const category = state.categories.find((item) => deletion.kind === 'category' ? item.id === deletion.id : item.activities.some((activity) => activity.id === deletion.id));
+    const original = deletion.kind === 'category' ? category : category?.activities.find((item) => item.id === deletion.id);
+    if (!original) throw new Error(`找不到要删除的标签：${deletion.id}`);
+    if (editedIds.has(activitySetupIdentityKey(deletion.kind, deletion.id)) || (deletion.kind === 'category' && category!.activities.some((activity) => editedIds.has(activitySetupIdentityKey('activity', activity.id))))) throw new Error('同一标签不能同时修改和删除。');
+    if (deletion.kind === 'category') {
+      category!.activities.forEach((activity) => deletedActivities.add(activity.id));
+      next.categories = next.categories.filter((item) => item.id !== deletion.id);
+    } else {
+      deletedActivities.add(deletion.id);
+      next.categories.forEach((item) => { item.activities = item.activities.filter((activity) => activity.id !== deletion.id); });
+    }
+    summary.push({ label: `${deletion.kind === 'category' ? '删除分类' : '删除活动'}：${original.name}`, icon: original.icon, uiIcon: original.uiIcon || 'ui:tags', action: 'delete',
+      ...(deletion.kind === 'category' ? { detail: `同时删除分类内 ${category!.activities.length} 项活动及对应自动关联` } : { detail: '同时删除该活动的自动关联' }) });
+  }
+  if (proposal.links.some((link) => deletedActivities.has(resolve(link.activityRef, 'activity').id))) throw new Error('不能为将删除的活动创建关联。');
+  next.autoLinkRules = next.autoLinkRules.filter((rule) => !deletedActivities.has(rule.activityId));
   const changes: ActivitySetupPlan['changes'] = [];
   for (const collection of ['categories', 'scopes', 'todoCategories', 'todos'] as const) {
-    for (const after of next[collection]) {
-      const before = state[collection].find((entry) => entry.id === after.id) ?? null;
-      if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ collection, id: after.id, name: 'name' in after ? after.name : after.title, before, after });
+    const ids = new Set([...state[collection], ...next[collection]].map((item) => item.id));
+    for (const id of ids) {
+      const before = state[collection].find((entry) => entry.id === id) ?? null;
+      const after = next[collection].find((entry) => entry.id === id) ?? null;
+      const item = after ?? before!;
+      if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ collection, id, name: 'name' in item ? item.name : item.title, before, after,
+        ...(before ? { beforeIndex: state[collection].findIndex((entry) => entry.id === id) } : {}) });
     }
   }
   if (!changes.length && JSON.stringify(state.autoLinkRules) === JSON.stringify(next.autoLinkRules)) throw new Error('方案与当前配置相同，无需重复设置。');
-  assertActivitySetupHistorySafe(state, next, []);
+  assertActivitySetupHistorySafe(state, next, [], false, proposal.deletions);
   const plan: ActivitySetupPlan = {
     id: crypto.randomUUID(), version: 1, skillId: 'activity_system', title: proposal.title, createdAt: Date.now(),
     baseRevision: await activitySetupRevision(state), status: 'pending', changes,
-    rulesBefore: state.autoLinkRules, rulesAfter: next.autoLinkRules, summary
+    rulesBefore: state.autoLinkRules, rulesAfter: next.autoLinkRules, summary, ...(proposal.deletions ? { deletions: proposal.deletions } : {})
   };
   return { ...plan, preview: buildActivitySetupPreview(next, plan) };
 }
@@ -182,10 +210,10 @@ export function materializeActivitySetupChanges(state: ActivitySetupState, plan:
     const index = entries.findIndex((item) => item.id === change.id);
     if (JSON.stringify(index === -1 ? null : entries[index]) !== JSON.stringify(expected)) throw new Error(`“${change.name}”已被修改，请重新检查方案。`);
     if (target === null) entries.splice(index, 1);
-    else if (index === -1) entries.push(structuredClone(target) as { id: string });
+    else if (index === -1) entries.splice(undo && change.beforeIndex !== undefined ? Math.min(change.beforeIndex, entries.length) : entries.length, 0, structuredClone(target) as { id: string });
     else entries[index] = structuredClone(target) as { id: string };
   }
   next.autoLinkRules = structuredClone(undo ? plan.rulesBefore : plan.rulesAfter);
-  assertActivitySetupHistorySafe(state, next, [], undo);
+  assertActivitySetupHistorySafe(state, next, [], undo, plan.deletions);
   return next;
 }

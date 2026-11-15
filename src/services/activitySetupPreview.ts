@@ -1,5 +1,6 @@
 /**
  * @file activitySetupPreview.ts
+ * @updated 2026-11-15: Lists removed categories and all removed activities beside the final system.
  * @input Live structure or saved proposal state plus stable plan changes
  * @output Complete display-only hierarchies with typed change markers, without task notes or private fields
  * @pos Service (Settings Assistant Presentation)
@@ -17,6 +18,7 @@ type Named = { id: string; name?: string; title?: string; icon?: string; uiIcon?
 export function buildActivitySetupPreview(state: ActivitySetupState, plan: ActivitySetupPlan): ActivitySetupPreview {
   const after = structuredClone(state);
   const before = new Map<string, Named | null>();
+  const removed: NonNullable<ActivitySetupPreview['removed']> = [];
   for (const change of plan.changes) {
     const kind = { categories: 'category', scopes: 'scope', todoCategories: 'todoCategory', todos: 'todo' }[change.collection];
     const old = change.before as Named | null;
@@ -28,6 +30,10 @@ export function buildActivitySetupPreview(state: ActivitySetupState, plan: Activ
     else if (index >= 0) values.splice(index, 1);
     if (change.collection === 'categories') {
       const category = target as Category | null; const previous = old as Category | null;
+      if (previous && !category) removed.push({ id: previous.id, name: previous.name, icon: previous.icon, uiIcon: previous.uiIcon, kind: 'category' });
+      for (const activity of previous?.activities ?? []) if (!category?.activities.some((item) => item.id === activity.id)) {
+        removed.push({ id: activity.id, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon, kind: 'activity' });
+      }
       if (!same(categoryMetadata(previous), categoryMetadata(category))) before.set(activitySetupIdentityKey(kind, change.id), previous);
       for (const activity of category?.activities ?? []) {
         const original = previous?.activities.find((item) => item.id === activity.id) ?? null;
@@ -95,6 +101,6 @@ export function buildActivitySetupPreview(state: ActivitySetupState, plan: Activ
   }
   return {
     categories: after.categories.map((category) => ({ ...entity(category, 'category'), activities: category.activities.map((item) => entity(item, 'activity')) })),
-    scopes: after.scopes.map((scope) => entity(scope, 'scope')), todoCategories, links
+    scopes: after.scopes.map((scope) => entity(scope, 'scope')), todoCategories, links, ...(removed.length ? { removed } : {})
   };
 }

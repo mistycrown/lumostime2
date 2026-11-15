@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-15: Reports program-verified default labels and aggregate usage evidence.
  * @updated 2026-11-11: Projects paginated goal hierarchy and achievement rules without private notes or progress.
  * @updated 2026-11-09: Exposes independent kind counts, filters and a consistent collection revision for paging.
  * @updated 2026-11-09: Reads time-block guidance and paginated scene/card references without private review content.
@@ -13,6 +14,7 @@ import { DEFAULT_SCENE_PRESETS } from '../constants/scenePresets';
 import { SETTINGS_ASSISTANT_HELP, SETTINGS_ASSISTANT_STRUCTURE_KINDS } from '../constants/settingsAssistantHelp';
 import { ACHIEVEMENT_RULES_SKILL, ACTIVITY_SYSTEM_SKILL, GOAL_BREAKDOWN_SKILL, TIME_BLOCKS_SKILL } from '../constants/settingsAssistantSkills';
 import { readSceneSetupState } from './sceneSetupCommands';
+import { getActivitySetupProfile } from './activitySetupProfile';
 import type { SceneGroupState } from '../types';
 import type {
   SettingsAssistantContextResult,
@@ -205,8 +207,10 @@ export function readSettingsAssistantContext(
         return settingsAssistantResult(source, [], { status: 'not_ready', error: '当前环境尚未提供活动体系数据。' });
       }
       const items = [
-        ...snapshot.categories.map((category) => ({ kind: 'category', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon, isArchived: category.isArchived === true })),
-        ...snapshot.categories.flatMap((category) => category.activities.map((activity) => ({ kind: 'activity', id: activity.id, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon, categoryId: category.id, categoryName: category.name, isArchived: category.isArchived === true || activity.isArchived === true }))),
+        ...snapshot.categories.map((category) => ({ kind: 'category', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon, isArchived: category.isArchived === true,
+          deletionAvailability: snapshot.tagDeletionAvailability?.categories[category.id] })),
+        ...snapshot.categories.flatMap((category) => category.activities.map((activity) => ({ kind: 'activity', id: activity.id, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon, categoryId: category.id, categoryName: category.name, isArchived: category.isArchived === true || activity.isArchived === true,
+          deletionAvailability: snapshot.tagDeletionAvailability?.activities[activity.id] }))),
         ...snapshot.scopes.map((scope) => ({ kind: 'scope', id: scope.id, name: scope.name, icon: scope.icon, uiIcon: scope.uiIcon, isArchived: scope.isArchived === true })),
         ...snapshot.todoCategories.map((category) => ({ kind: 'todoCategory', id: category.id, name: category.name, icon: category.icon, uiIcon: category.uiIcon, isArchived: category.isArchived === true })),
         ...snapshot.todos.map((todo) => ({ kind: 'todo', id: todo.id, name: todo.title, icon: todo.icon, uiIcon: todo.uiIcon, categoryId: todo.categoryId, activityId: todo.linkedActivityId, scopeIds: todo.defaultScopeIds, isCompleted: todo.isCompleted, abandonedAt: todo.abandonedAt, parentTodoId: todo.parentTodoId })),
@@ -214,7 +218,8 @@ export function readSettingsAssistantContext(
       ];
       const countsByKind = Object.fromEntries(SETTINGS_ASSISTANT_STRUCTURE_KINDS.map((kind) => [kind, items.filter((item) => item.kind === kind).length])) as SettingsAssistantContextResult['countsByKind'];
       const selected = items.filter((item) => (!request.kinds || request.kinds.some((kind) => kind === item.kind)) && (!request.id || item.id === request.id) && matches(request.query, item.name, item.id));
-      return { ...pageItems(source, selected, request.offset, request.limit ?? 40), offset: request.offset ?? 0, countsByKind, collectionRevision: revisionOf(items) };
+      return { ...pageItems(source, selected, request.offset, request.limit ?? 40), offset: request.offset ?? 0, countsByKind, collectionRevision: revisionOf(items),
+        setupProfile: getActivitySetupProfile(snapshot.categories, { timeRecordCount: snapshot.timeRecordCount, activeTimerCount: snapshot.activeTimerCount }) };
     }
     if (request.moduleId === 'settings.preferences' || request.moduleId === 'settings.appearance') {
       const definitions = SETTINGS_ASSISTANT_FIELDS[request.moduleId];

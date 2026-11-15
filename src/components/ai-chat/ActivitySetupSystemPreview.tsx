@@ -1,5 +1,6 @@
 /**
  * @file ActivitySetupSystemPreview.tsx
+ * @updated 2026-11-15: Aligns emoji before names and uiicons at the end of each row.
  * @input Complete display-only setup snapshot with exact create/update markers
  * @output Four accessible sections, category/activity and task trees, and explicit associations
  * @pos Component (Settings Assistant Presentation)
@@ -17,11 +18,10 @@ function ChangeMark({ change }: { change?: ActivitySetupPreviewEntity['change'] 
     : 'border-stone-400/40 bg-stone-500/10 text-stone-600 dark:text-stone-300'}`}>{change === 'create' ? '新增' : '修改'}</span>;
 }
 
-function Entity({ item, mark = true, strong = false }: { item: ActivitySetupPreviewEntity; mark?: boolean; strong?: boolean }) {
+function Entity({ item, mark = true, strong = false, suffix }: { item: ActivitySetupPreviewEntity; mark?: boolean; strong?: boolean; suffix?: ReactNode }) {
   return <div className={`flex min-w-0 flex-1 items-start gap-2 ${item.isArchived ? 'opacity-60' : ''}`} data-setup-entity={item.id}>
-    <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-1 pt-0.5" data-setup-icons>
+    <span aria-hidden="true" className="inline-flex w-4 shrink-0 items-center pt-0.5" data-setup-icons>
       {item.icon && <span data-setup-icon="emoji"><IconRenderer icon={item.icon} size={16} /></span>}
-      {item.uiIcon && <span data-setup-icon="uiicon"><IconRenderer icon={item.uiIcon} size={16} /></span>}
     </span>
     <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
       <span className={strong ? 'font-semibold' : ''}>{item.name}</span>
@@ -29,6 +29,10 @@ function Entity({ item, mark = true, strong = false }: { item: ActivitySetupPrev
       {mark && item.previousName && <span className="mt-0.5 block text-[11px] font-normal text-stone-500">原名：{item.previousName}</span>}
     </span>
     {mark && <ChangeMark change={item.change} />}
+    {suffix}
+    <span aria-hidden="true" className="inline-flex w-4 shrink-0 items-center pt-0.5" data-setup-end-icon>
+      {item.uiIcon && <span data-setup-icon="uiicon"><IconRenderer icon={item.uiIcon} size={16} /></span>}
+    </span>
   </div>;
 }
 
@@ -36,7 +40,7 @@ function TreeGroup({ item, count, children }: { item: ActivitySetupPreviewEntity
   return <details open className="group border-b border-stone-300/40 last:border-b-0" data-setup-group={item.id}>
     <summary className="flex cursor-pointer list-none items-start gap-2 py-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400 [&::-webkit-details-marker]:hidden">
       <ChevronRight size={13} aria-hidden className="mt-1 shrink-0 text-stone-400 transition-transform group-open:rotate-90" />
-      <Entity item={item} strong /><span className="shrink-0 text-xs tabular-nums text-stone-400">{count}</span>
+      <Entity item={item} strong suffix={<span className="shrink-0 text-xs tabular-nums text-stone-400">{count}</span>} />
     </summary>
     <div className="mb-3 ml-1.5 space-y-1 border-l border-stone-300/60 pl-5">{children}</div>
   </details>;
@@ -70,6 +74,12 @@ export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetup
       <span>完整体系 · 4 个部分</span>
       <span className="inline-flex items-center gap-3">{created > 0 && <span>新增 {created}</span>}{updated > 0 && <span>修改 {updated}</span>}</span>
     </div>
+    {Boolean(preview.removed?.length) && <div className="mb-3 border-b border-stone-300/50 pb-3" data-setup-removed>
+      <div className="mb-2 text-xs text-red-700 dark:text-red-300">将删除 {preview.removed!.length} 项</div>
+      {preview.removed!.map((item) => <div key={`${item.kind}:${item.id}`} className="flex items-center gap-2 py-1 text-xs">
+        <span className="shrink-0 text-stone-500">{item.kind === 'category' ? '分类' : '活动'}</span><Entity item={item} mark={false} />
+      </div>)}
+    </div>}
     <div role="tablist" aria-label="体系组成" className="grid grid-cols-2 border-b border-stone-300/60 sm:grid-cols-4">
       {parts.map((part, index) => <button key={part.title} type="button" role="tab" id={`${id}-tab-${index}`}
         aria-selected={active === index} aria-controls={`${id}-panel`} tabIndex={active === index ? 0 : -1}

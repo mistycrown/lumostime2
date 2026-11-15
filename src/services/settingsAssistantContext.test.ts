@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.test.ts
+ * @updated 2026-11-15: Checks default detection and deletion-availability projection without private records.
  * @updated 2026-11-11: Verifies safe goal-series projection and skill discovery.
  * @input Synthetic settings, goals, scene storage and help queries
  * @output Regression coverage for privacy, units, pagination and side-effect-free reads
@@ -9,6 +10,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readSettingsAssistantContext } from './settingsAssistantContext';
 import type { SettingsAssistantSnapshot } from '../types/settingsAssistant';
+import { defaultActivitySetupState } from './__tests__/activitySetupFixtures';
+import { inspectActivitySetupDeletions } from './activitySetupSafety';
 
 const snapshot = (): SettingsAssistantSnapshot => ({
   ready: true,
@@ -18,6 +21,17 @@ const snapshot = (): SettingsAssistantSnapshot => ({
 });
 
 describe('settings assistant context', () => {
+  it('exposes program decisions about defaults and referenced tags without exposing the source records', () => {
+    const state = defaultActivitySetupState();
+    const dependencies = [{ activityId: 'reading', note: 'PRIVATE_HISTORY_CONTENT' }];
+    const result = readSettingsAssistantContext({ tool: 'read_context', moduleId: 'setup.structure', kinds: ['activity'] }, () => ({
+      ...snapshot(), ...state, timeRecordCount: 1, activeTimerCount: 0,
+      tagDeletionAvailability: inspectActivitySetupDeletions(state, dependencies)
+    }));
+    expect(result.setupProfile).toMatchObject({ isDefaultTagSystem: true, onboardingCandidate: false, usage: { timeRecordCount: 1 } });
+    expect(result.items.find((item) => (item as { id: string }).id === 'reading')).toMatchObject({ deletionAvailability: { canDelete: false } });
+    expect(JSON.stringify(result)).not.toContain('PRIVATE_HISTORY_CONTENT');
+  });
   it('projects only the requested safe setting and does not expose secrets or setters', () => {
     const result = readSettingsAssistantContext({ tool: 'read_context', moduleId: 'settings.preferences', keys: ['autocompleteEnabled'] }, snapshot);
     expect(result.items).toEqual([{ key: 'autocompleteEnabled', title: '自动补全', available: true, value: false }]);

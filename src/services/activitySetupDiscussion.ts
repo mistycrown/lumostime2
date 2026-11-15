@@ -1,0 +1,27 @@
+/**
+ * @file activitySetupDiscussion.ts
+ * @input A validated read-only plan containing the complete proposed structure
+ * @output Human-readable discussion bound to exactly the plan awaiting confirmation
+ * @pos Service (Settings Assistant Presentation)
+ * @updated 2026-11-15: Presents the whole system and explicit deletions before any write command.
+ */
+import type { ActivitySetupPlan, ActivitySetupPreviewEntity } from '../types/activitySetup';
+
+const escape = (value: string) => value.replace(/[\r\n]+/g, ' ').replace(/[\\`*_{}\[\]()<>#!|]/g, '\\$&');
+const name = (item: ActivitySetupPreviewEntity) => `${item.icon} ${escape(item.name)}${item.change === 'create' ? '（新增）' : item.change === 'update' ? '（修改）' : ''}`.trim();
+
+export function formatActivitySetupDiscussion(plan: ActivitySetupPlan): string | undefined {
+  const preview = plan.preview;
+  if (!preview) return undefined;
+  const sections = [
+    `我建议按下面这套体系整理，先请你核对；目前还没有修改配置。`,
+    `**${escape(plan.title)}**`,
+    '**一、活动标签**\n' + (preview.categories.map((category) => `- ${name(category)}\n${category.activities.map((activity) => `  - ${name(activity)}`).join('\n')}`).join('\n') || '暂无活动分类。'),
+    '**二、领域**\n' + (preview.scopes.map((scope) => `- ${name(scope)}`).join('\n') || '暂无领域。'),
+    '**三、待办**\n' + (preview.todoCategories.map((category) => `- ${name(category)}\n${category.todos.map((todo) => `${'  '.repeat(Math.min(todo.depth + 1, 7))}- ${name(todo)}${todo.isCompleted ? '（已完成）' : ''}${todo.activity ? `；活动：${escape(todo.activity.name)}` : ''}${todo.scopes.length ? `；领域：${todo.scopes.map((scope) => escape(scope.name)).join('、')}` : ''}`).join('\n')}`).join('\n') || '暂无待办。'),
+    '**四、活动与领域自动关联**\n' + (preview.links.map((link) => `- ${name(link.activity)} → ${link.scopes.map(name).join('、')}`).join('\n') || '暂无自动关联。')
+  ];
+  if (preview.removed?.length) sections.push('**拟删除的标签**\n' + preview.removed.map((item) => `- ${item.kind === 'category' ? '分类' : '活动'}：${name(item)}`).join('\n') + '\n对应活动的自动关联也会移除。历史记录和其他配置不做迁移；发现引用时会停止删除。');
+  sections.push('确认这份完整方案后，可以回复“确认执行”或点击“确认并设置”；需要调整的部分直接告诉我。');
+  return sections.join('\n\n');
+}

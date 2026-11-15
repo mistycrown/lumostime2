@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatSend.ts
+ * @updated 2026-11-15: Keeps retired Dream handling behind the isolated settings-assistant route.
  * @updated 2026-11-08: Routes settings-assistant templates before all ordinary command/write paths.
  * @input Foreground chat state, command handlers, and assistant turn runners
  * @output Foreground send handler
@@ -103,13 +104,12 @@ export function useAIBackfillChatSend(options: Record<string, any>) {
       if (!trimmedText || isStopActionVisible || !activeSession) {
         return;
       }
-      if (/^dream(?:\s|$)/i.test(trimmedText)) {
-        addToast('info', '旧 Dream 已停用，请使用「整理记忆」。');
-        return;
-      }
-
       if (activeSession.templateMeta?.templateType === 'settings_assistant') {
         await handleSettingsAssistantTurn(activeSession, trimmedText, options);
+        return;
+      }
+      if (/^dream(?:\s|$)/i.test(trimmedText)) {
+        addToast('info', '旧 Dream 已停用，请使用「整理记忆」。');
         return;
       }
   

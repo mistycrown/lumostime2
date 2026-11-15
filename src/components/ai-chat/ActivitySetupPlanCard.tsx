@@ -1,5 +1,6 @@
 /**
  * @file ActivitySetupPlanCard.tsx
+ * @updated 2026-11-15: Refreshes shared plans after explicit chat confirmation.
  * @updated 2026-11-09: Renders the complete system in four sections while retaining snapshots across action results.
  * @input A locally persisted plan id and confirmed business commands
  * @output Editorial change preview with explicit confirm/cancel/retry/undo controls
@@ -8,6 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { createActivitySetupCommands } from '../../services/activitySetupCommands';
+import { ACTIVITY_SETUP_UPDATED_EVENT } from '../../services/activitySetupCommands';
 import type { ActivitySetupPlan } from '../../types/activitySetup';
 import { ActivitySetupSystemPreview } from './ActivitySetupSystemPreview';
 
@@ -18,9 +20,12 @@ export function ActivitySetupPlanCard({ planId, commands }: { planId: string; co
   const [notice, setNotice] = useState('');
   useEffect(() => {
     let current = true;
-    commands.load(planId).then((value) => { if (current) { setPlan(value); setError(''); } })
+    const refresh = () => { void commands.load(planId).then((value) => { if (current) { setPlan(value); setError(''); } })
       .catch((reason) => { if (current) setError(reason instanceof Error ? reason.message : '方案读取失败。'); });
-    return () => { current = false; };
+    };
+    refresh();
+    window.addEventListener(ACTIVITY_SETUP_UPDATED_EVENT, refresh);
+    return () => { current = false; window.removeEventListener(ACTIVITY_SETUP_UPDATED_EVENT, refresh); };
   }, [commands, planId]);
 
   const act = async (type: 'confirm' | 'cancel' | 'undo') => {

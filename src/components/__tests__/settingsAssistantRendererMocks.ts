@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-15: Supplies explicit unused-label deletion drafts for confirmed chat execution.
  * @updated 2026-11-11: Supplies synthetic goal and achievement proposal turns.
  * @updated 2026-11-09: Exercises shipped study/dev IDs shared across category/activity/task-category types.
  * @updated 2026-11-09: Simulates a malformed follow-up reply and preserves its failed exchange during correction.
@@ -24,7 +25,11 @@ export const aiService = {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     }
     let output: unknown;
-    if (input.message === '测试目标拆解') {
+    if (input.message === '测试删除标签') {
+      output = !input.results.length ? { kind: 'read', requests: [
+        { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
+      ] } : { kind: 'proposal', proposal: { title: '删除闲置标签', deletions: [{ kind: 'category', id: 'unused-ui-category' }] } };
+    } else if (input.message === '测试目标拆解') {
       if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'goal_breakdown' }, { tool: 'read_context', moduleId: 'goals.structure' }, { tool: 'read_context', moduleId: 'scopes.catalog' }] };
       else {
         const scopeId = input.results.find((item: any) => item.result.source === 'scopes.catalog').result.items[0].id;

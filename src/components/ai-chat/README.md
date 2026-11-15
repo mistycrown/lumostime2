@@ -12,7 +12,7 @@
 
 2026-11-09：`SceneSetupPlanCard` 展示时间块、跨夜标记、规则、真实卡片入口及切换设置；按钮调用 `useSceneSetupCommands`，模型只准备方案。`sceneSetupPlanId` 通过前台适配器、实际消息替换和会话恢复保留；最近两份本机场景方案的摘要/状态支持后续讨论。预览、确认、取消、保存恢复和撤销使用本地操作记录；桌面 AI 小组件仅查阅。
 
-2026-11-09：设置助手新增活动与关联体系技能。`ActivitySetupPlanCard` 按本机方案 ID 恢复预览及操作状态，仅按钮调用 `useActivitySetupCommands` 的确认/取消/重试/撤销接口。聊天持久化只保留 ID；前台适配器按需载入最近两份方案的简短摘要和实际状态供后续讨论。模型不获得执行接口。方案与撤销记录仅保存在当前设备，跨设备只有聊天记录时需重新生成方案。
+2026-11-15：活动体系先显示完整自然语言草案及拟删除清单，`ActivitySetupSystemPreview` 将 emoji 放在名称前，uiicon 对齐行末。`ActivitySetupPlanCard` 按本机方案 ID 恢复状态；用户按钮或对最新方案独立回复“确认执行”等明确指令后，前台调用 `useActivitySetupCommands` 保存。带调整意见的确认继续讨论，不执行。所有已显示的同一方案卡片随状态刷新。后续讨论提供最近方案摘要及最新完整只读预览，模型仍无执行接口。方案与撤销记录只在当前设备，跨设备只有聊天记录时需重新生成。
 
 2026-11-08：设置助手使用 `settings_assistant` 模板元数据；`AIBackfillChatSettingsAssistantTurn.ts` 复用前台消息生命周期并调用独立只读运行时。`useAIBackfillChatSend.ts` 必须在普通快捷命令前分流此模板，避免记忆、提醒、待办或记录写入。`SettingsAssistantMarkdown.tsx` 仅将白名单帮助链接转换成应用导航按钮，模板身份在 Initialization 中恢复。
 

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-15: Allows reviewed unused-label deletions and program-guided default-system redesign.
  * @updated 2026-11-15: Explains id-only updates and explicit refs for colliding existing IDs.
  * @updated 2026-11-11: Adds guided goal-series and achievement-bottle rule skills.
  * @updated 2026-11-09: Lets the model select emoji independently of the uiicon reference catalog.
@@ -13,7 +14,7 @@
  * @updated 2026-11-08: Implements the first guided activity-system skill with explicit confirmation.
  */
 export const SETTINGS_ASSISTANT_SKILLS = [
-  { id: 'activity_system', title: '活动与关联体系', available: true, description: '共同梳理分类、活动、领域、待办及关联，双图标方案预览后确认保存。' },
+  { id: 'activity_system', title: '活动与关联体系', available: true, description: '共同讨论完整体系，按程序判定重拟默认标签；明确列出删除，用户确认后设置。' },
   { id: 'time_blocks', title: '时间块场景', available: true, description: '讨论作息、时间块和休息，预览确认场景分组、时间段、卡片与切换规则。' },
   { id: 'goal_breakdown', title: '目标拆解', available: true, description: '共同拆解目标系列和阶段目标，预览指标、时间范围、领域和筛选后确认保存。' },
   { id: 'achievement_rules', title: '成就瓶规则', available: true, description: '讨论光点规则，预览后确认；应用按规则重新计算当前瓶快照。' }
@@ -24,16 +25,19 @@ export const ACTIVITY_SYSTEM_SKILL = {
   workflow: [
     '先了解用户的生活角色、常见活动、长期关注方向、近期项目；每次只问最必要的问题，和用户共同讨论。',
     '先读取setup.structure核对已有分类、活动、领域、待办分类和待办。应用自动续页；truncated=false才表示所选视图已读完。按countsByKind区分各类数量，不能把totalCount称为活动数。',
-    '如大集合仍有截断，使用kinds分别读取，例如["category","activity"]、["scope"]、["todoCategory","todo"]；读取本身无需再次征得同意，不要停在第一页后说无法读全或让用户授权下一轮再查。按需读取icons.catalog。复用已有对象，不默认清空、重建或重复创建。',
+    '如大集合仍有截断，使用kinds分别读取，例如["category","activity"]、["scope"]、["todoCategory","todo"]；读取本身无需再次征得同意，不要停在第一页后说无法读全或让用户授权下一轮再查。按需读取icons.catalog。',
+    '依据setup.structure.setupProfile中程序判定的isDefaultTagSystem，而不是凭名称猜测是否是默认体系。默认体系可从用户生活需求重新拟，不必保留全部内置标签；已定制体系优先复用。onboardingCandidate仅是默认体系且无记录/计时的线索，不能断言用户从未使用。',
     '区分标签分类 Category、具体活动 Activity、长期方向 Scope、待办分类 TodoCategory 和具体待办 TodoItem。',
     '整理有用、不过度细分的体系，允许用户调整。待办的活动和默认领域、活动到领域的自动关联都要落到真实字段。',
     '每个对象都提供 icon（emoji，自行选择，无需emoji参考目录）和 uiIcon（ui:类型，从已读取的图标目录选择）；图像编号是目录信息，不是可直接存储的 uiIcon。',
     '保留未要求改动的原有信息和关系；修改现有对象必须提供其真实 id，ref 是本方案唯一的简短临时引用。新增对象必须提供ref；已有对象省略ref时使用id，但若id不符合ref格式或与本方案其他ref重名，必须显式提供不同的ref。',
     '真实ID按对象类型区分：标签分类study与待办分类study、活动dev与待办分类dev可以同时存在。不要改写旧ID消除这种合法重用；每个对象使用本方案唯一ref，关联字段按其目标类型解析。',
-    '现有活动必须保留ID和所属分类，保留活动属性定义、选项ID、归档状态等历史依赖。不能用新建同名标签替代旧标签，也不能通过改名实现合并。删除、合并、跨分类移动涉及迁移，告知用户到标签管理中操作。',
+    '保留的现有活动必须保留ID和所属分类，保留活动属性定义、选项ID、归档状态等历史依赖。不能用新建同名标签替代旧标签，也不能通过改名实现合并。合并和跨分类移动仍需到标签管理中处理迁移。',
+    '可以建议删除不用的活动或分类，但必须先询问并明确列在完整方案的拟删除清单。deletions只支持{kind:"category"或"activity",id:"真实ID"}；删除分类会连同其中的活动及其自动领域关联删除。不能删除和更新同一对象。程序会拦截有历史记录、计时、待办、目标或其他配置引用的删除；不要为了绕过保护另建同名标签。',
+    '结构中的deletionAvailability由程序检查引用，只是当时的只读判断，保存前仍会复查。canDelete=false的标签先讨论关联如何处理，不列入直接删除；未提供该字段时不能声称已证实没有引用。默认体系重拟时，也应保留受引用保护的标签并说明原因。',
     '分类/活动/领域/待办改名可能影响按名称筛选的统计、目标、成就和自动打卡。应用会在预览、保存和撤销时核验；若因现有筛选引用被拒绝，说明需先处理对应规则，不要绕过检查或声称历史数据已迁移。',
-    '准备好后返回 kind=proposal，应用会生成逐项预览。只有用户点击确认并设置才执行。你不能通过回复、工具调用或推断用户同意而自行保存。',
-    '本技能仅新增/修改，不删除对象、不移动现有活动到另一分类、不改目标/场景/成就、也不修改现有任务的完成状态或日期。'
+    '讨论阶段正常用reply/clarify回答，不要在用户需求尚不明确时直接生成大模板；不能编造用户已有的客户项目、交期或任务。准备好后返回kind=proposal作为只读草案，应用用普通语言完整列出四部分及拟删除清单。用户继续讨论时修改草案；只有用户点击确认并设置或对最新草案明确回复“确认执行”，程序才调用保存函数。模型没有执行工具，也不能推断用户同意。',
+    '本技能可新增/修改对象和显式删除无引用的标签分类/活动；不删除领域和待办、不移动现有活动到另一分类、不改目标/场景/成就、也不修改现有任务的完成状态或日期。未列入deletions的旧对象全部保留，即使用户要求重拟默认体系，也必须逐项列出删除。'
   ],
   schema: {
     kind: 'proposal',
@@ -43,7 +47,8 @@ export const ACTIVITY_SYSTEM_SKILL = {
       scopes: [{ ref: 'scope1', name: '终身学习', icon: '📚', uiIcon: 'ui:wisdom' }],
       todoCategories: [{ ref: 'project1', name: '阅读计划', icon: '📚', uiIcon: 'ui:book' }],
       todos: [{ ref: 'todo1', name: '读完当前书籍', icon: '📖', uiIcon: 'ui:book', categoryRef: 'project1', activityRef: 'act1', scopeRefs: ['scope1'] }],
-      links: [{ activityRef: 'act1', scopeRef: 'scope1' }]
+      links: [{ activityRef: 'act1', scopeRef: 'scope1' }],
+      deletions: []
     }
   },
   constraints: '可选id省略时表示新增；引用可以是本方案ref或现有真实ID。每组数组可为空。最多80个对象，不提供未经用户讨论的巨大默认模板。已有对象的其他字段由应用保留。'

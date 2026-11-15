@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.ts
+ * @updated 2026-11-15: Rechecks declared deletions and restores removed automatic links on undo.
  * @updated 2026-11-09: Reconstructs missing legacy previews on read without changing stored transaction metadata.
  * @updated 2026-11-09: Tracks undo removals by typed identity while preserving conservative reference checks.
  * @updated 2026-11-09: Rechecks history/filter dependencies at preview, commit and undo boundaries.
@@ -14,9 +15,11 @@ import type { AutoLinkRule } from '../types';
 import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupState } from '../types/activitySetup';
 import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges } from './activitySetupProposal';
 import { buildActivitySetupPreview } from './activitySetupPreview';
-import { activitySetupIdentityGroups, activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
+import { activitySetupIdentityGroups, activitySetupIdentityKey, assertActivitySetupHistorySafe, inspectActivitySetupDeletions } from './activitySetupSafety';
 
 const key = (id: string) => `assistant-activity-setup:${id}`;
+export const ACTIVITY_SETUP_UPDATED_EVENT = 'lumostime:activity-setup-updated';
+const notify = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(ACTIVITY_SETUP_UPDATED_EVENT)); };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const dataKeys = { categories: REPOSITORY_KEYS.CATEGORIES, scopes: REPOSITORY_KEYS.SCOPES, todoCategories: REPOSITORY_KEYS.TODO_CATEGORIES, todos: REPOSITORY_KEYS.TODOS };
 let operationQueue: Promise<unknown> = Promise.resolve();
@@ -75,9 +78,17 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     localStorage.setItem('lumostime_autoLinkRules', JSON.stringify(next));
   });
   const load = (id: string) => loadActivitySetupPlan(id, repository);
-  const persistCore = async (plan: ActivitySetupPlan, before: ActivitySetupState, after: ActivitySetupState, undo: boolean, checkSafety: () => void) => {
+  const persistCore = async (plan: ActivitySetupPlan, before: ActivitySetupState, after: ActivitySetupState, undo: boolean, checkSafety: (persistedDependencies?: unknown[]) => void) => {
     await repository.initialize();
     const expected: StorageWrite[] = [{ namespace: 'meta', key: key(plan.id), value: plan }];
+    const persistedDependencies: unknown[] = [];
+    if (plan.deletions?.length) for (const dependencyKey of [REPOSITORY_KEYS.LOGS, REPOSITORY_KEYS.GOALS, REPOSITORY_KEYS.MAJOR_GOALS,
+      REPOSITORY_KEYS.DATA_COLLECTION_ENTRIES, REPOSITORY_KEYS.DAILY_REVIEWS, REPOSITORY_KEYS.WEEKLY_REVIEWS,
+      REPOSITORY_KEYS.MONTHLY_REVIEWS, REPOSITORY_KEYS.ACHIEVEMENT_RULES]) {
+      const current = await repository.getData(dependencyKey);
+      expected.push({ namespace: 'data', key: dependencyKey, value: current });
+      persistedDependencies.push(current);
+    }
     for (const [collection, storageKey] of Object.entries(dataKeys)) {
       const current = await repository.getData(storageKey);
       if (current !== null && !same(current, before[collection as keyof typeof dataKeys])) {
@@ -89,7 +100,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     const changedCollections = new Set(plan.changes.map((change) => change.collection));
     const writes: StorageWrite[] = [...changedCollections].map((collection) => ({ namespace: 'data', key: dataKeys[collection], value: after[collection] }));
     writes.push({ namespace: 'meta', key: key(plan.id), value: saved });
-    checkSafety();
+    checkSafety(persistedDependencies);
     if (!await repository.compareAndSetBatch(expected, writes)) throw new Error('方案或数据已变化，本次没有覆盖写入，请重新核对。');
     return saved;
   };
@@ -105,16 +116,22 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
       throw new Error('方案已过期或应用数据已变化，请重新生成预览后确认。');
     }
     const addedRules = plan.rulesAfter.filter((rule) => !plan.rulesBefore.some((before) => before.id === rule.id));
+    const removedRules = plan.rulesBefore.filter((rule) => !plan.rulesAfter.some((after) => after.id === rule.id));
     const expectedRules = state.autoLinkRules;
-    for (const rule of addedRules) {
+    for (const rule of [...addedRules, ...removedRules]) {
       const current = expectedRules.find((entry) => entry.id === rule.id);
       if (current && !same(current, rule)) throw new Error('本方案的自动关联已被修改，不能覆盖或撤销。');
       if (!undo && expectedRules.some((entry) => entry.id !== rule.id && entry.activityId === rule.activityId && entry.scopeId === rule.scopeId)) {
         throw new Error('相同的自动关联已由其他操作创建，请重新核对方案。');
       }
     }
-    const targetRules = undo ? expectedRules.filter((rule) => !addedRules.some((entry) => entry.id === rule.id))
-      : [...expectedRules, ...addedRules.filter((rule) => !expectedRules.some((entry) => entry.id === rule.id))];
+    const removeRules = undo ? addedRules : removedRules;
+    const restoreRules = undo ? removedRules : addedRules;
+    for (const rule of restoreRules) if (expectedRules.some((entry) => entry.id !== rule.id && entry.activityId === rule.activityId && entry.scopeId === rule.scopeId)) throw new Error('相同自动关联已被其他操作创建，不能覆盖。');
+    const targetRules = [...expectedRules.filter((rule) => !removeRules.some((entry) => entry.id === rule.id)),
+      ...restoreRules.filter((rule) => !expectedRules.some((entry) => entry.id === rule.id))];
+    const ruleOrder = new Map((undo ? plan.rulesBefore : plan.rulesAfter).map((rule, index) => [rule.id, index]));
+    targetRules.sort((a, b) => (ruleOrder.get(a.id) ?? Infinity) - (ruleOrder.get(b.id) ?? Infinity));
     const needsCore = undo ? plan.status !== 'undo_core_saved' : plan.status === 'pending';
     if (!needsCore) {
       for (const change of plan.changes) {
@@ -128,12 +145,20 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
         }
       }
     }
-    let next = needsCore ? materializeActivitySetupChanges(state, plan, undo) : state;
-    next.autoLinkRules = expectedRules;
-    const checkSafety = () => {
+    let next = needsCore ? materializeActivitySetupChanges(state, plan, undo) : structuredClone(state);
+    next.autoLinkRules = targetRules;
+    const checkSafety = (persistedDependencies: unknown[] = []) => {
       if (!same(state, options.getState())) throw new Error('应用数据正在变化，请稍后重新核对方案。');
-      const dependencies = options.getDependencies();
-      assertActivitySetupHistorySafe(state, next, dependencies, undo);
+      const dependencies = [...options.getDependencies(), ...persistedDependencies];
+      assertActivitySetupHistorySafe(state, next, dependencies, undo, needsCore ? plan.deletions : undefined);
+      if (!undo && !needsCore && plan.deletions?.length) {
+        const original = structuredClone(state);
+        for (const change of plan.changes) if (change.collection === 'categories' && change.before) {
+          original.categories = original.categories.filter((item) => item.id !== change.id);
+          original.categories.push(structuredClone(change.before) as ActivitySetupState['categories'][number]);
+        }
+        assertActivitySetupHistorySafe(original, next, dependencies, false, plan.deletions);
+      }
       if (undo && needsCore) {
         const remaining = allIds(next);
         const removed = new Set([...allIds(state)].filter(([identity]) => !remaining.has(identity)).map(([, id]) => id));
@@ -145,11 +170,11 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     if (needsCore) {
       checkSafety();
       plan = await persistCore(plan, state, next, undo, checkSafety);
-    }
+    } else checkSafety();
     try {
       if (!same(state, options.getState())) throw new Error('界面数据已变化，请重新打开应用核对已保存的方案。');
       // Updating React only after durable core commit also keeps normal timer/todo side effects in the shared path.
-      options.applyState(next);
+      options.applyState({ ...next, autoLinkRules: expectedRules });
       if (!same(expectedRules, targetRules)) writeRules(expectedRules, targetRules);
       next = { ...next, autoLinkRules: targetRules };
       options.applyState(next);
@@ -158,13 +183,16 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
         throw new Error('操作结果记录尚未确认');
       }
       plan = completed;
+      notify();
       return { plan, state: next, status: undo ? 'undone' : 'applied', message: undo ? '已撤销这份方案。' : '已设置活动、领域、待办及关联体系。' };
     } catch {
+      notify();
       return { plan, state: next, status: 'partial', message: undo ? '核心对象已撤回，关联或结果记录尚未完成，请重试撤销。' : '核心对象已保存，关联或结果记录尚未完成，请重试完成设置。' };
     }
   });
 
   return {
+    inspectDeletions: () => inspectActivitySetupDeletions(options.getState(), options.getDependencies()),
     load: async (id: string) => {
       const plan = await load(id);
       return plan.preview ? plan : { ...plan, preview: buildActivitySetupPreview(options.getState(), plan) };
@@ -172,7 +200,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     prepare: async (raw: unknown) => {
       const state = structuredClone(options.getState());
       const plan = await buildActivitySetupPlan(state, raw);
-      assertActivitySetupHistorySafe(state, materializeActivitySetupChanges(state, plan), options.getDependencies());
+      assertActivitySetupHistorySafe(state, materializeActivitySetupChanges(state, plan), options.getDependencies(), false, plan.deletions);
       await repository.setMeta(key(plan.id), plan);
       return plan;
     },
@@ -183,6 +211,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
       if (plan.status !== 'pending') throw new Error('此方案已经开始执行，不能再取消。');
       const cancelled: ActivitySetupPlan = { ...plan, status: 'cancelled' };
       if (!await repository.compareAndSetBatch([{ namespace: 'meta', key: key(id), value: plan }], [{ namespace: 'meta', key: key(id), value: cancelled }])) throw new Error('方案状态已变化，请重新查看。');
+      notify();
       return cancelled;
     })
   };

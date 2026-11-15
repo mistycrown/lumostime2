@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-15: Supplies usage counts and explicit confirmed activity execution to the settings assistant.
  * @updated 2026-11-12: Clears homepage folder navigation when switching settings tabs or closing settings.
  * @updated 2026-11-12: Opens visible memory organization and legacy migration commands from settings.
  * @updated 2026-11-11: Opens canonical home memory folders and shows reminders within call settings.
@@ -2528,6 +2529,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
       buildRetryConversationHistory, mutateSession, replacePendingWithResult,
       prepareProposal: isDesktopWidgetMode ? undefined : activitySetupCommands.prepare,
       loadProposal: activitySetupCommands.load,
+      confirmProposal: isDesktopWidgetMode ? undefined : activitySetupCommands.confirm,
       prepareSceneProposal: isDesktopWidgetMode ? undefined : sceneSetupCommands.prepare,
       loadSceneProposal: sceneSetupCommands.load,
       prepareGoalProposal: isDesktopWidgetMode ? undefined : goalSetupCommands.prepare,
@@ -2538,7 +2540,10 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()])
         : readSettingsAssistantContext(request, () => ({
         ...settingsAssistantSnapshotRef.current,
-        settings: { ...settingsAssistantSnapshotRef.current.settings }
+        settings: { ...settingsAssistantSnapshotRef.current.settings },
+        timeRecordCount: logs.length,
+        activeTimerCount: activeSessions.length,
+        tagDeletionAvailability: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady ? activitySetupCommands.inspectDeletions() : undefined
       })),
       platform: isDesktopWidgetMode ? 'electron-widget' : window.desktopWidget ? 'electron' : Capacitor.getPlatform(),
       debugMode, setActiveRequestId, setInputText, setIsLoading, setIsHistoryPanelOpen,

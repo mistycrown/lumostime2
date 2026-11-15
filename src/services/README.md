@@ -334,3 +334,5 @@ Update 2026-11-10: `timelineLayoutService.ts` includes 多日视图 in persisted
 - Update 2026-11-12: timelineLayoutService restores the two-mode Chronicle cycle. migrateTimelineMultiDayPreference moves old multi-day selections into Todo once while retaining responsive day counts.
 
 - Update 2026-11-15: `activitySetupProposal.ts` accepts an omitted temporary ref only when an existing ID is explicitly supplied, preserves identity/history checks, and reports indexed field errors for model repairs.
+
+- Update 2026-11-15: `activitySetupProfile.ts` detects default tag structure separately from aggregate usage evidence. `activitySetupDiscussion.ts` presents the complete proposed system and deletion list in ordinary language. Explicit category/activity removals preserve referenced labels, recheck live and stored dependencies before conditional writes, remove matching automatic links, and restore original order on undo. Draft preparation remains read-only for business data; user confirmation triggers execution.

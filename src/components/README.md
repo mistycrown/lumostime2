@@ -629,3 +629,5 @@ Components for theme and appearance customization.
 - Update 2026-11-12: Month sidebar collapse/reopen controls sit in the rail itself, retaining a 34px reopen strip. TodoCategoryMarker replaces grip icons in both planning rails using Todo category colors. TodoScheduleToolbar exposes view switching on desktop/mobile; the desktop button names the current view. Floating block previews update compositor transforms directly without rerendering all dates and retain privacy-mode note blurring.
 
 - Update 2026-11-15: `AssociatedTodoList.tsx` paginates tag, category and scope associations by ten root tasks per page. Expanded subtasks stay with their parent, completion summaries cover the whole list, and page bounds adjust when tasks are removed.
+
+- Update 2026-11-15: The settings assistant receives aggregate usage and per-tag deletion availability. Activity-system drafts show complete ordinary-language discussion before user confirmation; emoji lead each preview row and uiicons align at the end. Explicit confirmation messages execute only the latest reviewed local plan, and all cards refresh after the command result.

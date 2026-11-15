@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.test.ts
+ * @updated 2026-11-15: Covers explicit unused-tag removal, live/persisted reference races and reversible links.
  * @updated 2026-11-09: Confirms legacy preview hydration stays read-only and preserves conditional command execution.
  * @updated 2026-11-09: Verifies confirmation/undo against shipped cross-type IDs and typed removal tracking.
  * @updated 2026-11-09: Covers name-rule races, immutable history and saved-plan migration rejection.
@@ -91,6 +92,86 @@ describe('activity-system proposals', () => {
 });
 
 describe('confirmed activity-system commands', () => {
+  const unused = (): ActivitySetupState => ({ categories: [{ id: 'unused-cat', name: '不用的分类', icon: '📁', themeColor: '#78716c', activities: [
+    { id: 'unused-a', name: '不用的活动', icon: '📖', color: 'bg-stone-100' }
+  ] }], scopes: [{ id: 's', name: '方向', icon: '🌱', themeColor: '#78716c', order: 0, isArchived: false }], todos: [], todoCategories: [],
+    autoLinkRules: [{ id: 'unused-rule', activityId: 'unused-a', scopeId: 's' }] });
+  const removal = { title: '删除不用的分类', deletions: [{ kind: 'category', id: 'unused-cat' }] };
+  it('can redesign default tags while keeping referenced activities and restoring everything on undo', async () => {
+    const original = defaultActivitySetupState(); const h = setup(original);
+    const availability = h.commands.inspectDeletions();
+    const deletions = original.categories.flatMap((category) => availability.categories[category.id].canDelete
+      ? [{ kind: 'category', id: category.id }]
+      : category.activities.filter((activity) => availability.activities[activity.id].canDelete).map((activity) => ({ kind: 'activity', id: activity.id })));
+    expect(deletions.length).toBeGreaterThan(0);
+    const plan = await h.commands.prepare({ title: '从翻译生活重新拟定', deletions,
+      categories: [{ ref: 'translation_work', name: '翻译工作', icon: '📝', uiIcon: 'ui:editing', activities: [{ ref: 'translation', name: '笔译交付', icon: '📝', uiIcon: 'ui:editing' }] }] });
+    expect(h.state).toEqual(original);
+    await h.commands.confirm(plan.id);
+    expect(h.state.categories.some((category) => category.name === '翻译工作')).toBe(true);
+    for (const activity of original.categories.flatMap((category) => category.activities).filter((item) => !availability.activities[item.id].canDelete)) {
+      expect(h.state.categories.flatMap((category) => category.activities)).toContainEqual(activity);
+    }
+    await h.commands.undo(plan.id); expect(h.state).toEqual(original);
+  });
+  it('only removes explicitly reviewed unused tags after confirmation and restores their links on undo', async () => {
+    const original = unused(); const h = setup(original);
+    const plan = await h.commands.prepare(removal);
+    expect(h.state).toEqual(original);
+    expect(plan.preview?.removed?.map((item) => item.id)).toEqual(['unused-cat', 'unused-a']);
+    expect((await h.commands.confirm(plan.id)).status).toBe('applied');
+    expect(h.state.categories).toEqual([]); expect(h.state.autoLinkRules).toEqual([]);
+    expect((await h.commands.undo(plan.id)).status).toBe('undone');
+    expect(h.state).toEqual(original);
+  });
+  it('blocks deletion of tags used by live records and keeps data unchanged', async () => {
+    const original = unused(); const h = setup(original);
+    h.setDependencies([{ activityId: 'unused-a', duration: 60 }]);
+    await expect(h.commands.prepare(removal)).rejects.toThrow('使用');
+    expect(h.state).toEqual(original); expect(h.applyState).not.toHaveBeenCalled();
+  });
+  it('rechecks stored records even when the UI dependency snapshot is stale', async () => {
+    const h = setup(unused()); const plan = await h.commands.prepare(removal);
+    h.records.set(`data:${REPOSITORY_KEYS.LOGS}`, [{ activityId: 'unused-a' }]);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('使用');
+    expect(h.state.categories).toHaveLength(1); expect(h.applyState).not.toHaveBeenCalled();
+  });
+  it('does not delete when a reference is committed during the conditional transaction', async () => {
+    const h = setup(unused()); const plan = await h.commands.prepare(removal);
+    const original = vi.mocked(h.repository.compareAndSetBatch).getMockImplementation()!;
+    vi.mocked(h.repository.compareAndSetBatch).mockImplementationOnce(async (...args) => {
+      h.records.set(`data:${REPOSITORY_KEYS.LOGS}`, [{ activityId: 'unused-a' }]); return original(...args);
+    });
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('没有覆盖写入');
+    expect(h.state.categories).toHaveLength(1); expect(h.applyState).not.toHaveBeenCalled();
+  });
+  it('blocks deletion when an existing task or a newly added scene references the activity', async () => {
+    const original = unused(); original.todos.push({ id: 't', title: '保留任务', categoryId: 'tasks', linkedActivityId: 'unused-a', isCompleted: false });
+    await expect(setup(original).commands.prepare(removal)).rejects.toThrow('使用');
+    const h = setup(unused()); const plan = await h.commands.prepare(removal);
+    h.setDependencies([{ groups: [{ cards: [{ action: { activityId: 'unused-a' } }] }] }]);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('使用');
+    expect(h.state.categories).toHaveLength(1);
+  });
+  it('resumes interrupted deletion and undo without losing or duplicating automatic links', async () => {
+    const original = unused(); const h = setup(original); const plan = await h.commands.prepare(removal);
+    h.writeRules.mockImplementationOnce(() => { throw new Error('quota'); });
+    expect((await h.commands.confirm(plan.id)).status).toBe('partial');
+    expect((await h.commands.confirm(plan.id)).status).toBe('applied');
+    h.writeRules.mockImplementationOnce(() => { throw new Error('quota'); });
+    expect((await h.commands.undo(plan.id)).status).toBe('partial');
+    expect((await h.commands.undo(plan.id)).status).toBe('undone');
+    expect(h.state).toEqual(original);
+  });
+  it('does not finish a partial deletion if a new historical reference appeared, but can restore it', async () => {
+    const original = unused(); const h = setup(original); const plan = await h.commands.prepare(removal);
+    h.writeRules.mockImplementationOnce(() => { throw new Error('quota'); });
+    expect((await h.commands.confirm(plan.id)).status).toBe('partial');
+    h.setDependencies([{ activityId: 'unused-a' }]);
+    await expect(h.commands.confirm(plan.id)).rejects.toThrow('使用');
+    expect((await h.commands.undo(plan.id)).status).toBe('undone');
+    expect(h.state).toEqual(original);
+  });
   it('loads a complete legacy preview without writing metadata, then confirms and undoes the original plan', async () => {
     const original = defaultActivitySetupState(); const h = setup(original);
     const plan = await h.commands.prepare(sharedIdActivitySetupExample()); delete plan.preview;

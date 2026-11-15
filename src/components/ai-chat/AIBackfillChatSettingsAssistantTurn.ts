@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-15: Shows full discussion and binds explicit chat confirmation to the latest reviewed plan.
  * @updated 2026-11-11: Prepares goal and achievement plans and preserves their local status in follow-up turns.
  * @updated 2026-11-09: Retains failed model exchanges and safe validation paths alongside repair attempts.
  * @updated 2026-11-09: Includes paging coverage and kind counts in optional context diagnostics.
@@ -16,7 +17,8 @@ import { runSettingsAssistantTurn } from '../../services/settingsAssistantServic
 import type { SettingsAssistantContextResult, SettingsAssistantRequest } from '../../types/settingsAssistant';
 import type { AIChatDebugSection, AIChatSession } from './AIBackfillChatShared';
 import { prepareForegroundTurn } from './AIBackfillChatForegroundTurn';
-import type { ActivitySetupPlan, ActivitySetupProposal } from '../../types/activitySetup';
+import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupProposal } from '../../types/activitySetup';
+import { formatActivitySetupDiscussion } from '../../services/activitySetupDiscussion';
 import type { SceneSetupPlan, SceneSetupProposal } from '../../types/sceneSetup';
 import type { GoalSetupPlan, GoalSetupProposal } from '../../types/goalSetup';
 import type { AchievementSetupPlan, AchievementSetupProposal } from '../../types/achievementSetup';
@@ -42,6 +44,7 @@ interface SettingsAssistantChatTurnOptions {
   readContext: (request: SettingsAssistantRequest) => SettingsAssistantContextResult | Promise<SettingsAssistantContextResult>;
   prepareProposal?: (proposal: ActivitySetupProposal) => Promise<ActivitySetupPlan>;
   loadProposal?: (id: string) => Promise<ActivitySetupPlan>;
+  confirmProposal?: (id: string) => Promise<ActivitySetupExecution>;
   prepareSceneProposal?: (proposal: SceneSetupProposal) => Promise<SceneSetupPlan>;
   loadSceneProposal?: (id: string) => Promise<SceneSetupPlan>;
   prepareGoalProposal?: (proposal: GoalSetupProposal) => Promise<GoalSetupPlan>;
@@ -88,12 +91,27 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
   options.setIsPersonaPanelOpen(false);
   const isCurrent = () => activeRequestRef.current?.controller === controller && !controller.signal.aborted;
   try {
+    const latestReply = session.messages.filter((message) => message.role === 'assistant').at(-1);
+    if (/^(?:确认|确认执行|确认并设置|按这个方案设置|按这个方案执行|就按这个方案设置|就按这个方案执行)[。！!]?$/u.test(text.trim())
+      && latestReply?.activitySetupPlanId && latestReply.tone !== 'error' && options.loadProposal && options.confirmProposal) {
+      const plan = await options.loadProposal(latestReply.activitySetupPlanId);
+      if (!isCurrent()) return;
+      if (!['pending', 'core_saved'].includes(plan.status)) {
+        replacePendingWithResult(session.id, pendingMessageId, '这份方案已经处理，请先说明需要继续调整的内容。', { activitySetupPlanId: plan.id });
+        return;
+      }
+      const result = await options.confirmProposal(plan.id);
+      if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, result.message, { activitySetupPlanId: plan.id });
+      return;
+    }
     const planHistory: AIConversationTurn[] = [];
+    let reviewedActivityPlan: Parameters<typeof runSettingsAssistantTurn>[0]['reviewedActivityPlan'];
     if (options.loadProposal) {
       const ids = [...new Set(session.messages.flatMap((message) => message.activitySetupPlanId ? [message.activitySetupPlanId] : []))].slice(-2);
       for (const id of ids) {
         try {
           const plan = await options.loadProposal(id);
+          if (id === latestReply?.activitySetupPlanId) reviewedActivityPlan = { id: plan.id, title: plan.title, status: plan.status, preview: plan.preview, summary: plan.summary };
           planHistory.push({ role: 'assistant', content: `本机方案记录（操作状态以此记录为准，不能据此自行执行）：${JSON.stringify({ id: plan.id, title: plan.title, status: plan.status, items: plan.summary.slice(0, 12) })}` });
         } catch { /* A different device may have chat history without the local plan. Read live structure instead. */ }
       }
@@ -128,10 +146,15 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
     const reply = await runSettingsAssistantTurn({
       message: text,
       history: [...historyBeforeCurrent, ...planHistory],
+      reviewedActivityPlan,
       platform: options.platform,
       signal: controller.signal,
       readContext: options.readContext,
-      ...(options.prepareProposal ? { onProposal: async (proposal) => { activitySetupPlanId = (await options.prepareProposal!(proposal)).id; } } : {}),
+      ...(options.prepareProposal ? { onProposal: async (proposal) => {
+        const plan = await options.prepareProposal!(proposal);
+        activitySetupPlanId = plan.id;
+        return formatActivitySetupDiscussion(plan);
+      } } : {}),
       ...(options.prepareSceneProposal ? { onSceneProposal: async (proposal) => { sceneSetupPlanId = (await options.prepareSceneProposal!(proposal)).id; } } : {}),
       ...(options.prepareGoalProposal ? { onGoalProposal: async (proposal) => { goalSetupPlanId = (await options.prepareGoalProposal!(proposal)).id; } } : {}),
       ...(options.prepareAchievementProposal ? { onAchievementProposal: async (proposal) => { achievementSetupPlanId = (await options.prepareAchievementProposal!(proposal)).id; } } : {}),
@@ -146,7 +169,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
         }),
         onContext: (request, result) => debugSections.push({
           label: '设置助手 · 上下文读取',
-          blocks: [{ label: result.source, content: JSON.stringify({ request, status: result.status, totalCount: result.totalCount, truncated: result.truncated, countsByKind: result.countsByKind, retrievedCount: result.retrievedCount, readPages: result.readPages, paginationStopReason: result.paginationStopReason }) }]
+          blocks: [{ label: result.source, content: JSON.stringify({ request, status: result.status, totalCount: result.totalCount, truncated: result.truncated, countsByKind: result.countsByKind, retrievedCount: result.retrievedCount, readPages: result.readPages, paginationStopReason: result.paginationStopReason, setupProfile: result.setupProfile }) }]
         })
       } : {})
     });

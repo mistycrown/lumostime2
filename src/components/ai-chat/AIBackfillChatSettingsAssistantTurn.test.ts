@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.test.ts
+ * @updated 2026-11-15: Tests explicit confirmation, ambiguous discussion and current-plan binding.
  * @updated 2026-11-09: Keeps invalid model output and validation details in the foreground debug viewer.
  * @updated 2026-11-09: Covers prepared plan references and bounded local proposal history.
  * @input Deferred read-only runtime replies and shared foreground lifecycle state
@@ -12,7 +13,7 @@ vi.mock('../../services/settingsAssistantService', () => ({ runSettingsAssistant
 import { runSettingsAssistantTurn } from '../../services/settingsAssistantService';
 import { runSettingsAssistantChatTurn } from './AIBackfillChatSettingsAssistantTurn';
 import type { AIChatSession } from './AIBackfillChatShared';
-import type { ActivitySetupPlan } from '../../types/activitySetup';
+import type { ActivitySetupExecution, ActivitySetupPlan } from '../../types/activitySetup';
 import type { SceneSetupPlan } from '../../types/sceneSetup';
 
 const resolvers: ((value: string) => void)[] = [];
@@ -42,6 +43,35 @@ beforeEach(() => {
 });
 
 describe('settings assistant foreground lifecycle', () => {
+  const reviewedPlan = (): ActivitySetupPlan => ({ id: 'reviewed', version: 1, skillId: 'activity_system', title: '完整讨论方案', createdAt: 1,
+    baseRevision: 'revision', status: 'pending', changes: [], summary: [], rulesBefore: [], rulesAfter: [] });
+  it('executes only the latest reviewed plan on explicit confirmation without another model call', async () => {
+    const { options } = fixture(); options.text = '确认执行';
+    options.session.messages = [{ id: 'draft', role: 'assistant', content: '完整方案和拟删除清单', createdAt: 1, activitySetupPlanId: 'reviewed' }];
+    options.loadProposal = vi.fn(async () => reviewedPlan());
+    options.confirmProposal = vi.fn(async (): Promise<ActivitySetupExecution> => ({ plan: { ...reviewedPlan(), status: 'applied' }, state: { categories: [], scopes: [], todos: [], todoCategories: [], autoLinkRules: [] }, status: 'applied', message: '已设置完整体系。' }));
+    await runSettingsAssistantChatTurn(options);
+    expect(options.confirmProposal).toHaveBeenCalledExactlyOnceWith('reviewed');
+    expect(runSettingsAssistantTurn).not.toHaveBeenCalled();
+    expect(options.replacePendingWithResult).toHaveBeenCalledWith('session', expect.any(String), '已设置完整体系。', { activitySetupPlanId: 'reviewed' });
+  });
+  it('keeps ambiguous confirmation with requested changes in discussion and supplies the complete prior draft', async () => {
+    const { options } = fixture(); options.text = '确认，但是先不要删除阅读';
+    options.session.messages = [{ id: 'draft', role: 'assistant', content: '完整方案', createdAt: 1, activitySetupPlanId: 'reviewed' }];
+    options.loadProposal = vi.fn(async () => reviewedPlan()); options.confirmProposal = vi.fn();
+    vi.mocked(runSettingsAssistantTurn).mockResolvedValueOnce('我们先调整方案。');
+    await runSettingsAssistantChatTurn(options);
+    expect(options.confirmProposal).not.toHaveBeenCalled();
+    expect(vi.mocked(runSettingsAssistantTurn).mock.calls[0][0].reviewedActivityPlan).toMatchObject({ id: 'reviewed', status: 'pending' });
+  });
+  it('does not approve an older plan after the latest assistant message asks a different question', async () => {
+    const { options } = fixture(); options.text = '确认';
+    options.session.messages.unshift({ id: 'old', role: 'assistant', content: '旧方案', createdAt: 0, activitySetupPlanId: 'reviewed' });
+    options.loadProposal = vi.fn(async () => reviewedPlan()); options.confirmProposal = vi.fn();
+    vi.mocked(runSettingsAssistantTurn).mockResolvedValueOnce('请说明要确认的方案。');
+    await runSettingsAssistantChatTurn(options);
+    expect(options.confirmProposal).not.toHaveBeenCalled(); expect(runSettingsAssistantTurn).toHaveBeenCalledOnce();
+  });
   it('retains a failed exchange and correction details when the runtime eventually fails', async () => {
     const { options } = fixture(); options.debugMode = true;
     const exchange = { response: { ok: true, body: { choices: [{ message: { content: '{"kind":"unknown"}' } }] } } } as never;
