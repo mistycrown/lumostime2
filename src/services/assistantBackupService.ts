@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.ts
+ * @updated 2026-11-15: Validates chat restores before any mutation and requires explicit replacement for empty/default resets.
  * @updated 2026-11-11: Exports only canonical memory and imports old memory/Dream payloads only when no canonical library exists in the backup.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @input Local AI chat, assistant-agent, Dream, and preset storage state
@@ -39,6 +40,7 @@ import { assistantReminderQueueService } from './assistantReminderQueueService';
 import { assistantScheduledTaskService } from './assistantScheduledTaskService';
 import { dreamService } from './dreamService';
 import { aiChatStorageService } from './aiChatStorageService';
+import { AIChatRestoreError, getAIChatRestoreIssue } from '../utils/aiChatRestoreSafety';
 
 const AI_CONFIG_KEY = 'lumostime_ai_config';
 const AI_PRESETS_KEY = 'lumostime_ai_presets';
@@ -241,6 +243,19 @@ const dispatchAssistantChatRestored = (detail: AssistantChatRestoredDetail): voi
 };
 
 export const assistantBackupService = {
+  assertCanApplyBackupPayload(value: unknown, options: { mode?: 'merge' | 'replace' } = {}): void {
+    const issue = getAIChatRestoreIssue({
+      chat: {
+        chatSyncEnabled: isChatSyncEnabled(),
+        sessions: aiChatStorageService.getSessions(),
+        personas: safeParseJson<unknown>(localStorage.getItem(CHAT_PERSONAS_KEY), [])
+      }
+    }, value);
+    if (issue && (issue === 'invalid_chat' || options.mode !== 'replace')) {
+      throw new AIChatRestoreError(issue);
+    }
+  },
+
   buildBackupPayload(): AIBackupPayload {
     const currentPreset = aiService.getCurrentPreset();
     return {
@@ -279,6 +294,9 @@ export const assistantBackupService = {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return;
     }
+
+    await aiChatStorageService.flush();
+    this.assertCanApplyBackupPayload(value, options);
 
     const payload = value as Partial<AIBackupPayload>;
     if (payload.memoryLibrary) {
@@ -366,6 +384,7 @@ export const assistantBackupService = {
       dreamService.saveState(payload.dream as any);
     }
 
+    await aiChatStorageService.flush();
     dispatchAssistantChatRestored({
       ...(restoredCustomPromptBlocks ? { customPromptBlocks: restoredCustomPromptBlocks } : {}),
       ...(restoredShortcuts ? { shortcuts: restoredShortcuts } : {}),

@@ -1,5 +1,6 @@
 /**
  * @file syncProtocol.test.ts
+ * @updated 2026-11-15: Requires confirmation before blank AI snapshots overwrite conversations in either direction.
  * @input In-memory devices/cloud storage and deferred transfer callbacks
  * @output Regression coverage for sequential-device sync, concurrent edits and legacy migration
  * @pos Test (Cloud Sync)
@@ -43,6 +44,84 @@ const device = (initial: SyncPayload, cloud: { data: SyncPayload | null }) => {
 };
 
 describe('versioned handoff', () => {
+  const chatData = (populated: boolean) => ({
+    chat: {
+      sessions: populated ? [{ id: 'session', messages: [{ id: 'message', role: 'user', content: 'Keep this history.', createdAt: 1 }] }] : [{ id: 'placeholder', messages: [] }],
+      personas: populated ? [{ id: 'custom-persona', name: 'Custom' }] : [{ id: 'builtin-default', name: 'Default', isBuiltIn: true }]
+    }
+  });
+
+  test('does not automatically restore a remote AI reset over local history', async () => {
+    const initial = { ...payload('base'), aiData: chatData(true) };
+    const cloud = { data: initial };
+    const a = device(initial, cloud);
+    await a.sync();
+    cloud.data = { ...initial, aiData: chatData(false) };
+
+    expect((await a.sync()).direction).toBe('conflict');
+    expect(a.read()).toEqual(initial);
+    expect(a.dependencies.prepareRestore).not.toHaveBeenCalled();
+
+    expect((await a.sync({ force: 'restore', allowAIChatReset: true })).direction).toBe('restore');
+    expect(a.read().aiData).toEqual(chatData(false));
+    expect((await a.sync()).direction).toBe('equal');
+  });
+
+  test('protects existing AI data on the first synchronization without a checkpoint', async () => {
+    const a = device({ ...payload('local'), aiData: chatData(true) }, { data: { ...payload('remote'), aiData: chatData(false) } });
+
+    expect((await a.sync()).direction).toBe('conflict');
+    expect(a.dependencies.applyRestore).not.toHaveBeenCalled();
+  });
+
+  test('does not automatically upload a local AI reset over cloud history', async () => {
+    const initial = { ...payload('base'), aiData: chatData(true) };
+    const cloud = { data: initial };
+    const a = device(initial, cloud);
+    await a.sync();
+    a.edit({ ...initial, aiData: chatData(false) });
+
+    expect((await a.sync()).direction).toBe('conflict');
+    expect(cloud.data).toEqual(initial);
+    expect(a.dependencies.upload).not.toHaveBeenCalled();
+
+    expect((await a.sync({ force: 'upload', allowAIChatReset: true })).direction).toBe('upload');
+    expect(cloud.data.aiData).toEqual(chatData(false));
+    expect(a.dependencies.backupRemote).toHaveBeenCalled();
+  });
+
+  test('a scheduled forced upload still requires confirmation before resetting cloud AI data', async () => {
+    const a = device({ ...payload('base'), aiData: chatData(false) }, { data: { ...payload('base'), aiData: chatData(true) } });
+
+    expect((await a.sync({ force: 'upload' })).direction).toBe('conflict');
+    expect(a.dependencies.upload).not.toHaveBeenCalled();
+  });
+
+  test.each(['upload', 'restore'] as const)('rejects malformed AI data even on a forced %s', async (direction) => {
+    const valid = { ...payload('base'), aiData: chatData(true) };
+    const invalid = { ...payload('base'), aiData: { chat: { sessions: 'not an array' } } };
+    const a = device(direction === 'upload' ? invalid : valid, { data: direction === 'upload' ? valid : invalid });
+
+    await expect(a.sync({ force: direction, allowAIChatReset: true })).rejects.toThrow();
+    expect(a.dependencies.applyRestore).not.toHaveBeenCalled();
+    expect(a.dependencies.upload).not.toHaveBeenCalled();
+    expect(a.dependencies.acknowledge).not.toHaveBeenCalled();
+  });
+
+  test('continues to synchronize individual conversation deletions', async () => {
+    const originalAI = chatData(true);
+    const second = { id: 'second-session', messages: [{ id: 'second-message', role: 'user', content: 'Second conversation.', createdAt: 1 }] };
+    originalAI.chat.sessions.push(second);
+    const initial = { ...payload('base'), aiData: originalAI };
+    const cloud = { data: initial };
+    const a = device(initial, cloud);
+    await a.sync();
+    cloud.data = { ...initial, aiData: chatData(true) };
+
+    expect((await a.sync()).direction).toBe('restore');
+    expect(a.read().aiData.chat.sessions).toHaveLength(1);
+  });
+
   test('A uploads, B downloads, B deletes and A receives the smaller payload despite clock skew', async () => {
     const cloud = { data: null as SyncPayload | null };
     const a = device(payload('first'), cloud);

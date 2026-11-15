@@ -1,5 +1,6 @@
 /**
  * @file syncRendererHarness.tsx
+ * @updated 2026-11-15: Exercises AI reset conflicts, explicit replacements and preflight rejection before unrelated state changes.
  * @updated 2026-11-03: Verifies idle audits avoid backup reads and legacy/burst changes still synchronize.
  * @updated 2026-10-07: Exercises daily backup background deferral, latest data and restart recovery.
  * @updated 2026-10-07: Verifies node-category-only uploads and classification restore.
@@ -252,6 +253,32 @@ async function run() {
   await until(() => main().appearanceData.storage.theme === 'native-background-edit' && !state.settings.isSyncing, 'native pending check flush');
   Capacitor.native = false;
   passed.push('native backgrounding flushes pending preference edits before timers can suspend');
+
+  const localAI = { chat: {
+    sessions: [{ id: 'ai-session', messages: [{ id: 'ai-message', role: 'user', content: 'Keep my chat.', createdAt: 1 }] }],
+    personas: [{ id: 'custom-persona', name: 'Custom' }]
+  } };
+  backupRead.aiData = localAI;
+  window.dispatchEvent(new Event('lumostime:ai-backup-changed'));
+  await until(() => main().aiData.chat.sessions?.[0]?.id === 'ai-session' && !state.settings.isSyncing, 'AI history upload');
+  cloud.files.set('lumostime_backup.json', { ...main(), syncRevision: 'blank-ai-remote', aiData: { chat: { sessions: [], personas: [] } } });
+  window.dispatchEvent(new Event('online'));
+  await until(() => manager.syncConflictModalState.isOpen, 'AI reset conflict');
+  check(backupRead.aiData === localAI, 'Automatic sync erased local AI history');
+  await manager.handleConflictDownload();
+  await until(() => !state.settings.isSyncing && !manager.syncConflictModalState.isOpen, 'confirmed AI replacement');
+  check(backupRead.restoreMode === 'replace', 'Explicit conflict choice did not authorize a replacement');
+  check(JSON.stringify(backupRead.aiData) === JSON.stringify({ chat: { sessions: [], personas: [] } }), 'Confirmed AI replacement was not applied');
+  passed.push('automatic AI resets require a conflict choice and explicit replacement still works');
+
+  const logsBeforeRejectedRestore = state.data.logs;
+  backupRead.restoreError = new Error('Invalid AI backup');
+  let rejected = false;
+  try { await manager.handleLocalDataUpdate({ logs: [], aiData: { chat: { sessions: 'invalid' } } }); }
+  catch { rejected = true; }
+  backupRead.restoreError = null;
+  check(rejected && state.data.logs === logsBeforeRejectedRestore, 'Invalid AI backup partially changed other application data');
+  passed.push('AI restore preflight runs before changing other application records');
 
   root.unmount();
   await delay(20);

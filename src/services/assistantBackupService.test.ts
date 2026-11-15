@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.test.ts
+ * @updated 2026-11-15: Rejects malformed and unconfirmed empty chat restores before changing local AI data.
  * @updated 2026-11-11: Covers canonical backup precedence over stale legacy memory and Dream copies.
  * @input Mocked AI storage and unified AI backup payloads
  * @output Regression coverage for AI persona, prompt block, shortcut, and memory backup and live restore notifications
@@ -102,6 +103,7 @@ import { assistantAgentConfigService } from './assistantAgentConfigService';
 import { assistantBackupService } from './assistantBackupService';
 import { assistantOrchestratorService } from './assistantOrchestratorService';
 import { dreamService } from './dreamService';
+import { aiChatStorageService } from './aiChatStorageService';
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -127,6 +129,73 @@ describe('assistantBackupService AI chat state', () => {
     vi.mocked(assistantMemoryService.getMemory).mockReset().mockReturnValue({} as any);
     vi.mocked(assistantMemoryService.saveMemory).mockReset();
     vi.mocked(assistantOrchestratorService.listBackgroundCallHistory).mockReset().mockReturnValue([]);
+  });
+
+  const seedLocalChat = () => {
+    const sessions = [{ id: 'local-session', personaId: 'local-persona', messages: [{ id: 'message-1', role: 'user', content: 'Keep my conversation.', createdAt: 1 }] }];
+    const personas = [{ id: 'local-persona', name: 'My persona' }];
+    aiChatStorageService.setSessions(sessions);
+    localStorage.setItem('test_personas', JSON.stringify(personas));
+    localStorage.setItem('test_active_session', 'local-session');
+    return { sessions, personas };
+  };
+
+  it.each([
+    { sessions: [], personas: [] },
+    { sessions: [{ id: 'placeholder', messages: [] }], personas: [{ id: 'builtin-default', name: 'Default', isBuiltIn: true }] }
+  ])('preserves local chat and personas when an unconfirmed restore resets them', async (chat) => {
+    const original = seedLocalChat();
+    const restored = vi.fn();
+    window.addEventListener(ASSISTANT_CHAT_RESTORED_EVENT, restored);
+
+    await expect(assistantBackupService.applyBackupPayload({
+      chat: { ...chat, activeSessionId: '' },
+      assistant: { memory: { version: 1, profileMemory: ['Do not apply partially.'] } }
+    })).rejects.toThrow();
+
+    expect(aiChatStorageService.getSessions()).toEqual(original.sessions);
+    expect(JSON.parse(localStorage.getItem('test_personas') || '[]')).toEqual(original.personas);
+    expect(localStorage.getItem('test_active_session')).toBe('local-session');
+    expect(assistantMemoryService.saveMemory).not.toHaveBeenCalled();
+    expect(restored).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { sessions: null },
+    { sessions: 'invalid' },
+    { sessions: [{}] },
+    { sessions: [{ id: 'bad-session', messages: {} }] },
+    { sessions: [{ id: 'bad-session', messages: [{ id: 'message', role: 'user', content: 'Invalid tone', createdAt: 1, tone: 'invalid' }] }] },
+    { personas: {} },
+    { personas: [null] },
+    { personas: [{ id: 'invalid-persona' }] },
+    { personas: [{ id: 'invalid-persona', name: 'Invalid', isBuiltIn: 'false' }] }
+  ])('rejects malformed chat fields even for an explicitly requested replacement', async (chat) => {
+    const original = seedLocalChat();
+
+    await expect(assistantBackupService.applyBackupPayload({ chat }, { mode: 'replace' })).rejects.toThrow();
+
+    expect(aiChatStorageService.getSessions()).toEqual(original.sessions);
+    expect(JSON.parse(localStorage.getItem('test_personas') || '[]')).toEqual(original.personas);
+  });
+
+  it('allows an explicit replacement to clear chats and custom personas', async () => {
+    seedLocalChat();
+
+    await assistantBackupService.applyBackupPayload({ chat: { sessions: [], personas: [], activeSessionId: '' } }, { mode: 'replace' });
+
+    expect(aiChatStorageService.getSessions()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('test_personas') || '[]')).toEqual([]);
+    expect(localStorage.getItem('test_active_session')).toBeNull();
+  });
+
+  it('protects custom personas even when the incoming backup has chat sync disabled', async () => {
+    const original = seedLocalChat();
+
+    await expect(assistantBackupService.applyBackupPayload({ chat: { chatSyncEnabled: false, sessions: [], personas: [] } })).rejects.toThrow();
+
+    expect(aiChatStorageService.getSessions()).toEqual(original.sessions);
+    expect(JSON.parse(localStorage.getItem('test_personas') || '[]')).toEqual(original.personas);
   });
 
   it.each([true, false])('excludes local enablement (%s) while backing up other assistant settings', (enabled) => {

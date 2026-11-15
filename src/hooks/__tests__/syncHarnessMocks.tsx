@@ -1,5 +1,6 @@
 /**
  * @file syncHarnessMocks.tsx
+ * @updated 2026-11-15: Supports chat persistence flushes and AI restore preflight in renderer checks.
  * @updated 2026-11-03: Counts backup reads to verify idle and burst processing bounds.
  * @updated 2026-10-07: Models daily backup preferences and native foreground state.
  * @updated 2026-10-07: Models node category datasets alongside node assignments.
@@ -89,15 +90,26 @@ export const imageService = {
   buildReferencedImagesList: () => [], updateReferencedImagesList: () => {}
 };
 export const syncService = {};
-export const aiChatStorageService = { initialize: async () => {} };
-export const backupRead = { notifyOnRead: false, count: 0 };
+export const aiChatStorageService = { initialize: async () => {}, flush: async () => {} };
+export const backupRead = {
+  notifyOnRead: false, count: 0,
+  aiData: { chat: {} } as Record<string, unknown>,
+  restoreMode: undefined as string | undefined,
+  restoreError: null as Error | null
+};
 export const assistantBackupService = {
+  assertCanApplyBackupPayload: () => {
+    if (backupRead.restoreError) throw backupRead.restoreError;
+  },
   buildBackupPayload: () => {
     backupRead.count += 1;
     if (backupRead.notifyOnRead) window.dispatchEvent(new Event('lumostime:local-data-timestamp-updated'));
-    return { exportedAt: new Date().toISOString(), chat: {} };
+    return { exportedAt: new Date().toISOString(), ...backupRead.aiData };
   },
-  applyBackupPayload: async () => {}
+  applyBackupPayload: async (data: Record<string, unknown>, options: { mode?: string } = {}) => {
+    backupRead.restoreMode = options.mode;
+    backupRead.aiData = structuredClone(data);
+  }
 };
 export const appearanceBackupService = {
   buildBackupPayload: () => ({ storage: { theme: localStorage.getItem('test-theme') } }),

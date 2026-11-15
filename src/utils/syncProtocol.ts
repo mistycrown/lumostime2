@@ -1,10 +1,13 @@
 /**
  * @file syncProtocol.ts
+ * @updated 2026-11-15: Stops malformed AI transfers and turns empty/default chat overwrites into conflicts in both directions.
  * @input Current local snapshots, remote snapshots, destination checkpoints, and transfer callbacks
  * @output Content-based sync decisions and acknowledgements for exactly the transferred snapshot
  * @pos Utility (Cloud Sync)
  * @description Implements sequential-device handoff without comparing clocks or JSON sizes.
  */
+
+import { AIChatRestoreError, getAIChatRestoreIssue } from './aiChatRestoreSafety';
 
 export type SyncPayload = Record<string, any>;
 export type SyncDirection = 'equal' | 'upload' | 'restore' | 'conflict';
@@ -113,7 +116,7 @@ export interface SyncCycleResult {
 
 export const runSyncCycle = async (
   dependencies: SyncCycleDependencies,
-  options: { force?: 'upload' | 'restore'; expectedRemoteVersion?: string } = {}
+  options: { force?: 'upload' | 'restore'; expectedRemoteVersion?: string; allowAIChatReset?: boolean } = {}
 ): Promise<SyncCycleResult> => {
   const remote = await dependencies.readRemote();
   // Read after network I/O, never from the callback's original render.
@@ -137,6 +140,13 @@ export const runSyncCycle = async (
     legacyPending: dependencies.legacyPending()
   });
   if (direction === 'conflict') return result(direction);
+  if (direction === 'upload' || direction === 'restore') {
+    const issue = direction === 'upload'
+      ? getAIChatRestoreIssue(remote?.aiData, local.aiData)
+      : getAIChatRestoreIssue(local.aiData, remote?.aiData);
+    if (issue === 'invalid_chat') throw new AIChatRestoreError(issue);
+    if (issue && !options.allowAIChatReset) return result('conflict');
+  }
   if (direction === 'upload') {
     if (options.force && remote) await dependencies.backupRemote(remote);
     const currentRemote = await dependencies.readRemote();

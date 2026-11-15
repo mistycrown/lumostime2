@@ -1,5 +1,6 @@
 /**
  * @file useSyncManager.ts
+ * @updated 2026-11-15: Preflights AI data before changing application state and distinguishes confirmed replacements from automatic restores.
  * @updated 2026-11-04: Recovers and flushes chat persistence before snapshot transfer and local sync checkpoints.
  * @updated 2026-11-03: Coalesces content notifications and checks raw storage values before idle backup audits.
  * @updated 2026-10-30: Publishes live stage and settled image progress for every cloud-sync entry point.
@@ -197,7 +198,7 @@ export const useSyncManager = () => {
         }
     });
 
-    const applyDataUpdate = async (data: any, source: 'cloud' | 'local') => {
+    const applyDataUpdate = async (data: any, source: 'cloud' | 'local', aiRestoreMode: 'merge' | 'replace' = 'merge') => {
         const isCloudRestore = source === 'cloud';
         if (isCloudRestore) {
             setIsApplyingCloud(true);
@@ -207,6 +208,10 @@ export const useSyncManager = () => {
 
         try {
             const hasField = (key: string) => Object.prototype.hasOwnProperty.call(data, key);
+            if (hasField('aiData')) {
+                await aiChatStorageService.flush();
+                assistantBackupService.assertCanApplyBackupPayload(data.aiData, { mode: aiRestoreMode });
+            }
             console.log('[Sync] handleSyncDataUpdate incoming summary:', {
                 incomingTimestamp: data?.timestamp,
                 currentLogsCount: logs.length,
@@ -306,7 +311,7 @@ export const useSyncManager = () => {
             }
 
             if (hasField('aiData')) {
-                await assistantBackupService.applyBackupPayload(data.aiData);
+                await assistantBackupService.applyBackupPayload(data.aiData, { mode: aiRestoreMode });
             }
 
             if (hasField('widgetTemplates')) {
@@ -345,7 +350,7 @@ export const useSyncManager = () => {
     const handleSyncDataUpdate = async (data: any) => {
         const activeService = getActiveCloudService().service;
         const identity = activeService ? getCloudDestinationIdentity(activeService) : null;
-        await applyDataUpdate(data, 'cloud');
+        await applyDataUpdate(data, 'cloud', 'replace');
         if (identity && activeService && getCloudDestinationIdentity(activeService) === identity) {
             const applied = latestRef.current.getLocal();
             writeSyncCheckpoint(await hashSyncContent(identity), {
@@ -359,7 +364,7 @@ export const useSyncManager = () => {
     };
 
     const handleLocalDataUpdate = async (data: any) => {
-        await applyDataUpdate(data, 'local');
+        await applyDataUpdate(data, 'local', 'replace');
         markLocalDataEdited();
     };
 
@@ -454,7 +459,7 @@ export const useSyncManager = () => {
 
     const buildSyncConflictDescription = (
         _mode: SyncMode, _localTimestamp: number, _cloudTimestamp: number, _decision: SyncDirectionDecision
-    ): string => '本地和云端都存在尚未共同确认的变化，已暂停自动同步。\n\n请选择要保留的数据。覆盖前会备份被替换的一份。';
+    ): string => '本地和云端数据存在冲突，或本次覆盖会清空 AI 聊天记录或自定义人物，已暂停自动同步。\n\n请选择要保留的数据。覆盖前会备份被替换的一份。';
 
     const performSync = async (
         mode: SyncMode,
@@ -548,7 +553,7 @@ export const useSyncManager = () => {
                 applyRestore: async (remote) => {
                     ensureDestination();
                     onProgress('正在应用云端数据...');
-                    await latestRef.current.applyDataUpdate(remote, 'cloud');
+                    await latestRef.current.applyDataUpdate(remote, 'cloud', mode === 'manual' && force === 'restore' ? 'replace' : 'merge');
                 },
                 backupRemote: async (remote) => {
                     ensureDestination();
@@ -559,7 +564,7 @@ export const useSyncManager = () => {
                     const verified = await activeService.downloadData(filename);
                     if (JSON.stringify(verified) !== JSON.stringify(remote)) throw new Error('云端安全备份校验失败，已停止覆盖');
                 }
-            }, { force, expectedRemoteVersion: expected?.remoteVersion });
+            }, { force, expectedRemoteVersion: expected?.remoteVersion, allowAIChatReset: mode === 'manual' && !!force });
 
             if (result.direction === 'conflict') {
                 conflictRef.current = true;

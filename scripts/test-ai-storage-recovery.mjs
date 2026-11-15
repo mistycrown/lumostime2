@@ -1,5 +1,6 @@
 /**
  * @file test-ai-storage-recovery.mjs
+ * @updated 2026-11-15: Verifies rejected AI resets preserve real IndexedDB records across reload and explicit replacements remain durable.
  * @updated 2026-11-09: Checks migrated-cache failures and unread startup protection across a real page reload.
  * @updated 2026-11-08: Seeds a bounded emergency copy before testing recovery of a larger unsaved conversation.
  * @input Injected browser localStorage quota, real IndexedDB and an isolated Electron profile
@@ -22,6 +23,9 @@ await build({
     sourcefile: 'ai-storage-smoke.ts', loader: 'ts', resolveDir: process.cwd(),
     contents: `
 import { aiChatStorageService, AI_CHAT_STORAGE_READY_EVENT } from './src/services/aiChatStorageService';
+import { assistantBackupService } from './src/services/assistantBackupService';
+import { CHAT_PERSONAS_KEY } from './src/components/ai-chat/AIBackfillChatInitialization';
+import { runSyncCycle } from './src/utils/syncProtocol';
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
 const run = async () => {
   const browserDatabase = window.indexedDB;
@@ -42,8 +46,54 @@ const run = async () => {
     const sessions = aiChatStorageService.getSessions() as any[];
     assert(sessions[0]?.id === 'legacy-session', 'Restart must recover the original conversation');
     assert(sessions[0].messages[0].content === 'A'.repeat(128 * 1024) + 'tail'.repeat(128 * 1024), 'Restart lost message text');
+    if (sessionStorage.getItem('ai-chat-restore-checked') === 'true') {
+      assert(localStorage.getItem(CHAT_PERSONAS_KEY)?.includes('custom-persona'), 'Rejected restore lost the custom persona after reload');
+      await assistantBackupService.applyBackupPayload({ chat: { sessions: [], personas: [] } }, { mode: 'replace' });
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = browserDatabase.open('lumostime_ai_storage_v1');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const stored = await new Promise<unknown>((resolve, reject) => {
+        const request = database.transaction('chat_sessions').objectStore('chat_sessions').get('current');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      database.close();
+      assert(JSON.stringify(stored) === '[]', 'Explicit replacement did not commit to IndexedDB');
+      return { passed: ['Blocked AI reset preserves the full conversation and custom persona after reload',
+        'Explicit empty restore commits to the real database before reporting completion'] };
+    }
+
+    localStorage.setItem(CHAT_PERSONAS_KEY, JSON.stringify([{ id: 'custom-persona', name: 'My persona' }]));
+    let rejected = false;
+    try { await assistantBackupService.applyBackupPayload({ chat: { sessions: [], personas: [] } }); }
+    catch (error) { rejected = (error as Error).name === 'AIChatRestoreError'; }
+    assert(rejected, 'An unconfirmed empty restore was accepted');
+    rejected = false;
+    try { await assistantBackupService.applyBackupPayload({ chat: { sessions: 'invalid' } }, { mode: 'replace' }); }
+    catch (error) { rejected = (error as Error).name === 'AIChatRestoreError'; }
+    assert(rejected, 'An explicit restore accepted malformed chat data');
+    assert((aiChatStorageService.getSessions() as any[])[0]?.messages[0].content === sessions[0].messages[0].content,
+      'Rejected restores changed the conversation');
+
+    const local = { aiData: { chat: { sessions, personas: [{ id: 'custom-persona', name: 'My persona' }] } } };
+    const remote = { aiData: { chat: { sessions: [{ id: 'placeholder', messages: [] }], personas: [] } } };
+    let applied = false;
+    const result = await runSyncCycle({
+      readLocal: () => local, readRemote: async () => remote,
+      readCheckpoint: () => null, legacyPending: () => false,
+      acknowledge: () => { throw new Error('Blocked restore was acknowledged'); },
+      upload: async () => { throw new Error('Blocked restore performed an upload'); },
+      prepareRestore: async () => { throw new Error('Blocked restore started transferring data'); },
+      applyRestore: async () => { applied = true; }, backupRemote: async () => {}
+    });
+    assert(result.direction === 'conflict' && !applied, 'Automatic sync failed to protect existing conversations');
+    sessionStorage.setItem('ai-chat-restore-checked', 'true');
     return { passed: ['Unread startup database stays unready after an injected open failure',
-      'Retry after page reload restores the entire durable conversation'] };
+      'Retry after page reload restores the entire durable conversation',
+      'Malformed and unconfirmed empty AI restores leave stored conversations untouched',
+      'Automatic AI reset stops before transfer and requires a conflict choice'], reload: true };
   }
   const originalText = 'A'.repeat(128 * 1024);
   aiChatStorageService.setSessions([{ id: 'legacy-session', messages: [{ id: 'message', content: originalText }] }]);
@@ -121,6 +171,7 @@ void run().then(result => { (window as any).__storageResult = result; })
 `
   },
   bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
+  loader: { '.md': 'text' },
   define: { 'process.env.NODE_ENV': '"test"', 'import.meta.env': '{}' }
 });
 await writeFile(path.join(directory, 'index.html'), '<!doctype html><meta charset="utf-8"><script src="test.js"></script>', 'utf8');
@@ -145,7 +196,7 @@ app.whenReady().then(async () => {
   await window.loadURL(${JSON.stringify(testUrl)});
   let result;
   const passed = [];
-  for (let phase = 0; phase < 2; phase += 1) {
+  for (let phase = 0; phase < 3; phase += 1) {
     result = undefined;
     for (let attempt = 0; attempt < 400; attempt += 1) {
       result = await window.webContents.executeJavaScript('window.__storageResult');
