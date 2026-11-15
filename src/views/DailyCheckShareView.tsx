@@ -14,7 +14,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import type { CheckItem, CheckTemplate, DailyReview, Log } from '../types';
 import type { FilterContext } from '../utils/filterUtils';
 import type { ToastType } from '../components/Toast';
-import { canUseDailyCheckMetricLayouts, DAILY_CHECK_METRIC_LAYOUTS, DAILY_CHECK_SHARE_FONT_FAMILY, DAILY_CHECK_SHARE_INKS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard, type DailyCheckShareLayout } from '../components/ShareCard/DailyCheckShareCard';
+import { canUseDailyCheckMetricLayouts, canUseDailyCheckNumberCalendar, DAILY_CHECK_METRIC_LAYOUTS, DAILY_CHECK_SHARE_FONT_FAMILY, DAILY_CHECK_SHARE_INKS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard, type DailyCheckShareLayout } from '../components/ShareCard/DailyCheckShareCard';
 import { getDailyCheckMonthHistory, getDailyCheckOverviewAnchorDate } from '../utils/dailyCheckStatsUtils';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
@@ -66,6 +66,7 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
     itemId: item.id, anchorDate: month, dailyReviews, checkTemplates, logs, filterContext
   }), [item, month, dailyReviews, checkTemplates, logs, filterContext]);
   const canUseMetricLayouts = canUseDailyCheckMetricLayouts(item);
+  const canUseNumberCalendar = canUseDailyCheckNumberCalendar(item);
 
   const saveImage = async () => {
     if (!previewRef.current || exporting || !fontReady) return;
@@ -144,7 +145,8 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
           <div className="mb-3 flex items-center gap-2 text-xs font-bold text-stone-700"><Layout size={14} />布局模板</div>
           <div className="grid grid-cols-5 gap-1">{DAILY_CHECK_SHARE_LAYOUTS.map(option => {
             const metricOnly = DAILY_CHECK_METRIC_LAYOUTS.includes(option.id);
-            const disabled = exporting || (metricOnly && !canUseMetricLayouts);
+            const numberCalendarOnly = option.id === 'numberCalendar';
+            const disabled = exporting || (metricOnly && !canUseMetricLayouts) || (numberCalendarOnly && !canUseNumberCalendar);
             return <button type="button" key={option.id} disabled={disabled}
               aria-pressed={layout === option.id} title={option.name}
               onClick={() => setLayout(option.id)} className={`min-h-7 whitespace-nowrap rounded-md border px-0 py-1 text-[8px] transition-colors disabled:cursor-not-allowed disabled:opacity-30 sm:text-[9px] ${layout === option.id ? 'border-stone-400 bg-stone-100 text-stone-900' : 'border-stone-300 text-stone-600 hover:border-stone-400'}`}>{option.name}</button>;

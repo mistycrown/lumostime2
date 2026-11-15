@@ -25,7 +25,7 @@ import { createRoot } from 'react-dom/client';
 import { DailyCheckOverviewView } from './src/views/DailyCheckOverviewView';
 import { DailyCheckDetailView } from './src/views/DailyCheckDetailView';
 import { DailyCheckShareView } from './src/views/DailyCheckShareView';
-import { DAILY_CHECK_METRIC_LAYOUTS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard } from './src/components/ShareCard/DailyCheckShareCard';
+import { DAILY_CHECK_METRIC_LAYOUTS, DAILY_CHECK_SHARE_INKS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard } from './src/components/ShareCard/DailyCheckShareCard';
 import { getDailyCheckMonthHistory } from './src/utils/dailyCheckStatsUtils';
 import { runRegisteredHardwareBackHandler } from './src/utils/hardwareBackHandlerStack';
 const root = createRoot(document.getElementById('root'));
@@ -94,6 +94,7 @@ async function run() {
   const title = [...document.querySelectorAll('svg[role="img"] text')].find(node => node.textContent === manual.content);
   check(title.getAttribute('font-family').startsWith('"Noto Serif SC"') && !title.getAttribute('font-family').includes('Noto Sans'), 'Card title is not using the default Song font');
   check(DAILY_CHECK_SHARE_LAYOUTS.length === 10 && DAILY_CHECK_METRIC_LAYOUTS.length === 4, 'Share layout collection is incorrect');
+  check(DAILY_CHECK_SHARE_INKS.length === 8, 'Ink palette does not include the expanded options');
   check(['专注时长', '时刻轨迹', '时刻折页', '数字印章月历'].every(name => button(name)?.disabled), 'Metric layouts are available for a binary check');
   for (const layout of DAILY_CHECK_SHARE_LAYOUTS.filter(entry => !DAILY_CHECK_METRIC_LAYOUTS.includes(entry.id))) {
     button(layout.name).click(); await wait();
@@ -101,6 +102,10 @@ async function run() {
     check(card.querySelectorAll('[data-day]').length === 31 && card.querySelectorAll('[data-completed="true"]').length === 16, layout.name + ': day/completion data changed');
     check((card.textContent.match(/LUMOSTIME/g) || []).length === 1, layout.name + ' must contain one LUMOSTIME label');
     check(!card.textContent.includes('lumostime'), layout.name + ' contains a lowercase brand label');
+    if (layout.id === 'orbit') check(!card.textContent.includes('PERSONAL ARCHIVE'), 'Orbit still has the removed archive footer');
+    if (layout.id === 'postage') check(!card.textContent.includes('STAMP COLLECTION') && card.textContent.includes('ISSUED'), 'Postage footer alignment copy is incorrect');
+    if (layout.id === 'collage') check(card.querySelector('text[fill="#303733"]')?.getAttribute('y') !== '625', 'Collage total remains too low');
+    if (layout.id === 'cyan') check(card.querySelector('text') && card.textContent.includes('ARCHIVED ON BLUE'), 'Cyanotype archive footer is missing');
     if (layout.id === 'collage') {
       const bounds = card.querySelector('[data-day="5"]').getBoundingClientRect();
       const visible = [-2, 0, 2].some(dx => [-2, 0, 2].some(dy => document.elementFromPoint(bounds.x + bounds.width / 2 + dx, bounds.y + bounds.height / 2 + dy)?.closest('[data-day]')?.getAttribute('data-day') === '5'));
@@ -114,21 +119,27 @@ async function run() {
   passed.push('All six replacement layouts export at 1470×1920 with real completion totals, intact blue stamps and pale cyanotype stamps');
   for (const [id, expectedCompleted] of [['duration', 0], ['time', 1], ['count', 0]]) {
     await selectItem(id);
-    check(DAILY_CHECK_METRIC_LAYOUTS.every(layoutId => !button(DAILY_CHECK_SHARE_LAYOUTS.find(layout => layout.id === layoutId).name).disabled), 'A metric layout is disabled for ' + id);
+    check(DAILY_CHECK_METRIC_LAYOUTS.every(layoutId => {
+      const disabled = button(DAILY_CHECK_SHARE_LAYOUTS.find(layout => layout.id === layoutId).name).disabled;
+      return layoutId === 'numberCalendar' ? disabled === (id !== 'count') : !disabled;
+    }), 'Metric layout eligibility is incorrect for ' + id);
     check(document.querySelector('svg[role="img"]').querySelectorAll('[data-completed="true"]').length === expectedCompleted, 'Automatic completion data is incorrect for ' + id);
     for (const layoutId of DAILY_CHECK_METRIC_LAYOUTS) {
+      if (layoutId === 'numberCalendar' && id !== 'count') continue;
       const layout = DAILY_CHECK_SHARE_LAYOUTS.find(entry => entry.id === layoutId);
       button(layout.name).click(); await wait();
       const card = document.querySelector('svg[role="img"]');
       const expectedValue = id === 'duration' ? '75' : id === 'time' ? '450' : '1';
       check(card.querySelector('[data-value="' + expectedValue + '"]'), layout.name + ' does not include the actual ' + id + ' value');
       check((card.textContent.match(/LUMOSTIME/g) || []).length === 1, layout.name + ' must contain one LUMOSTIME label');
+      check(!card.textContent.includes('月度指标记录'), layout.name + ' still shows the removed monthly metric footer');
+      if (layoutId === 'focus') check(card.textContent.includes(id === 'time' ? 'MEDIAN / RECORDED TIME' : 'TOTAL / RECORDED VALUES'), layout.name + ' lost its aligned summary label');
       if (layoutId !== 'trajectory') check(card.querySelectorAll('[data-day]').length === 31, layout.name + ' lost monthly day positions');
       if (layoutId === 'fold') {
         const expectedLabel = id === 'duration' ? '1h 15m' : id === 'time' ? '07:30' : '1';
         check(card.textContent.includes(expectedLabel), layout.name + ' does not format ' + id + ' values');
       }
-      if (id === 'duration') await save(layoutId + '-duration');
+      if (id === 'duration' || layoutId === 'numberCalendar') await save(layoutId + '-' + id);
     }
   }
   await selectItem('manual');
