@@ -1,5 +1,6 @@
 /**
  * @file widgetService.ts
+ * @updated 2026-11-15: Excludes Plan blocks from the native quick-punch log tail.
  * @updated 2026-11-09: Exposes a strictly read-only dependency snapshot for assistant undo safety.
  * @updated 2026-11-01: Preserves app session fields and deterministic day-split identities on native timer switches.
  * @updated 2026-11-01: Carries local timer photos into native widget completion logs.
@@ -71,7 +72,7 @@ import {
   getShortcutWidgetActionLabel,
   normalizeShortcutWidgetAction
 } from './widgetShortcutService';
-import { filterCountableLogs } from '../utils/statLogUtils';
+import { filterCountableLogs, getLatestActualLogEndTime } from '../utils/statLogUtils';
 import { getColorHexForCharts } from '../utils/colorAdapterUtils';
 import {
   DailyCheckTemplateMeta,
@@ -1181,16 +1182,9 @@ export const buildLogsFromWidgetPendingAction = (action: WidgetBridgePendingActi
 
 export const buildWidgetLogTailState = (
   logs: Log[]
-): WidgetBridgeLogTailState => {
-  const latestLogEndTime = logs.reduce<number | null>(
-    (latest, log) => (latest === null || log.endTime > latest ? log.endTime : latest),
-    null
-  );
-
-  return {
-    latestLogEndTime
-  };
-};
+): WidgetBridgeLogTailState => ({
+  latestLogEndTime: getLatestActualLogEndTime(logs) ?? null
+});
 
 export const buildDailyWidgetSyncPayload = ({
   dailyReviews,
