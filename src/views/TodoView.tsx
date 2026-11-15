@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-13: Applies reduced effects to every todo row and avoids idle/background compositor layers on mobile WebViews.
  * @updated 2026-11-12: Makes the toolbar view menu discoverable with desktop labels and a mobile grid icon.
  * @updated 2026-11-12: Shares the original period selector and unified compact toolbar across scheduling views.
@@ -92,6 +93,7 @@ import {
 import { useTodoQuickActions } from '../hooks/useTodoQuickActions';
 import { useResponsiveSidebar } from '../hooks/useResponsiveSidebar';
 import { canCompleteTodoOccurrence, getTodoForOccurrence } from '../utils/todoOccurrenceUtils';
+import { getDefaultTodoOccurrenceDateKey, isTodoCompletedOnDate } from '../utils/todoScheduleUtils';
 import { getTodoRowGestureIntent, getTodoRowReleaseAction, TodoRowGestureIntent } from '../utils/todoRowInteraction';
 import { buildTodoTreeItems, getCompletedDirectChildCount, getDirectChildCount, getDirectChildTodosForDisplay, getParentTodo, isIncompleteSubtaskHiddenByCompletedParent } from '../utils/todoHierarchyUtils';
 import { formatTodoCompactScheduleSummary, formatTodoCompletionDate, formatTodoInlineDate, orderTodoItemsByCompletionGroups } from '../utils/todoListDisplayUtils';
@@ -191,11 +193,11 @@ const SwipeableTodoItem: React.FC<{
 }) => {
   const cardBackground = useCardBackground(backgroundIndex, viewMode === 'loose');
   const occurrenceDateKey = requestedOccurrenceDateKey === null ? null : requestedOccurrenceDateKey
-    || (canCompleteTodoOccurrence(todo, getTodayDateKey()) ? getTodayDateKey() : undefined);
+    || getDefaultTodoOccurrenceDateKey(todo, getTodayDateKey());
   const cardBackgroundAccentStyle = getTodoCardBackgroundAccentStyle(cardBackground.active);
   const [translateX, setTranslateX] = useState(0);
   const isQuickReminder = isQuickTodo(todo);
-  const isTodayOccurrenceCompleted = !todo.isCompleted && Boolean(todo.recurrenceRule && todo.occurrenceCompletions?.[getTodayDateKey()]);
+  const isTodayOccurrenceCompleted = !todo.isCompleted && Boolean(todo.recurrenceRule && isTodoCompletedOnDate(todo, getTodayDateKey()));
   const canQuickToggle = !todo.abandonedAt;
   const quickToggleDirection: 'left' = 'left';
   const shouldShowCompactScheduleLabels = viewMode !== 'compact' || compactDisplaySettings.showScheduleType;
@@ -1219,7 +1221,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
     handleQuickActionTogglePin,
     handleQuickActionMaybeDates,
     handleQuickActionSkipNextRecurrence,
-    handleQuickActionSkipToMaybeDate,
+    handleQuickActionRescheduleOccurrence,
     handleQuickActionMoveCategory,
     handleQuickActionUpgradeToProject,
     handleQuickActionDelete,
@@ -1405,18 +1407,23 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
     const buildEntries = (range: TodoScheduleRange): TodoListEntry[] => (
       filterVisibleTodos(displayTodos, showCompletedTodos)
-        .map((todo) => {
+        .flatMap((todo) => {
           const scheduleMatches = getTodoScheduleMatches(todo, range, referenceDate, plannedLookup);
-          const dates = Array.from(new Set(scheduleMatches.map((match) => match.dateKey)));
-          const occurrenceDateKey = todo.recurrenceRule ? (dates.length === 1 ? dates[0] : null) : undefined;
-          const displayTodo = occurrenceDateKey ? getTodoForOccurrence(todo, occurrenceDateKey) : todo;
+          const groups = todo.occurrenceReschedules
+            ? [...new Set(scheduleMatches.map((match) => match.occurrenceDateKey))].map((key) => scheduleMatches.filter((match) => match.occurrenceDateKey === key))
+            : [scheduleMatches];
+          return groups.map((scheduleMatches) => {
+            const dates = Array.from(new Set(scheduleMatches.map((match) => match.dateKey)));
+            const occurrenceDateKey = todo.recurrenceRule ? (scheduleMatches[0]?.occurrenceDateKey || (dates.length === 1 ? dates[0] : null)) : undefined;
+            const displayTodo = occurrenceDateKey ? getTodoForOccurrence(todo, occurrenceDateKey) : todo;
 
-          return decorateTodoListEntryWithHierarchy(
-            { ...buildTodoListEntry(displayTodo, scheduleMatches, {
-              includePinLabel: range === 'today'
-            }), occurrenceDateKey },
-            todos
-          );
+            return decorateTodoListEntryWithHierarchy(
+              { ...buildTodoListEntry(displayTodo, scheduleMatches, {
+                includePinLabel: range === 'today'
+              }), occurrenceDateKey },
+              todos
+            );
+          });
         })
         .filter((entry) => entry.scheduleMatches.length > 0)
         .filter((entry) => showCompletedTodos || !entry.todo.isCompleted)
@@ -1437,17 +1444,19 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
     return filterVisibleTodos(displayTodos, showCompletedTodos)
       .filter((todo) => todo.pin)
       .filter((todo) => isTodoInAssociationTodayCategory(todo, referenceDate) || plannedLookup.get(todo.id)?.has(todayDateKey))
-      .map((todo) => {
+      .flatMap((todo) => {
         const todayMatches = getTodoScheduleMatches(todo, 'today', referenceDate, plannedLookup);
         const overdueMatches = buildOverdueScheduleMatches(todo, todayDateKey);
         const combinedMatches = todayMatches.length > 0 ? todayMatches : overdueMatches;
 
-        return decorateTodoListEntryWithHierarchy(
-          { ...buildTodoListEntry(getTodoForOccurrence(todo, todayDateKey), combinedMatches, {
+        const keys = todo.occurrenceReschedules
+          ? [...new Set(todayMatches.map((match) => match.occurrenceDateKey))] : [todo.recurrenceRule ? todayDateKey : undefined];
+        return (keys.length ? keys : [undefined]).map((key) => decorateTodoListEntryWithHierarchy(
+          { ...buildTodoListEntry(key ? getTodoForOccurrence(todo, key) : todo, key && todo.occurrenceReschedules ? combinedMatches.filter((match) => match.occurrenceDateKey === key) : combinedMatches, {
             includePinLabel: true
-          }), occurrenceDateKey: todo.recurrenceRule ? todayDateKey : undefined },
+          }), occurrenceDateKey: key },
           todos
-        );
+        ));
       })
       .filter((entry) => showCompletedTodos || !entry.todo.isCompleted)
       .sort((left, right) => sortTodoListEntries(left, right, { pinFirst: true, orderLookup }));
@@ -2259,7 +2268,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
   const handleWeekBadgeClick = (entry: WeekTodoEntry, _badgeKey: WeekQuickActionBadgeKey) => {
     if (touchDragActivatedRef.current) return;
-    openQuickActions(entry.todo, entry.dateKey);
+    openQuickActions(entry.todo, entry.occurrenceDateKey || entry.dateKey);
   };
 
   const assignModalDateLabel = useMemo(() => {
@@ -2381,7 +2390,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       onUnlinkParent={handleQuickActionUnlinkParent}
       onEditMaybeDates={handleQuickActionMaybeDates}
       onSkipNextRecurrence={handleQuickActionSkipNextRecurrence}
-      onSkipToMaybeDate={handleQuickActionSkipToMaybeDate}
+      onRescheduleOccurrence={handleQuickActionRescheduleOccurrence}
       onMoveCategory={handleQuickActionMoveCategory}
       onUpgradeToProject={handleQuickActionUpgradeToProject}
       onDelete={handleQuickActionDelete}
@@ -2571,7 +2580,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                               <div className="w-full space-y-0.5">
                                 {bucket.items.map((entry) => (
                                   <WeekTodoLineItem
-                                    key={`${bucket.date}-${entry.todo.id}`}
+                                    key={`${bucket.date}-${entry.todo.id}-${entry.occurrenceDateKey || ''}`}
                                     entry={entry}
                                     isDragging={draggingWeekTodoId === entry.todo.id}
                                     isScheduleLocked={isScheduleLocked}
@@ -3088,7 +3097,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                     const isExpanded = Boolean(expandedParentIds[entry.todo.id]);
 
                     return (
-                      <section key={entry.todo.id} data-view-mode={viewMode} className={`desktop-todo-tree ${viewMode === 'compact' ? 'mb-0' : 'mb-3'}`}>
+                      <section key={entry.todo.id + (entry.occurrenceDateKey || '')} data-view-mode={viewMode} className={`desktop-todo-tree ${viewMode === 'compact' ? 'mb-0' : 'mb-3'}`}>
                         <SwipeableTodoItem
                           todo={entry.todo}
                           occurrenceDateKey={entry.occurrenceDateKey}
@@ -3163,7 +3172,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                 const isExpanded = Boolean(expandedParentIds[entry.todo.id]);
 
                 return (
-                  <section key={entry.todo.id} data-view-mode={viewMode} className={`desktop-todo-tree ${viewMode === 'compact' ? 'mb-0' : 'mb-3'}`}>
+                  <section key={entry.todo.id + (entry.occurrenceDateKey || '')} data-view-mode={viewMode} className={`desktop-todo-tree ${viewMode === 'compact' ? 'mb-0' : 'mb-3'}`}>
                     <SwipeableTodoItem
                       todo={entry.todo}
                       occurrenceDateKey={entry.occurrenceDateKey}
@@ -3232,7 +3241,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
               : isVirtualQuickCategory
                 ? selectedTodoEntriesForRender.map((entry, index) => (
                   <SwipeableTodoItem
-                    key={entry.todo.id}
+                    key={entry.todo.id + (entry.occurrenceDateKey || '')}
                     todo={entry.todo}
                     occurrenceDateKey={entry.occurrenceDateKey}
                     categories={categories}
@@ -3292,7 +3301,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                       <div className={`desktop-todo-children ml-4 border-l border-stone-200/80 pl-3 ${viewMode === 'compact' ? 'mt-0' : 'mt-1'}`}>
                         {group.childEntries.map((entry, childIndex) => (
                           <SwipeableTodoItem
-                            key={entry.todo.id}
+                            key={entry.todo.id + (entry.occurrenceDateKey || '')}
                             todo={entry.todo}
                             occurrenceDateKey={entry.occurrenceDateKey}
                             categories={categories}

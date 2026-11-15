@@ -1,5 +1,6 @@
 /**
  * @file todoOccurrenceUtils.ts
+ * @updated 2026-11-15: Centralizes skip and single-occurrence rescheduling and repairs legacy skip/completion conflicts.
  * @updated 2026-10-18: Clears abandonment when completing and suppresses occurrence actions on abandoned tasks.
  * @input Todo items, occurrence dates and completion commands
  * @output Sparse completion normalization, dated display state and immutable updates
@@ -8,7 +9,7 @@
  */
 import type { TodoItem, TodoOccurrenceCompletion } from '../types';
 import { setTodoStatus } from './todoStatusUtils';
-import { formatDateKey, matchesRecurrenceRule, parseDateKey } from './todoScheduleUtils';
+import { formatDateKey, formatTodoOccurrenceTitle, matchesRecurrenceRule, normalizeSkipDates, parseDateKey } from './todoScheduleUtils';
 
 export const normalizeOccurrenceCompletions = (value: unknown): TodoItem['occurrenceCompletions'] => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
@@ -23,15 +24,49 @@ export const canCompleteTodoOccurrence = (todo: TodoItem, dateKey: string): bool
   Boolean(parseDateKey(dateKey)) && !todo.isCompleted && !todo.abandonedAt && (
     Boolean(todo.occurrenceCompletions?.[dateKey])
     || matchesRecurrenceRule(todo.recurrenceRule, dateKey)
-    || Boolean(todo.recurrenceRule && todo.maybeDates?.includes(dateKey))
+    || Boolean(todo.recurrenceRule && !todo.recurrenceRule.skipDates?.includes(dateKey)
+      && (todo.occurrenceReschedules?.[dateKey] || todo.maybeDates?.includes(dateKey)))
   )
 );
+
+export const setTodoOccurrenceSkipped = (todo: TodoItem, dateKey: string, skipped: boolean): TodoItem => {
+  if (!todo.recurrenceRule || todo.isCompleted || todo.abandonedAt || !parseDateKey(dateKey)
+    || todo.occurrenceCompletions?.[dateKey]) return todo;
+  if (skipped && !canCompleteTodoOccurrence(todo, dateKey)) return todo;
+  const dates = todo.recurrenceRule.skipDates || [];
+  if (dates.includes(dateKey) === skipped) return todo;
+  let maybeDates = todo.maybeDates;
+  if (skipped) maybeDates = maybeDates?.filter((date) => date !== dateKey);
+  else if (!matchesRecurrenceRule({ ...todo.recurrenceRule, skipDates: [] }, dateKey) && !todo.occurrenceReschedules?.[dateKey]) {
+    maybeDates = [...new Set([...(maybeDates || []), dateKey])].sort();
+  }
+  return {
+    ...todo,
+    maybeDates,
+    recurrenceRule: { ...todo.recurrenceRule, skipDates: normalizeSkipDates(skipped ? [...dates, dateKey] : dates.filter((date) => date !== dateKey)) }
+  };
+};
+
+export const rescheduleTodoOccurrence = (todo: TodoItem, dateKey: string, scheduledDate: string): TodoItem => {
+  if (!todo.recurrenceRule || !canCompleteTodoOccurrence(todo, dateKey) || todo.occurrenceCompletions?.[dateKey] || !parseDateKey(scheduledDate)) return todo;
+  if ((todo.occurrenceReschedules?.[dateKey] || dateKey) === scheduledDate) return todo;
+  const reschedules = { ...todo.occurrenceReschedules };
+  if (scheduledDate === dateKey) delete reschedules[dateKey];
+  else reschedules[dateKey] = scheduledDate;
+  let maybeDates = todo.maybeDates?.filter((date) => date !== dateKey);
+  if (scheduledDate === dateKey && !matchesRecurrenceRule(todo.recurrenceRule, dateKey)) {
+    maybeDates = [...new Set([...(maybeDates || []), dateKey])].sort();
+  }
+  return { ...todo, maybeDates, occurrenceReschedules: Object.keys(reschedules).length ? reschedules : undefined };
+};
 
 // Display-only projection. Mutations must resolve the live task by id.
 export const getTodoForOccurrence = (todo: TodoItem, dateKey: string): TodoItem => {
   const completion = todo.occurrenceCompletions?.[dateKey];
-  if (!todo.recurrenceRule || todo.isCompleted || todo.abandonedAt || !completion) return todo;
-  return { ...todo, isCompleted: true, completedAt: completion.completedAt };
+  if (!todo.recurrenceRule || todo.isCompleted || todo.abandonedAt) return todo;
+  const title = formatTodoOccurrenceTitle(todo, dateKey);
+  if (!completion) return title === todo.title ? todo : { ...todo, title };
+  return { ...todo, title, isCompleted: true, completedAt: completion.completedAt };
 };
 
 export const setTodoCompletion = (
@@ -51,7 +86,14 @@ export const setTodoCompletion = (
   const completions = { ...todo.occurrenceCompletions };
   if (completed) completions[dateKey] = { completedAt: now.toISOString() };
   else delete completions[dateKey];
-  return { ...todo, occurrenceCompletions: Object.keys(completions).length ? completions : undefined };
+  return {
+    ...todo,
+    occurrenceCompletions: Object.keys(completions).length ? completions : undefined,
+    recurrenceRule: {
+      ...todo.recurrenceRule,
+      skipDates: normalizeSkipDates(todo.recurrenceRule.skipDates?.filter((key) => key !== dateKey))
+    }
+  };
 };
 
 export const toggleTodoCompletion = (todo: TodoItem, occurrenceDateKey?: string, now = new Date()): TodoItem => {

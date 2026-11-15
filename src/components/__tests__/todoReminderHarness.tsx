@@ -1,5 +1,6 @@
 /**
  * @file todoReminderHarness.tsx
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-10-27: Verifies date follow-up actions, persisted linked plans, validation and nested dismissal in details and quick sheets.
  * @input Real todo detail, reminder/date dialogs, DataProvider and isolated storage
  * @output Interaction, persistence, lifecycle and responsive screenshot checkpoints
@@ -113,7 +114,7 @@ function Screen() {
     onSavePlan={savePlan}
     onOpenDetail={showDetail} onComplete={actions.handleQuickActionComplete} onUndoComplete={actions.handleQuickActionUndoComplete}
     onTogglePin={actions.handleQuickActionTogglePin} onEditMaybeDates={actions.handleQuickActionMaybeDates}
-    onSkipNextRecurrence={actions.handleQuickActionSkipNextRecurrence} onSkipToMaybeDate={actions.handleQuickActionSkipToMaybeDate}
+    onSkipNextRecurrence={actions.handleQuickActionSkipNextRecurrence} onRescheduleOccurrence={actions.handleQuickActionRescheduleOccurrence}
     onMoveCategory={actions.handleQuickActionMoveCategory} onDelete={actions.handleQuickActionDelete}
     onUpdateReminder={actions.handleQuickActionUpdateReminder} onClose={actions.closeQuickActions}
     onForceClose={() => actions.closeQuickActions(true)} />

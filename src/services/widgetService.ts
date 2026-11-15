@@ -85,7 +85,7 @@ import {
 } from '../utils/dailyCheckUtils';
 import { getLocalDateStr } from '../utils/dateUtils';
 import { splitLogByDays } from '../utils/logUtils';
-import { getTodoAssociationTodayTodos } from '../utils/todoScheduleUtils';
+import { getTodoAssociationTodayTodos, getTodoOccurrenceDateKeysForDate } from '../utils/todoScheduleUtils';
 import {
   getUIIconAssetPathWithFallback,
   getUIIconStringFromAssetPath,
@@ -1526,7 +1526,8 @@ const buildTodoPinSourceTodos = (todos: TodoItem[]): WidgetBridgeTodoPinSourceTo
         }
       : null,
     completedAt: todo.completedAt ?? null,
-    occurrenceCompletions: todo.occurrenceCompletions ?? null
+    occurrenceCompletions: todo.occurrenceCompletions ?? null,
+    occurrenceReschedules: todo.occurrenceReschedules ?? null
   }));
 
 const buildTodoPinSourceCategories = (categories: Category[]): WidgetBridgeTodoPinSourceCategory[] =>
@@ -1614,23 +1615,28 @@ export const buildTodoPinWidgetPayload = ({
 
   return {
     date: getLocalDateStr(date),
-    items: visibleTodos.map((todo) => {
+    items: visibleTodos.flatMap((todo) => {
       const linkedTarget = resolveTodoPinLinkedTarget(todo, todos, categories);
-
-      return {
-        todoId: todo.id,
-        title: formatTodoPinTitle(todo, todos),
-        isCompleted: getTodoForOccurrence(todo, getLocalDateStr(date)).isCompleted,
-        isRecurring: Boolean(todo.recurrenceRule),
-        badgeLabel: todo.pin ? TODO_PIN_BADGE_PIN : TODO_PIN_BADGE_TODAY,
-        categoryId: linkedTarget.categoryId,
-        activityId: linkedTarget.activityId,
-        activityLabel: linkedTarget.activityLabel,
-        icon: linkedTarget.icon,
-        color: linkedTarget.color,
-        scopeIds: todo.defaultScopeIds ?? null
-      };
-    }),
+      const dateKey = getLocalDateStr(date);
+      const keys = getTodoOccurrenceDateKeysForDate(todo, dateKey);
+      return (keys.length ? keys : [dateKey]).map((key) => {
+        const occurrenceTodo = getTodoForOccurrence(todo, key);
+        return {
+          todoId: todo.id,
+          ...(todo.recurrenceRule && todo.occurrenceReschedules ? { occurrenceDateKey: key } : {}),
+          title: formatTodoPinTitle(occurrenceTodo, todos),
+          isCompleted: occurrenceTodo.isCompleted,
+          isRecurring: Boolean(todo.recurrenceRule),
+          badgeLabel: todo.pin ? TODO_PIN_BADGE_PIN : TODO_PIN_BADGE_TODAY,
+          categoryId: linkedTarget.categoryId,
+          activityId: linkedTarget.activityId,
+          activityLabel: linkedTarget.activityLabel,
+          icon: linkedTarget.icon,
+          color: linkedTarget.color,
+          scopeIds: todo.defaultScopeIds ?? null
+        };
+      });
+    }).sort((left, right) => Number(left.isCompleted) - Number(right.isCompleted)),
     syncedAt: now,
     sourceTodos: buildTodoPinSourceTodos(todos),
     sourceCategories: buildTodoPinSourceCategories(categories)

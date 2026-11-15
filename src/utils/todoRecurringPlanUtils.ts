@@ -1,5 +1,6 @@
 /**
  * @file todoRecurringPlanUtils.ts
+ * @updated 2026-11-15: Reconciles automatic plans by original occurrence identity, including skips and single-date moves.
  * @updated 2026-10-18: Stops recurring auto plans when tasks are abandoned.
  * @updated 2026-10-16: Excludes completed occurrences from automatic Plan replenishment.
  * @input Todo items, timeline logs, and local reference dates
@@ -11,7 +12,7 @@
  * @updated 2026-08-24: Added cancellation/deletion cleanup for future recurring auto-Plan logs from the local start of today.
  */
 import { Log, TodoItem, TodoRecurringPlanConfig } from '../types';
-import { formatDateKey, matchesRecurrenceRule, parseDateKey } from './todoScheduleUtils';
+import { formatDateKey, getTodoOccurrenceScheduledDate, matchesRecurrenceRule, parseDateKey } from './todoScheduleUtils';
 
 export const TIMELINE_PLAN_CATEGORY_ID = '__timeline_plan__';
 export const TIMELINE_PLAN_ACTIVITY_ID = '__timeline_plan__';
@@ -179,11 +180,12 @@ export const removeRecurringAutoPlanLogsFromDate = (
   ));
 };
 
-export const hasPlanForTodoOnDate = (logs: Log[], todoId: string, dateKey: string): boolean => (
+export const hasPlanForTodoOnDate = (logs: Log[], todoId: string, dateKey: string, scheduledDateKey = dateKey): boolean => (
   logs.some((log) => (
     log.isPlanned === true &&
     log.linkedTodoId === todoId &&
-    getRecurringPlanLogDateKey(log) === dateKey
+    (log.plannedOccurrenceDate ? log.plannedOccurrenceDate === dateKey
+      : dateKey === scheduledDateKey && formatDateKey(new Date(log.startTime)) === dateKey)
   ))
 );
 
@@ -200,6 +202,8 @@ export const isAutoRecurringPlanDeleteLocked = (
   linkedTodo?: TodoItem | null
 ): boolean => (
   isRecurringAutoPlanLog(log) && isTodoRecurringPlanEnabled(linkedTodo)
+  && !linkedTodo?.occurrenceCompletions?.[getRecurringPlanLogDateKey(log)]
+  && !linkedTodo?.recurrenceRule?.skipDates?.includes(getRecurringPlanLogDateKey(log))
 );
 
 export const getRecurringPlanOccurrenceDateKeys = (
@@ -230,18 +234,31 @@ export const getRecurringPlanOccurrenceDateKeys = (
   const maxIterations = recurrenceEndDate
     ? Math.max(0, getDayDiff(cursor, recurrenceEndDate) + 1)
     : 3660;
+  const todayDateKey = formatDateKey(referenceDate);
+  const movedDateKeys = Object.keys(todo.occurrenceReschedules || {}).filter((key) => (
+    getTodoOccurrenceScheduledDate(todo, key) >= todayDateKey
+    && !recurrenceRule.skipDates?.includes(key) && !todo.occurrenceCompletions?.[key]
+  ));
+  const maybeDateKeys = (todo.maybeDates || []).filter((key) => (
+    Boolean(parseDateKey(key)) && key >= todayDateKey && !todo.occurrenceReschedules?.[key]
+    && !recurrenceRule.skipDates?.includes(key) && !todo.occurrenceCompletions?.[key]
+  ));
   const dateKeys: string[] = [];
 
   for (let index = 0; index < maxIterations && dateKeys.length < config.horizonCount; index += 1) {
     const dateKey = formatDateKey(cursor);
-    if (matchesRecurrenceRule(recurrenceRule, dateKey) && !todo.occurrenceCompletions?.[dateKey]) {
+    if (matchesRecurrenceRule(recurrenceRule, dateKey) && !todo.occurrenceCompletions?.[dateKey]
+      && !todo.occurrenceReschedules?.[dateKey]) {
       dateKeys.push(dateKey);
     }
 
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  return dateKeys;
+  return [...new Set([...movedDateKeys, ...maybeDateKeys, ...dateKeys])].sort((left, right) => (
+    getTodoOccurrenceScheduledDate(todo, left).localeCompare(getTodoOccurrenceScheduledDate(todo, right))
+    || left.localeCompare(right)
+  )).slice(0, config.horizonCount);
 };
 
 export const buildRecurringPlanLog = (
@@ -254,8 +271,9 @@ export const buildRecurringPlanLog = (
     return null;
   }
 
-  const startTime = buildTimestampOnDate(dateKey, config.startMinutes);
-  const endTime = buildTimestampOnDate(dateKey, config.endMinutes);
+  const scheduledDate = getTodoOccurrenceScheduledDate(todo, dateKey);
+  const startTime = buildTimestampOnDate(scheduledDate, config.startMinutes);
+  const endTime = buildTimestampOnDate(scheduledDate, config.endMinutes);
   if (startTime === null || endTime === null || endTime <= startTime) {
     return null;
   }
@@ -266,6 +284,47 @@ export const buildRecurringPlanLog = (
     planSource: RECURRING_PLAN_SOURCE,
     plannedOccurrenceDate: dateKey
   });
+};
+
+export const reconcileRecurringPlanLogs = (
+  todos: TodoItem[],
+  logs: Log[],
+  options?: { referenceDate?: Date; idFactory?: () => string }
+): Log[] => {
+  const referenceDate = options?.referenceDate || new Date();
+  const startOfDay = getLocalStartOfDayTimestamp(referenceDate);
+  const today = formatDateKey(referenceDate);
+  const todoMap = new Map(todos.map((todo) => [todo.id, todo]));
+  const desiredKeys = new Map(todos.map((todo) => [todo.id, new Set(getRecurringPlanOccurrenceDateKeys(todo, referenceDate))]));
+  let changed = false;
+  const seen = new Set<string>();
+  const retained = logs.flatMap((log) => {
+    if (!isRecurringAutoPlanLog(log)) return [log];
+    const todo = log.linkedTodoId ? todoMap.get(log.linkedTodoId) : undefined;
+    const key = getRecurringPlanLogDateKey(log);
+    if (todo?.occurrenceCompletions?.[key]) return [log];
+    if (todo?.recurrenceRule?.skipDates?.includes(key)) {
+      changed = true;
+      return [];
+    }
+    const scheduledDate = todo ? getTodoOccurrenceScheduledDate(todo, key) : key;
+    if (log.startTime < startOfDay && scheduledDate < today) return [log];
+    const identity = `${log.linkedTodoId}::${key}`;
+    if (!todo || !desiredKeys.get(todo.id)?.has(key) || seen.has(identity)) {
+      changed = true;
+      return [];
+    }
+    seen.add(identity);
+    const expected = buildRecurringPlanLog(todo, key, () => log.id);
+    if (!expected) return [log];
+    if (log.startTime === expected.startTime && log.endTime === expected.endTime
+      && log.title === expected.title && log.plannedOccurrenceDate === key) return [log];
+    changed = true;
+    return [{ ...log, startTime: expected.startTime, endTime: expected.endTime,
+      duration: expected.duration, title: expected.title, plannedOccurrenceDate: key }];
+  });
+  const insertions = buildRecurringPlanInsertions(todos, retained, options);
+  return changed || insertions.length ? [...retained, ...insertions] : logs;
 };
 
 export const buildRecurringPlanInsertions = (
@@ -283,7 +342,7 @@ export const buildRecurringPlanInsertions = (
 
   todos.forEach((todo) => {
     getRecurringPlanOccurrenceDateKeys(todo, referenceDate).forEach((dateKey) => {
-      if (hasPlanForTodoOnDate(accumulatedLogs, todo.id, dateKey)) {
+      if (hasPlanForTodoOnDate(accumulatedLogs, todo.id, dateKey, getTodoOccurrenceScheduledDate(todo, dateKey))) {
         return;
       }
 
@@ -304,8 +363,12 @@ export const buildRecurringPlanTodoSignature = (todos: TodoItem[]): string => JS
   todos
     .map((todo) => ({
       id: todo.id,
+      title: todo.title,
       isCompleted: todo.isCompleted,
+      abandonedAt: todo.abandonedAt,
       occurrenceCompletions: todo.occurrenceCompletions || null,
+      occurrenceReschedules: todo.occurrenceReschedules || null,
+      maybeDates: todo.maybeDates || null,
       kind: todo.kind || 'project',
       parentTodoId: todo.parentTodoId || '',
       recurrenceRule: todo.recurrenceRule || null,

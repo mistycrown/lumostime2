@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
+ * @updated 2026-11-15: Preserves original occurrence identities and single-date reschedules in widget data.
  * Updated 2026-10-16: Supports dated recurring completion and preserves series history.
  * RemoteViews collection service backing the scrollable TODAY + PIN widget list.
  * Updated 2026-08-10: Uses a repeat icon and omits completion intents for recurring rows.
@@ -112,7 +113,8 @@ public class WidgetTodoPinRemoteViewsService extends RemoteViewsService {
                         WidgetTodoPinProviderSupport.EXTRA_TODO_PIN_ACTION,
                         WidgetTodoPinProviderSupport.TODO_PIN_ACTION_COMPLETE
                 );
-                completionFillInIntent.putExtra(WidgetTodoPinProviderSupport.EXTRA_OCCURRENCE_DATE, occurrenceDateKey);
+                completionFillInIntent.putExtra(WidgetTodoPinProviderSupport.EXTRA_OCCURRENCE_DATE,
+                        item.getOccurrenceDateKey() == null ? occurrenceDateKey : item.getOccurrenceDateKey());
                 views.setOnClickFillInIntent(R.id.widget_todo_pin_checkbox, completionFillInIntent);
             }
             return views;

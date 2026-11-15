@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
+ * @updated 2026-11-15: Preserves original occurrence identities and single-date reschedules in widget data.
  * Updated 2026-11-01: Retains timer policy and retired IDs across WebView/process lifetimes.
  * Updated 2026-10-16: Supports dated recurring completion and preserves series history.
  * SharedPreferences-backed storage for widget templates, instance bindings, runtime state,
@@ -1761,7 +1762,8 @@ object WidgetStores {
                         activityLabel = parseNullableString(item.optString("activityLabel")),
                         icon = parseNullableString(item.optString("icon")),
                         color = parseNullableString(item.optString("color")),
-                        scopeIds = item.optJSONArray("scopeIds").toStringList()
+                        scopeIds = item.optJSONArray("scopeIds").toStringList(),
+                        occurrenceDateKey = parseNullableString(item.optString("occurrenceDateKey"))
                     )
                 )
             }
@@ -1776,6 +1778,7 @@ object WidgetStores {
                 put("title", item.title)
                 put("isCompleted", item.isCompleted)
                 put("isRecurring", item.isRecurring)
+                put("occurrenceDateKey", item.occurrenceDateKey ?: JSONObject.NULL)
                 put("badgeLabel", item.badgeLabel)
                 put("categoryId", item.categoryId ?: JSONObject.NULL)
                 put("activityId", item.activityId ?: JSONObject.NULL)
@@ -1814,11 +1817,20 @@ object WidgetStores {
                         maybeDates = item.optJSONArray("maybeDates").toStringList(),
                         recurrenceRule = item.optJSONObject("recurrenceRule")?.toTodoPinSourceRecurrenceRule(),
                         completedAt = parseNullableString(item.optString("completedAt")),
-                        occurrenceCompletions = item.optJSONObject("occurrenceCompletions").toOccurrenceCompletions()
+                        occurrenceCompletions = item.optJSONObject("occurrenceCompletions").toOccurrenceCompletions(),
+                        occurrenceReschedules = item.optJSONObject("occurrenceReschedules").toOccurrenceReschedules()
                     )
                 )
             }
         }
+    }
+
+    private fun JSONObject?.toOccurrenceReschedules(): Map<String, String> {
+        if (this == null) return emptyMap()
+        return keys().asSequence().mapNotNull { key ->
+            val target = parseNullableString(optString(key)) ?: return@mapNotNull null
+            key to target
+        }.toMap()
     }
 
     private fun JSONObject?.toOccurrenceCompletions(): Map<String, String> {
@@ -1910,6 +1922,7 @@ object WidgetStores {
                         put(dateKey, JSONObject().put("completedAt", completedAt))
                     }
                 })
+                put("occurrenceReschedules", JSONObject(item.occurrenceReschedules))
             })
         }
         return array

@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.test.tsx
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-11-04: Shows independent promotion only for subtasks with a save callback.
  * @updated 2026-11-03: Checks subtask entry counts and latest-parent eligibility across quick-action hosts.
  * @updated 2026-10-29: Places execution labels beside Pin for both pinned and unpinned tasks.
@@ -57,7 +58,7 @@ const baseProps = {
   onDuplicate: vi.fn(),
   onEditMaybeDates: vi.fn(),
   onSkipNextRecurrence: vi.fn(),
-  onSkipToMaybeDate: vi.fn(),
+  onRescheduleOccurrence: vi.fn(),
   onMoveCategory: vi.fn(),
   onUpgradeToProject: vi.fn(),
   onUpdateNote: vi.fn(),

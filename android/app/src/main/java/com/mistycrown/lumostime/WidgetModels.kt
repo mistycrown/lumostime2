@@ -1,6 +1,7 @@
 package com.mistycrown.lumostime
 
 /**
+ * @updated 2026-11-15: Preserves original occurrence identities and single-date reschedules in widget data.
  * Updated 2026-10-16: Supports dated recurring completion and preserves series history.
  * Lightweight native models used by the unified Android widget system.
  * Updated 2026-10-29: Preserves daily-check type; legacy unknown metadata remains read-only in the list.
@@ -347,7 +348,7 @@ data class WidgetDailyRuntimePayload(
     val syncedAt: Long
 )
 
-data class WidgetTodoPinItem(
+data class WidgetTodoPinItem @JvmOverloads constructor(
     val todoId: String,
     val title: String,
     val isCompleted: Boolean = false,
@@ -358,7 +359,8 @@ data class WidgetTodoPinItem(
     val activityLabel: String? = null,
     val icon: String? = null,
     val color: String? = null,
-    val scopeIds: List<String> = emptyList()
+    val scopeIds: List<String> = emptyList(),
+    val occurrenceDateKey: String? = null
 ) {
     fun isActionable(): Boolean {
         return !activityId.isNullOrBlank() && !categoryId.isNullOrBlank()
@@ -394,7 +396,7 @@ data class WidgetTodoPinSourceRecurrenceRule(
     val fallbackToMonthEnd: Boolean = false
 )
 
-data class WidgetTodoPinSourceTodo(
+data class WidgetTodoPinSourceTodo @JvmOverloads constructor(
     val id: String,
     val title: String,
     val kind: String = "project",
@@ -409,7 +411,8 @@ data class WidgetTodoPinSourceTodo(
     val maybeDates: List<String> = emptyList(),
     val recurrenceRule: WidgetTodoPinSourceRecurrenceRule? = null,
     val completedAt: String? = null,
-    val occurrenceCompletions: Map<String, String> = emptyMap()
+    val occurrenceCompletions: Map<String, String> = emptyMap(),
+    val occurrenceReschedules: Map<String, String> = emptyMap()
 )
 
 data class WidgetTodoPinSourceActivity(

@@ -1,5 +1,6 @@
 /**
  * @file todoDuplicateUtils.ts
+ * @updated 2026-11-15: Normalizes single-occurrence moves and clears them on duplication.
  * @updated 2026-10-29: Preserves execution tags during duplication and clears them with the existing tag-cleanup option.
  * @updated 2026-10-18: Normalizes terminal states and resets abandonment when duplicating.
  * @updated 2026-10-17: Normalizes local reminders and never copies notification settings to a duplicate.
@@ -14,7 +15,7 @@
  */
 
 import { TodoDuplicateOptions, TodoItem } from '../types';
-import { normalizeMaybeDates } from './todoScheduleUtils';
+import { normalizeMaybeDates, normalizeOccurrenceReschedules, normalizeSkipDates } from './todoScheduleUtils';
 import { normalizeTodoRecurringPlanConfig } from './todoRecurringPlanUtils';
 import { normalizeOccurrenceCompletions } from './todoOccurrenceUtils';
 import { normalizeTodoReminders } from './todoReminderUtils';
@@ -22,18 +23,14 @@ import { normalizeTodoStatus } from './todoStatusUtils';
 import { normalizeTodoExecutionTags } from './todoExecutionTags';
 
 export const normalizeTodoScheduleFields = (todo: TodoItem): TodoItem => {
-  const skipDates = todo.recurrenceRule?.skipDates?.length
-    ? Array.from(new Set(
-        todo.recurrenceRule.skipDates
-          .map((dateKey) => dateKey.trim())
-          .filter(Boolean)
-      )).sort((left, right) => left.localeCompare(right))
-    : undefined;
+  const occurrenceCompletions = normalizeOccurrenceCompletions(todo.occurrenceCompletions);
+  const skipDates = normalizeSkipDates(todo.recurrenceRule?.skipDates)?.filter((dateKey) => !occurrenceCompletions?.[dateKey]);
 
   return normalizeTodoStatus({
     ...todo,
     reminders: normalizeTodoReminders(todo),
-    occurrenceCompletions: normalizeOccurrenceCompletions(todo.occurrenceCompletions),
+    occurrenceCompletions,
+    occurrenceReschedules: normalizeOccurrenceReschedules(todo.occurrenceReschedules),
     maybeDates: normalizeMaybeDates(todo.maybeDates),
     recurringPlan: todo.recurrenceRule && !todo.parentTodoId && todo.kind !== 'quick'
       ? normalizeTodoRecurringPlanConfig(todo.recurringPlan)
@@ -41,7 +38,7 @@ export const normalizeTodoScheduleFields = (todo: TodoItem): TodoItem => {
     recurrenceRule: todo.recurrenceRule
       ? {
           ...todo.recurrenceRule,
-          ...(skipDates ? { skipDates } : {})
+          skipDates: skipDates?.length ? skipDates : undefined
         }
       : undefined
   });
@@ -66,6 +63,7 @@ export const buildDuplicatedTodo = (
     completedAt: undefined,
     abandonedAt: undefined,
     occurrenceCompletions: undefined,
+    occurrenceReschedules: undefined,
     reminders: undefined,
     completedUnits: 0,
     coverImage: undefined,

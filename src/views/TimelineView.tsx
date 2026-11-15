@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Passes todo categories to the plan replacement picker.
  * @updated 2026-11-12: Moves the multi-day workspace and its navigation out to Todo.
  * @updated 2026-11-12: Wires multi-day schedule drops and native rolling mobile date navigation.
@@ -2485,8 +2486,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                                         onOpenMonthly={() => onOpenMonthlyReview?.(monthlyReviewData.monthStart, monthlyReviewData.monthEnd)}
                                     />
                                 )}
-                                onSelectTodo={(todo) => onNavigateToTodo?.(todo)}
-                                onToggleTodoCompletion={(todo) => onToggleTodoCompletion?.(todo)}
+                                onSelectTodo={(todo, dateKey) => onNavigateToTodo?.(todo, dateKey)}
+                                onToggleTodoCompletion={(todo, dateKey) => onToggleTodoCompletion?.(todo, dateKey)}
                                 onCheckItemClick={handleSidebarCheckItemClick}
                                 onTodoDragMove={(todo, clientX, clientY) => timelineScheduleCanvasRef.current?.previewTodoDropAtClientPoint(todo, clientX, clientY) ?? false}
                                 onTodoDragEnd={() => timelineScheduleCanvasRef.current?.clearTodoDropPreview()}

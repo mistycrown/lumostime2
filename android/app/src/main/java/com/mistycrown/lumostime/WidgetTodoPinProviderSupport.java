@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
+ * @updated 2026-11-15: Preserves original occurrence identities and single-date reschedules in widget data.
  * Updated 2026-10-16: Supports dated recurring completion and preserves series history.
  * Shared rendering and tap handling for the dedicated TODAY + PIN widgets.
  * Updated 2026-07-22: Appends a subtask's parent title when rebuilding TODAY + PIN widget rows from mirrored sources.
@@ -327,16 +328,19 @@ public final class WidgetTodoPinProviderSupport {
 
         List<WidgetTodoPinItem> items = new ArrayList<>();
         for (WidgetTodoPinSourceTodo todo : visibleTodos) {
+            List<String> occurrenceKeys = getOccurrenceDateKeysForDate(todo, targetDate);
+            if (occurrenceKeys.isEmpty()) occurrenceKeys.add(targetDate);
             ResolvedTodoPinLinkedTarget linkedTarget = resolveTodoPinLinkedTarget(
                     todo,
                     todoById,
                     categoryById,
                     activityById
             );
-            items.add(new WidgetTodoPinItem(
+            for (String occurrenceKey : occurrenceKeys) items.add(new WidgetTodoPinItem(
                     todo.getId(),
-                    formatTodoPinTitle(todo, todoById),
-                    isCompletedOnDate(todo, targetDate),
+                    formatTodoPinTitle(todo, todoById) + (todo.getOccurrenceReschedules().containsKey(occurrenceKey)
+                            ? " · " + occurrenceKey.substring(5).replace('-', '.') : ""),
+                    isCompletedOnDate(todo, occurrenceKey),
                     todo.getRecurrenceRule() != null,
                     todo.getPin() ? "PIN" : "TODAY",
                     linkedTarget.categoryId,
@@ -344,9 +348,11 @@ public final class WidgetTodoPinProviderSupport {
                     linkedTarget.activityLabel,
                     linkedTarget.icon,
                     linkedTarget.color,
-                    todo.getDefaultScopeIds()
+                    todo.getDefaultScopeIds(),
+                    todo.getRecurrenceRule() == null ? null : occurrenceKey
             ));
         }
+        items.sort((left, right) -> Boolean.compare(left.isCompleted(), right.isCompleted()));
         return items;
     }
 
@@ -375,12 +381,21 @@ public final class WidgetTodoPinProviderSupport {
         if (isRecurring && (target.isCompleted() || parseDateKey(dateKey) == null
                 || !(target.getOccurrenceCompletions().containsKey(dateKey)
                 || matchesRecurrenceRule(target.getRecurrenceRule(), dateKey, false)
-                || target.getMaybeDates().contains(dateKey)))) return false;
+                || (target.getOccurrenceReschedules().containsKey(dateKey) && !target.getRecurrenceRule().getSkipDates().contains(dateKey))
+                || (target.getMaybeDates().contains(dateKey) && !target.getRecurrenceRule().getSkipDates().contains(dateKey))))) return false;
         boolean isCompleted = !isCompletedOnDate(target, dateKey);
         Map<String, String> completions = new HashMap<>(target.getOccurrenceCompletions());
         if (isRecurring) {
             if (isCompleted) completions.put(dateKey, formatCompletionTimestamp());
             else completions.remove(dateKey);
+        }
+        WidgetTodoPinSourceRecurrenceRule updatedRule = target.getRecurrenceRule();
+        if (updatedRule != null && updatedRule.getSkipDates().contains(dateKey)) {
+            List<String> skipDates = new ArrayList<>(updatedRule.getSkipDates());
+            skipDates.remove(dateKey);
+            updatedRule = new WidgetTodoPinSourceRecurrenceRule(updatedRule.getFrequency(), updatedRule.getStartDate(),
+                    updatedRule.getEndDate(), updatedRule.getInterval(), updatedRule.getWeekdays(), updatedRule.getMonthDays(),
+                    skipDates, updatedRule.getFallbackToMonthEnd());
         }
         List<WidgetTodoPinSourceTodo> updatedSourceTodos = new ArrayList<>();
         for (WidgetTodoPinSourceTodo todo : payload.getSourceTodos()) {
@@ -389,7 +404,8 @@ public final class WidgetTodoPinProviderSupport {
                             todo.getId(), todo.getTitle(), todo.getKind(), isRecurring ? todo.isCompleted() : isCompleted, todo.getParentTodoId(),
                             todo.getLinkedCategoryId(), todo.getLinkedActivityId(), todo.getDefaultScopeIds(),
                             todo.getPin(), todo.getScheduledDate(), todo.getDeadlineDate(), todo.getMaybeDates(),
-                            todo.getRecurrenceRule(), isRecurring ? todo.getCompletedAt() : (isCompleted ? formatCompletionTimestamp() : null), completions)
+                            updatedRule, isRecurring ? todo.getCompletedAt() : (isCompleted ? formatCompletionTimestamp() : null), completions,
+                            todo.getOccurrenceReschedules())
                     : todo);
         }
         WidgetTodoPinPayload updatedPayload = new WidgetTodoPinPayload(
@@ -426,7 +442,7 @@ public final class WidgetTodoPinProviderSupport {
             WidgetTodoPinSourceTodo todo,
             String targetDate
     ) {
-        if (todo.getOccurrenceCompletions().containsKey(targetDate)) return true;
+        if (!getOccurrenceDateKeysForDate(todo, targetDate).isEmpty()) return true;
         if (todo.getRecurrenceRule() != null && todo.isCompleted()) {
             if (todo.getCompletedAt() == null) return false;
             try {
@@ -442,7 +458,10 @@ public final class WidgetTodoPinProviderSupport {
         boolean hasExplicitTodayMatch = TextUtils.equals(targetDate, todo.getScheduledDate())
                 || TextUtils.equals(targetDate, todo.getDeadlineDate())
                 || hasMaybeDate(todo, targetDate);
-        boolean hasRecurringMatch = matchesRecurrenceRule(todo.getRecurrenceRule(), targetDate, false);
+        boolean hasRecurringMatch = !getOccurrenceDateKeysForDate(todo, targetDate).isEmpty();
+
+        if (!hasExplicitTodayMatch && todo.getOccurrenceReschedules().containsKey(targetDate)
+                && !targetDate.equals(todo.getOccurrenceReschedules().get(targetDate)) && !hasRecurringMatch) return false;
 
         if (!hasExplicitTodayMatch
                 && !hasRecurringMatch
@@ -451,6 +470,31 @@ public final class WidgetTodoPinProviderSupport {
         }
 
         return todo.getPin() || hasExplicitTodayMatch || hasRecurringMatch;
+    }
+
+    private static List<String> getOccurrenceDateKeysForDate(WidgetTodoPinSourceTodo todo, String dateKey) {
+        List<String> keys = new ArrayList<>();
+        if (todo.getRecurrenceRule() == null) return keys;
+        List<String> candidates = new ArrayList<>();
+        candidates.add(dateKey);
+        for (Map.Entry<String, String> entry : todo.getOccurrenceReschedules().entrySet()) {
+            if (dateKey.equals(entry.getValue()) && !candidates.contains(entry.getKey())) candidates.add(entry.getKey());
+        }
+        for (String key : candidates) {
+            String scheduledDate = todo.getOccurrenceReschedules().get(key);
+            if (scheduledDate == null) scheduledDate = key;
+            if (!dateKey.equals(scheduledDate)) continue;
+            if (todo.getOccurrenceCompletions().containsKey(key)) {
+                keys.add(key);
+            } else if (!todo.isCompleted() && !todo.getRecurrenceRule().getSkipDates().contains(key)
+                    && (matchesRecurrenceRule(todo.getRecurrenceRule(), key, false)
+                    || todo.getOccurrenceReschedules().containsKey(key)
+                    || (key.equals(dateKey) && todo.getMaybeDates().contains(key)))) {
+                keys.add(key);
+            }
+        }
+        java.util.Collections.sort(keys);
+        return keys;
     }
 
     private static boolean hasMaybeDate(
@@ -466,6 +510,11 @@ public final class WidgetTodoPinProviderSupport {
             String targetDate
     ) {
         WidgetTodoPinSourceRecurrenceRule recurrenceRule = todo.getRecurrenceRule();
+        if (recurrenceRule != null) {
+            for (Map.Entry<String, String> entry : todo.getOccurrenceReschedules().entrySet()) {
+                if (targetDate.equals(entry.getValue()) && recurrenceRule.getSkipDates().contains(entry.getKey())) return true;
+            }
+        }
         List<String> skipDates = recurrenceRule == null ? null : recurrenceRule.getSkipDates();
         if (skipDates == null || !skipDates.contains(targetDate)) {
             return false;

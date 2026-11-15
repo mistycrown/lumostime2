@@ -1,5 +1,6 @@
 /**
  * @file desktopWidgetService.ts
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-10-18: Omits abandoned tasks from active desktop widgets and overdue lists.
  * @updated 2026-10-16: Projects dated occurrence completion into today's desktop widget snapshot.
  * @input Persisted todos/categories from localStorage, shared todo schedule utilities, reference date
@@ -26,6 +27,7 @@ import { getParentTodo } from '../utils/todoHierarchyUtils';
 import {
   formatDateKey,
   getTodoAssociationTodayTodos,
+  getTodoOccurrenceDateKeysForDate,
   hasMaybeDate
 } from '../utils/todoScheduleUtils';
 
@@ -106,6 +108,7 @@ export interface DesktopTodoQuickEditorWindowPayload {
 }
 
 export interface DesktopWidgetTodoItem {
+  occurrenceDateKey?: string;
   requiresOccurrenceDate?: boolean;
   todoId: string;
   title: string;
@@ -188,6 +191,7 @@ const buildDesktopWidgetTodoItem = (
   const linkedPresentation = resolveTodoLinkedPresentation(todo, todos, categories);
   return {
     todoId: todo.id,
+    ...(todo.recurrenceRule && todo.occurrenceReschedules ? { occurrenceDateKey } : {}),
     ...(todo.recurrenceRule && !todo.isCompleted && !canCompleteTodoOccurrence(todo, occurrenceDateKey)
       ? { requiresOccurrenceDate: true } : {}),
     title: todo.title,
@@ -323,20 +327,18 @@ export const buildDesktopTodayWidgetSnapshot = ({
   const dateKey = formatDateKey(referenceDate);
   const visibleTodayTodos = getTodoAssociationTodayTodos(todos, referenceDate, {
     includeCompleted: true
-  }).map((todo) => getTodoForOccurrence(todo, dateKey));
+  });
   const visibleTodayIds = new Set(visibleTodayTodos.map((todo) => todo.id));
-
-  const pinned = sortWidgetTodosByCompletionAndTitle(visibleTodayTodos
-    .filter((todo) => Boolean(todo.pin))
-  ).map((todo) => buildDesktopWidgetTodoItem(todo, todos, categories, 'PIN', dateKey));
-  
-  const maybeItems = sortWidgetTodosByCompletionAndTitle(visibleTodayTodos
-    .filter((todo) => !todo.pin && hasMaybeDate(todo, dateKey, referenceDate))
-  ).map((todo) => buildDesktopWidgetTodoItem(todo, todos, categories, 'MAYBE', dateKey));
-    
-  const todayItems = sortWidgetTodosByCompletionAndTitle(visibleTodayTodos
-    .filter((todo) => !todo.pin && !hasMaybeDate(todo, dateKey, referenceDate))
-  ).map((todo) => buildDesktopWidgetTodoItem(todo, todos, categories, 'TODAY', dateKey));
+  const visibleItems = visibleTodayTodos.flatMap((todo) => {
+    const keys = getTodoOccurrenceDateKeysForDate(todo, dateKey);
+    return (keys.length ? keys : [dateKey]).map((key) => buildDesktopWidgetTodoItem(
+      getTodoForOccurrence(todo, key), todos, categories,
+      todo.pin ? 'PIN' : hasMaybeDate(todo, dateKey, referenceDate) ? 'MAYBE' : 'TODAY', key
+    ));
+  }).sort((left, right) => Number(left.isCompleted) - Number(right.isCompleted) || left.title.localeCompare(right.title, 'zh-CN'));
+  const pinned = visibleItems.filter((item) => item.badgeLabel === 'PIN');
+  const maybeItems = visibleItems.filter((item) => item.badgeLabel === 'MAYBE');
+  const todayItems = visibleItems.filter((item) => item.badgeLabel === 'TODAY');
     
   const overdue = buildOverdueTodos(todos, categories, referenceDate, visibleTodayIds, {
     includeCompleted: true

@@ -1,5 +1,6 @@
 /**
  * @file useTodoQuickActions.ts
+ * @updated 2026-11-15: Uses live occurrence state for skip and reschedule without mixing completed or tentative dates.
  * @updated 2026-11-04: Promotes the latest saved subtask to an independent main task.
  * @updated 2026-11-03: Builds append-only child tasks from the latest eligible parent and sibling order.
  * @updated 2026-10-29: Keeps the current quick-action snapshot in sync with execution-library task saves.
@@ -28,10 +29,10 @@
  */
 import { useRef, useState } from 'react';
 import { TodoItem, TodoReminderField, TodoReminderSetting } from '../types';
-import { formatDateKey, getNextRecurrenceOccurrenceDateKey, normalizeMaybeDates, normalizeSkipDates, parseDateKey } from '../utils/todoScheduleUtils';
+import { formatDateKey, getDefaultTodoOccurrenceDateKey, normalizeMaybeDates, parseDateKey } from '../utils/todoScheduleUtils';
 import { isQuickTodo } from '../utils/todoKindUtils';
 import { buildTodoParentLink, buildTodoParentUnlink } from '../utils/todoParentLinkUtils';
-import { canCompleteTodoOccurrence, setTodoCompletion } from '../utils/todoOccurrenceUtils';
+import { canCompleteTodoOccurrence, rescheduleTodoOccurrence, setTodoCompletion, setTodoOccurrenceSkipped } from '../utils/todoOccurrenceUtils';
 import { normalizeTodoReminders } from '../utils/todoReminderUtils';
 import { isTodoClosed, setTodoStatus } from '../utils/todoStatusUtils';
 import { applyParentTodoInheritance, getNextChildOrder } from '../utils/todoHierarchyUtils';
@@ -141,7 +142,7 @@ export const useTodoQuickActions = ({ todos, onSaveTodo, onEditTodo, onDeleteTod
   const [quickActionDate, setQuickActionDate] = useState<string | null>();
   const todayDateKey = formatDateKey(new Date());
   const quickActionOccurrenceDateKey = quickActionDate === null ? undefined : quickActionDate
-    || (quickActionTodo && canCompleteTodoOccurrence(quickActionTodo, todayDateKey) ? todayDateKey : undefined);
+    || (quickActionTodo ? getDefaultTodoOccurrenceDateKey(quickActionTodo, todayDateKey) : undefined);
   const quickActionOpenedAtRef = useRef(0);
 
   const openQuickActions = (todo: TodoItem, dateKey?: string | null) => {
@@ -294,45 +295,34 @@ export const useTodoQuickActions = ({ todos, onSaveTodo, onEditTodo, onDeleteTod
     closeQuickActions(true);
   };
 
+  const resolveActionOccurrenceDateKey = (todo?: TodoItem): string | undefined => {
+    if (!todo?.recurrenceRule || todo.isCompleted || todo.abandonedAt) return undefined;
+    if (quickActionOccurrenceDateKey) return quickActionOccurrenceDateKey;
+    const cursor = new Date();
+    for (let index = 0; index < 3660; index += 1) {
+      const dateKey = getDefaultTodoOccurrenceDateKey(todo, formatDateKey(cursor));
+      if (dateKey && !todo.occurrenceCompletions?.[dateKey]) return dateKey;
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return undefined;
+  };
+
   const handleQuickActionSkipNextRecurrence = () => {
-    if (!quickActionTodo?.recurrenceRule) return;
-
-    const nextOccurrenceDateKey = quickActionOccurrenceDateKey || getNextRecurrenceOccurrenceDateKey(quickActionTodo.recurrenceRule);
-    if (!nextOccurrenceDateKey) return;
-
-    const nextTodo: TodoItem = {
-      ...quickActionTodo,
-      recurrenceRule: {
-        ...quickActionTodo.recurrenceRule,
-        skipDates: normalizeSkipDates([
-          ...(quickActionTodo.recurrenceRule.skipDates || []),
-          nextOccurrenceDateKey
-        ])
-      }
-    };
-
+    const liveTodo = todos.find((todo) => todo.id === quickActionTodo?.id);
+    const dateKey = resolveActionOccurrenceDateKey(liveTodo);
+    if (!liveTodo || !dateKey) return;
+    const nextTodo = setTodoOccurrenceSkipped(liveTodo, dateKey, true);
+    if (nextTodo === liveTodo) return;
     onSaveTodo(nextTodo);
     closeQuickActions(true);
   };
 
-  const handleQuickActionSkipToMaybeDate = (dateKey: string) => {
-    if (!quickActionTodo?.recurrenceRule) return;
-
-    const nextOccurrenceDateKey = quickActionOccurrenceDateKey || getNextRecurrenceOccurrenceDateKey(quickActionTodo.recurrenceRule);
-    onSaveTodo({
-      ...quickActionTodo,
-      maybeDates: normalizeMaybeDates([
-        ...(quickActionTodo.maybeDates || []),
-        dateKey
-      ]),
-      recurrenceRule: {
-        ...quickActionTodo.recurrenceRule,
-        skipDates: normalizeSkipDates([
-          ...(quickActionTodo.recurrenceRule.skipDates || []),
-          ...(nextOccurrenceDateKey ? [nextOccurrenceDateKey] : [])
-        ])
-      }
-    });
+  const handleQuickActionRescheduleOccurrence = (scheduledDate: string) => {
+    const liveTodo = todos.find((todo) => todo.id === quickActionTodo?.id);
+    const dateKey = resolveActionOccurrenceDateKey(liveTodo);
+    if (!liveTodo || !dateKey || scheduledDate < formatDateKey(new Date())) return;
+    const nextTodo = rescheduleTodoOccurrence(liveTodo, dateKey, scheduledDate);
+    if (nextTodo !== liveTodo) onSaveTodo(nextTodo);
     closeQuickActions(true);
   };
 
@@ -397,7 +387,7 @@ export const useTodoQuickActions = ({ todos, onSaveTodo, onEditTodo, onDeleteTod
     handleQuickActionTogglePin,
     handleQuickActionMaybeDates,
     handleQuickActionSkipNextRecurrence,
-    handleQuickActionSkipToMaybeDate,
+    handleQuickActionRescheduleOccurrence,
     handleQuickActionMoveCategory,
     handleQuickActionLinkParent,
     handleQuickActionUnlinkParent,

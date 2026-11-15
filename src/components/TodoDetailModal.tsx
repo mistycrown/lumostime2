@@ -1,5 +1,6 @@
 /**
  * @file TodoDetailModal.tsx
+ * @updated 2026-11-15: Preserves weekly skip dates, historical exceptions and single-occurrence moves during autosave.
  * @updated 2026-11-09: Preserves and displays dual icons created by the activity setup assistant.
  * @updated 2026-11-04: Detaches subtasks in place while preserving live inherited fields through autosave.
  * @updated 2026-10-29: Wires reusable execution labels and usage-aware global label management.
@@ -166,12 +167,10 @@ const normalizeSkipDates = (value?: string[]): string[] => {
     return [];
   }
 
-  const todayDateKey = getTodayDateKey();
   return Array.from(new Set(
     value
       .map((dateKey) => dateKey.trim())
       .filter((dateKey) => Boolean(parseDateKey(dateKey)))
-      .filter((dateKey) => dateKey >= todayDateKey)
   )).sort((left, right) => left.localeCompare(right));
 };
 
@@ -553,7 +552,8 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
       frequency: recurrenceFrequency,
       startDate: recurrenceStartDate,
       endDate: recurrenceEndDate || undefined,
-      interval: normalizedInterval
+      interval: normalizedInterval,
+      ...(skipDates.length > 0 ? { skipDates } : {})
     };
 
     if (recurrenceFrequency === 'weekly') {
@@ -572,17 +572,11 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
       return {
         ...baseRule,
         monthDays: parsedRecurrenceMonthDays,
-        ...(skipDates.length > 0 ? { skipDates } : {}),
         ...(parsedRecurrenceMonthDays.includes(31) && recurrenceFallbackToMonthEnd ? { fallbackToMonthEnd: true } : {})
       };
     }
 
-    return skipDates.length > 0
-      ? {
-          ...baseRule,
-          skipDates
-        }
-      : baseRule;
+    return baseRule;
   }, [
     isQuickReminder,
     parsedRecurrenceMonthDays,
@@ -817,6 +811,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
     icon: persistedTodo?.icon ?? initialTodo?.icon ?? initialDraft?.icon,
     uiIcon: persistedTodo?.uiIcon ?? initialTodo?.uiIcon ?? initialDraft?.uiIcon,
     occurrenceCompletions: persistedTodo ? persistedTodo.occurrenceCompletions : initialTodo?.occurrenceCompletions,
+    occurrenceReschedules: persistedTodo ? persistedTodo.occurrenceReschedules : initialTodo?.occurrenceReschedules,
     isCompleted,
     abandonedAt: abandonedAt || undefined,
     completedAt: isCompleted

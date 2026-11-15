@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Reuses the shared compact planner toolbar and original Todo date picker.
  * @updated 2026-11-09: Supports optional desktop sidebar selection and external schedule dragging while retaining mobile defaults.
  * @updated 2026-11-09: Exports month-view props for the responsive desktop calendar adapter.
@@ -24,6 +25,7 @@
  * @updated 2026-09-12: Moved the month filter section above the cell-height settings in the month-view settings popup.
  */
 import { getTodoScheduleBadgeLabel, TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
+import { formatTodoOccurrenceTitle } from '../utils/todoScheduleUtils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Diff, Flag, Pencil, Plus, Repeat2, SlidersHorizontal, Trash2, TrendingUp } from 'lucide-react';
@@ -1525,7 +1527,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                               if (entry.primaryKind === 'inProgress') {
                                 return (
                                   <div
-                                    key={`${dateKey}-${entry.todo.id}-${entry.primaryKind}`}
+                                    key={`${dateKey}-${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`}
                                     aria-hidden="true"
                                     className={`invisible overflow-hidden text-clip whitespace-nowrap border-l-[1.5px] pl-[3px] font-medium leading-[1.2] ${monthCellTaskClassName}`}
                                     style={{
@@ -1533,7 +1535,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                       ...monthCellRowStyle
                                     }}
                                   >
-                                    {entry.todo.title}
+                                    {formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}
                                   </div>
                                 );
                               }
@@ -1554,14 +1556,14 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
 
                               return (
                                 <div
-                                  key={`${dateKey}-${entry.todo.id}-${entry.primaryKind}`}
+                                  key={`${dateKey}-${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`}
                                   className={`flex items-center justify-between gap-0.5 overflow-hidden font-medium leading-[1.2] ${textClassName} ${monthCellTaskClassName} ${shapeClassName}`}
                                   style={{
                                     ...getTodoMarkerStyle(entry),
                                     ...monthCellRowStyle
                                   }}
                                 >
-                                  <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{entry.todo.title}</span>
+                                  <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
                                   {isDue && (
                                     <Flag size={10} style={{ color: markerColor, fill: markerColor, paddingRight: '2px' }} className="shrink-0 ml-0.5" />
                                   )}
@@ -1640,7 +1642,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                             if (onOpenTodo) {
                               return (
                                 <div
-                                  key={`${selectedDate}-${entry.todo.id}-${entry.primaryKind}-detail`}
+                                  key={`${selectedDate}-${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}-detail`}
                                   className={rowClassName}
                                   draggable={isMonthEntryDraggable(entry)}
                                   onDragStart={(event) => isMonthEntryDraggable(entry) && handleMonthItemDragStart(entry, event)}
@@ -1653,7 +1655,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                   <div className="flex min-w-0 flex-1 items-start gap-2">
                                     {isMonthEntryDraggable(entry) ? (
                                       <span className={`min-w-0 flex flex-1 items-baseline gap-0 overflow-hidden font-medium uppercase tracking-[0.12em] text-left ${monthDetailTaskClassName} ${draggingTodoId === entry.todo.id ? 'cursor-grabbing opacity-40' : 'cursor-grab active:cursor-grabbing'} ${titleClassName}`}>
-                                        <span className={titleSegmentClassName}>{entry.todo.title}</span>
+                                        <span className={titleSegmentClassName}>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
                                         {parentTitle && (
                                           <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{` @${parentTitle}`}</span>
                                         )}
@@ -1661,10 +1663,10 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                     ) : (
                                       <button
                                         type="button"
-                                        onClick={() => onOpenTodo(entry.todo, entry.dateKey)}
+                                        onClick={() => onOpenTodo(entry.todo, entry.occurrenceDateKey || entry.dateKey)}
                                         className={`min-w-0 flex flex-1 items-baseline gap-0 overflow-hidden font-medium uppercase tracking-[0.12em] text-left ${monthDetailTaskClassName} ${titleClassName} ${entry.primaryKind === 'completed' ? 'line-through opacity-70' : ''}`}
                                       >
-                                        <span className={titleSegmentClassName}>{entry.todo.title}</span>
+                                        <span className={titleSegmentClassName}>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
                                         {parentTitle && (
                                           <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{` @${parentTitle}`}</span>
                                         )}
@@ -1678,7 +1680,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                             type="button"
                                             draggable={false}
                                             onTouchStart={(event) => event.stopPropagation()}
-                                            onClick={() => onOpenTodo(entry.todo, entry.dateKey)}
+                                            onClick={() => onOpenTodo(entry.todo, entry.occurrenceDateKey || entry.dateKey)}
                                             className="inline-flex items-center justify-end gap-1 whitespace-nowrap rounded-full px-1 py-0.5 text-right transition-colors hover:bg-stone-100/70"
                                             style={{ color: tag.color }}
                                           >
@@ -1705,7 +1707,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
 
                             return (
                               <div
-                                key={`${selectedDate}-${entry.todo.id}-${entry.primaryKind}-detail`}
+                                key={`${selectedDate}-${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}-detail`}
                                 className={rowClassName}
                               >
                                 <span className="flex h-4 w-4 shrink-0 items-center justify-center self-center">
@@ -1713,7 +1715,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                 </span>
                                 <div className="flex min-w-0 flex-1 items-start gap-2">
                                   <span className={`min-w-0 flex flex-1 items-baseline gap-0 overflow-hidden font-medium uppercase tracking-[0.12em] ${monthDetailTaskClassName} ${titleClassName} ${entry.primaryKind === 'completed' ? 'line-through opacity-70' : ''}`}>
-                                    <span className={titleSegmentClassName}>{entry.todo.title}</span>
+                                    <span className={titleSegmentClassName}>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
                                     {parentTitle && (
                                       <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{` @${parentTitle}`}</span>
                                     )}

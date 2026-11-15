@@ -1,5 +1,6 @@
 /**
  * @file WidgetBridgePlugin.ts
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-01: Mirrors simultaneous timing preferences and retired session identities.
  * @updated 2026-10-29: Mirrors daily-check types so the quick-check list keeps automatic items read-only.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -218,6 +219,7 @@ export interface WidgetBridgeDailyRuntimePayload {
 }
 
 export interface WidgetBridgeTodoPinItem {
+  occurrenceDateKey?: string;
   todoId: string;
   title: string;
   isCompleted: boolean;
@@ -248,6 +250,7 @@ export interface WidgetBridgeTodoPinSourceTodo {
   kind?: 'quick' | 'project';
   isCompleted: boolean;
   occurrenceCompletions?: Record<string, { completedAt: string }> | null;
+  occurrenceReschedules?: Record<string, string> | null;
   parentTodoId?: string | null;
   linkedCategoryId?: string | null;
   linkedActivityId?: string | null;

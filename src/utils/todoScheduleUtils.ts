@@ -1,5 +1,6 @@
 /**
  * @file todoScheduleUtils.ts
+ * @updated 2026-11-15: Preserves skip history and separates rescheduled occurrence identities from display dates.
  * @updated 2026-10-18: Suppresses abandoned tasks from active schedules while preserving dated history.
  * @updated 2026-10-16: Displays occurrence completion on its scheduled date, including preserved history.
  * @input Todo items with optional schedule fields, reference dates
@@ -33,6 +34,7 @@ export interface WeekTodoEntry {
   badges: TodoDateBadges;
   parentTitle?: string;
   dateKey?: string;
+  occurrenceDateKey?: string;
 }
 
 export interface WeekDayBucket {
@@ -47,6 +49,7 @@ export type TodoScheduleEntryKind = TodoScheduleMatchKind | 'completed' | 'inPro
 export interface TodoScheduleMatch {
   dateKey: string;
   kind: TodoScheduleMatchKind;
+  occurrenceDateKey?: string;
 }
 
 export interface TodoDateEntry {
@@ -54,6 +57,7 @@ export interface TodoDateEntry {
   badges: TodoDateBadges;
   primaryKind: TodoScheduleEntryKind;
   dateKey?: string;
+  occurrenceDateKey?: string;
 }
 
 export interface TodoWeekTraceSegment {
@@ -256,18 +260,16 @@ export const normalizeTodoMaybeDates = (
 
 export const normalizeSkipDates = (
   skipDates?: string[],
-  referenceDate: Date = new Date()
+  _referenceDate: Date = new Date()
 ): string[] | undefined => {
   if (!Array.isArray(skipDates) || skipDates.length === 0) {
     return undefined;
   }
 
-  const todayDateKey = formatDateKey(referenceDate);
   const normalized = Array.from(new Set(
     skipDates
       .map((dateKey) => dateKey.trim())
       .filter((dateKey) => Boolean(parseDateKey(dateKey)))
-      .filter((dateKey) => dateKey >= todayDateKey)
   )).sort((left, right) => left.localeCompare(right));
 
   return normalized.length > 0 ? normalized : undefined;
@@ -389,6 +391,10 @@ const isSuppressedRecurringOccurrenceForDate = (
 ): boolean => {
   const recurrenceRule = todo.recurrenceRule;
 
+  if (Object.entries(todo.occurrenceReschedules || {}).some(([key, date]) => (
+    date === targetDateKey && recurrenceRule?.skipDates?.includes(key)
+  ))) return true;
+
   if (!recurrenceRule?.skipDates?.includes(targetDateKey)) {
     return false;
   }
@@ -405,13 +411,16 @@ export const isTodoInAssociationTodayCategory = (
 ): boolean => {
   const todayDateKey = formatDateKey(referenceDate);
   if (todo.abandonedAt) return false;
-  if (todo.occurrenceCompletions?.[todayDateKey]) return true;
+  if (getTodoOccurrenceDateKeysForDate(todo, todayDateKey).length) return true;
   if (todo.recurrenceRule && todo.isCompleted
     && (!todo.completedAt || formatDateKey(new Date(todo.completedAt)) < todayDateKey)) return false;
   const hasExplicitTodayMatch = todo.scheduledDate === todayDateKey
     || todo.deadlineDate === todayDateKey
     || hasMaybeDate(todo, todayDateKey, referenceDate);
-  const hasRecurringMatch = matchesRecurrenceRule(todo.recurrenceRule, todayDateKey);
+  const hasRecurringMatch = getTodoOccurrenceDateKeysForDate(todo, todayDateKey).length > 0;
+
+  if (!hasExplicitTodayMatch && todo.occurrenceReschedules?.[todayDateKey]
+    && todo.occurrenceReschedules[todayDateKey] !== todayDateKey && !hasRecurringMatch) return false;
 
   if (!hasExplicitTodayMatch && !hasRecurringMatch && isSuppressedRecurringOccurrenceForDate(todo, todayDateKey)) {
     return false;
@@ -427,12 +436,12 @@ export const getTodoAssociationTodayTodos = (
   referenceDate: Date = new Date(),
   options?: { includeCompleted?: boolean }
 ): TodoItem[] => todos
-  .filter((todo) => options?.includeCompleted || (!todo.isCompleted && !todo.occurrenceCompletions?.[formatDateKey(referenceDate)]))
+  .filter((todo) => options?.includeCompleted || !isTodoCompletedOnDate(todo, formatDateKey(referenceDate)))
   .filter((todo) => isTodoInAssociationTodayCategory(todo, referenceDate))
   .sort((left, right) => {
     const dateKey = formatDateKey(referenceDate);
-    const leftCompleted = left.isCompleted || Boolean(left.occurrenceCompletions?.[dateKey]);
-    const rightCompleted = right.isCompleted || Boolean(right.occurrenceCompletions?.[dateKey]);
+    const leftCompleted = isTodoCompletedOnDate(left, dateKey);
+    const rightCompleted = isTodoCompletedOnDate(right, dateKey);
     if (leftCompleted !== rightCompleted) {
       return Number(leftCompleted) - Number(rightCompleted);
     }
@@ -526,6 +535,50 @@ export const matchesRecurrenceRule = (rule: TodoRecurrenceRule | undefined, targ
   }
 };
 
+export const getTodoOccurrenceScheduledDate = (todo: TodoItem, occurrenceDateKey: string): string => (
+  todo.occurrenceReschedules?.[occurrenceDateKey] || occurrenceDateKey
+);
+
+export const formatTodoOccurrenceTitle = (todo: TodoItem, occurrenceDateKey?: string): string => (
+  occurrenceDateKey && todo.occurrenceReschedules?.[occurrenceDateKey]
+    ? `${todo.title} · ${occurrenceDateKey.slice(5).replace('-', '.')}` : todo.title
+);
+
+export const normalizeOccurrenceReschedules = (value: unknown): TodoItem['occurrenceReschedules'] => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value).filter(([source, target]) => (
+    Boolean(parseDateKey(source)) && typeof target === 'string' && Boolean(parseDateKey(target)) && source !== target
+  ));
+  return entries.length ? Object.fromEntries(entries) : undefined;
+};
+
+export const getTodoOccurrenceDateKeysForDate = (todo: TodoItem, dateKey: string): string[] => {
+  if (!todo.recurrenceRule) return [];
+  const candidates = new Set([
+    dateKey,
+    ...Object.keys(todo.occurrenceReschedules || {}).filter((key) => todo.occurrenceReschedules?.[key] === dateKey)
+  ]);
+  return [...candidates].filter((key) => {
+    if (getTodoOccurrenceScheduledDate(todo, key) !== dateKey) return false;
+    if (todo.occurrenceCompletions?.[key]) return true;
+    if (todo.isCompleted || todo.abandonedAt || todo.recurrenceRule?.skipDates?.includes(key)) return false;
+    return matchesRecurrenceRule(todo.recurrenceRule, key)
+      || Boolean(todo.occurrenceReschedules?.[key])
+      || (key === dateKey && Boolean(todo.maybeDates?.includes(dateKey)));
+  }).sort();
+};
+
+export const getDefaultTodoOccurrenceDateKey = (todo: TodoItem, dateKey: string): string | undefined => {
+  const keys = getTodoOccurrenceDateKeysForDate(todo, dateKey);
+  return keys.find((key) => !todo.occurrenceCompletions?.[key]) || keys[0];
+};
+
+export const isTodoCompletedOnDate = (todo: TodoItem, dateKey: string): boolean => {
+  if (todo.isCompleted) return true;
+  const keys = getTodoOccurrenceDateKeysForDate(todo, dateKey);
+  return keys.length > 0 && keys.every((key) => Boolean(todo.occurrenceCompletions?.[key]));
+};
+
 export const getNextRecurrenceOccurrenceDateKey = (
   rule: TodoRecurrenceRule | undefined,
   referenceDate: Date = new Date()
@@ -595,18 +648,24 @@ export const getTodoDateBadges = (
   todo: TodoItem,
   targetDateKey: string,
   inProgressLookup?: Map<string, Set<string>>,
-  plannedLookup?: Map<string, Set<string>>
-): TodoDateBadges => normalizeTodoDateBadges({
-  scheduled: !todo.abandonedAt && todo.scheduledDate === targetDateKey,
-  deadline: !todo.abandonedAt && todo.deadlineDate === targetDateKey,
-  recurring: !todo.abandonedAt && matchesRecurrenceRule(todo.recurrenceRule, targetDateKey) && (!todo.isCompleted
-    || Boolean(todo.completedAt && targetDateKey <= formatDateKey(new Date(todo.completedAt)))),
-  maybe: !todo.abandonedAt && hasMaybeDate(todo, targetDateKey),
-  planned: plannedLookup?.get(todo.id)?.has(targetDateKey) || false,
-  completed: Boolean(todo.occurrenceCompletions?.[targetDateKey])
-    || (todo.completedAt ? formatDateKey(new Date(todo.completedAt)) === targetDateKey : false),
-  inProgress: inProgressLookup?.get(todo.id)?.has(targetDateKey) || false
-});
+  plannedLookup?: Map<string, Set<string>>,
+  occurrenceDateKey?: string
+): TodoDateBadges => {
+  const occurrenceKeys = getTodoOccurrenceDateKeysForDate(todo, targetDateKey);
+  const keys = occurrenceDateKey ? occurrenceKeys.filter((key) => key === occurrenceDateKey) : occurrenceKeys;
+  return normalizeTodoDateBadges({
+    scheduled: !todo.abandonedAt && todo.scheduledDate === targetDateKey,
+    deadline: !todo.abandonedAt && todo.deadlineDate === targetDateKey,
+    recurring: !todo.abandonedAt && keys.some((key) => matchesRecurrenceRule(todo.recurrenceRule, key)
+      || Boolean(todo.occurrenceReschedules?.[key])) && (!todo.isCompleted
+      || Boolean(todo.completedAt && targetDateKey <= formatDateKey(new Date(todo.completedAt)))),
+    maybe: !todo.abandonedAt && (!todo.recurrenceRule || keys.includes(targetDateKey)) && hasMaybeDate(todo, targetDateKey),
+    planned: plannedLookup?.get(todo.id)?.has(targetDateKey) || false,
+    completed: keys.some((key) => Boolean(todo.occurrenceCompletions?.[key]))
+      || (todo.completedAt ? formatDateKey(new Date(todo.completedAt)) === targetDateKey : false),
+    inProgress: inProgressLookup?.get(todo.id)?.has(targetDateKey) || false
+  });
+};
 
 export const getTodoScheduleMatches = (
   todo: TodoItem,
@@ -617,36 +676,17 @@ export const getTodoScheduleMatches = (
   if (todo.abandonedAt) return [];
   const dateKeys = getTodoScheduleRangeDateKeys(range, referenceDate);
 
-  return dateKeys.flatMap((dateKey) => {
-    const badges = getTodoDateBadges(todo, dateKey, undefined, plannedLookup);
-    const matches: TodoScheduleMatch[] = [];
-
-    if (todo.occurrenceCompletions?.[dateKey]) {
-      matches.push({ dateKey, kind: 'completed' });
-    }
-
-    if (badges.deadline) {
-      matches.push({ dateKey, kind: 'deadline' });
-    }
-
-    if (badges.scheduled) {
-      matches.push({ dateKey, kind: 'scheduled' });
-    }
-
-    if (badges.recurring) {
-      matches.push({ dateKey, kind: 'recurring' });
-    }
-
-    if (badges.maybe) {
-      matches.push({ dateKey, kind: 'maybe' });
-    }
-
-    if (badges.planned) {
-      matches.push({ dateKey, kind: 'planned' });
-    }
-
-    return matches;
-  }).sort((left, right) => {
+  return dateKeys.flatMap((dateKey) => (
+    buildTodoDateEntriesWithLookup([todo], dateKey, undefined, plannedLookup).flatMap((entry) => {
+      const kinds: TodoScheduleMatchKind[] = ['deadline', 'scheduled', 'recurring', 'maybe', 'planned'];
+      if (entry.occurrenceDateKey && todo.occurrenceCompletions?.[entry.occurrenceDateKey]) kinds.unshift('completed');
+      return kinds.filter((kind) => entry.badges[kind]).map((kind) => ({
+        dateKey,
+        kind,
+        ...(todo.occurrenceReschedules && entry.occurrenceDateKey ? { occurrenceDateKey: entry.occurrenceDateKey } : {})
+      }));
+    })
+  )).sort((left, right) => {
     if (left.dateKey !== right.dateKey) {
       return left.dateKey.localeCompare(right.dateKey);
     }
@@ -831,21 +871,21 @@ const buildTodoDateEntriesWithLookup = (
   inProgressLookup?: Map<string, Set<string>>,
   plannedLookup?: Map<string, Set<string>>
 ): TodoDateEntry[] => todos
-  .map((todo) => {
-    const badges = getTodoDateBadges(todo, targetDateKey, inProgressLookup, plannedLookup);
-
-    if (!Object.values(badges).some(Boolean)) {
-      return null;
-    }
-
-    return {
-      todo,
-      badges,
-      primaryKind: getPrimaryTodoScheduleEntryKind(badges),
-      dateKey: targetDateKey
-    } satisfies TodoDateEntry;
+  .flatMap((todo) => {
+    const occurrenceKeys = getTodoOccurrenceDateKeysForDate(todo, targetDateKey);
+    const keys: Array<string | undefined> = occurrenceKeys.length ? occurrenceKeys : [undefined];
+    return keys.flatMap((occurrenceDateKey) => {
+      const badges = getTodoDateBadges(todo, targetDateKey, inProgressLookup, plannedLookup, occurrenceDateKey);
+      if (!Object.values(badges).some(Boolean)) return [];
+      return [{
+        todo,
+        badges,
+        primaryKind: getPrimaryTodoScheduleEntryKind(badges),
+        dateKey: targetDateKey,
+        ...(occurrenceDateKey ? { occurrenceDateKey } : {})
+      } satisfies TodoDateEntry];
+    });
   })
-  .filter((entry): entry is TodoDateEntry => entry !== null)
   .sort((left, right) => {
     const priorityDiff = getTodoEntryPriority(left.badges) - getTodoEntryPriority(right.badges);
     if (priorityDiff !== 0) return priorityDiff;
@@ -966,7 +1006,7 @@ export const buildWeekTodoBuckets = (todos: TodoItem[], logs: Log[], referenceDa
 
   return weekDates.map((date) => {
     const dateKey = formatDateKey(date);
-    const items = (entriesByDate[dateKey] || []).map(({ todo, badges }) => {
+    const items = (entriesByDate[dateKey] || []).map(({ todo, badges, occurrenceDateKey }) => {
       const parentTodo = todo.parentTodoId ? todoMap.get(todo.parentTodoId) : null;
       const parentTitle = parentTodo && !parentTodo.parentTodoId && parentTodo.id !== todo.id
         ? parentTodo.title
@@ -976,7 +1016,8 @@ export const buildWeekTodoBuckets = (todos: TodoItem[], logs: Log[], referenceDa
         todo,
         badges,
         parentTitle,
-        dateKey
+        dateKey,
+        ...(occurrenceDateKey ? { occurrenceDateKey } : {})
       };
     });
 
@@ -988,7 +1029,7 @@ export const buildWeekTodoBuckets = (todos: TodoItem[], logs: Log[], referenceDa
 };
 
 export const formatWeekTodoLineTitle = (
-  entry: Pick<WeekTodoEntry, 'todo' | 'parentTitle'>
+  entry: Pick<WeekTodoEntry, 'todo' | 'parentTitle' | 'occurrenceDateKey'>
 ): string => (
-  entry.parentTitle ? `${entry.todo.title} @${entry.parentTitle}` : entry.todo.title
+  `${formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}${entry.parentTitle ? ` @${entry.parentTitle}` : ''}`
 );

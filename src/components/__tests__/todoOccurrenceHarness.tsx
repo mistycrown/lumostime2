@@ -1,5 +1,6 @@
 /**
  * @file todoOccurrenceHarness.tsx
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-10-18: Checks icon/date task rows, inline abandon/delete actions and concise detail controls.
  * @input Real todo views, quick actions, date picker and detail autosave
  * @output Isolated renderer interaction results and responsive screenshot checkpoints
@@ -12,13 +13,16 @@ import { TodoView } from '../../views/TodoView';
 import { TodoDetailModal } from '../TodoDetailModal';
 import { TodoQuickActionsModal } from '../TodoQuickActionsModal';
 import { useTodoQuickActions } from '../../hooks/useTodoQuickActions';
-import { formatDateKey, getWeekDates } from '../../utils/todoScheduleUtils';
+import { useRecurringPlanAutoCreation } from '../../hooks/useRecurringPlanAutoCreation';
+import { buildTodoDateEntries, formatDateKey, getWeekDates } from '../../utils/todoScheduleUtils';
+import { TimelineMultiDayAgendaColumn } from '../TimelineMultiDayPanels';
 import { getTodoForOccurrence, toggleTodoCompletion } from '../../utils/todoOccurrenceUtils';
 import { runRegisteredHardwareBackHandler } from '../../utils/hardwareBackHandlerStack';
-import type { TodoItem } from '../../types';
+import type { Log, TodoItem } from '../../types';
 
 declare global {
   interface Window {
+    __todoOccurrenceData?: { isReady: boolean; todos: TodoItem[]; logs: Log[]; setLogs: React.Dispatch<React.SetStateAction<Log[]>> };
     __todoOccurrenceResult?: { passed: string[]; error?: string };
     __todoOccurrenceCapture?: { name: string; width: number; height: number };
     __todoOccurrenceCaptured?: boolean;
@@ -39,16 +43,27 @@ const fixture: TodoItem[] = [
   { id: 'ordinary', categoryId: category.id, title: '整理书架', isCompleted: false, scheduledDate: today }
 ];
 let tasks: TodoItem[] = [];
+let planLogs: Log[] = [];
+let replaceTasks: React.Dispatch<React.SetStateAction<TodoItem[]>>;
 let actions: ReturnType<typeof useTodoQuickActions>;
-let setMode: (mode: 'list' | 'quick' | 'detail') => void;
+let setMode: (mode: 'list' | 'quick' | 'detail' | 'agenda') => void;
 const noop = () => {};
 const Probe = () => {
   const [todos, setTodos] = useState(fixture);
-  const [mode, updateMode] = useState<'list' | 'quick' | 'detail'>('list');
+  const [logs, setLogs] = useState<Log[]>([]);
+  const [mode, updateMode] = useState<'list' | 'quick' | 'detail' | 'agenda'>('list');
   tasks = todos;
+  replaceTasks = setTodos;
+  planLogs = logs;
+  window.__todoOccurrenceData = { isReady: true, todos, logs, setLogs };
+  useRecurringPlanAutoCreation();
   setMode = updateMode;
   const save = (todo: TodoItem) => setTodos((previous) => previous.map((item) => item.id === todo.id ? todo : item));
   actions = useTodoQuickActions({ todos, onSaveTodo: save, onEditTodo: () => updateMode('detail'), onDeleteTodo: noop });
+  if (mode === 'agenda') return <div style={{ height: 400 }}><TimelineMultiDayAgendaColumn dateKey={tomorrow}
+    entries={buildTodoDateEntries(todos, logs, tomorrow)} todos={todos} categories={[]} reviewKinds={[]}
+    reviews={{ daily: false, weekly: false, monthly: false }} onOpenReview={noop} onDragMove={() => false} onDrop={() => false} onDragEnd={noop}
+    onToggleTodoCompletion={(todo, key) => save(toggleTodoCompletion(todo, key))} /></div>;
   if (mode === 'list') return <TodoView todos={todos} logs={[]} categories={[category]} activityCategories={[]} scopes={[]}
     onSaveTodo={save} onToggleTodo={(id, date) => setTodos((previous) => previous.map((todo) => todo.id === id ? toggleTodoCompletion(todo, date) : todo))}
     onEditTodo={() => updateMode('detail')} onAddTodo={noop} onStartFocus={noop} onDuplicateTodo={noop} onDeleteTodo={noop} />;
@@ -61,7 +76,7 @@ const Probe = () => {
     onMoveDate={actions.handleQuickActionMove} onSelectDate={actions.handleQuickActionSelectDate} onClearDate={actions.handleQuickActionClearDate}
     onOpenDetail={actions.handleQuickActionOpenDetail} onTogglePin={actions.handleQuickActionTogglePin}
     onEditMaybeDates={actions.handleQuickActionMaybeDates} onSkipNextRecurrence={actions.handleQuickActionSkipNextRecurrence}
-    onSkipToMaybeDate={actions.handleQuickActionSkipToMaybeDate} onMoveCategory={actions.handleQuickActionMoveCategory}
+    onRescheduleOccurrence={actions.handleQuickActionRescheduleOccurrence} onMoveCategory={actions.handleQuickActionMoveCategory}
     onDelete={noop} onClose={actions.closeQuickActions} onForceClose={() => actions.closeQuickActions(true)} />;
 };
 
@@ -162,7 +177,7 @@ async function run() {
       check(cell, 'Missing month cell');
       cell!.click();
       await delay();
-      trigger = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === '每日阅读');
+      trigger = document.querySelector<HTMLElement>('.desktop-month-day-entry') || Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === '每日阅读');
     }
     check(trigger && targetDate, 'Missing ' + mode + ' dated action trigger');
     trigger!.click();
@@ -258,6 +273,55 @@ async function run() {
   await click('恢复待办');
   await until(() => !tasks[0].abandonedAt, 'quick restore');
   passed.push('Quick abandonment records a date, hides completion, and restores the task');
+
+  replaceTasks([{ ...fixture[0], recurrenceRule: { frequency: 'daily', startDate: today },
+    recurringPlan: { enabled: true, startMinutes: 540, endMinutes: 600, horizonCount: 3 } }]);
+  await until(() => planLogs.length === 3, 'initial automatic plans');
+  await open(today);
+  await click('Skip 当前轮次');
+  await until(() => tasks[0].recurrenceRule?.skipDates?.includes(today) && !planLogs.some((log) => log.plannedOccurrenceDate === today), 'skip removes automatic plan');
+  passed.push('Skip removes existing automatic Plan and replenishes later pending occurrences');
+
+  setMode('quick');
+  replaceTasks([{ ...fixture[0], recurrenceRule: { frequency: 'weekly', startDate: '2026-01-01', weekdays: [new Date().getDay()], skipDates: [yesterday, today] } }]);
+  await delay();
+  setMode('detail');
+  await delay(150);
+  if (button('细节')) await click('细节');
+  await capture('weekly-skip-detail-before-save');
+  await click('结束循环');
+  await until(() => tasks[0].isCompleted, 'weekly detail autosave');
+  check(tasks[0].recurrenceRule?.skipDates?.includes(today) && tasks[0].recurrenceRule?.skipDates?.includes(yesterday), 'Weekly autosave discarded skip dates');
+  passed.push('Weekly detail autosave preserves current and historical skip dates');
+
+  setMode('quick');
+  replaceTasks([{ ...fixture[0], recurrenceRule: { frequency: 'daily', startDate: today },
+    recurringPlan: { enabled: true, startMinutes: 540, endMinutes: 600, horizonCount: 3 } }]);
+  await delay();
+  await open(today);
+  await click('改期本次');
+  const dateInput = document.querySelector<HTMLInputElement>('#todo-reschedule-date')!;
+  check(dateInput && dateInput.inputMode === 'numeric' && dateInput.type === 'text', 'Reschedule date is not numeric text entry');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(dateInput, tomorrow.replaceAll('-', ''));
+  dateInput.dispatchEvent(new Event('input', { bubbles: true }));
+  await delay();
+  await capture('recurring-reschedule-digits-mobile');
+  await click('确定');
+  await until(() => tasks[0].occurrenceReschedules?.[today] === tomorrow, 'single occurrence reschedule');
+  await until(() => planLogs.filter((log) => formatDateKey(new Date(log.startTime)) === tomorrow).length === 2, 'independent rescheduled Plan blocks');
+  setMode('agenda');
+  await delay();
+  check(document.querySelectorAll('[data-overview-todo-row]').length === 2, 'Agenda merged two occurrences');
+  await capture('recurring-reschedule-collision-mobile');
+  const occurrenceButtons = document.querySelectorAll<HTMLButtonElement>('[data-overview-todo-row] > button');
+  occurrenceButtons[0].click();
+  await until(() => tasks[0].occurrenceCompletions?.[today], 'moved occurrence completion');
+  check(!tasks[0].occurrenceCompletions?.[tomorrow], 'Moved completion also completed the regular occurrence');
+  await open(today);
+  check(!button('Skip 当前轮次') && !button('改期本次'), 'Completed occurrence still exposes skip/reschedule');
+  await click('撤销本次完成');
+  check(!tasks[0].occurrenceCompletions?.[today] && tasks[0].occurrenceReschedules?.[today] === tomorrow, 'Undo lost the reschedule identity');
+  passed.push('Numeric rescheduling, collision agenda completion and undo preserve independent occurrence identities');
   window.__todoOccurrenceResult = { passed };
 }
 

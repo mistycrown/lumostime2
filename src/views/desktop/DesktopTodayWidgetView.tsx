@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodayWidgetView.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @description 桌面今日小组件的UI视图，采用极其紧凑的单行设计。支持轻量完成/计时（完全后台静默执行，不唤起主窗口），并自带显示设置面板（提供深浅配色切换与窗体透明度滑块调节）。
  * @updated 2026-05-17: 实现了显示设置中“任务颜色”选项，支持按“排期类型”与“任务分类”动态渲染小圆点前缀，并与周/月视图的自定义排期配色联动。
@@ -98,10 +99,11 @@ const TodoRow: React.FC<{
   depth: 0 | 1;
   displayTitle: string;
   isPending: boolean;
-  onToggle: (todoId: string) => void;
+  onToggle: (todoId: string, occurrenceDateKey?: string) => void;
   onOpen: (
     todoId: string,
-    event: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>
+    event: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>,
+    occurrenceDateKey?: string
   ) => void;
   onStartFocus: (todoId: string) => void;
   theme: 'light' | 'dark';
@@ -142,11 +144,11 @@ const TodoRow: React.FC<{
     <div
       role="button"
       tabIndex={0}
-      onClick={(event) => onOpen(item.todoId, event)}
+      onClick={(event) => onOpen(item.todoId, event, item.occurrenceDateKey)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onOpen(item.todoId, event);
+          onOpen(item.todoId, event, item.occurrenceDateKey);
         }
       }}
       className={`group flex w-full items-center justify-between gap-2.5 rounded px-2 py-1 text-left transition ${
@@ -160,7 +162,7 @@ const TodoRow: React.FC<{
           disabled={isPending}
           onClick={(event) => {
             event.stopPropagation();
-            onToggle(item.todoId);
+            onToggle(item.todoId, item.occurrenceDateKey);
           }}
           className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition disabled:cursor-wait disabled:opacity-60 ${
             item.isCompleted
@@ -364,23 +366,24 @@ export const DesktopTodayWidgetView: React.FC = () => {
 
   const handleOpenTodoQuickEditor = async (
     todoId: string,
-    event: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>
+    event: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>,
+    occurrenceDateKey?: string
   ) => {
     const anchor = await resolveDesktopTodoQuickEditorScreenAnchor(event);
     window.desktopWidget?.openTodoQuickEditor?.({
       todoId,
-      occurrenceDateKey: snapshot?.date,
+      occurrenceDateKey: occurrenceDateKey || snapshot?.date,
       theme,
       x: anchor.x,
       y: anchor.y
     });
   };
 
-  const handleToggleTodo = (todoId: string) => {
-    const item = snapshot && [...snapshot.pinned, ...snapshot.today, ...snapshot.maybe, ...snapshot.overdue].find((todo) => todo.todoId === todoId);
+  const handleToggleTodo = (todoId: string, occurrenceDateKey?: string) => {
+    const item = snapshot && [...snapshot.pinned, ...snapshot.today, ...snapshot.maybe, ...snapshot.overdue].find((todo) => todo.todoId === todoId && todo.occurrenceDateKey === occurrenceDateKey);
     if (item?.requiresOccurrenceDate) {
       window.desktopWidget?.openTodoQuickEditor?.({
-        todoId, occurrenceDateKey: snapshot?.date, theme,
+        todoId, occurrenceDateKey: occurrenceDateKey || snapshot?.date, theme,
         x: window.screenX + window.innerWidth / 2,
         y: window.screenY + window.innerHeight / 2
       });
@@ -391,7 +394,7 @@ export const DesktopTodayWidgetView: React.FC = () => {
     ));
     window.desktopWidget?.requestMainAction({
       type: 'toggle_todo',
-      occurrenceDateKey: snapshot?.date,
+      occurrenceDateKey: occurrenceDateKey || snapshot?.date,
       todoId
     });
     window.setTimeout(() => {
@@ -663,7 +666,7 @@ export const DesktopTodayWidgetView: React.FC = () => {
                 <div className="space-y-0.5">
                   {section.rows.map((row) => (
                     <TodoRow
-                      key={row.item.todoId}
+                      key={`${row.item.todoId}-${row.item.occurrenceDateKey || ''}`}
                       item={row.item}
                       depth={row.depth}
                       displayTitle={row.displayTitle}

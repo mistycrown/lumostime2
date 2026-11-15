@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Shares the compact planner toolbar while keeping the original Todo date-picker style.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Todo items, logs, one parent-owned week start, and schedule interaction callbacks
@@ -19,6 +20,7 @@
  
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { formatTodoOccurrenceTitle } from '../utils/todoScheduleUtils';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   eachDayOfInterval,
@@ -79,7 +81,7 @@ interface TodoBentoWeekViewProps {
   viewMenuNode: React.ReactNode;
 }
 
-type BentoDraggableEntry = Pick<WeekTodoEntry, 'todo' | 'badges' | 'parentTitle' | 'dateKey'> & {
+type BentoDraggableEntry = Pick<WeekTodoEntry, 'todo' | 'badges' | 'parentTitle' | 'dateKey' | 'occurrenceDateKey'> & {
   primaryKind: 'deadline' | 'scheduled' | 'maybe';
 };
 
@@ -355,7 +357,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
     badgeKey: BentoQuickActionBadgeKey
   ) => {
     if (badgeKey === 'deadline' || badgeKey === 'scheduled' || badgeKey === 'recurring' || badgeKey === 'maybe' || badgeKey === 'completed' || badgeKey === 'inProgress') {
-      onOpenTodo?.(entry.todo, entry.dateKey);
+      onOpenTodo?.(entry.todo, entry.occurrenceDateKey || entry.dateKey);
     }
   };
 
@@ -866,7 +868,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
 
                             return (
                               <div
-                                key={`${dateKey}-${entry.todo.id}`}
+                                key={`${dateKey}-${entry.todo.id}-${entry.occurrenceDateKey || ''}`}
                                 className={`group flex items-center gap-2 ${
                                   draggingTodoId === entry.todo.id ? 'opacity-40' : ''
                                 }`}
@@ -884,7 +886,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
                                   className={`min-w-0 flex-1 text-left ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                                 >
                                   <div className="truncate text-[0.78rem] font-medium uppercase leading-5 text-stone-900 md:text-[0.82rem]" title={fullTitle}>
-                                    <span>{entry.todo.title}</span>
+                                    <span>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
                                     {entry.parentTitle && (
                                       <span className="text-stone-400">{` @${entry.parentTitle}`}</span>
                                     )}

@@ -1,5 +1,6 @@
 /**
  * @file widgetService.test.ts
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input TODAY + PIN and principle-card payload builders plus native provider source text
  * @output Regression coverage for pinned/recurring TODAY + PIN widget payload items, principle-card sync, and native refresh bindings
@@ -25,6 +26,18 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { ActiveSession, Category, CheckTemplate, DailyReview, Log, SceneGroupState, Scope, TodoItem } from '../types';
+
+it('sends original occurrence dates for independently completable Android widget rows', () => {
+  const todo: TodoItem = { id: 'moved', categoryId: 'cat', title: 'Read', isCompleted: false,
+    recurrenceRule: { frequency: 'daily', startDate: '2026-05-16' },
+    occurrenceReschedules: { '2026-05-16': '2026-05-17' },
+    occurrenceCompletions: { '2026-05-16': { completedAt: '2026-05-17T01:00:00Z' } } };
+  const payload = buildTodoPinWidgetPayload({ todos: [todo], categories: [], date: new Date(2026, 4, 17) });
+  expect(payload.items.map((item) => [item.occurrenceDateKey, item.isCompleted])).toEqual([
+    ['2026-05-17', false], ['2026-05-16', true]
+  ]);
+  expect(payload.sourceTodos[0].occurrenceReschedules).toEqual(todo.occurrenceReschedules);
+});
 import { DEFAULT_PRINCIPLE_PRESETS } from '../constants/principlePresets';
 import {
   buildPrincipleCardWidgetPayload,

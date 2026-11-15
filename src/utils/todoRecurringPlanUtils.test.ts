@@ -1,5 +1,6 @@
 /**
  * @file todoRecurringPlanUtils.test.ts
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @input Recurring todo fixtures, planned logs, and fixed reference dates
  * @output Regression coverage for recurring auto-Plan materialization and deletion locks
  * @pos Test (todo planning automation)
@@ -19,6 +20,7 @@ import {
   getRecurringPlanOccurrenceDateKeys,
   isAutoRecurringPlanDeleteLocked,
   normalizeTodoRecurringPlanConfig,
+  reconcileRecurringPlanLogs,
   removeRecurringAutoPlanLogsFromDate
 } from './todoRecurringPlanUtils';
 
@@ -60,6 +62,50 @@ const buildPlannedLog = (dateKey: string, overrides: Partial<Log> = {}): Log => 
 };
 
 describe('todo recurring auto-Plan helpers', () => {
+  test('removes historical skipped automatic plans without deleting manual or actual records', () => {
+    const todo = buildTodo({ recurrenceRule: { frequency: 'daily', startDate: '2026-04-18', skipDates: ['2026-04-19'] } });
+    const auto = buildRecurringPlanLog(todo, '2026-04-19')!;
+    const manual = buildPlannedLog('2026-04-19');
+    const actual = { ...manual, id: 'actual', isPlanned: false };
+    const result = reconcileRecurringPlanLogs([todo], [auto, manual, actual], { referenceDate });
+    expect(result).not.toContain(auto);
+    expect(result).toContain(manual);
+    expect(result).toContain(actual);
+  });
+  test('does not let an unrelated manual source-day block suppress a moved plan', () => {
+    const todo = buildTodo({ occurrenceReschedules: { '2026-04-20': '2026-04-21' } });
+    const logs = [buildPlannedLog('2026-04-20')];
+    const result = buildRecurringPlanInsertions([todo], logs, { referenceDate });
+    expect(result.some((log) => log.plannedOccurrenceDate === '2026-04-20' && new Date(log.startTime).getDate() === 21)).toBe(true);
+  });
+
+  test('includes legacy Maybe dates in automatic planning without guessing their source', () => {
+    const todo = buildTodo({ recurrenceRule: { frequency: 'weekly', startDate: '2026-04-20', weekdays: [1] }, maybeDates: ['2026-04-21'] });
+    expect(getRecurringPlanOccurrenceDateKeys(todo, referenceDate)).toEqual(['2026-04-20', '2026-04-21', '2026-04-27']);
+  });
+  test('reconciles skipped plans, future time changes and completed history idempotently', () => {
+    const todo = buildTodo();
+    const existing = buildRecurringPlanInsertions([todo], [], { referenceDate, idFactory: () => crypto.randomUUID() });
+    const updated = buildTodo({
+      recurrenceRule: { ...todo.recurrenceRule!, skipDates: ['2026-04-21'] },
+      occurrenceCompletions: { '2026-04-20': { completedAt: referenceDate.toISOString() } },
+      recurringPlan: { ...todo.recurringPlan!, startMinutes: 660, endMinutes: 720 }
+    });
+    const manual = buildPlannedLog('2026-04-21', { id: 'manual' });
+    const result = reconcileRecurringPlanLogs([updated], [...existing, manual], { referenceDate });
+    expect(result).toContain(existing[0]);
+    expect(result).toContain(manual);
+    expect(result.filter((log) => log.planSource === RECURRING_PLAN_SOURCE).map((log) => log.plannedOccurrenceDate)).not.toContain('2026-04-21');
+    expect(new Date(result.find((log) => log.plannedOccurrenceDate === '2026-04-22')!.startTime).getHours()).toBe(11);
+    expect(reconcileRecurringPlanLogs([updated], result, { referenceDate })).toBe(result);
+  });
+
+  test('creates separate plans for two occurrences rescheduled onto the same date', () => {
+    const todo = buildTodo({ occurrenceReschedules: { '2026-04-20': '2026-04-21' } });
+    const result = buildRecurringPlanInsertions([todo], [], { referenceDate });
+    const targetPlans = result.filter((log) => new Date(log.startTime).getDate() === 21);
+    expect(targetPlans.map((log) => log.plannedOccurrenceDate).sort()).toEqual(['2026-04-20', '2026-04-21']);
+  });
   test('collects a finite occurrence window from today', () => {
     expect(getRecurringPlanOccurrenceDateKeys(buildTodo(), referenceDate)).toEqual([
       '2026-04-20',

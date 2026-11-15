@@ -1,64 +1,38 @@
 /**
  * @file useRecurringPlanAutoCreation.ts
- * @input DataContext todos/logs and localStorage daily check marker
- * @output Missing recurring auto-Plan logs inserted into the timeline log store
+ * @input DataContext todos/logs and the current local day
+ * @output Reconciled recurring automatic timeline plans
  * @pos Hook (Todo planning automation)
- * @description Runs the finite Repeat todo auto-Plan materialization pass once per local day and again when relevant todo planning configs change.
+ * @updated 2026-11-15: Reconciles plans after task, log and local-day changes, including same-day reloads.
  * @updated 2026-07-30: Added the first recurring auto-Plan creation hook for timeline Plan replenishment.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useData } from '../contexts/DataContext';
 import { formatDateKey } from '../utils/todoScheduleUtils';
 import {
-  buildRecurringPlanInsertions,
+  reconcileRecurringPlanLogs,
   buildRecurringPlanTodoSignature
 } from '../utils/todoRecurringPlanUtils';
 
-const RECURRING_PLAN_DAILY_CHECK_KEY = 'lumostime_recurring_plan_auto_check_date';
-
 export const useRecurringPlanAutoCreation = () => {
-  const { isReady, todos, setLogs } = useData();
-  const latestTodosRef = useRef(todos);
-  const previousSignatureRef = useRef<string | null>(null);
+  const { isReady, todos, logs, setLogs } = useData();
+  const [dateKey, setDateKey] = useState(() => formatDateKey(new Date()));
   const configSignature = useMemo(() => buildRecurringPlanTodoSignature(todos), [todos]);
 
   useEffect(() => {
-    latestTodosRef.current = todos;
-  }, [todos]);
+    const checkDate = () => setDateKey(formatDateKey(new Date()));
+    const timer = window.setInterval(checkDate, 60_000);
+    window.addEventListener('focus', checkDate);
+    document.addEventListener('visibilitychange', checkDate);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', checkDate);
+      document.removeEventListener('visibilitychange', checkDate);
+    };
+  }, []);
 
   useEffect(() => {
-    if (!isReady || typeof window === 'undefined') {
-      return;
-    }
-
-    const todayDateKey = formatDateKey(new Date());
-    const lastCheckedDateKey = window.localStorage.getItem(RECURRING_PLAN_DAILY_CHECK_KEY);
-    const hasCheckedToday = lastCheckedDateKey === todayDateKey;
-    const isFirstRun = previousSignatureRef.current === null;
-    const hasConfigChanged = !isFirstRun && previousSignatureRef.current !== configSignature;
-
-    previousSignatureRef.current = configSignature;
-
-    if (isFirstRun && hasCheckedToday) {
-      return;
-    }
-
-    if (hasCheckedToday && !hasConfigChanged) {
-      return;
-    }
-
-    setLogs((previousLogs) => {
-      const insertions = buildRecurringPlanInsertions(latestTodosRef.current, previousLogs, {
-        referenceDate: new Date()
-      });
-
-      return insertions.length > 0
-        ? [...previousLogs, ...insertions]
-        : previousLogs;
-    });
-
-    if (!hasCheckedToday) {
-      window.localStorage.setItem(RECURRING_PLAN_DAILY_CHECK_KEY, todayDateKey);
-    }
-  }, [configSignature, isReady, setLogs]);
+    if (!isReady) return;
+    setLogs((previous) => reconcileRecurringPlanLogs(todos, previous));
+  }, [configSignature, dateKey, isReady, logs, setLogs]);
 };

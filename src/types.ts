@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-15: Adds sparse original-date to scheduled-date occurrence reschedules.
  * @updated 2026-11-08: Preserves optional per-todo emoji and UI icon for guided activity setup.
  * @updated 2026-11-01: Stores local photo attachments on running timer sessions.
  * @updated 2026-10-29: Adds execution label folder identity independent of semantic groups.
@@ -568,7 +569,7 @@ export interface TodoRecurrenceRule {
   interval?: number;
   weekdays?: number[]; // weekly: 0-6
   monthDays?: number[]; // monthly: 1-31
-  skipDates?: string[]; // recurrence exceptions: hide the generated occurrence on these dates
+  skipDates?: string[]; // Original occurrence dates suppressed by recurrence exceptions
   fallbackToMonthEnd?: boolean; // monthly only: when the target day does not exist, use that month's last day
 }
 
@@ -625,7 +626,8 @@ export interface TodoItem {
   isCompleted: boolean;
   completedAt?: string; // ISO Date string for completion time
   abandonedAt?: string; // ISO timestamp; present means abandoned and requires isCompleted=false, completedAt=undefined
-  occurrenceCompletions?: Record<string, TodoOccurrenceCompletion>; // YYYY-MM-DD -> single completion
+  occurrenceCompletions?: Record<string, TodoOccurrenceCompletion>; // Original occurrence date -> single completion
+  occurrenceReschedules?: Record<string, string>; // Original occurrence date -> scheduled local date
   linkedActivityId?: string; // Links to a Record Activity for stats
   linkedCategoryId?: string; // Link back to Category
   defaultScopeIds?: string[]; // NEW: Default Scopes when starting this todo - changed from defaultScopeId

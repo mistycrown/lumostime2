@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoMonthView.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Places collapse controls inside both sidebar states and uses category-colored task guides.
  * @updated 2026-11-12: Shares persistent rail widths and captured long-press resizing with multi-day scheduling.
  * @updated 2026-11-12: Uses the shared full-width planner toolbar and original Todo date picker.
@@ -9,6 +10,7 @@
  * @pos Component (Todo scheduling)
  * @updated 2026-11-09: Restores one-week wheel paging and desktop color/filter display controls.
  */
+import { formatTodoOccurrenceTitle } from '../utils/todoScheduleUtils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTodoScheduleRail } from '../hooks/useTodoScheduleRail';
 import { TodoScheduleRailDivider } from './TodoScheduleRailDivider';
@@ -216,7 +218,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
           {selectedDay ? <>
             <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button><button type="button" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div>
             <div className="desktop-month-sidebar-scroll">
-              {dayEntries.length ? dayEntries.map(entry => <button type="button" key={`${entry.todo.id}-${entry.primaryKind}`} className="desktop-month-day-entry" onClick={() => onOpenTodo?.(entry.todo, selectedDay)}><span className="flex min-w-0 items-center gap-1.5"><TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} /><span className="truncate">{entry.todo.title}</span></span><small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small></button>) : <p className="desktop-month-empty">当天暂无排期</p>}
+              {dayEntries.length ? dayEntries.map(entry => <button type="button" key={`${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`} className="desktop-month-day-entry" onClick={() => onOpenTodo?.(entry.todo, entry.occurrenceDateKey || selectedDay || undefined)}><span className="flex min-w-0 items-center gap-1.5"><TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} /><span className="truncate">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span></span><small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small></button>) : <p className="desktop-month-empty">当天暂无排期</p>}
             </div>
             <button type="button" className="desktop-month-add-day" onClick={() => onOpenDay?.(selectedDay)}><Plus size={15} />添加排期</button>
           </> : <>

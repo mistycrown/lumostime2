@@ -1,5 +1,6 @@
 /**
  * @file todoScheduleUtils.test.ts
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @input Todo schedule helpers with fixed reference dates
  * @output Regression coverage for virtual-category date matching, shared day entries, and week-view badge normalization
  * @pos Test (todo planning utilities)
@@ -214,7 +215,7 @@ describe('todoScheduleUtils virtual category helpers', () => {
     ]);
   });
 
-  test('normalizes skip dates to today-or-future unique valid keys', () => {
+  test('normalizes skip dates without discarding historical skips', () => {
     expect(normalizeSkipDates([
       '2026-04-20',
       '2026-04-20',
@@ -222,6 +223,7 @@ describe('todoScheduleUtils virtual category helpers', () => {
       'invalid',
       '2026-04-24'
     ], REFERENCE_DATE)).toEqual([
+      '2026-04-19',
       '2026-04-20',
       '2026-04-24'
     ]);
@@ -240,7 +242,7 @@ describe('todoScheduleUtils virtual category helpers', () => {
       frequency: 'monthly',
       startDate: '2026-01-31',
       monthDays: [30, 31],
-      skipDates: ['2026-04-20'],
+      skipDates: ['2026-04-19', '2026-04-20'],
       fallbackToMonthEnd: true
     });
   });

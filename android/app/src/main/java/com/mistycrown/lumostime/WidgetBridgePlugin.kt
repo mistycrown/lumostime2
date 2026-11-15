@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
+ * @updated 2026-11-15: Preserves original occurrence identities and single-date reschedules in widget data.
  * Updated 2026-11-01: Synchronizes timer policy and rejects retired runtime echoes.
  * Updated 2026-10-16: Supports dated recurring completion and preserves series history.
  * Capacitor bridge for widget templates, instance binding state, runtime synchronization, and pending action import.
@@ -803,7 +804,8 @@ class WidgetBridgePlugin : Plugin() {
                     activityLabel = parseNullableString(item.optString("activityLabel")),
                     icon = parseNullableString(item.optString("icon")),
                     color = parseNullableString(item.optString("color")),
-                    scopeIds = item.optJSONArray("scopeIds").toStringList()
+                    scopeIds = item.optJSONArray("scopeIds").toStringList(),
+                    occurrenceDateKey = parseNullableString(item.optString("occurrenceDateKey"))
                 )
             )
         }
@@ -836,11 +838,20 @@ class WidgetBridgePlugin : Plugin() {
                     maybeDates = item.optJSONArray("maybeDates").toStringList(),
                     recurrenceRule = item.optJSONObject("recurrenceRule")?.toTodoPinSourceRecurrenceRule(),
                     completedAt = parseNullableString(item.optString("completedAt")),
-                    occurrenceCompletions = item.optJSONObject("occurrenceCompletions").toOccurrenceCompletions()
+                    occurrenceCompletions = item.optJSONObject("occurrenceCompletions").toOccurrenceCompletions(),
+                    occurrenceReschedules = item.optJSONObject("occurrenceReschedules").toOccurrenceReschedules()
                 )
             )
         }
         return values
+    }
+
+    private fun JSONObject?.toOccurrenceReschedules(): Map<String, String> {
+        if (this == null) return emptyMap()
+        return keys().asSequence().mapNotNull { key ->
+            val target = parseNullableString(optString(key)) ?: return@mapNotNull null
+            key to target
+        }.toMap()
     }
 
     private fun JSONObject?.toOccurrenceCompletions(): Map<String, String> {

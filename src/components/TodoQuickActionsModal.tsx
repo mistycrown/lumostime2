@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.tsx
+ * @updated 2026-11-15: Hides skip/reschedule for completed occurrences and uses numeric single-occurrence rescheduling.
  * @updated 2026-11-04: Adds an independent-main-task shortcut for subtasks.
  * @updated 2026-11-03: Opens a same-sheet subtask preview/composer and retains unsaved titles on return.
  * @updated 2026-10-29: Edits reusable execution labels beside Pin without leaving quick actions.
@@ -50,7 +51,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRightLeft, Ban, CalendarDays, Check, CheckCircle2, Copy, FilePenLine, Flag, Link, ListPlus, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Trash2, Unlink, X } from 'lucide-react';
 import { Log, TodoCategory, TodoItem, TodoReminderField, TodoReminderSetting } from '../types';
-import { formatDateKey, formatTodoRecurrenceSummary, normalizeMaybeDates, parseDateKey } from '../utils/todoScheduleUtils';
+import { formatDateKey, formatTodoRecurrenceSummary, getTodoOccurrenceScheduledDate, normalizeMaybeDates, parseDateKey } from '../utils/todoScheduleUtils';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 import { canQuickActionAddSubtask, getQuickActionTodoNote, isTodoQuickActionInteractionGuardActive } from '../hooks/useTodoQuickActions';
 import { getDirectChildCount } from '../utils/todoHierarchyUtils';
@@ -58,6 +59,7 @@ import { TodoSubtaskQuickPanel } from './TodoSubtaskQuickPanel';
 import { isQuickTodo } from '../utils/todoKindUtils';
 import { IconRenderer } from './IconRenderer';
 import { TodoDatePickerModal } from './TodoDatePickerModal';
+import { TodoOccurrenceRescheduleModal } from './TodoOccurrenceRescheduleModal';
 import { TodoReminderButton } from './TodoReminderButton';
 import { TodoReminderModal } from './TodoReminderModal';
 import { TodoDateQuickActionsModal } from './TodoDateQuickActionsModal';
@@ -89,7 +91,7 @@ interface TodoQuickActionsModalProps {
   onDuplicate?: () => void;
   onEditMaybeDates: (values: string[]) => void;
   onSkipNextRecurrence: () => void;
-  onSkipToMaybeDate: (dateKey: string) => void;
+  onRescheduleOccurrence: (dateKey: string) => void;
   onMoveCategory: (categoryId: string) => void;
   onUpgradeToProject?: (categoryId: string) => void;
   onDelete: () => void;
@@ -123,7 +125,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   onDuplicate,
   onEditMaybeDates,
   onSkipNextRecurrence,
-  onSkipToMaybeDate,
+  onRescheduleOccurrence,
   onMoveCategory,
   onUpgradeToProject,
   onDelete,
@@ -149,7 +151,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   const [datePickerType, setDatePickerType] = useState<'scheduled' | 'deadline' | null>(null);
   const [reminderField, setReminderField] = useState<TodoReminderField | null>(null);
   const [quickDateActions, setQuickDateActions] = useState<{ field: TodoReminderField; date: string } | null>(null);
-  const [isSkipToPickerOpen, setIsSkipToPickerOpen] = useState(false);
+  const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
   const [isCompletionPickerOpen, setIsCompletionPickerOpen] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState('');
@@ -186,7 +188,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
     setDatePickerType(null);
     setReminderField(null);
     setQuickDateActions(null);
-    setIsSkipToPickerOpen(false);
+    setIsRescheduleOpen(false);
     setIsCompletionPickerOpen(false);
     setIsEditingTitle(false);
     setEditedTitle(todo?.title || '');
@@ -218,8 +220,8 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
         return true;
       }
 
-      if (isSkipToPickerOpen) {
-        setIsSkipToPickerOpen(false);
+      if (isRescheduleOpen) {
+        setIsRescheduleOpen(false);
         return true;
       }
 
@@ -267,7 +269,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
       }
       return true;
     });
-  }, [categoryPickerMode, datePickerType, reminderField, quickDateActions, isExecutionTagPickerOpen, isSubtaskPanelOpen, canAddSubtask, isDeleteConfirming, isEditingNote, isEditingTitle, isMaybePickerOpen, isParentPickerOpen, isOpen, isSkipToPickerOpen, isCompletionPickerOpen, onClose, onForceClose, todo?.note, todo?.title]);
+  }, [categoryPickerMode, datePickerType, reminderField, quickDateActions, isExecutionTagPickerOpen, isSubtaskPanelOpen, canAddSubtask, isDeleteConfirming, isEditingNote, isEditingTitle, isMaybePickerOpen, isParentPickerOpen, isOpen, isRescheduleOpen, isCompletionPickerOpen, onClose, onForceClose, todo?.note, todo?.title]);
 
   if (!isOpen || !todo) return null;
 
@@ -538,8 +540,8 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
       return;
     }
 
-    if (isSkipToPickerOpen) {
-      setIsSkipToPickerOpen(false);
+    if (isRescheduleOpen) {
+      setIsRescheduleOpen(false);
       return;
     }
 
@@ -746,7 +748,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
               </button>
             </div>
 
-            {isRecurringTodo && !todo.abandonedAt && (
+            {isRecurringTodo && !todo.isCompleted && !isOccurrenceCompleted && !todo.abandonedAt && (
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -758,11 +760,11 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={withActionGuard(() => setIsSkipToPickerOpen(true))}
+                  onClick={withActionGuard(() => setIsRescheduleOpen(true))}
                   className="flex items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-left text-sm text-stone-700 transition-colors hover:border-stone-300 hover:bg-white"
                 >
                   <SkipForward size={15} className="text-stone-400" />
-                  <span>Skip到</span>
+                  <span>改期本次</span>
                 </button>
               </div>
             )}
@@ -1037,14 +1039,11 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
         onClose={() => setIsCompletionPickerOpen(false)}
       />
 
-      <TodoDatePickerModal
-        isOpen={isSkipToPickerOpen}
-        title="选择 Skip 到哪里"
-        mode="date"
-        minDate="future"
-        onSelect={onSkipToMaybeDate}
-        onClose={() => setIsSkipToPickerOpen(false)}
-      />
+      {isRescheduleOpen && <TodoOccurrenceRescheduleModal
+        date={occurrenceDateKey ? getTodoOccurrenceScheduledDate(todo, occurrenceDateKey) : undefined}
+        onSave={onRescheduleOccurrence}
+        onClose={() => setIsRescheduleOpen(false)}
+      />}
 
       {categoryPickerMode && (
         <div

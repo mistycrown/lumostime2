@@ -1,5 +1,6 @@
 /**
  * @file useTodoManager.ts
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-10-18: Prevents starting focus on abandoned tasks.
  * @updated 2026-10-16: Routes completion through dated occurrence helpers without ending recurring tasks.
  * @input DataContext (todos, setTodos, todoCategories, setTodoCategories, logs, setLogs), NavigationContext (modal states), CategoryScopeContext (categories), ToastContext (addToast), SessionContext (startActivity), SettingsContext (autoLinkRules)
@@ -46,6 +47,7 @@ import { getTodayDateKey } from '../utils/todoScheduleUtils';
 import { getRealTodoCategories } from '../utils/todoQuickCategoryUtils';
 import { buildDuplicatedTodo, normalizeTodoScheduleFields } from '../utils/todoDuplicateUtils';
 import { isTodoRecurringPlanEnabled, removeRecurringAutoPlanLogsFromDate } from '../utils/todoRecurringPlanUtils';
+import { getDefaultTodoOccurrenceDateKey } from '../utils/todoScheduleUtils';
 import { applyTodoReferenceDecision, getTodoReferenceImpact, type ReferenceDeleteDecision } from '../utils/referenceDeletion';
 
 export const useTodoManager = () => {
@@ -105,13 +107,16 @@ export const useTodoManager = () => {
       return true;
     }
 
-    if (targetTodo.recurrenceRule && !canCompleteTodoOccurrence(targetTodo, occurrenceDateKey || getTodayDateKey())) {
+    const completionDateKey = targetTodo.recurrenceRule
+      ? getDefaultTodoOccurrenceDateKey(targetTodo, occurrenceDateKey || getTodayDateKey()) || occurrenceDateKey
+      : occurrenceDateKey;
+    if (targetTodo.recurrenceRule && !canCompleteTodoOccurrence(targetTodo, completionDateKey || getTodayDateKey())) {
       return false;
     }
 
     setTodos((prev) => syncSubtaskProgressToParentTodos(prev.map((todo) => (
       todo.id === id
-        ? setTodoCompletion(todo, true, occurrenceDateKey)
+        ? setTodoCompletion(todo, true, completionDateKey)
         : todo
     ))));
     return true;

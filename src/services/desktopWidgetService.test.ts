@@ -1,5 +1,6 @@
 /**
  * @file desktopWidgetService.test.ts
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Shared today-task snapshot builder plus representative todo/category fixtures
  * @output Regression coverage for the Electron desktop widget today/pin/overdue grouping logic
@@ -22,6 +23,19 @@ import {
 } from './desktopWidgetService';
 
 const REFERENCE_DATE = new Date('2026-05-17T09:00:00');
+
+it('keeps moved occurrences independent in desktop widget snapshots', () => {
+  const todo: TodoItem = { id: 'moved', categoryId: 'cat', title: 'Read', isCompleted: false,
+    recurrenceRule: { frequency: 'daily', startDate: '2026-05-16' },
+    occurrenceReschedules: { '2026-05-16': '2026-05-17' },
+    occurrenceCompletions: { '2026-05-16': { completedAt: REFERENCE_DATE.toISOString() } } };
+  const snapshot = buildDesktopTodayWidgetSnapshot({ todos: [todo], categories: [], date: REFERENCE_DATE });
+  expect(snapshot.today).toHaveLength(2);
+  expect(snapshot.today.map((item) => [item.occurrenceDateKey, item.isCompleted])).toEqual([
+    ['2026-05-17', false], ['2026-05-16', true]
+  ]);
+  expect(snapshot.summary).toEqual({ total: 2, completed: 1, remaining: 1 });
+});
 
 it('mirrors native enabled types and clears stale renderer startup selections', () => {
   const values = new Map<string, string>();

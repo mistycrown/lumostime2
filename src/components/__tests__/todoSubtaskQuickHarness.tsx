@@ -1,5 +1,6 @@
 /**
  * @file todoSubtaskQuickHarness.tsx
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @input Real quick-actions hook/panel, isolated task state and browser events
  * @output Continuous subtask entry checks and desktop/mobile screenshot fixtures
  * @pos Test (Todo quick subtasks)
@@ -39,7 +40,7 @@ const App = ({ initial }: { initial: TodoItem[] }) => {
     todos={todos} todoCategories={[{ id: 'work', name: '工作', icon: '📓' }]} onSaveTodo={actions.handleQuickActionSaveTodo}
     onMoveDate={noop} onSelectDate={noop} onClearDate={noop} onOpenDetail={noop} onComplete={noop}
     onUndoComplete={noop} onTogglePin={noop} onEditMaybeDates={noop} onSkipNextRecurrence={noop}
-    onSkipToMaybeDate={noop} onMoveCategory={noop} onDelete={noop} onClose={actions.closeQuickActions}
+    onRescheduleOccurrence={noop} onMoveCategory={noop} onDelete={noop} onClose={actions.closeQuickActions}
     onForceClose={() => actions.closeQuickActions(true)} />;
 };
 const button = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button'))

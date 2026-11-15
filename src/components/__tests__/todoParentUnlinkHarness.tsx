@@ -1,5 +1,6 @@
 /**
  * @file todoParentUnlinkHarness.tsx
+ * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @input Real quick-actions/detail components, save normalization and isolated todo records
  * @output Promotion, autosave, inheritance and parent-progress interaction checks
  * @pos Test (Renderer)
@@ -51,7 +52,7 @@ const Probe = ({ detail }: { detail: boolean }) => {
     : <TodoQuickActionsModal isOpen={Boolean(actions.quickActionTodo)} todo={actions.quickActionTodo}
       todos={todos} todoCategories={categories} onMoveDate={noop} onSelectDate={noop} onClearDate={noop}
       onOpenDetail={noop} onComplete={noop} onUndoComplete={noop} onTogglePin={noop} onDuplicate={noop}
-      onEditMaybeDates={noop} onSkipNextRecurrence={noop} onSkipToMaybeDate={noop} onMoveCategory={noop}
+      onEditMaybeDates={noop} onSkipNextRecurrence={noop} onRescheduleOccurrence={noop} onMoveCategory={noop}
       onDelete={noop} onClose={actions.closeQuickActions} onLinkParent={actions.handleQuickActionLinkParent}
       onUnlinkParent={actions.handleQuickActionUnlinkParent} />;
 };

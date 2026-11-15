@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Routes the multi-day workspace through Todo with shared record, plan and review actions.
  * @updated 2026-11-12: Saves multi-day schedule drops through the shared live-todo update pipeline.
  * @updated 2026-11-12: Opens multi-day todo actions for the clicked column's occurrence date.
@@ -32,6 +33,7 @@
  * @updated 2026-09-08: Preserves the daily-check overview scroll position across detail navigation.
  */
 import { toggleTodoCompletion } from '../utils/todoOccurrenceUtils';
+import { getDefaultTodoOccurrenceDateKey } from '../utils/todoScheduleUtils';
 import { getTimelineReviewPeriod } from '../utils/timelineMultiDayLayout';
 import React from 'react';
 import { ChevronLeft } from 'lucide-react';
@@ -464,7 +466,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         handleQuickActionTogglePin,
         handleQuickActionMaybeDates,
         handleQuickActionSkipNextRecurrence,
-        handleQuickActionSkipToMaybeDate,
+        handleQuickActionRescheduleOccurrence,
         handleQuickActionMoveCategory,
         handleQuickActionUpgradeToProject,
         handleQuickActionDelete,
@@ -508,7 +510,8 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
 
     const handleToggleTimelineTodoCompletion = (todo: TodoItem, dateKey?: string) => {
         const liveTodo = todos.find((item) => item.id === todo.id) || todo;
-        handleSaveTodo(toggleTodoCompletion(liveTodo, liveTodo.recurrenceRule ? dateKey || getLocalDateStr(currentDate) : undefined));
+        handleSaveTodo(toggleTodoCompletion(liveTodo, liveTodo.recurrenceRule
+            ? dateKey || getDefaultTodoOccurrenceDateKey(liveTodo, getLocalDateStr(currentDate)) || getLocalDateStr(currentDate) : undefined));
     };
 
     const handleDeleteTimelinePlannedLog = (log: Log) => {
@@ -931,7 +934,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     activeSessions={activeSessions}
                     onNavigateToTodo={(todo, dateKey) => {
                         // Reuse the Todo page quick-actions sheet from the Chronicle sidebar.
-                        openQuickActions(todo, dateKey || getLocalDateStr(currentDate));
+                        openQuickActions(todo, dateKey || getDefaultTodoOccurrenceDateKey(todo, getLocalDateStr(currentDate)) || getLocalDateStr(currentDate));
                     }}
                     onToggleTodoCompletion={handleToggleTimelineTodoCompletion}
                     onNavigateToGoal={(goal) => {
@@ -981,7 +984,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     onTogglePin={handleQuickActionTogglePin}
                     onEditMaybeDates={handleQuickActionMaybeDates}
                     onSkipNextRecurrence={handleQuickActionSkipNextRecurrence}
-                    onSkipToMaybeDate={handleQuickActionSkipToMaybeDate}
+                    onRescheduleOccurrence={handleQuickActionRescheduleOccurrence}
                     onMoveCategory={handleQuickActionMoveCategory}
                     onUpgradeToProject={handleQuickActionUpgradeToProject}
                     onDelete={handleQuickActionDelete}

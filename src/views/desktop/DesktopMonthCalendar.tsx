@@ -1,5 +1,6 @@
 /**
  * @file DesktopMonthCalendar.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Marks the weekday heading for 28px alignment with the main planner scheduling rail.
  * @updated 2026-11-09: Supports embedded day selection, day details and blank-cell creation without changing widget defaults.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -19,6 +20,7 @@
  * @updated 2026-05-17: 支持在月视图中如果是 due 则在任务名称后显示 flag 图标，如果是 trace 则将文字设为灰色。
  * @updated 2026-07-21: Reads the shared calendar number style so desktop and app month grids stay synchronized.
  */
+import { formatTodoOccurrenceTitle } from '../../utils/todoScheduleUtils';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Flag, Repeat2 } from 'lucide-react';
 import { addDays, format, isSameDay } from 'date-fns';
@@ -502,7 +504,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                           if (entry.primaryKind === 'inProgress') {
                             return (
                               <div
-                                key={`${dateKey}-${entry.todo.id}-${entry.primaryKind}`}
+                                key={`${dateKey}-${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`}
                                 aria-hidden="true"
                                 className="invisible overflow-hidden text-clip whitespace-nowrap border-l-[1.5px] pl-[3px] font-medium leading-[1.2] text-[0.74rem]"
                                 style={{
@@ -510,7 +512,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                                   ...monthCellRowStyle
                                 }}
                               >
-                                {entry.todo.title}
+                                {formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}
                               </div>
                             );
                           }
@@ -535,7 +537,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
 
                           return (
                             <div
-                              key={`${dateKey}-${entry.todo.id}-${entry.primaryKind}`}
+                              key={`${dateKey}-${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`}
                               draggable={draggable}
                               onDragStart={(event) => {
                                 if (!draggable) {
@@ -553,7 +555,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                                 ...getTodoMarkerStyle(entry),
                                 ...monthCellRowStyle
                               }}
-                              title={entry.todo.title}
+                              title={formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}
                             >
                               {onOpenTodo ? (
                                 <button
@@ -561,12 +563,12 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     void resolveDesktopTodoQuickEditorScreenAnchor(event).then((anchor) => {
-                                      onOpenTodo(entry.todo, anchor, entry.dateKey);
+                                      onOpenTodo(entry.todo, anchor, entry.occurrenceDateKey || entry.dateKey);
                                     });
                                   }}
                                   className="flex w-full items-center justify-between gap-0.5 text-left"
                                 >
-                                  <span className="truncate flex-1">{entry.todo.title}</span>
+                                  <span className="truncate flex-1">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
                                   {isDue && (
                                     <Flag size={10} style={{ color: markerColor, fill: markerColor, paddingRight: '2px' }} className="shrink-0 ml-0.5" />
                                   )}
@@ -576,7 +578,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                                 </button>
                               ) : (
                                 <div className="flex w-full items-center justify-between gap-0.5">
-                                  <span className="truncate flex-1">{entry.todo.title}</span>
+                                  <span className="truncate flex-1">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
                                   {isDue && (
                                     <Flag size={10} style={{ color: markerColor, fill: markerColor, paddingRight: '2px' }} className="shrink-0 ml-0.5" />
                                   )}

@@ -1,5 +1,6 @@
 /**
  * @file TimelineTodoSidebar.tsx
+ * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-10-18: Excludes abandoned tasks from active pinned and category shortcuts.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Date-specific scheduled todos, logs, resolved daily checks, review entries, and selection callbacks
@@ -22,7 +23,7 @@ import { CheckItem, Log, TodoItem } from '../types';
 import { getCheckItemCountState } from '../utils/dailyCheckUtils';
 import { TIMELINE_SIDEBAR_MAX_RATIO, TIMELINE_SIDEBAR_MIN_RATIO } from '../utils/timelineSidebarRatioUtils';
 import { buildTodoTreeItems } from '../utils/todoHierarchyUtils';
-import { buildTodoDateEntries, formatDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
+import { buildTodoDateEntries, formatDateKey, formatTodoOccurrenceTitle, getDefaultTodoOccurrenceDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
 import { canCompleteTodoOccurrence } from '../utils/todoOccurrenceUtils';
 
 interface TimelineTodoSidebarProps {
@@ -34,8 +35,8 @@ interface TimelineTodoSidebarProps {
   reviewSlot?: React.ReactNode;
   selectedCategoryId?: string | null;
   selectedListLabel?: string;
-  onSelectTodo: (todo: TodoItem) => void;
-  onToggleTodoCompletion: (todo: TodoItem) => void;
+  onSelectTodo: (todo: TodoItem, dateKey?: string) => void;
+  onToggleTodoCompletion: (todo: TodoItem, dateKey?: string) => void;
   onCheckItemClick: (item: CheckItem) => void;
   onTodoDragMove: (todo: TodoItem, clientX: number, clientY: number) => boolean;
   onTodoDragEnd: () => void;
@@ -94,10 +95,12 @@ export interface TimelineSidebarTodoTreeGroup {
 }
 
 const createCategoryTodoEntry = (todo: TodoItem, dateKey?: string): SidebarTodoEntry => {
-  const isCompleted = todo.isCompleted || Boolean(dateKey && todo.occurrenceCompletions?.[dateKey]);
+  const occurrenceDateKey = dateKey ? getDefaultTodoOccurrenceDateKey(todo, dateKey) : undefined;
+  const isCompleted = todo.isCompleted || Boolean(occurrenceDateKey && todo.occurrenceCompletions?.[occurrenceDateKey]);
   return {
     todo,
     dateKey,
+    ...(occurrenceDateKey ? { occurrenceDateKey } : {}),
     badges: { scheduled: false, deadline: false, recurring: false, maybe: false, planned: false, completed: isCompleted, inProgress: false },
     primaryKind: isCompleted ? 'completed' : 'scheduled'
   };
@@ -138,13 +141,13 @@ export const buildTimelineSidebarTodoTreeGroups = (
   const groups: TimelineSidebarTodoTreeGroup[] = [];
 
   buildTodoTreeItems(allTodos).forEach(({ todo: parentTodo, children }) => {
-    const parentEntry = entryById.get(parentTodo.id);
+    const parentEntries = entries.filter((entry) => entry.todo.id === parentTodo.id);
 
-    if (parentEntry) {
+    if (parentEntries.length) {
       const childEntries = children
         .filter((childTodo) => includeUnscheduledChildren || entryById.has(childTodo.id))
         .map((childTodo) => entryById.get(childTodo.id) || createCategoryTodoEntry(childTodo));
-      groups.push({ parentEntry, childEntries });
+      parentEntries.forEach((parentEntry) => groups.push({ parentEntry, childEntries }));
       groupedEntryIds.add(parentTodo.id);
       childEntries.forEach((childEntry) => groupedEntryIds.add(childEntry.todo.id));
       return;
@@ -177,7 +180,7 @@ const TodoRow: React.FC<{
   onDrop: (clientX: number, clientY: number) => boolean;
 }> = ({ entry, onSelect, onToggleCompletion, onDragMove, onDragEnd, onDrop }) => {
   const isCompleted = entry.primaryKind === 'completed' || entry.todo.isCompleted;
-  const isCompletionLocked = isTimelineSidebarTodoCompletionLocked(entry.todo, entry.dateKey);
+  const isCompletionLocked = isTimelineSidebarTodoCompletionLocked(entry.todo, entry.occurrenceDateKey || entry.dateKey);
   const [didCreatePlan, setDidCreatePlan] = useState(false);
   const feedbackTimerRef = useRef<number | null>(null);
 
@@ -216,7 +219,7 @@ const TodoRow: React.FC<{
       className="flex min-w-0 flex-1 touch-pan-y items-center gap-2 py-2.5 pr-1 text-left transition-colors hover:bg-stone-50 dark:hover:bg-stone-800/70"
     >
       <span className={`min-w-0 flex-1 truncate text-sm font-bold leading-5 transition-colors ${isCompleted ? 'text-stone-400 line-through dark:text-stone-500' : 'text-stone-700 group-hover:text-stone-950 dark:text-stone-200 dark:group-hover:text-white'}`}>
-        {entry.todo.title}
+        {formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}
       </span>
     </button>
     {dragFeedback && typeof document !== 'undefined' && createPortal(
@@ -274,8 +277,8 @@ const TodoGroups: React.FC<{
   currentDate: Date;
   selectedCategoryId?: string | null;
   selectedListLabel?: string;
-  onSelectTodo: (todo: TodoItem) => void;
-  onToggleTodoCompletion: (todo: TodoItem) => void;
+  onSelectTodo: (todo: TodoItem, dateKey?: string) => void;
+  onToggleTodoCompletion: (todo: TodoItem, dateKey?: string) => void;
   onCheckItemClick: (item: CheckItem) => void;
   onTodoDragMove: (todo: TodoItem, clientX: number, clientY: number) => boolean;
   onTodoDragEnd: () => void;
@@ -308,9 +311,9 @@ const TodoGroups: React.FC<{
             {todoTreeGroups.map((group) => {
               const isExpanded = expandedParentIds[group.parentEntry.todo.id] ?? false;
               return (
-                <div key={group.parentEntry.todo.id}>
+                <div key={`${group.parentEntry.todo.id}-${group.parentEntry.occurrenceDateKey || ''}`}>
                   <div className="flex items-center">
-                    <TodoRow entry={group.parentEntry} onSelect={() => onSelectTodo(group.parentEntry.todo)} onToggleCompletion={() => onToggleTodoCompletion(group.parentEntry.todo)} onDragMove={(clientX, clientY) => onTodoDragMove(group.parentEntry.todo, clientX, clientY)} onDragEnd={onTodoDragEnd} onDrop={(clientX, clientY) => onTodoDrop(group.parentEntry.todo, clientX, clientY)} />
+                    <TodoRow entry={group.parentEntry} onSelect={() => onSelectTodo(group.parentEntry.todo, group.parentEntry.occurrenceDateKey || group.parentEntry.dateKey)} onToggleCompletion={() => onToggleTodoCompletion(group.parentEntry.todo, group.parentEntry.occurrenceDateKey || group.parentEntry.dateKey)} onDragMove={(clientX, clientY) => onTodoDragMove(group.parentEntry.todo, clientX, clientY)} onDragEnd={onTodoDragEnd} onDrop={(clientX, clientY) => onTodoDrop(group.parentEntry.todo, clientX, clientY)} />
                     {group.childEntries.length > 0 && <button type="button" className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label={isExpanded ? '收起子任务' : '展开子任务'} onClick={() => setExpandedParentIds((previous) => ({ ...previous, [group.parentEntry.todo.id]: !isExpanded }))}>{isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button>}
                   </div>
                   {isExpanded && group.childEntries.length > 0 && <div className="ml-5 border-l border-stone-200 pl-2 dark:border-stone-700">{group.childEntries.map((entry) => <TodoRow key={entry.todo.id} entry={entry} onSelect={() => onSelectTodo(entry.todo)} onToggleCompletion={() => onToggleTodoCompletion(entry.todo)} onDragMove={(clientX, clientY) => onTodoDragMove(entry.todo, clientX, clientY)} onDragEnd={onTodoDragEnd} onDrop={(clientX, clientY) => onTodoDrop(entry.todo, clientX, clientY)} />)}</div>}
