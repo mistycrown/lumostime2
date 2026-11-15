@@ -1,5 +1,7 @@
 # ShareCard 组件
 
+2026-11-15：`DailyCheckShareCard.tsx` 根据纸上痕迹参考网页提供印章月历、时间档案、周次考勤卡、月度统计票据。时间档案只接受时长或时刻型自动日课，并显示实际指标；其余版式复用日课月历完成状态。通过 `node scripts/test-daily-check-share-renderer.mjs` 验证布局、数据与 1470×1920 PNG 导出。
+
 ## 功能概述
 ShareCard 组件用于将时间记录转换为精美的排版图片卡片，方便用户在社交媒体上分享。
 
