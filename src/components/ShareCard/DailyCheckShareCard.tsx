@@ -4,6 +4,7 @@
  * @output Four SVG share cards based on the paper habit card reference
  * @pos Component (ShareCard)
  * @updated 2026-11-15: Adds stamp, metric ledger, weekly attendance and monthly receipt layouts.
+ * @updated 2026-11-15: Uses the app's default Song typeface with fixed paper grain.
  */
 import React, { useId } from 'react';
 import type { CheckItem } from '../../types';
@@ -33,9 +34,8 @@ const PAPER = '#F8F7F2';
 const TEXT = '#303733';
 const MUTED = '#8D928D';
 const RULE = '#D3D5CF';
-const SANS = '"DailyCheckPaperSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
-const SERIF = '"Noto Serif SC", "Songti SC", "SimSun", serif';
-const MONO = `"Courier New", ${SANS}`;
+export const DAILY_CHECK_SHARE_FONT_FAMILY = '"Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", "Microsoft YaHei", serif';
+const MONO = `"Courier New", ${DAILY_CHECK_SHARE_FONT_FAMILY}`;
 const pad = (value: number) => String(value).padStart(2, '0');
 const random = (initial: number) => {
   let seed = initial;
@@ -47,7 +47,7 @@ const random = (initial: number) => {
   };
 };
 
-const Text = ({ x, y, children, size = 14, fill = TEXT, family = SANS, anchor, weight = 400, spacing }: {
+const Text = ({ x, y, children, size = 14, fill = TEXT, family = DAILY_CHECK_SHARE_FONT_FAMILY, anchor, weight = 400, spacing }: {
   x: number; y: number; children: React.ReactNode; size?: number; fill?: string;
   family?: string; anchor?: 'middle' | 'end'; weight?: number; spacing?: number;
 }) => <text x={x} y={y} fontFamily={family} fontSize={size} fill={fill} textAnchor={anchor} fontWeight={weight} letterSpacing={spacing}>{children}</text>;
@@ -93,12 +93,11 @@ interface DailyCheckShareCardProps {
   layout: DailyCheckShareLayout;
   ink: string;
   roughness?: number;
-  paperGrain?: number;
   createdAt: Date;
 }
 
 export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({
-  item, month, history, layout, ink, roughness = 72, paperGrain = 45, createdAt
+  item, month, history, layout, ink, roughness = 72, createdAt
 }) => {
   const prefix = useId().replace(/:/g, '');
   const days = history.filter(point => point.inMonth);
@@ -120,11 +119,11 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({
     style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 13 }}>
     <rect width={490} height={640} rx={17} fill={PAPER} />
     {Array.from({ length: 710 }, (_, index) => <circle key={index} cx={12 + rng() * 466} cy={12 + rng() * 616}
-      r={0.12 + rng() * 0.55} fill="#73766D" opacity={(0.018 + rng() * 0.085) * paperGrain / 100} />)}
+      r={0.12 + rng() * 0.55} fill="#73766D" opacity={(0.018 + rng() * 0.085) * 0.45} />)}
     {layout !== 'receipt' && <>
       <Text x={43} y={102} size={titleSize} weight={700}>{item.content.length > 14 ? `${item.content.slice(0, 13)}…` : item.content}</Text>
       <Text x={447} y={82} size={16} fill="#777D77" anchor="end" spacing={2} family={MONO}>{month.getFullYear()}</Text>
-      <Text x={447} y={125} size={24} anchor="end" family={SERIF}>{['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][month.getMonth()]}月</Text>
+      <Text x={447} y={125} size={24} anchor="end">{['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][month.getMonth()]}月</Text>
       <Rule y={161} />
     </>}
     {layout === 'stamp' && <>

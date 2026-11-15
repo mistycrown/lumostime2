@@ -1,7 +1,7 @@
 /**
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
- * @updated 2026-11-15: Passes toast feedback to daily-check card sharing.
+ * @updated 2026-11-15: Passes share feedback to individual daily-check details.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Routes the multi-day workspace through Todo with shared record, plan and review actions.
  * @updated 2026-11-12: Saves multi-day schedule drops through the shared live-todo update pipeline.
@@ -1028,7 +1028,6 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         case AppView.DAILY_CHECKS:
             return (
                 <DailyCheckOverviewView
-                    onToast={addToast}
                     checkTemplates={checkTemplates}
                     dailyReviews={dailyReviews}
                     logs={logs}
@@ -1051,6 +1050,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         case AppView.DAILY_CHECK_DETAIL:
             return (
                 <DailyCheckDetailView
+                    onToast={addToast}
                     itemId={dailyCheckDetailId}
                     checkTemplates={checkTemplates}
                     reviewTemplates={reviewTemplates}

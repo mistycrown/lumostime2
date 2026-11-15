@@ -1,9 +1,10 @@
 /**
  * @file test-daily-check-share-renderer.mjs
- * @input Actual overview/share views, production CSS and synthetic daily-review/log records
+ * @input Actual overview/detail/share views, production CSS and synthetic daily-review/log records
  * @output Renderer assertions, preview screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
  * @updated 2026-11-15: Verifies paper layouts, metric eligibility, month boundaries and saving on mobile/desktop.
+ * @updated 2026-11-15: Verifies individual detail sharing, Song typography and removal of paper-grain controls.
  */
 import { createRequire } from 'node:module';
 import { access, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -16,13 +17,13 @@ const root = process.cwd();
 const require = createRequire(path.join(root, 'package.json'));
 const { build } = require('esbuild');
 const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-daily-share-'));
-await access('C:/Windows/Fonts/msyh.ttc');
-await access(path.join(root, 'public/fonts/NotoSansSC-500.woff'));
+await access('C:/Windows/Fonts/simsun.ttc');
 await build({
   stdin: { resolveDir: root, loader: 'tsx', contents: `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { DailyCheckOverviewView } from './src/views/DailyCheckOverviewView';
+import { DailyCheckDetailView } from './src/views/DailyCheckDetailView';
 import { DailyCheckShareView } from './src/views/DailyCheckShareView';
 import { DailyCheckShareCard } from './src/components/ShareCard/DailyCheckShareCard';
 import { getDailyCheckMonthHistory } from './src/utils/dailyCheckStatsUtils';
@@ -31,7 +32,7 @@ const root = createRoot(document.getElementById('root'));
 const wait = (ms = 80) => new Promise(resolve => setTimeout(resolve, ms));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const until = async (condition, message) => { for (let i = 0; i < 150; i++) { if (condition()) return; await wait(); } throw new Error(message); };
-const button = name => [...document.querySelectorAll('button')].find(node => node.textContent === name || node.getAttribute('aria-label') === name);
+const button = name => [...(document.querySelector('.daily-check-share-view') || document).querySelectorAll('button')].find(node => node.textContent === name || node.getAttribute('aria-label') === name);
 const manual = { id: 'manual', content: '每日阅读', type: 'manual', manualMode: 'binary', isCompleted: false };
 const config = { filterExpression: '专注', operator: '>=', targetValue: 90 };
 const duration = { id: 'duration', content: '专注时长', type: 'auto', isCompleted: false, autoConfig: { ...config, comparisonType: 'duration' } };
@@ -50,9 +51,10 @@ const passed = [];
 let downloaded, toast;
 const click = HTMLAnchorElement.prototype.click;
 HTMLAnchorElement.prototype.click = function() { downloaded = this.href; };
-const props = { items, checkTemplates, dailyReviews, logs, filterContext, currentDate: new Date(2026, 7, 31), onBack: () => {}, onToast: (type, message) => { toast = { type, message }; } };
+const props = { item: manual, checkTemplates, dailyReviews, logs, filterContext, currentDate: new Date(2026, 7, 31), onBack: () => {}, onToast: (type, message) => { toast = { type, message }; } };
 const capture = async name => { window.__capture = name; await until(() => !window.__capture, 'Screenshot timeout'); };
-const selectItem = async id => { button('选择分享日课').click(); await wait(); document.querySelector('[data-select-value="' + id + '"]').click(); await wait(); };
+const mountDetail = itemId => root.render(<DailyCheckDetailView key={itemId} {...filterContext} itemId={itemId} checkTemplates={checkTemplates} reviewTemplates={[]} dailyReviews={dailyReviews} logs={logs} currentDate={props.currentDate} onBack={() => {}} onUpdateDailyReview={() => {}} onRecalculate={() => {}} onToast={props.onToast} />);
+const selectItem = async id => { mountDetail(id); await until(() => button('分享日课'), 'Detail did not render'); button('分享日课').click(); await until(() => button('保存日课卡片'), 'Detail share entry failed'); };
 const save = async name => {
   downloaded = null; toast = null;
   await until(() => !button('保存日课卡片').disabled, 'Save unavailable');
@@ -75,14 +77,24 @@ const save = async name => {
   window.__exports = { ...window.__exports, [name]: downloaded };
 };
 async function run() {
-  root.render(<DailyCheckOverviewView {...filterContext} checkTemplates={checkTemplates} dailyReviews={dailyReviews} logs={logs} currentDate={props.currentDate} onOpenDetail={() => {}} onBack={() => {}} onToast={props.onToast} />);
-  await until(() => button('分享日课'), 'Overview did not render'); button('分享日课').click();
-  await until(() => button('保存日课卡片'), 'Overview entry failed');
+  root.render(<DailyCheckOverviewView {...filterContext} checkTemplates={checkTemplates} dailyReviews={dailyReviews} logs={logs} currentDate={props.currentDate} onOpenDetail={mountDetail} onBack={() => {}} />);
+  await until(() => button('查看每日阅读详情'), 'Overview did not render');
+  check(!button('分享日课'), 'Overview still has global sharing');
+  button('查看每日阅读详情').click(); await until(() => button('分享日课'), 'Detail did not render');
+  button('上个月').click(); await wait(); button('分享日课').click(); await until(() => button('保存日课卡片'), 'Detail share entry failed');
+  check(document.querySelector('svg[role="img"]').getAttribute('aria-label').includes('2026.07'), 'Sharing does not preserve the detail month');
+  button('返回日课详情').click(); await wait(); check(document.querySelector('h1')?.textContent === manual.content, 'Sharing does not return to the same detail');
+  button('下个月').click(); await wait(); button('分享日课').click(); await until(() => button('保存日课卡片'), 'Detail sharing did not reopen');
+  check(!document.querySelector('[aria-label="选择分享日课"]'), 'Single-check sharing still allows switching items');
+  check(!document.querySelector('[aria-label="纸张纹理"]') && document.querySelectorAll('.daily-check-share-view input[type="range"]').length === 1, 'Paper-grain setting is still present');
+  const title = document.querySelector('svg[role="img"] text');
+  check(title.getAttribute('font-family').startsWith('"Noto Serif SC"') && !title.getAttribute('font-family').includes('Noto Sans'), 'Card title is not using the default Song font');
   check(button('时间档案').disabled, 'Manual check enables ledger');
   await save('stamp'); await capture('stamp-mobile');
   for (const layout of ['周次考勤卡', '月度统计票据']) { button(layout).click(); await wait(); await save(layout === '周次考勤卡' ? 'punch' : 'receipt'); await capture(layout === '周次考勤卡' ? 'punch-mobile' : 'receipt-mobile'); }
   check(document.querySelector('svg[role="img"]').textContent.includes('52%'), 'Receipt completion rate is not 16/31');
-  passed.push('Overview opens sharing; three general layouts export at 1470×1920 with real completion totals and stamp pixels');
+  passed.push('Only individual details open sharing; selected month and return navigation survive; Song typography and a single grain control replace sans/paper controls');
+  passed.push('Three general layouts export at 1470×1920 with real completion totals and stamp pixels');
   await selectItem('duration'); check(!button('时间档案').disabled, 'Duration ledger disabled'); button('时间档案').click(); await wait();
   let svg = document.querySelector('svg[role="img"]');
   check(svg.textContent.includes('时长') && svg.textContent.includes('1h 15m') && !svg.textContent.includes('时间戳'), 'Duration ledger does not use actual below-target duration');
@@ -106,14 +118,14 @@ async function run() {
     }
   }
   passed.push('Month navigation, empty months, ink switching, leap February and six-week August render correctly');
-  root.render(<DailyCheckShareView {...props} currentDate={new Date(2026, 8, 1)} />); await wait(); await selectItem('night');
+  root.render(<DailyCheckShareView key="night" {...props} item={night} currentDate={new Date(2026, 8, 1)} />); await until(() => button('保存日课卡片'), 'Night sharing did not render');
   check(document.querySelector('svg[role="img"]').getAttribute('aria-label').includes('2026.08'), 'Night check loses previous-night month');
   button('时间档案').click(); await wait();
   check(document.querySelector('svg[role="img"]').textContent.includes('01:30 次日'), 'Night ledger loses next-day clock labeling');
   await save('night');
   passed.push('Night-earliest checks retain previous-night ownership across month boundaries');
   let closed = false;
-  root.render(<DailyCheckShareView {...props} onBack={() => { closed = true; }} />); await wait();
+  root.render(<DailyCheckShareView key="hardware-back" {...props} onBack={() => { closed = true; }} />); await wait();
   check(runRegisteredHardwareBackHandler() && closed, 'Hardware back does not close sharing');
   button('周次考勤卡').click(); await wait(); await capture('punch-desktop');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Share page overflows horizontally');
@@ -132,7 +144,7 @@ run().catch(error => { window.__result = { passed, error: error.stack || String(
 });
 const css = (await readdir(path.join(root, 'dist/assets'))).filter(file => file.endsWith('.css'));
 await writeFile(path.join(directory, 'test.css'), (await Promise.all(css.map(file => readFile(path.join(root, 'dist/assets', file), 'utf8')))).join('\n'), 'utf8');
-await writeFile(path.join(directory, 'index.html'), '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="test.css"><style>@font-face{font-family:VerifiedChinese;src:local("Microsoft YaHei")}body{font-family:VerifiedChinese}</style><body><div id="root" style="height:100vh"></div><script src="test.js"></script></body></html>', 'utf8');
+await writeFile(path.join(directory, 'index.html'), '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="test.css"><style>@font-face{font-family:"Noto Serif SC";src:local("SimSun");font-weight:100 900}body{font-family:"Noto Serif SC",SimSun,serif}</style><body><div id="root" style="height:100vh"></div><script src="test.js"></script></body></html>', 'utf8');
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);

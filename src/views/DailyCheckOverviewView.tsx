@@ -1,6 +1,6 @@
 /**
  * @file DailyCheckOverviewView.tsx
- * @updated 2026-11-15: Opens the paper daily-check share overlay from the overview header.
+ * @updated 2026-11-15: Keeps sharing scoped to individual daily-check details.
  * @updated 2026-08-28: Resolves legacy template items without persisted IDs using their stable template keys.
  * @input Daily-check templates, daily reviews, logs, and filter context
  * @output Grouped daily-check overview with continuous records and detail navigation
@@ -16,9 +16,8 @@
  * @updated 2026-09-08: Restores the overview scroll position after returning from item details.
  * @updated 2026-11-10: Adds a wider grouped layout for desktop screens.
  */
-import React, { Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Share2 } from 'lucide-react';
-import type { ToastType } from '../components/Toast';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 import {
   Category,
   CheckItem,
@@ -42,8 +41,6 @@ import { formatTimeValue } from '../utils/autoCheckUtils';
 import { getDailyCheckColorValues } from '../utils/dailyCheckColorUtils';
 import { getCheckTemplateItemKey } from '../utils/dailyCheckUtils';
 
-const DailyCheckShareView = lazy(() => import('./DailyCheckShareView').then(module => ({ default: module.DailyCheckShareView })));
-
 interface DailyCheckOverviewViewProps {
   checkTemplates: CheckTemplate[];
   dailyReviews: DailyReview[];
@@ -57,7 +54,6 @@ interface DailyCheckOverviewViewProps {
   onBack: () => void;
   initialScrollTop?: number;
   onScrollPositionChange?: (scrollTop: number) => void;
-  onToast?: (type: ToastType, message: string) => void;
 }
 
 interface DailyCheckGroup {
@@ -85,11 +81,9 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
   onOpenDetail,
   onBack,
   initialScrollTop = 0,
-  onScrollPositionChange,
-  onToast
+  onScrollPositionChange
 }) => {
   const overviewScrollRef = useRef<HTMLElement | null>(null);
-  const [sharing, setSharing] = useState(false);
 
   useLayoutEffect(() => {
     const restoreId = window.requestAnimationFrame(() => {
@@ -207,9 +201,7 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
         <div className="text-center">
           <div className="text-lg font-semibold tracking-wide">日课总览</div>
         </div>
-        <button type="button" onClick={() => setSharing(true)} disabled={groups.length === 0}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-stone-500 hover:bg-white disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
-          title="分享日课" aria-label="分享日课"><Share2 size={18} /></button>
+        <span aria-hidden="true" />
       </header>
 
       <main
@@ -347,10 +339,6 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
           )}
         </div>
       </main>
-      {sharing && <Suspense fallback={<div className="fixed inset-0 z-[230] flex items-center justify-center bg-[#fdfbf7] text-sm text-stone-400">正在加载分享...</div>}>
-        <DailyCheckShareView items={groups.flatMap(group => group.items)} checkTemplates={checkTemplates} dailyReviews={dailyReviews}
-          logs={logs} filterContext={filterContext} currentDate={currentDate} onBack={() => setSharing(false)} onToast={onToast} />
-      </Suspense>}
     </div>
   );
 };

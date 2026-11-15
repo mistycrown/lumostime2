@@ -1,5 +1,6 @@
 /**
  * @file DailyCheckDetailView.tsx
+ * @updated 2026-11-15: Shares only the current daily check and the displayed calendar month.
  * @input Daily-check item id, templates, daily reviews, logs, and filter context
  * @output Type-specific daily-check statistics detail page with monthly heatmap
  * @pos View (Daily Check)
@@ -17,8 +18,9 @@
  * @updated 2026-11-10: Splits wide-screen daily-check details into progress and history columns.
  * @updated 2026-11-12: Groups today's progress and totals above the trend beside a compact, bounded monthly calendar.
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, LoaderCircle, RefreshCw, Target } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Check, LoaderCircle, RefreshCw, Share2, Target } from 'lucide-react';
+import type { ToastType } from '../components/Toast';
 import {
   Category,
   CheckItem,
@@ -68,6 +70,8 @@ import {
   YAxis
 } from 'recharts';
 
+const DailyCheckShareView = lazy(() => import('./DailyCheckShareView').then(module => ({ default: module.DailyCheckShareView })));
+
 interface DailyCheckDetailViewProps {
   itemId: string | null;
   checkTemplates: CheckTemplate[];
@@ -82,6 +86,7 @@ interface DailyCheckDetailViewProps {
   onUpdateDailyReview: (review: DailyReview) => void;
   onRecalculate: (itemId: string) => void;
   onBack: () => void;
+  onToast?: (type: ToastType, message: string) => void;
 }
 
 const formatCount = (value: number): string => (
@@ -140,12 +145,14 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
   currentDate,
   onUpdateDailyReview,
   onRecalculate,
-  onBack
+  onBack,
+  onToast
 }) => {
   const [heatmapMonth, setHeatmapMonth] = useState(() => new Date(currentDate));
   const [isCountInputOpen, setIsCountInputOpen] = useState(false);
   const [isBackfillMode, setIsBackfillMode] = useState(false);
   const [isAggregateReady, setIsAggregateReady] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const filterContext = useMemo<FilterContext>(() => ({
     categories,
     scopes,
@@ -439,18 +446,23 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
         >
           <ArrowLeft size={20} />
         </button>
-        <h1 className="max-w-[70%] truncate text-base font-semibold text-stone-900">{item.content}</h1>
-        {item.type === 'auto' && (
-          <button
-            type="button"
-            onClick={() => onRecalculate(item.id)}
-            className="absolute right-5 flex h-9 w-9 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-white hover:text-stone-900 sm:right-8"
-            title="按当前规则重算此日课全部历史日报"
-            aria-label="按当前规则重算此日课全部历史日报"
-          >
-            <RefreshCw size={17} />
-          </button>
-        )}
+        <h1 className="max-w-[55%] truncate text-base font-semibold text-stone-900">{item.content}</h1>
+        <div className="absolute right-5 flex items-center gap-1 sm:right-8">
+          {item.type === 'auto' && (
+            <button
+              type="button"
+              onClick={() => onRecalculate(item.id)}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-white hover:text-stone-900"
+              title="按当前规则重算此日课全部历史日报"
+              aria-label="按当前规则重算此日课全部历史日报"
+            >
+              <RefreshCw size={17} />
+            </button>
+          )}
+          <button type="button" onClick={() => setSharing(true)}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-stone-500 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"
+            title="分享日课" aria-label="分享日课"><Share2 size={18} /></button>
+        </div>
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-12 pt-5 sm:px-8 lg:px-10">
@@ -582,6 +594,11 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
           </section>
         </div>
       </main>
+
+      {sharing && <Suspense fallback={<div className="fixed inset-0 z-[230] flex items-center justify-center bg-[#fdfbf7] text-sm text-stone-400">正在加载分享...</div>}>
+        <DailyCheckShareView key={item.id} item={item} initialMonth={heatmapMonth} checkTemplates={checkTemplates} dailyReviews={dailyReviews}
+          logs={logs} filterContext={filterContext} currentDate={currentDate} onBack={() => setSharing(false)} onToast={onToast} />
+      </Suspense>}
 
       <CountInputModal
         isOpen={isCountInputOpen}
