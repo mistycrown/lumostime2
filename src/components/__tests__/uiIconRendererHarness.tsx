@@ -4,16 +4,20 @@
  * @output Browser assertions for image recovery and same-theme replacements
  * @pos Test (UI Icon Renderer)
  * @updated 2026-10-05: Exercises React effects and native image decoding in an isolated renderer.
+ * @updated 2026-11-15: Checks emoji/UI-icon transitions and detached image errors.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { BookOpen } from 'lucide-react';
 import { UIIcon } from '../UIIcon';
 import { IconRenderer, useIconRenderer } from '../IconRenderer';
 import { UIIconSelectorCompact } from '../UIIconSelector';
 import { UiThemeButton } from '../UiThemeButton';
 import { uiIconService } from '../../services/uiIconService';
-import { imageRequests } from './uiIconRendererMocks';
+import { imageRequests, settings } from './uiIconRendererMocks';
+import { FocusDetailView } from '../../views/FocusDetailView';
+import type { ActiveSession, Category } from '../../types';
 
 declare global {
   interface Window {
@@ -47,6 +51,20 @@ const Probe = () => <>
 </>;
 const source = (selector: string) => document.querySelector<HTMLImageElement>(selector)?.getAttribute('src');
 const root = createRoot(document.getElementById('root')!);
+const focusCategories: Category[] = [{
+  id: 'study', name: '学习', icon: '📚', themeColor: '#555', activities: [
+    { id: 'reading', name: '阅读', icon: '📕', color: '#555' },
+    { id: 'writing', name: '写作', icon: '🌐', uiIcon: 'ui:book', color: '#555' }
+  ]
+}];
+const FocusProbe = () => {
+  const [session, setSession] = React.useState<ActiveSession>({
+    id: 'icon-switch', activityId: 'reading', categoryId: 'study',
+    activityName: '阅读', activityIcon: '📕', startTime: Date.now() - 2805000
+  });
+  return <FocusDetailView session={session} categories={focusCategories} todos={[]} todoCategories={[]} scopes={[]}
+    autoFocusNote={false} onUpdate={setSession} onClose={() => undefined} onComplete={() => undefined} />;
+};
 
 async function run() {
   localStorage.clear();
@@ -99,6 +117,56 @@ async function run() {
     await apply('final.svg', 'seagreen');
   }
   await until(() => Boolean(document.querySelector('#dual img')), 'final custom theme view');
+
+  const renderIcon = (icon: string, uiIcon?: string) => {
+    flushSync(() => root.render(<div id="transition"><IconRenderer icon={icon} uiIcon={uiIcon} size={80} /></div>));
+  };
+  const checkSingleUiIcon = (label: string) => {
+    check(document.querySelectorAll('#transition img').length === 1, label + ': old emoji image remains');
+    check(document.querySelector('#transition')?.textContent === '', label + ': old emoji text remains');
+    check(source('#transition img')?.startsWith('blob:'), label + ': new UI icon is missing');
+  };
+  for (const style of ['native', 'twemoji', 'openmoji'] as const) {
+    settings.emojiStyle = style;
+    renderIcon('📕');
+    const previousImage = document.querySelector('#transition img');
+    renderIcon('🌐', 'ui:book');
+    checkSingleUiIcon(style);
+    previousImage?.dispatchEvent(new Event('error'));
+    checkSingleUiIcon(style + ' after detached emoji error');
+    renderIcon('📕');
+    if (style === 'native') {
+      check(document.querySelector('#transition')?.textContent === '📕' && !document.querySelector('#transition img'), 'UI icon to native emoji');
+    } else {
+      check(document.querySelectorAll('#transition img').length === 1 && document.querySelector('#transition img')?.getAttribute('alt') === '📕', 'UI icon to ' + style);
+      document.querySelector('#transition img')?.dispatchEvent(new Event('error'));
+      await until(() => document.querySelector('#transition')?.textContent === '📕', style + ' load-error fallback');
+      check(!document.querySelector('#transition img'), style + ': broken image remains beside fallback');
+    }
+    passed.push(style + ': activity switches replace the icon and image errors keep a single fallback');
+  }
+  settings.emojiStyle = 'twemoji';
+  flushSync(() => root.render(<FocusProbe />));
+  const switchActivity = async (name: string) => {
+    document.querySelector<HTMLButtonElement>('[aria-label="切换计时活动"]')!.click();
+    await until(() => Boolean(document.querySelector('.focus-detail-activity .grid')), 'activity choices');
+    const choice = Array.from(document.querySelectorAll<HTMLButtonElement>('.focus-detail-activity .grid button'))
+      .find((button) => button.textContent === name);
+    check(choice, 'missing activity ' + name);
+    choice!.click();
+    await until(() => !document.querySelector('.focus-detail-activity .grid'), 'activity selection');
+  };
+  await switchActivity('写作');
+  for (const selector of ['.focus-detail-activity-icon', '.focus-detail-activity > button']) {
+    check(document.querySelectorAll(selector + ' img').length === 1, selector + ': duplicate icon after changing activity');
+    check(source(selector + ' img')?.startsWith('blob:'), selector + ': incorrect activity icon');
+    check(!document.querySelector(selector)?.textContent?.includes('📕'), selector + ': old emoji remains');
+  }
+  await switchActivity('阅读');
+  check(document.querySelector('.focus-detail-activity > button')?.textContent?.includes('阅读'), 'activity name did not update');
+  check(document.querySelectorAll('.focus-detail-activity-icon img').length <= 1, 'duplicate icon after switching back');
+  await switchActivity('写作');
+  passed.push('real timer activity picker updates both icons and the activity name when switching in both directions');
   window.__uiIconTestResult = { passed };
 }
 void run().catch((error) => {

@@ -4,6 +4,7 @@
  * @description 通用图标渲染组件 - 支持双图标系统（emoji + uiIcon）
  * @updated 2026-08-06: Added an explicit UI-icon precedence option for scene time-slot rendering while preserving emoji fallback data.
  * @updated 2026-10-05: Refreshes loaded icons and clears failed-image state on theme or asset changes.
+ * @updated 2026-11-15: Renders emoji images through React so activity switches cannot retain stale icons.
  * 
  * 新的双图标系统：
  * - icon: 始终保存 emoji（用于默认主题）
@@ -11,8 +12,7 @@
  * - 根据当前主题自动选择渲染哪个图标
  */
 
-import React, { useState, useEffect, useRef } from 'react';
-import twemoji from 'twemoji';
+import React, { useState, useEffect } from 'react';
 import { uiIconService, UIIconType, useUIIconTheme } from '../services/uiIconService';
 import { getDisplayIcon } from '../utils/iconUtils';
 import { resolveAssetPath } from '../utils/assetPath';
@@ -58,7 +58,7 @@ export const IconRenderer: React.FC<IconRendererProps> = ({
     const [imageError, setImageError] = useState(false);
     const [hasFallbackAttempted, setHasFallbackAttempted] = useState(false);
     const [resolvedManagedImageSrc, setResolvedManagedImageSrc] = useState<string | null>(null);
-    const emojiRef = useRef<HTMLSpanElement>(null);
+    const [failedEmojiSrc, setFailedEmojiSrc] = useState<string | null>(null);
     const { emojiStyle } = useSettings();
     
     const currentTheme = useUIIconTheme();
@@ -118,7 +118,7 @@ export const IconRenderer: React.FC<IconRendererProps> = ({
     }, [customImagePath, isCustomImage, isManagedImage]);
 
     // 4. 渲染 Emoji（原生、Twemoji 或 OpenMoji）
-    // 显示 Emoji（如果开启 Twemoji 或 OpenMoji，useEffect 会自动转换）
+    // 图片加载失败时保留原生 Emoji 作为降级内容。
     const displayEmoji = imageError ? (fallbackEmoji || icon || value) : value;
     
     // 获取 emoji 的 Unicode codepoint（用于 CDN URL）
@@ -135,71 +135,6 @@ export const IconRenderer: React.FC<IconRendererProps> = ({
         }
         return codePoints.join('-');
     };
-    
-    // Twemoji 或 OpenMoji 处理
-    useEffect(() => {
-        if (emojiStyle !== 'native' && emojiRef.current && !isCustomImage && !isUIIcon) {
-            const codepoint = getEmojiCodepoint(displayEmoji);
-            
-            let imgSrc = '';
-            if (emojiStyle === 'twemoji') {
-                imgSrc = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${codepoint}.svg`;
-            } else if (emojiStyle === 'openmoji') {
-                // OpenMoji 使用大写的 codepoint
-                imgSrc = `https://cdn.jsdelivr.net/npm/openmoji@15.0.0/color/svg/${codepoint.toUpperCase()}.svg`;
-            }
-            
-            // 创建图片元素
-            const img = document.createElement('img');
-            img.src = imgSrc;
-            img.alt = displayEmoji;
-            img.draggable = false;
-            
-            // 不同 emoji 风格的缩放系数
-            // - OpenMoji: 1.3 (放大 30%)
-            // - Twemoji: 0.85 (缩小到 85%)
-            // - Native: 不在这里处理（在渲染时单独处理）
-            const scaleFactor = emojiStyle === 'openmoji' ? 1.3 : 0.85;
-            
-            // 设置图片大小
-            if (size) {
-                const sizeValue = typeof size === 'number' ? `${size}px` : size;
-                // 如果是数字，直接应用缩放
-                if (typeof size === 'number') {
-                    const scaledSize = `${size * scaleFactor}px`;
-                    img.style.width = scaledSize;
-                    img.style.height = scaledSize;
-                } else {
-                    // 如果是 CSS 值（如 100%, 2rem 等）
-                    img.style.width = sizeValue;
-                    img.style.height = sizeValue;
-                    // 对于 OpenMoji，使用 transform scale 来放大
-                    img.style.transform = `scale(${scaleFactor})`;
-                }
-            } else {
-                // 默认使用 1em，这样会跟随字体大小
-                img.style.width = `${scaleFactor}em`;
-                img.style.height = `${scaleFactor}em`;
-            }
-            img.style.verticalAlign = 'middle';
-            img.style.display = 'inline-block';
-            img.style.objectFit = 'contain'; // 确保图片按比例缩放
-            
-            // 错误处理：如果图片加载失败，显示原生 emoji
-            img.onerror = () => {
-                if (emojiRef.current) {
-                    emojiRef.current.innerHTML = displayEmoji;
-                }
-            };
-            
-            // 清空并插入图片
-            emojiRef.current.innerHTML = '';
-            emojiRef.current.appendChild(img);
-        } else if (emojiStyle === 'native' && emojiRef.current && !isCustomImage && !isUIIcon) {
-            // 原生 emoji - 不再应用额外缩放，保持与 UI icon 一致的大小
-            emojiRef.current.innerHTML = displayEmoji;
-        }
-    }, [displayEmoji, emojiStyle, size, isCustomImage, isUIIcon]);
     
     // ===== 所有 Hooks 调用完毕，现在可以做条件渲染 =====
     
@@ -359,10 +294,20 @@ export const IconRenderer: React.FC<IconRendererProps> = ({
     // 4. 渲染 Emoji（原生、Twemoji 或 OpenMoji）
     // emoji 使用更小的默认尺寸（11px）
     const emojiSize = getEmojiSize();
+    const codepoint = getEmojiCodepoint(displayEmoji);
+    const emojiSrc = emojiStyle === 'twemoji'
+        ? `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${codepoint}.svg`
+        : emojiStyle === 'openmoji'
+        ? `https://cdn.jsdelivr.net/npm/openmoji@15.0.0/color/svg/${codepoint.toUpperCase()}.svg`
+        : null;
+    const showEmojiImage = emojiSrc !== null && failedEmojiSrc !== emojiSrc;
+    const scaleFactor = emojiStyle === 'openmoji' ? 1.3 : 0.85;
+    const emojiImageSize = typeof size === 'number'
+        ? `${size * scaleFactor}px`
+        : size || `${scaleFactor}em`;
     
     return (
         <span 
-            ref={emojiRef}
             className={`inline-flex items-center justify-center ${className}`} 
             style={
                 emojiStyle === 'native' && size 
@@ -377,7 +322,23 @@ export const IconRenderer: React.FC<IconRendererProps> = ({
                     : { width: emojiSize, height: emojiSize }
             }
         >
-            {emojiStyle === 'native' && displayEmoji}
+            {showEmojiImage ? (
+                <img
+                    key={emojiSrc}
+                    src={emojiSrc}
+                    alt={displayEmoji}
+                    draggable={false}
+                    style={{
+                        width: emojiImageSize,
+                        height: emojiImageSize,
+                        transform: typeof size === 'string' ? `scale(${scaleFactor})` : undefined,
+                        verticalAlign: 'middle',
+                        display: 'inline-block',
+                        objectFit: 'contain'
+                    }}
+                    onError={() => setFailedEmojiSrc(emojiSrc)}
+                />
+            ) : displayEmoji}
         </span>
     );
 };
