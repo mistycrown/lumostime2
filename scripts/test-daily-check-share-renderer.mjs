@@ -3,7 +3,7 @@
  * @input Actual overview/detail/share views, production CSS and synthetic daily-review/log records
  * @output Renderer assertions, preview screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
- * @updated 2026-11-15: Verifies all six v2 layouts, completion data, month boundaries and saving on mobile/desktop.
+ * @updated 2026-11-15: Verifies six general layouts and four metric layouts, value data, month boundaries and saving.
  * @updated 2026-11-15: Verifies individual detail sharing, Song typography and removal of paper-grain controls.
  */
 import { createRequire } from 'node:module';
@@ -25,7 +25,7 @@ import { createRoot } from 'react-dom/client';
 import { DailyCheckOverviewView } from './src/views/DailyCheckOverviewView';
 import { DailyCheckDetailView } from './src/views/DailyCheckDetailView';
 import { DailyCheckShareView } from './src/views/DailyCheckShareView';
-import { DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard } from './src/components/ShareCard/DailyCheckShareCard';
+import { DAILY_CHECK_METRIC_LAYOUTS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard } from './src/components/ShareCard/DailyCheckShareCard';
 import { getDailyCheckMonthHistory } from './src/utils/dailyCheckStatsUtils';
 import { runRegisteredHardwareBackHandler } from './src/utils/hardwareBackHandlerStack';
 const root = createRoot(document.getElementById('root'));
@@ -93,11 +93,14 @@ async function run() {
   check(!document.querySelector('[aria-label="纸张纹理"]') && document.querySelectorAll('.daily-check-share-view input[type="range"]').length === 1, 'Paper-grain setting is still present');
   const title = [...document.querySelectorAll('svg[role="img"] text')].find(node => node.textContent === manual.content);
   check(title.getAttribute('font-family').startsWith('"Noto Serif SC"') && !title.getAttribute('font-family').includes('Noto Sans'), 'Card title is not using the default Song font');
-  check(DAILY_CHECK_SHARE_LAYOUTS.length === 6 && ['印章月历', '时间档案', '周次考勤卡', '月度统计票据'].every(name => !button(name)), 'Original layouts still exist');
-  for (const layout of DAILY_CHECK_SHARE_LAYOUTS) {
+  check(DAILY_CHECK_SHARE_LAYOUTS.length === 10 && DAILY_CHECK_METRIC_LAYOUTS.length === 4, 'Share layout collection is incorrect');
+  check(['专注时长', '时刻轨迹', '时刻折页', '数字印章月历'].every(name => button(name)?.disabled), 'Metric layouts are available for a binary check');
+  for (const layout of DAILY_CHECK_SHARE_LAYOUTS.filter(entry => !DAILY_CHECK_METRIC_LAYOUTS.includes(entry.id))) {
     button(layout.name).click(); await wait();
     const card = document.querySelector('svg[role="img"]');
     check(card.querySelectorAll('[data-day]').length === 31 && card.querySelectorAll('[data-completed="true"]').length === 16, layout.name + ': day/completion data changed');
+    check((card.textContent.match(/LUMOSTIME/g) || []).length === 1, layout.name + ' must contain one LUMOSTIME label');
+    check(!card.textContent.includes('lumostime'), layout.name + ' contains a lowercase brand label');
     if (layout.id === 'collage') {
       const bounds = card.querySelector('[data-day="5"]').getBoundingClientRect();
       const visible = [-2, 0, 2].some(dx => [-2, 0, 2].some(dy => document.elementFromPoint(bounds.x + bounds.width / 2 + dx, bounds.y + bounds.height / 2 + dy)?.closest('[data-day]')?.getAttribute('data-day') === '5'));
@@ -111,11 +114,26 @@ async function run() {
   passed.push('All six replacement layouts export at 1470×1920 with real completion totals, intact blue stamps and pale cyanotype stamps');
   for (const [id, expectedCompleted] of [['duration', 0], ['time', 1], ['count', 0]]) {
     await selectItem(id);
-    check(DAILY_CHECK_SHARE_LAYOUTS.every(layout => !button(layout.name).disabled), 'A replacement layout is disabled for ' + id);
+    check(DAILY_CHECK_METRIC_LAYOUTS.every(layoutId => !button(DAILY_CHECK_SHARE_LAYOUTS.find(layout => layout.id === layoutId).name).disabled), 'A metric layout is disabled for ' + id);
     check(document.querySelector('svg[role="img"]').querySelectorAll('[data-completed="true"]').length === expectedCompleted, 'Automatic completion data is incorrect for ' + id);
+    for (const layoutId of DAILY_CHECK_METRIC_LAYOUTS) {
+      const layout = DAILY_CHECK_SHARE_LAYOUTS.find(entry => entry.id === layoutId);
+      button(layout.name).click(); await wait();
+      const card = document.querySelector('svg[role="img"]');
+      const expectedValue = id === 'duration' ? '75' : id === 'time' ? '450' : '1';
+      check(card.querySelector('[data-value="' + expectedValue + '"]'), layout.name + ' does not include the actual ' + id + ' value');
+      check((card.textContent.match(/LUMOSTIME/g) || []).length === 1, layout.name + ' must contain one LUMOSTIME label');
+      if (layoutId !== 'trajectory') check(card.querySelectorAll('[data-day]').length === 31, layout.name + ' lost monthly day positions');
+      if (layoutId === 'fold') {
+        const expectedLabel = id === 'duration' ? '1h 15m' : id === 'time' ? '07:30' : '1';
+        check(card.textContent.includes(expectedLabel), layout.name + ' does not format ' + id + ' values');
+      }
+      if (id === 'duration') await save(layoutId + '-duration');
+    }
   }
   await selectItem('manual');
-  passed.push('All six layouts support manual, duration, clock and count checks using their existing completion rules');
+  check(DAILY_CHECK_METRIC_LAYOUTS.every(layoutId => button(DAILY_CHECK_SHARE_LAYOUTS.find(layout => layout.id === layoutId).name).disabled), 'Metric layouts remain enabled for a binary check');
+  passed.push('Six general layouts support binary checks; all four metric layouts accept count, duration and time values with type-aware formatting');
   button('上个月').click(); await wait(); check(document.querySelector('svg[role="img"]').getAttribute('aria-label').includes('2026.07'), 'Previous month fails');
   check(document.querySelector('svg[role="img"]').textContent.includes('0%'), 'Missing reviews fabricate records');
   button('下个月').click(); await wait(); button('朱砂红').click(); await wait();
@@ -126,7 +144,11 @@ async function run() {
       root.render(<DailyCheckShareCard item={manual} month={date} history={history} layout={layout.id} ink="#31528A" />); await wait();
       const card = document.querySelector('svg[role="img"]');
       check(card && !document.body.textContent.includes('NaN'), 'Month geometry fails');
-      check(card.querySelectorAll('[data-day]').length === new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate(), 'Layout truncates days for ' + layout.name);
+      const expectedDays = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+      const renderedDays = layout.id === 'trajectory'
+        ? history.filter(point => point.inMonth && point.value !== null).length
+        : expectedDays;
+      check(card.querySelectorAll('[data-day]').length === renderedDays, 'Layout truncates days for ' + layout.name);
     }
   }
   passed.push('Month navigation, empty months, ink switching and 28/29/30/31-day months render all dates in every layout');

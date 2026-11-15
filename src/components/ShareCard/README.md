@@ -1,6 +1,6 @@
 # ShareCard 组件
 
-2026-11-15：单个日课详情通过 `DailyCheckShareCard.tsx` 提供 v2 的环形打卡、邮票集册、周记时间轴、打卡入场券、纸片拼贴、蓝晒底片，原四种版式已删除。六种版式均复用日课月历完成状态，默认使用应用宋体；纸张纹理固定，仅保留印章颗粒设置。通过 `node scripts/test-daily-check-share-renderer.mjs` 验证布局、数据与 1470×1920 PNG 导出。
+2026-11-15：单个日课详情通过 `DailyCheckShareCard.tsx` 提供六种通用纸质版式，以及专注时长、时刻轨迹、时刻折页、数字印章月历四种指标版式。指标版式仅对次数、时长、时刻日课开放，使用月历史中的实际值；默认使用应用宋体，纸张纹理固定，仅保留印章颗粒设置。每张卡在顶部信息行保留一次 `LUMOSTIME` 标识。通过 `node scripts/test-daily-check-share-renderer.mjs` 验证布局、类型限制、数值格式与 1470×1920 PNG 导出。
 
 ## 功能概述
 ShareCard 组件用于将时间记录转换为精美的排版图片卡片，方便用户在社交媒体上分享。

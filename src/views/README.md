@@ -1,6 +1,6 @@
 # Views Layer
 
-Update 2026-11-15: `DailyCheckDetailView` opens `DailyCheckShareView` for the current item and displayed calendar month. The six v2 layouts (orbit, postage, timeline, ticket, collage and cyanotype) replace the original four, with ink/stamp-grain controls and PNG saving in the app's default Song typography. Paper grain stays fixed. All layouts use existing month-history completion data and preserve review ownership and previous-night rules.
+Update 2026-11-15: `DailyCheckDetailView` opens `DailyCheckShareView` for the current item and displayed calendar month. Six general paper layouts plus four metric layouts (focus, trajectory, fold and number calendar) are available; metric layouts are limited to count, duration and time daily checks. Ink/stamp-grain controls and PNG saving use the app's default Song typography. Paper grain stays fixed. All layouts use existing month-history data and preserve review ownership and previous-night rules.
 
 Update 2026-11-12: `TodoMultiDayView` fixes phones at three days and removes their day-count footer. Desktop ranges remain configurable from five through ten days (seven by default); legacy saved desktop counts are bounded and persisted in that range.
 

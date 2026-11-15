@@ -3,7 +3,7 @@
  * @input One daily check, initial calendar month and existing history data sources
  * @output Paper habit share preview, layout controls and PNG saving
  * @pos View (Daily Check Sharing)
- * @updated 2026-11-15: Replaces four original layouts with six v2 paper cards for every daily-check type.
+ * @updated 2026-11-15: Adds four metric-only card styles for count, duration and time checks.
  * @updated 2026-11-15: Scopes sharing to the detail item, removes paper controls and uses default Song typography.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -14,7 +14,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import type { CheckItem, CheckTemplate, DailyReview, Log } from '../types';
 import type { FilterContext } from '../utils/filterUtils';
 import type { ToastType } from '../components/Toast';
-import { DAILY_CHECK_SHARE_FONT_FAMILY, DAILY_CHECK_SHARE_INKS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard, type DailyCheckShareLayout } from '../components/ShareCard/DailyCheckShareCard';
+import { canUseDailyCheckMetricLayouts, DAILY_CHECK_METRIC_LAYOUTS, DAILY_CHECK_SHARE_FONT_FAMILY, DAILY_CHECK_SHARE_INKS, DAILY_CHECK_SHARE_LAYOUTS, DailyCheckShareCard, type DailyCheckShareLayout } from '../components/ShareCard/DailyCheckShareCard';
 import { getDailyCheckMonthHistory, getDailyCheckOverviewAnchorDate } from '../utils/dailyCheckStatsUtils';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
@@ -65,6 +65,7 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
   const history = useMemo(() => getDailyCheckMonthHistory({
     itemId: item.id, anchorDate: month, dailyReviews, checkTemplates, logs, filterContext
   }), [item, month, dailyReviews, checkTemplates, logs, filterContext]);
+  const canUseMetricLayouts = canUseDailyCheckMetricLayouts(item);
 
   const saveImage = async () => {
     if (!previewRef.current || exporting || !fontReady) return;
@@ -132,8 +133,8 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
         <div ref={previewRef}><DailyCheckShareCard item={item} month={month} history={history} layout={layout} ink={ink} roughness={roughness} /></div>
       </div>
     </main>
-    <div className="max-h-[40vh] shrink-0 overflow-y-auto border-t border-stone-100 bg-white px-4 py-4">
-      <div className="mx-auto max-w-[490px] space-y-4">
+    <div className="max-h-[36vh] shrink-0 overflow-y-auto border-t border-stone-100 bg-white px-4 py-3">
+      <div className="mx-auto max-w-[490px] space-y-3">
         <section>
           <div className="mb-3 flex items-center gap-2 text-xs font-bold text-stone-700"><Palette size={14} />印泥颜色</div>
           <div className="flex justify-around gap-2">{DAILY_CHECK_SHARE_INKS.map(option => <button type="button" key={option.color} aria-label={option.name} title={option.name} aria-pressed={ink === option.color}
@@ -141,9 +142,13 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
         </section>
         <section>
           <div className="mb-3 flex items-center gap-2 text-xs font-bold text-stone-700"><Layout size={14} />布局模板</div>
-          <div className="grid grid-cols-3 gap-2">{DAILY_CHECK_SHARE_LAYOUTS.map(option => <button type="button" key={option.id} disabled={exporting}
-            aria-pressed={layout === option.id} title={option.name}
-            onClick={() => setLayout(option.id)} className={`rounded-full border px-1 py-1.5 text-[10px] transition-colors disabled:opacity-30 ${layout === option.id ? 'border-stone-400 bg-stone-100 text-stone-900' : 'border-stone-300 text-stone-600 hover:border-stone-400'}`}>{option.name}</button>)}</div>
+          <div className="grid grid-cols-5 gap-1">{DAILY_CHECK_SHARE_LAYOUTS.map(option => {
+            const metricOnly = DAILY_CHECK_METRIC_LAYOUTS.includes(option.id);
+            const disabled = exporting || (metricOnly && !canUseMetricLayouts);
+            return <button type="button" key={option.id} disabled={disabled}
+              aria-pressed={layout === option.id} title={option.name}
+              onClick={() => setLayout(option.id)} className={`min-h-7 whitespace-nowrap rounded-md border px-0 py-1 text-[8px] transition-colors disabled:cursor-not-allowed disabled:opacity-30 sm:text-[9px] ${layout === option.id ? 'border-stone-400 bg-stone-100 text-stone-900' : 'border-stone-300 text-stone-600 hover:border-stone-400'}`}>{option.name}</button>;
+          })}</div>
         </section>
         <div className="text-xs text-stone-500">
           <label className="flex flex-col gap-2">印章颗粒<input aria-label="印章颗粒" type="range" min={0} max={100} value={roughness} disabled={exporting} onChange={event => setRoughness(Number(event.target.value))} /></label>

@@ -1,23 +1,33 @@
 /**
  * @file DailyCheckShareCard.tsx
  * @input Daily-check month snapshots, paper layout and ink settings
- * @output Six SVG share cards based on the v2 paper habit reference
+ * @output Ten SVG share cards based on the v2/v4 paper habit references
  * @pos Component (ShareCard)
- * @updated 2026-11-15: Replaces the original four layouts with orbit, postage, timeline, ticket, collage and cyanotype.
+ * @updated 2026-11-15: Adds four v4 metric layouts for count, duration and time daily checks.
  * @updated 2026-11-15: Retains default Song typography and fixed paper grain.
  */
 import React, { useId } from 'react';
 import type { CheckItem } from '../../types';
-import type { DailyCheckCalendarPoint } from '../../utils/dailyCheckStatsUtils';
+import { formatDurationMinutes, getDailyCheckDisplayType, type DailyCheckCalendarPoint } from '../../utils/dailyCheckStatsUtils';
+import { formatTimeValue } from '../../utils/autoCheckUtils';
 
-export type DailyCheckShareLayout = 'orbit' | 'postage' | 'timeline' | 'ticket' | 'collage' | 'cyan';
+export type DailyCheckShareLayout = 'orbit' | 'postage' | 'timeline' | 'ticket' | 'collage' | 'cyan' | 'focus' | 'trajectory' | 'fold' | 'numberCalendar';
+export const DAILY_CHECK_METRIC_LAYOUTS: DailyCheckShareLayout[] = ['focus', 'trajectory', 'fold', 'numberCalendar'];
+export const canUseDailyCheckMetricLayouts = (item: CheckItem): boolean => {
+  const type = getDailyCheckDisplayType(item);
+  return type === 'count' || type === 'duration' || type === 'time';
+};
 export const DAILY_CHECK_SHARE_LAYOUTS = [
   { id: 'orbit', name: '环形打卡' },
   { id: 'postage', name: '邮票集册' },
   { id: 'timeline', name: '周记时间轴' },
   { id: 'ticket', name: '打卡入场券' },
   { id: 'collage', name: '纸片拼贴' },
-  { id: 'cyan', name: '蓝晒底片' }
+  { id: 'cyan', name: '蓝晒底片' },
+  { id: 'focus', name: '专注时长' },
+  { id: 'trajectory', name: '时刻轨迹' },
+  { id: 'fold', name: '时刻折页' },
+  { id: 'numberCalendar', name: '数字印章月历' }
 ] satisfies { id: DailyCheckShareLayout; name: string }[];
 export const DAILY_CHECK_SHARE_INKS = [
   { name: '群青蓝', color: '#31528A' },
@@ -101,6 +111,26 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
   const characters = Array.from(item.content);
   const title = characters.length > 13 ? `${characters.slice(0, 12).join('')}…` : item.content;
   const titleSize = characters.length > 9 ? 25 : characters.length > 7 ? 32 : 42;
+  const metricType = getDailyCheckDisplayType(item);
+  const metricPoints = days.filter(point => point.value !== null);
+  const metricValues = metricPoints.map(point => point.value as number);
+  const metricLabel = metricType === 'duration' ? 'FOCUS TIME' : metricType === 'time' ? 'TIME OF DAY' : 'DAILY COUNT';
+  const formatMetric = (value: number | null): string => {
+    if (value === null) return '—';
+    if (metricType === 'duration') return formatDurationMinutes(value);
+    if (metricType === 'time') return formatTimeValue(Math.round(value));
+    return String(Math.round(value));
+  };
+  const metricTotal = metricValues.reduce((sum, value) => sum + value, 0);
+  const metricMean = metricValues.length ? metricTotal / metricValues.length : null;
+  const sortedMetrics = [...metricValues].sort((first, second) => first - second);
+  const metricMedian = sortedMetrics.length
+    ? sortedMetrics.length % 2
+      ? sortedMetrics[Math.floor(sortedMetrics.length / 2)]
+      : (sortedMetrics[sortedMetrics.length / 2 - 1] + sortedMetrics[sortedMetrics.length / 2]) / 2
+    : null;
+  const metricMin = metricValues.length ? Math.min(...metricValues) : 0;
+  const metricMax = metricValues.length ? Math.max(...metricValues) : 1;
   const year = month.getFullYear();
   const monthNumber = pad(month.getMonth() + 1);
   const rng = random(32912);
@@ -120,7 +150,7 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
     {Array.from({ length: 710 }, (_, index) => <circle key={index} cx={12 + rng() * 466} cy={12 + rng() * 616}
       r={0.12 + rng() * 0.55} fill={layout === 'cyan' ? '#F7F4E6' : '#73766D'} opacity={(0.018 + rng() * 0.085) * 0.45} />)}
     {layout === 'orbit' && <>
-      <Text x={43} y={62} size={10} fill={MUTED} family={MONO} spacing={1.6}>CIRCULAR HABIT INDEX / NO. 05</Text>
+      <Text x={43} y={62} size={10} fill={MUTED} family={MONO} spacing={1.6}>LUMOSTIME</Text>
       <Text x={43} y={120} size={titleSize} weight={700}>{title}</Text>
       <Text x={447} y={92} size={13} fill={MUTED} family={MONO} anchor="end" spacing={1.3}>{year}</Text>
       <Text x={447} y={122} size={15} fill={ink} family={MONO} anchor="end">{monthNumber} / {pad(total)}</Text><Rule y={151} />
@@ -142,7 +172,7 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
       <Text x={44} y={615} size={9} fill="#B0B4AD" family={MONO} spacing={1}>PERSONAL ARCHIVE · SERIES 005</Text>
     </>}
     {layout === 'postage' && <>
-      <Text x={45} y={65} size={10} fill={MUTED} family={MONO} spacing={1}>PERSONAL POSTAGE / A SHEET OF LITTLE DAYS</Text>
+      <Text x={45} y={65} size={10} fill={MUTED} family={MONO} spacing={1}>LUMOSTIME</Text>
       <Text x={45} y={123} size={titleSize} weight={700}>{title}</Text>
       <Text x={450} y={125} size={65} fill={ink} family={MONO} anchor="end" weight={700}>{monthNumber}</Text><Rule x={45} end={445} y={148} color="#C9CDC3" />
       <Text x={47} y={172} size={9} fill="#949B91" family={MONO} spacing={1}>COLLECT ONE STAMP FOR EACH FINISHED DAY</Text>
@@ -162,7 +192,7 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
       <Text x={45} y={618} size={9} fill="#A7ABA3" family={MONO} spacing={1}>ISSUED {year}.{monthNumber} · NO. 006</Text>
     </>}
     {layout === 'timeline' && <>
-      <Text x={45} y={67} size={10} fill={MUTED} family={MONO} spacing={1.1}>THE LITTLE CHRONICLE / 007</Text>
+      <Text x={45} y={67} size={10} fill={MUTED} family={MONO} spacing={1.1}>LUMOSTIME</Text>
       <Text x={45} y={124} size={titleSize} weight={700}>{title}</Text>
       <Text x={448} y={120} size={14} fill={MUTED} family={MONO} anchor="end">{year} / {monthNumber}</Text><Rule y={155} />
       <line x1={79} y1={204} x2={79} y2={204 + (weeks.length - 1) * (weeks.length === 6 ? 61 : 71)} stroke="#C2C9BE" strokeWidth={2} />
@@ -185,7 +215,7 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
     {layout === 'ticket' && <>
       <rect x={28} y={37} width={434} height={566} rx={7} fill="none" stroke="#B9BEB5" />
       <rect x={29} y={38} width={432} height={171} rx={5} fill={ink} />
-      <Text x={56} y={72} size={10} fill="#E2E9F0" family={MONO} spacing={1.4}>ADMISSION / TO A BETTER DAY</Text>
+      <Text x={56} y={72} size={10} fill="#E2E9F0" family={MONO} spacing={1.4}>LUMOSTIME</Text>
       <Text x={54} y={124} size={titleSize} fill="#F7F6F0" weight={700}>{title}</Text>
       <Text x={56} y={172} size={13} fill="#E1E7EF" family={MONO} spacing={1}>{year} / {monthNumber}</Text>
       <Text x={440} y={174} size={83} fill="#FAF7E9" family={MONO} weight={700} anchor="end">{pad(completed)}</Text>
@@ -206,7 +236,7 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
       <Text x={437} y={596} size={9} fill="#8F968D" family={MONO} anchor="end">LITTLE MOMENT</Text>
     </>}
     {layout === 'collage' && <>
-      <Text x={47} y={65} size={10} fill={MUTED} family={MONO} spacing={1.3}>A PAGE FROM MY ORDINARY DAYS</Text>
+      <Text x={47} y={65} size={10} fill={MUTED} family={MONO} spacing={1.3}>LUMOSTIME</Text>
       <Text x={46} y={115} size={titleSize} weight={700}>{title}</Text>
       <Text x={448} y={112} size={13} fill={MUTED} family={MONO} anchor="end">{year}.{monthNumber}</Text><Rule x={45} end={445} y={144} />
       <Text x={46} y={164} size={10} fill="#A2A79F" family={MONO} spacing={1}>THREE FRAGMENTS / ONE MONTH</Text>
@@ -233,7 +263,7 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
       <Text x={447} y={625} size={13} fill={ink} family={MONO} anchor="end" weight={700}>{pad(completed)} / {pad(total)}</Text>
     </>}
     {layout === 'cyan' && <>
-      <Text x={44} y={62} size={10} fill="#C6D5E2" family={MONO} spacing={1.6}>CYANOTYPE / PERSONAL NEGATIVE</Text>
+      <Text x={44} y={62} size={10} fill="#C6D5E2" family={MONO} spacing={1.6}>LUMOSTIME</Text>
       <Text x={43} y={116} size={titleSize} fill={PALE} weight={700}>{title}</Text>
       <Text x={447} y={117} size={15} fill="#C6D5E2" anchor="end" family={MONO}>{year} · {monthNumber}</Text><Rule y={152} color="#C6D5E2" />
       <Text x={46} y={180} size={10} fill="#A9BDD0" family={MONO} spacing={1.2}>DAY NUMBER</Text>
@@ -248,6 +278,115 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
       <Rule y={555} color="#C6D5E2" /><Text x={44} y={583} size={11} fill="#C6D5E2" family={MONO} spacing={1.3}>DAYS IN LIGHT</Text>
       <Text x={447} y={593} size={26} fill={PALE} family={MONO} weight={700} anchor="end">{pad(completed)} / {pad(total)}</Text>
       <Text x={44} y={619} size={9} fill="#A9BDD0" family={MONO} spacing={1}>ARCHIVED ON BLUE / NO.010</Text>
+    </>}
+    {layout === 'focus' && <>
+      <Text x={43} y={62} size={10} fill={MUTED} family={MONO} spacing={1.5}>LUMOSTIME</Text>
+      <Text x={43} y={119} size={titleSize} weight={700}>{title}</Text>
+      <Text x={447} y={116} size={14} fill={MUTED} family={MONO} anchor="end">{year} / {monthNumber}</Text><Rule y={151} />
+      <Text x={44} y={187} size={10} fill="#979D95" family={MONO} spacing={1.5}>{metricLabel} / {metricPoints.length} DAYS</Text>
+      <Text x={447} y={190} size={24} fill={ink} family={MONO} anchor="end" weight={700}>{metricType === 'time' ? formatMetric(metricMedian) : formatMetric(metricTotal)}</Text>
+      {['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((label, column) => <Text key={label} x={71 + column * 58} y={226} size={8} fill="#A2A89F" family={MONO} anchor="middle">{label}</Text>)}
+      {days.map((point, index) => {
+        const firstDay = days[0]?.date.getDay() ?? 1;
+        const offset = firstDay === 0 ? 6 : firstDay - 1;
+        const cell = offset + index;
+        const x = 45 + cell % 7 * 58;
+        const y = 239 + Math.floor(cell / 7) * 49;
+        const value = point.value;
+        return <g key={point.date.getDate()} data-day={point.date.getDate()} data-value={value ?? ''}>
+          <title>{point.dateLabel} · {formatMetric(value)}</title>
+          <rect x={x} y={y} width={52} height={44} rx={3} fill={value !== null ? '#F1F0E9' : PAPER} stroke={value !== null ? '#C9CEC4' : '#DEE1D9'} strokeWidth={0.8} />
+          <Text x={x + 6} y={y + 12} size={8} fill="#9EA49B" family={MONO}>{pad(point.date.getDate())}</Text>
+          <Text x={x + 26} y={y + 31} size={value === null ? 10 : 9} fill={value === null ? '#C0C4BC' : ink} family={MONO} anchor="middle" weight={value === null ? 400 : 700}>{formatMetric(value)}</Text>
+        </g>;
+      })}
+      <Rule y={548} /><Text x={44} y={580} size={10} fill="#969D92" family={MONO} spacing={0.8}>{metricType === 'time' ? 'MEDIAN / RECORDED TIME' : 'TOTAL / RECORDED VALUES'}</Text>
+      <Text x={447} y={585} size={17} fill={ink} family={MONO} anchor="end" weight={700}>{metricType === 'time' ? formatMetric(metricMedian) : formatMetric(metricTotal)}</Text>
+      <Text x={44} y={614} size={9} fill="#AAB0A7" family={MONO} spacing={0.6}>月度指标记录</Text>
+    </>}
+    {layout === 'trajectory' && <>
+      <Text x={43} y={62} size={10} fill={MUTED} family={MONO} spacing={1.5}>LUMOSTIME</Text>
+      <Text x={43} y={119} size={titleSize} weight={700}>{title}</Text>
+      <Text x={447} y={116} size={14} fill={MUTED} family={MONO} anchor="end">{year} / {monthNumber}</Text><Rule y={151} />
+      <Text x={43} y={186} size={10} fill="#949B91" family={MONO} spacing={1.3}>{metricLabel} / WEEKLY DISTRIBUTION</Text>
+      <Text x={447} y={190} size={22} fill={ink} family={MONO} anchor="end" weight={700}>{metricType === 'time' ? formatMetric(metricMedian) : formatMetric(metricMean)}</Text>
+      {weeks.map((week, weekIndex) => {
+        const y = 247 + weekIndex * 48;
+        const weekValues = week.map(point => point.value).filter((value): value is number => value !== null);
+        const weekSummary = metricType === 'duration' || metricType === 'count'
+          ? weekValues.reduce((sum, value) => sum + value, 0)
+          : weekValues.length ? weekValues.reduce((sum, value) => sum + value, 0) / weekValues.length : null;
+        return <g key={weekIndex}>
+          <Text x={43} y={y + 4} size={10} fill="#7E867C" family={MONO} weight={700}>W{pad(weekIndex + 1)}</Text>
+          <Rule x={94} end={447} y={y - 1} color="#D4D9D0" />
+          {week.map((point, dayIndex) => {
+            const value = point.value;
+            if (value === null) return null;
+            const x = 120 + dayIndex * 43;
+            const valueOffset = metricMax === metricMin ? 8 : (value - metricMin) / (metricMax - metricMin) * 14;
+            const pointY = y + 11 - valueOffset;
+            return <g key={point.date.getDate()} data-day={point.date.getDate()} data-value={value}>
+              <title>{point.dateLabel} · {formatMetric(value)}</title>
+              <Stamp x={x} y={pointY} radius={6.5} day={point.date.getDate()} ink={ink} roughness={roughness} prefix={prefix} />
+              <Text x={x} y={y + 26} size={7} fill={ink} family={MONO} anchor="middle">{formatMetric(value)}</Text>
+              <Text x={x} y={y + 37} size={7} fill="#8E958D" family={MONO} anchor="middle">{pad(point.date.getDate())}</Text>
+            </g>;
+          })}
+          <Text x={447} y={y + 28} size={8} fill="#969D92" family={MONO} anchor="end">{weekSummary === null ? '—' : formatMetric(weekSummary)}</Text>
+        </g>;
+      })}
+      <Rule y={552} /><Text x={44} y={583} size={10} fill="#969D92" family={MONO} spacing={0.8}>RANGE / {formatMetric(metricMin)} — {formatMetric(metricMax)}</Text>
+      <Text x={447} y={586} size={14} fill={ink} family={MONO} anchor="end" weight={700}>{metricPoints.length} RECORDS</Text>
+      <Text x={44} y={614} size={9} fill="#AAB0A7" family={MONO} spacing={0.6}>月度指标记录</Text>
+    </>}
+    {layout === 'fold' && <>
+      <Text x={43} y={62} size={10} fill={MUTED} family={MONO} spacing={1.5}>LUMOSTIME</Text>
+      <Text x={43} y={119} size={titleSize} weight={700}>{title}</Text>
+      <Text x={447} y={116} size={14} fill={MUTED} family={MONO} anchor="end">{year} / {monthNumber}</Text><Rule y={151} />
+      <Text x={44} y={190} size={10} fill="#969D93" family={MONO} spacing={1.4}>{metricLabel}</Text>
+      <Text x={447} y={192} size={16} fill={ink} family={MONO} anchor="end" weight={700}>{metricType === 'time' ? formatMetric(metricMedian) : formatMetric(metricTotal)}</Text><Rule y={205} />
+      {days.map((point, index) => {
+        const column = Math.floor(index / 8);
+        const row = index % 8;
+        const x = 45 + column * 101;
+        const y = 220 + row * 40;
+        return <g key={point.date.getDate()} data-day={point.date.getDate()} data-value={point.value ?? ''}>
+          <rect x={x} y={y} width={96} height={34} rx={2} fill={point.value !== null ? '#F1F0E9' : PAPER} stroke={point.value !== null ? '#D1D7CC' : '#E3E5DE'} strokeWidth={0.8} />
+          <Text x={x + 8} y={y + 21} size={10} fill="#9DA49A" family={MONO}>{pad(point.date.getDate())}</Text>
+          <Text x={x + 89} y={y + 22} size={point.value !== null && formatMetric(point.value).length > 7 ? 9 : 12} fill={point.value === null ? '#C0C4BC' : ink} family={MONO} anchor="end" weight={point.value === null ? 400 : 700}>{formatMetric(point.value)}</Text>
+        </g>;
+      })}
+      <Rule y={555} /><Text x={44} y={585} size={11} fill="#919A8F" family={MONO}>{metricPoints.length} / {total} DAYS</Text>
+      <Text x={447} y={585} size={10} fill={ink} family={MONO} anchor="end">{metricType === 'time' ? 'MEDIAN TIME' : metricType === 'duration' ? 'TOTAL DURATION' : 'TOTAL COUNT'}</Text>
+      <Text x={44} y={613} size={9} fill="#A7ADA4" family={MONO} spacing={0.7}>月度指标记录</Text>
+    </>}
+    {layout === 'numberCalendar' && <>
+      <Text x={43} y={62} size={10} fill={MUTED} family={MONO} spacing={1.5}>LUMOSTIME</Text>
+      <Text x={43} y={119} size={titleSize} weight={700}>{title}</Text>
+      <Text x={447} y={116} size={14} fill={MUTED} family={MONO} anchor="end">{year} / {monthNumber}</Text><Rule y={151} />
+      <Text x={43} y={188} size={10} fill="#949C91" family={MONO} spacing={1.5}>{metricLabel} / {metricPoints.length} DAYS</Text>
+      <Text x={447} y={195} size={25} fill={ink} family={MONO} anchor="end" weight={700}>{metricType === 'time' ? formatMetric(metricMedian) : formatMetric(metricTotal)}</Text><Rule y={216} />
+      {['一', '二', '三', '四', '五', '六', '日'].map((label, column) => <Text key={label} x={72 + column * 57} y={239} size={10} fill="#A0A59D" anchor="middle">{label}</Text>)}
+      {days.map((point, index) => {
+        const firstDay = days[0]?.date.getDay() ?? 1;
+        const offset = firstDay === 0 ? 6 : firstDay - 1;
+        const cell = offset + index;
+        const x = 72 + cell % 7 * 57;
+        const y = 272 + Math.floor(cell / 7) * 47;
+        const value = point.value;
+        const label = formatMetric(value);
+        return <g key={point.date.getDate()} data-day={point.date.getDate()} data-value={value ?? ''}>
+          <title>{point.dateLabel} · {label}</title>
+          {value !== null
+            ? <><Stamp x={x} y={y} radius={17} day={point.date.getDate()} ink={ink} roughness={roughness} prefix={prefix} />
+              <Text x={x} y={y + 3} size={label.length > 6 ? 6 : label.length > 4 ? 7 : 10} fill={PALE} family={MONO} anchor="middle" weight={700}>{label}</Text></>
+            : <circle cx={x} cy={y} r={16} fill="none" stroke="#D8DCD4" strokeWidth={1} />}
+          <Text x={x} y={y + 28} size={8} fill="#A2A79F" family={MONO} anchor="middle">{pad(point.date.getDate())}</Text>
+        </g>;
+      })}
+      <Rule y={553} /><Text x={43} y={586} size={11} fill="#939A91" family={MONO}>{metricPoints.length} RECORDED DAYS</Text>
+      <Text x={447} y={588} size={14} fill={ink} family={MONO} anchor="end" weight={700}>{metricType === 'time' ? 'MEDIAN' : 'TOTAL'} / {formatMetric(metricType === 'time' ? metricMedian : metricTotal)}</Text>
+      <Text x={44} y={613} size={9} fill="#A8ADA5" family={MONO} spacing={0.7}>月度指标记录</Text>
     </>}
   </svg>;
 };
