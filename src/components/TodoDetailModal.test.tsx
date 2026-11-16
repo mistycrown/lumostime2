@@ -1,5 +1,6 @@
 /**
  * @file TodoDetailModal.test.tsx
+ * @updated 2026-11-16: Verifies selected detail controls use the active theme accent.
  * @updated 2026-11-04: Covers header-level subtask promotion in every detail tab.
  * @updated 2026-10-18: Verifies abandoned date editing and terminal status controls in detail rendering.
  * @updated 2026-10-17: Covers dated reminder entry visibility and isolates unrelated settings providers.
@@ -332,6 +333,44 @@ describe('TodoDetailModal parent navigation regression', () => {
     expect(parentMetadataHtml).not.toContain('@Parent task');
     expect(parentMetadataHtml).not.toContain('@Child task');
     expect(childMetadataHtml).toContain('@Child task');
+  });
+
+  test('uses the active theme accent for selected detail controls', () => {
+    const html = renderToStaticMarkup(
+      <TodoDetailModal
+        initialDraft={{
+          id: 'accent-selection',
+          categoryId: 'cat-1',
+          title: 'Weekly task',
+          isCompleted: true,
+          completedAt: '2026-11-16T10:00:00.000+08:00',
+          recurrenceRule: {
+            frequency: 'weekly',
+            startDate: '2026-11-16',
+            weekdays: [1, 3]
+          },
+          recurringPlan: {
+            enabled: true,
+            startMinutes: 540,
+            endMinutes: 600,
+            horizonCount: 3
+          }
+        }}
+        currentCategory={todoCategories[0]}
+        displayMode="page"
+        onClose={() => {}}
+        onSave={() => {}}
+        logs={[]}
+        todoCategories={todoCategories}
+        categories={activityCategories}
+        scopes={[]}
+      />
+    );
+
+    expect(html).toContain('text-[var(--accent-color)] border-b-2 border-[var(--accent-color)]');
+    expect(html).toContain('bg-[var(--accent-color)] text-white border-transparent');
+    expect(html.match(/background-color:var\(--accent-color\)/g)?.length || 0).toBeGreaterThanOrEqual(5);
+    expect(html).not.toMatch(/(?:bg|border)-stone-900/);
   });
 
   test('renders a parent todo detail page without crashing when recurrence is absent', () => {

@@ -294,7 +294,21 @@ async function run() {
   setMode('detail');
   await delay(150);
   if (button('细节')) await click('细节');
+  document.documentElement.dataset.colorScheme = 'morandi-green';
+  await delay();
+  const accentProbe = document.createElement('span');
+  accentProbe.style.backgroundColor = 'var(--accent-color)';
+  document.body.appendChild(accentProbe);
+  const accentColor = getComputedStyle(accentProbe).backgroundColor;
+  accentProbe.remove();
+  const selectedWeekday = document.querySelector<HTMLButtonElement>('button[aria-pressed="true"].rounded-xl');
+  check(selectedWeekday && getComputedStyle(selectedWeekday).backgroundColor === accentColor,
+    'Selected weekday does not use the active theme accent');
   await capture('weekly-skip-detail-before-save');
+  selectedWeekday?.scrollIntoView({ block: 'center' });
+  await delay();
+  await capture('weekly-accent-selection-mobile');
+  document.documentElement.dataset.colorScheme = 'default';
   await click('结束循环');
   await until(() => tasks[0].isCompleted, 'weekly detail autosave');
   check(tasks[0].recurrenceRule?.skipDates?.includes(today) && tasks[0].recurrenceRule?.skipDates?.includes(yesterday), 'Weekly autosave discarded skip dates');

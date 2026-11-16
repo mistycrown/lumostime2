@@ -1,5 +1,6 @@
 /**
  * @file TodoDetailModal.tsx
+ * @updated 2026-11-16: Unifies selected detail controls on the active theme accent color.
  * @updated 2026-11-15: Preserves weekly skip dates, historical exceptions and single-occurrence moves during autosave.
  * @updated 2026-11-09: Preserves and displays dual icons created by the activity setup assistant.
  * @updated 2026-11-04: Detaches subtasks in place while preserving live inherited fields through autosave.
@@ -179,6 +180,11 @@ const normalizeRecurringPlanForComparison = (value?: TodoRecurringPlanConfig): s
   normalizeTodoRecurringPlanConfig(value) ?? null
 );
 
+const ACCENT_SELECTION_STYLE: React.CSSProperties = {
+  backgroundColor: 'var(--accent-color)',
+  borderColor: 'var(--accent-color)'
+};
+
 const MonthEndFallbackToggle: React.FC<{
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -201,9 +207,10 @@ const MonthEndFallbackToggle: React.FC<{
       <span
         className={`flex h-4 w-4 items-center justify-center rounded-[0.35rem] border transition-colors ${
           checked
-            ? 'border-stone-900 bg-stone-900 text-white'
+            ? 'text-white'
             : 'border-stone-300 bg-white text-transparent'
         }`}
+        style={checked ? ACCENT_SELECTION_STYLE : undefined}
       >
         <Check size={10} strokeWidth={3} />
       </span>
@@ -1246,7 +1253,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
             <button
               key={tab}
               onClick={() => setActiveTab(tab as Tab)}
-              className={`pb-3 text-sm font-serif tracking-wide transition-colors ${activeTab === tab ? 'text-stone-900 border-b-2 border-stone-900 font-bold' : 'text-stone-400 hover:text-stone-600'}`}
+              className={`pb-3 text-sm font-serif tracking-wide transition-colors ${activeTab === tab ? 'text-[var(--accent-color)] border-b-2 border-[var(--accent-color)] font-bold' : 'text-stone-400 hover:text-stone-600'}`}
             >
               {tab}
             </button>
@@ -1275,7 +1282,8 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                   </button>
                   <button
                     onClick={handleCompletionToggle}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${isCompleted ? 'bg-stone-900 text-white shadow-md' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'}`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${isCompleted ? 'text-white shadow-md' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'}`}
+                    style={isCompleted ? ACCENT_SELECTION_STYLE : undefined}
                   >
                     {isCompleted ? <CheckCircle2 size={14} /> : <Circle size={14} />}
                     {recurrenceRule ? (isCompleted ? '恢复循环' : '结束循环') : (isCompleted ? '已完成' : '标记完成')}
@@ -1309,7 +1317,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                     items={realTodoCategories}
                     isSelected={(cat) => selectedCategoryId === cat.id}
                     onSelect={(cat) => setSelectedCategoryId(cat.id)}
-                    selectedClassName="btn-template-filled border-transparent"
+                    selectedClassName="bg-[var(--accent-color)] text-white border-transparent"
                     unselectedClassName="bg-stone-50 text-stone-500 border-stone-100 hover:bg-stone-100"
                     iconClassName="text-xs"
                   />
@@ -1470,16 +1478,14 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                           <button
                             key={option.value}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => setProgressTrackingMode(option.value)}
                             className={`rounded-lg border px-2 py-1.5 text-[10px] font-medium transition-colors ${
                               isSelected
                                 ? 'text-white'
                                 : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-white hover:border-stone-300'
                             }`}
-                            style={isSelected ? {
-                              backgroundColor: 'var(--progress-bar-fill)',
-                              borderColor: 'var(--progress-bar-fill)'
-                            } : undefined}
+                            style={isSelected ? ACCENT_SELECTION_STYLE : undefined}
                           >
                             {option.label}
                           </button>
@@ -1790,6 +1796,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                           <button
                             key={option.value}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => handleRecurrenceFrequencyChange(option.value)}
                             className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                               isSelected
@@ -1797,8 +1804,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                                 : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-white hover:border-stone-300'
                             }`}
                             style={isSelected ? {
-                              backgroundColor: 'var(--accent-color)',
-                              borderColor: 'var(--accent-color)',
+                              ...ACCENT_SELECTION_STYLE,
                               boxShadow: '0 8px 18px -10px color-mix(in srgb, var(--accent-color) 45%, transparent)'
                             } : undefined}
                           >
@@ -1854,12 +1860,17 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                                   <button
                                     key={weekday.value}
                                     type="button"
+                                    aria-pressed={isSelected}
                                     onClick={() => toggleRecurrenceWeekday(weekday.value)}
                                     className={`rounded-xl px-0 py-2 text-xs font-bold border transition-colors ${
                                       isSelected
-                                        ? 'bg-stone-900 text-white border-stone-900'
+                                        ? 'text-white'
                                         : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
                                     }`}
+                                    style={isSelected ? {
+                                      ...ACCENT_SELECTION_STYLE,
+                                      boxShadow: '0 8px 18px -10px color-mix(in srgb, var(--accent-color) 45%, transparent)'
+                                    } : undefined}
                                   >
                                     {weekday.label}
                                   </button>
@@ -1943,9 +1954,10 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                             <span
                               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[0.35rem] border transition-colors ${
                                 recurringPlanEnabled
-                                  ? 'border-stone-900 bg-stone-900 text-white'
+                                  ? 'text-white'
                                   : 'border-stone-300 bg-white text-transparent'
                               }`}
+                              style={recurringPlanEnabled ? ACCENT_SELECTION_STYLE : undefined}
                             >
                               <Check size={10} strokeWidth={3} />
                             </span>
