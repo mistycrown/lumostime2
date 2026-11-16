@@ -1,5 +1,6 @@
 /**
  * @file dataValidation.ts
+ * @updated 2026-11-16: Validates optional self-belief group arrays in backups.
  * @updated 2026-10-18: Validates optional principle group arrays in backups.
  * @updated 2026-10-07: Validates optional node category datasets and node category identifiers.
  * @updated 2026-10-06: Validates optional node metadata while accepting older backups.
@@ -75,6 +76,7 @@ export function validateLocalData(data: any): ValidationResult {
     'principles',
     'principleGroups',
     'selfBeliefs',
+    'selfBeliefGroups',
     'widgetTemplates',
     'routines'
   ];

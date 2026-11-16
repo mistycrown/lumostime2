@@ -1,5 +1,6 @@
 /**
  * @file assistantActionExecutor.ts
+ * @updated 2026-11-16: Preserves self-belief group membership during AI writes.
  * @updated 2026-11-04: Reschedules virtual Plan blocks and rolls back plan batches without changing todo progress.
  * @updated 2026-10-26: Executes reversible todo reminder patches with atomic date/time validation.
  * @updated 2026-10-18: Preserves principle group membership during AI writes.
@@ -579,6 +580,7 @@ export interface StoredSelfBelief {
   id: string;
   title: string;
   descriptions: AppliedCreateSelfBeliefDescriptionSnapshot[];
+  groupId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -691,6 +693,7 @@ const normalizeStoredSelfBeliefs = (value: unknown[], fallbackDate: string): Sto
       id: typeof candidate.id === 'string' && candidate.id.trim() ? candidate.id.trim() : crypto.randomUUID(),
       title,
       descriptions: normalizeStoredDescriptions(rawDescriptions, fallbackDate),
+      ...(typeof candidate.groupId === 'string' && candidate.groupId.trim() ? { groupId: candidate.groupId.trim() } : {}),
       createdAt: typeof candidate.createdAt === 'string' && candidate.createdAt.trim() ? candidate.createdAt.trim() : now,
       updatedAt: typeof candidate.updatedAt === 'string' && candidate.updatedAt.trim() ? candidate.updatedAt.trim() : now
     }];
@@ -1144,6 +1147,7 @@ export const assistantActionExecutor = {
           ...(previousSelfBelief?.descriptions || []),
           ...descriptions
         ],
+        ...(previousSelfBelief?.groupId ? { groupId: previousSelfBelief.groupId } : {}),
         createdAt: previousSelfBelief?.createdAt || now,
         updatedAt: now
       };

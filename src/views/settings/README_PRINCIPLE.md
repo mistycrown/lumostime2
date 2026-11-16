@@ -13,8 +13,29 @@ interface Principle {
     title: string;       // 原则标题
     frontText: string;   // 正面文字
     backText: string;    // 反面文字
+    groupId?: string;    // 所属分组
 }
 ```
+
+自我认知与原则共用同一页面，但使用独立的存储键：
+
+```typescript
+interface SelfBelief {
+    id: string;
+    title: string;
+    descriptions: SelfBeliefDescription[];
+    groupId?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+```
+
+## 分组
+
+- 原则分组存储在 `lumostime_principle_groups`。
+- 自我认知分组存储在 `lumostime_self_belief_groups`，分类交互与原则一致：可按分组筛选、新建、重命名和删除分组，并在编辑时调整所属分组。
+- 删除分组时只解除成员归属，不删除原则或自我认知本身。
+- 分组数据随导出、导入和云同步一起保存。
 
 ## 存储方式
 - 预设原则：硬编码在组件中，不可删除但可以编辑（编辑后会创建为新的自定义原则）

@@ -1,5 +1,6 @@
 /**
  * @file principleGroupUtils.ts
+ * @updated 2026-11-16: Reuses the shared library group helpers so self-belief groups share the same behavior.
  * @updated 2026-11-08: Expires historical random-choice caches and keeps quota failures out of rendering.
  * @updated 2026-10-18: Adds immutable batch grouping and relative ordering helpers.
  * @input Persisted principle groups, principles, and scene card selections
@@ -7,11 +8,15 @@
  * @updated 2026-10-18: Adds stable principle groups and group-scoped daily selection.
  */
 import type { SceneCardData } from '../types';
+import {
+  filterItemsByGroup,
+  loadLibraryGroups,
+  normalizeLibraryGroups,
+  UNGROUPED_LIBRARY_ITEMS,
+  type LibraryGroup
+} from './libraryGroupUtils';
 
-export interface PrincipleGroup {
-  id: string;
-  name: string;
-}
+export type PrincipleGroup = LibraryGroup;
 
 export interface GroupedPrinciple {
   id: string;
@@ -22,7 +27,7 @@ export interface GroupedPrinciple {
 }
 
 export const PRINCIPLE_GROUPS_STORAGE_KEY = 'lumostime_principle_groups';
-export const UNGROUPED_PRINCIPLES = '__ungrouped__';
+export const UNGROUPED_PRINCIPLES = UNGROUPED_LIBRARY_ITEMS;
 
 export const movePrinciplesToGroup = <T extends { id: string; groupId?: string }>(
   principles: T[], ids: string[], groupId?: string, targetId?: string, after = false
@@ -51,24 +56,9 @@ export const reorderPrincipleGroups = (groups: PrincipleGroup[], id: string, tar
   return [...remaining.slice(0, index), source, ...remaining.slice(index)];
 };
 
-export const normalizePrincipleGroups = (value: unknown): PrincipleGroup[] => {
-  if (!Array.isArray(value)) return [];
-  const ids = new Set<string>();
-  return value.flatMap((item) => {
-    if (!item || typeof item.id !== 'string' || !item.id.trim()
-      || typeof item.name !== 'string' || !item.name.trim() || ids.has(item.id.trim())) return [];
-    ids.add(item.id.trim());
-    return [{ id: item.id.trim(), name: item.name.trim() }];
-  });
-};
+export const normalizePrincipleGroups = normalizeLibraryGroups;
 
-export const loadPrincipleGroups = (): PrincipleGroup[] => {
-  try {
-    return normalizePrincipleGroups(JSON.parse(localStorage.getItem(PRINCIPLE_GROUPS_STORAGE_KEY) || '[]'));
-  } catch {
-    return [];
-  }
-};
+export const loadPrincipleGroups = (): PrincipleGroup[] => loadLibraryGroups(PRINCIPLE_GROUPS_STORAGE_KEY);
 
 export const loadGroupedPrinciples = (): GroupedPrinciple[] => {
   try {
@@ -80,17 +70,7 @@ export const loadGroupedPrinciples = (): GroupedPrinciple[] => {
   }
 };
 
-export const filterPrinciplesByGroup = <T extends { groupId?: string }>(
-  principles: T[], groupId?: string, groups: PrincipleGroup[] = []
-): T[] => {
-  if (!groupId) return principles;
-  if (groupId === UNGROUPED_PRINCIPLES) {
-    return principles.filter((item) => !item.groupId || !groups.some((group) => group.id === item.groupId));
-  }
-  return groups.some((group) => group.id === groupId)
-    ? principles.filter((item) => item.groupId === groupId)
-    : [];
-};
+export const filterPrinciplesByGroup = filterItemsByGroup;
 
 export const resolvePrincipleCard = (data: SceneCardData, date = new Date()): SceneCardData => {
   if (data.type !== 'principle' || !['random', 'library'].includes(data.principleSource || '')) return data;

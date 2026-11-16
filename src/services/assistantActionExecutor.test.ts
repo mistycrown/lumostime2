@@ -1,5 +1,6 @@
 /**
  * @file assistantActionExecutor.test.ts
+ * @updated 2026-11-16: Verifies AI self-belief edits retain group membership.
  * @updated 2026-10-26: Verifies reminder snapshots, partial updates, invalid-write isolation and undo.
  * @updated 2026-10-18: Verifies AI principle edits retain group membership.
  * @input Synthetic local data and assistant tool calls
@@ -602,6 +603,7 @@ describe('assistantActionExecutor principle-library tool calls', () => {
     localStorage.setItem('lumostime_self_beliefs', JSON.stringify([{
       id: 'belief-1',
       title: '我是一个学习能力很强的人',
+      groupId: 'identity',
       descriptions: [{
         id: 'description-old',
         text: '以前两周学完基础编程。',
@@ -637,6 +639,7 @@ describe('assistantActionExecutor principle-library tool calls', () => {
       text: '今天又把原则库接入了 AI 写入流程。',
       source: 'ai'
     });
+    expect(stored[0].groupId).toBe('identity');
 
     if (action.kind !== 'create_self_belief' || !action.snapshot.previousSelfBelief) {
       throw new Error('Expected self-belief update snapshot.');
@@ -644,6 +647,7 @@ describe('assistantActionExecutor principle-library tool calls', () => {
 
     expect(action.snapshot.previousSelfBelief.descriptions).toHaveLength(1);
     expect(action.snapshot.nextSelfBelief?.descriptions).toHaveLength(2);
+    expect(action.snapshot.nextSelfBelief?.groupId).toBe('identity');
   });
 });
 

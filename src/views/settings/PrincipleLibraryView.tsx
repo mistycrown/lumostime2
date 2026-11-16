@@ -1,5 +1,7 @@
 /**
  * @file PrincipleLibraryView.tsx
+ * @updated 2026-11-16: Adds self-belief group filtering, management, and assignment.
+ * @updated 2026-11-15: Preserves saved line breaks in principle front and back text.
  * @updated 2026-10-18: Uses shared selects, neutral group focus and draft batch management.
  * @updated 2026-10-18: Adds group management, filtering, and principle assignment.
  * @description 原则库设置页面 - 管理核心原则卡片和自我认知描述库
@@ -15,6 +17,7 @@ import { SelfBeliefEditModal, type SelfBeliefDescriptionDraft, type SelfBeliefDe
 import { DEFAULT_PRINCIPLE_PRESETS } from '../../constants/principlePresets';
 import { updateLocalDataTimestamp } from '../../utils/localDataTimestamp';
 import { filterPrinciplesByGroup, loadPrincipleGroups, PRINCIPLE_GROUPS_STORAGE_KEY, UNGROUPED_PRINCIPLES, type PrincipleGroup } from '../../utils/principleGroupUtils';
+import { filterSelfBeliefsByGroup, loadSelfBeliefGroups, SELF_BELIEF_GROUPS_STORAGE_KEY, UNGROUPED_SELF_BELIEFS, type SelfBeliefGroup } from '../../utils/selfBeliefGroupUtils';
 
 const PRINCIPLES_STORAGE_KEY = 'lumostime_principles';
 const SELF_BELIEFS_STORAGE_KEY = 'lumostime_self_beliefs';
@@ -37,6 +40,7 @@ export interface SelfBelief {
     id: string;
     title: string;
     descriptions: SelfBeliefDescription[];
+    groupId?: string;
     createdAt: string;
     updatedAt: string;
 }
@@ -165,6 +169,7 @@ const normalizeSelfBeliefs = (value: unknown): SelfBelief[] => {
                 : createId('self-belief'),
             title,
             descriptions,
+            ...(typeof candidate.groupId === 'string' && candidate.groupId.trim() ? { groupId: candidate.groupId.trim() } : {}),
             createdAt: typeof candidate.createdAt === 'string' && candidate.createdAt.trim()
                 ? candidate.createdAt.trim()
                 : now,
@@ -220,6 +225,10 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
         return defaultPrinciples;
     });
     const [selfBeliefs, setSelfBeliefs] = useState<SelfBelief[]>(loadSelfBeliefs);
+    const [selfBeliefGroups, setSelfBeliefGroups] = useState<SelfBeliefGroup[]>(loadSelfBeliefGroups);
+    const [selectedSelfBeliefGroupId, setSelectedSelfBeliefGroupId] = useState('');
+    const [selfBeliefGroupDraft, setSelfBeliefGroupDraft] = useState<{ id?: string; name: string } | null>(null);
+    const [deleteSelfBeliefGroupId, setDeleteSelfBeliefGroupId] = useState<string | null>(null);
 
     const [isCreating, setIsCreating] = useState(false);
     const [editingPrincipleId, setEditingPrincipleId] = useState<string | null>(null);
@@ -233,6 +242,7 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
     const [isSelfBeliefModalOpen, setIsSelfBeliefModalOpen] = useState(false);
     const [editingSelfBeliefId, setEditingSelfBeliefId] = useState<string | null>(null);
     const [selfBeliefTitleDraft, setSelfBeliefTitleDraft] = useState('');
+    const [selfBeliefGroupIdDraft, setSelfBeliefGroupIdDraft] = useState<string | undefined>(undefined);
     const [deleteSelfBeliefId, setDeleteSelfBeliefId] = useState<string | null>(null);
     const [selfBeliefDescriptionDrafts, setSelfBeliefDescriptionDrafts] = useState<SelfBeliefDescription[]>([]);
     const [newDescriptionTextDraft, setNewDescriptionTextDraft] = useState('');
@@ -264,6 +274,13 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
         window.dispatchEvent(new Event(PRINCIPLE_LIBRARY_CHANGED_EVENT));
     };
 
+    const saveSelfBeliefGroups = (nextGroups: SelfBeliefGroup[]) => {
+        setSelfBeliefGroups(nextGroups);
+        localStorage.setItem(SELF_BELIEF_GROUPS_STORAGE_KEY, JSON.stringify(nextGroups));
+        updateLocalDataTimestamp();
+        window.dispatchEvent(new Event(SELF_BELIEF_LIBRARY_CHANGED_EVENT));
+    };
+
     const handleSaveGroup = () => {
         const name = groupDraft?.name.trim();
         if (!name || groups.some((group) => group.name === name && group.id !== groupDraft?.id)) return;
@@ -287,7 +304,30 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
         setDeleteGroupId(null);
     };
 
+    const handleSaveSelfBeliefGroup = () => {
+        const name = selfBeliefGroupDraft?.name.trim();
+        if (!name || selfBeliefGroups.some((group) => group.name === name && group.id !== selfBeliefGroupDraft?.id)) return;
+        const id = selfBeliefGroupDraft?.id || createId('self-belief-group');
+        saveSelfBeliefGroups(selfBeliefGroupDraft?.id
+            ? selfBeliefGroups.map((group) => group.id === id ? { ...group, name } : group)
+            : [...selfBeliefGroups, { id, name }]);
+        setSelectedSelfBeliefGroupId(id);
+        setSelfBeliefGroupDraft(null);
+    };
+
+    const confirmDeleteSelfBeliefGroup = () => {
+        if (!deleteSelfBeliefGroupId) return;
+        const nextSelfBeliefs = selfBeliefs.map((selfBelief) => selfBelief.groupId === deleteSelfBeliefGroupId
+            ? { ...selfBelief, groupId: undefined } : selfBelief);
+        localStorage.setItem(SELF_BELIEFS_STORAGE_KEY, JSON.stringify(nextSelfBeliefs));
+        setSelfBeliefs(nextSelfBeliefs);
+        saveSelfBeliefGroups(selfBeliefGroups.filter((group) => group.id !== deleteSelfBeliefGroupId));
+        setSelectedSelfBeliefGroupId(UNGROUPED_SELF_BELIEFS);
+        setDeleteSelfBeliefGroupId(null);
+    };
+
     const visiblePrinciples = filterPrinciplesByGroup(principles, selectedGroupId, groups);
+    const visibleSelfBeliefs = filterSelfBeliefsByGroup(selfBeliefs, selectedSelfBeliefGroupId, selfBeliefGroups);
 
     const handleMovePrinciple = (index: number, direction: -1 | 1) => {
         const target = visiblePrinciples[index + direction];
@@ -300,7 +340,13 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
     };
 
     const handleMoveSelfBelief = (index: number, direction: -1 | 1) => {
-        saveSelfBeliefs(moveItem(selfBeliefs, index, direction));
+        const target = visibleSelfBeliefs[index + direction];
+        if (!target) return;
+        const next = [...selfBeliefs];
+        const fromIndex = next.findIndex((item) => item.id === visibleSelfBeliefs[index].id);
+        const toIndex = next.findIndex((item) => item.id === target.id);
+        [next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
+        saveSelfBeliefs(next);
     };
 
     // 开始创建新原则
@@ -376,6 +422,9 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
     const handleStartCreateSelfBelief = () => {
         setEditingSelfBeliefId(null);
         setSelfBeliefTitleDraft('');
+        setSelfBeliefGroupIdDraft(selfBeliefGroups.some((group) => group.id === selectedSelfBeliefGroupId)
+            ? selectedSelfBeliefGroupId
+            : undefined);
         setSelfBeliefDescriptionDrafts([]);
         setNewDescriptionTextDraft('');
         setEditingDescriptionId(null);
@@ -386,6 +435,9 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
     const handleStartEditSelfBelief = (selfBelief: SelfBelief) => {
         setEditingSelfBeliefId(selfBelief.id);
         setSelfBeliefTitleDraft(selfBelief.title);
+        setSelfBeliefGroupIdDraft(selfBeliefGroups.some((group) => group.id === selfBelief.groupId)
+            ? selfBelief.groupId
+            : undefined);
         setSelfBeliefDescriptionDrafts(selfBelief.descriptions);
         setNewDescriptionTextDraft('');
         setEditingDescriptionId(null);
@@ -397,6 +449,7 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
         setIsSelfBeliefModalOpen(false);
         setEditingSelfBeliefId(null);
         setSelfBeliefTitleDraft('');
+        setSelfBeliefGroupIdDraft(undefined);
         setSelfBeliefDescriptionDrafts([]);
         setNewDescriptionTextDraft('');
         setEditingDescriptionId(null);
@@ -413,7 +466,7 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
         if (editingSelfBeliefId) {
             saveSelfBeliefs(selfBeliefs.map((item) => (
                 item.id === editingSelfBeliefId
-                    ? { ...item, title, descriptions: selfBeliefDescriptionDrafts, updatedAt: now }
+                    ? { ...item, title, descriptions: selfBeliefDescriptionDrafts, groupId: selfBeliefGroupIdDraft, updatedAt: now }
                     : item
             )));
         } else {
@@ -423,6 +476,7 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                     id: createId('self-belief'),
                     title,
                     descriptions: selfBeliefDescriptionDrafts,
+                    groupId: selfBeliefGroupIdDraft,
                     createdAt: now,
                     updatedAt: now
                 }
@@ -684,6 +738,27 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                     </>
                 ) : (
                     <>
+                        <div className="flex items-center gap-2 border-b border-stone-200 pb-3">
+                            <CustomSelect
+                                ariaLabel="筛选自我认知分组"
+                                value={selectedSelfBeliefGroupId}
+                                onChange={setSelectedSelfBeliefGroupId}
+                                className="min-w-0 flex-1"
+                                options={[
+                                    { value: '', label: `全部自我认知 (${selfBeliefs.length})` },
+                                    { value: UNGROUPED_SELF_BELIEFS, label: `未分组 (${filterSelfBeliefsByGroup(selfBeliefs, UNGROUPED_SELF_BELIEFS, selfBeliefGroups).length})` },
+                                    ...selfBeliefGroups.map((group) => ({ value: group.id, label: `${group.name} (${selfBeliefs.filter((item) => item.groupId === group.id).length})` }))
+                                ]}
+                                renderDropdownInPortal
+                            />
+                            <button type="button" onClick={() => setSelfBeliefGroupDraft({ name: '' })} className="p-2 text-stone-500" aria-label="新建自我认知分组" title="新建分组"><Plus size={18} /></button>
+                            {selfBeliefGroups.some((group) => group.id === selectedSelfBeliefGroupId) && (
+                                <>
+                                    <button type="button" onClick={() => setSelfBeliefGroupDraft(selfBeliefGroups.find((group) => group.id === selectedSelfBeliefGroupId)!)} className="p-2 text-stone-500" aria-label="重命名自我认知分组" title="重命名分组"><Edit2 size={16} /></button>
+                                    <button type="button" onClick={() => setDeleteSelfBeliefGroupId(selectedSelfBeliefGroupId)} className="p-2 text-red-500" aria-label="删除自我认知分组" title="删除分组"><Trash2 size={16} /></button>
+                                </>
+                            )}
+                        </div>
                         <button
                             onClick={handleStartCreateSelfBelief}
                             className="w-full py-3 border-2 border-dashed border-stone-300 rounded-xl text-stone-500 hover:border-stone-400 hover:text-stone-600 transition-colors flex items-center justify-center gap-2"
@@ -704,8 +779,10 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                                     <p className="text-sm font-medium text-stone-700">还没有自我认知</p>
                                     <p className="mt-1 text-xs text-stone-400">先写下一句“我是一个什么样的人”。</p>
                                 </div>
+                            ) : visibleSelfBeliefs.length === 0 ? (
+                                <p className="py-8 text-center text-sm text-stone-400">该分组暂无自我认知</p>
                             ) : (
-                                selfBeliefs.map((selfBelief, index) => (
+                                visibleSelfBeliefs.map((selfBelief, index) => (
                                     <div
                                         key={selfBelief.id}
                                         className="bg-white rounded-xl p-4 shadow-sm border border-stone-100"
@@ -714,7 +791,7 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                                             <div className="min-w-0">
                                                 <h3 className="text-base font-bold text-stone-800">{selfBelief.title}</h3>
                                                 <p className="mt-1 text-xs text-stone-400">
-                                                    {selfBelief.descriptions.length} 条描述
+                                                    {selfBeliefGroups.find((group) => group.id === selfBelief.groupId)?.name || '未分组'} · {selfBelief.descriptions.length} 条描述
                                                 </p>
                                             </div>
                                             <div className="flex shrink-0 items-center gap-2">
@@ -731,7 +808,7 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                                                 <button
                                                     type="button"
                                                     onClick={() => handleMoveSelfBelief(index, 1)}
-                                                    disabled={index === selfBeliefs.length - 1}
+                                                    disabled={index === visibleSelfBeliefs.length - 1}
                                                     className="p-1.5 hover:bg-stone-100 rounded transition-colors disabled:cursor-not-allowed disabled:opacity-25"
                                                     title="下移"
                                                     aria-label={`${selfBelief.title} 下移`}
@@ -795,10 +872,13 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                     isEditing={!!editingSelfBeliefId}
                     title={selfBeliefTitleDraft}
                     descriptionDrafts={selfBeliefDescriptionDrafts}
+                    groups={selfBeliefGroups}
+                    groupId={selfBeliefGroupIdDraft}
                     newDescriptionText={newDescriptionTextDraft}
                     editingDescriptionId={editingDescriptionId}
                     editingDescriptionText={editingDescriptionTextDraft}
                     onChange={setSelfBeliefTitleDraft}
+                    onGroupChange={setSelfBeliefGroupIdDraft}
                     onNewDescriptionTextChange={setNewDescriptionTextDraft}
                     onAddDescription={handleAddDescriptionDraft}
                     onStartEditDescription={handleStartEditDescriptionDraft}
@@ -824,12 +904,35 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                     </form>
                 </div>
             )}
+            {selfBeliefGroupDraft && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <form onSubmit={(event) => { event.preventDefault(); handleSaveSelfBeliefGroup(); }} className="w-full max-w-sm rounded-2xl bg-white p-5">
+                        <h2 className="mb-4 text-lg font-bold">{selfBeliefGroupDraft.id ? '重命名分组' : '新建分组'}</h2>
+                        <input autoFocus aria-label="自我认知分组名称" placeholder="分组名称" value={selfBeliefGroupDraft.name} onChange={(event) => setSelfBeliefGroupDraft({ ...selfBeliefGroupDraft, name: event.target.value })} className="w-full rounded-lg border border-stone-300 bg-transparent px-3 py-2 text-sm text-stone-800 outline-none focus:border-stone-400 focus:outline-none focus:ring-1 focus:ring-stone-400" />
+                        {selfBeliefGroups.some((group) => group.name === selfBeliefGroupDraft.name.trim() && group.id !== selfBeliefGroupDraft.id) && <p role="alert" className="mt-2 text-xs text-red-500">分组名称已存在</p>}
+                        <div className="mt-5 flex gap-2">
+                            <button type="button" onClick={() => setSelfBeliefGroupDraft(null)} className="flex-1 rounded-lg border border-stone-300 py-2 text-sm">取消</button>
+                            <button type="submit" disabled={!selfBeliefGroupDraft.name.trim() || selfBeliefGroups.some((group) => group.name === selfBeliefGroupDraft.name.trim() && group.id !== selfBeliefGroupDraft.id)} className="flex-1 rounded-lg bg-stone-800 py-2 text-sm text-white disabled:opacity-50">保存</button>
+                        </div>
+                    </form>
+                </div>
+            )}
             <ConfirmModal
                 isOpen={deleteGroupId !== null}
                 title="删除分组"
                 description="删除后，该组原则将移至未分组。"
                 onConfirm={confirmDeleteGroup}
                 onClose={() => setDeleteGroupId(null)}
+                confirmText="删除"
+                cancelText="取消"
+                type="danger"
+            />
+            <ConfirmModal
+                isOpen={deleteSelfBeliefGroupId !== null}
+                title="删除分组"
+                description="删除后，该组自我认知将移至未分组。"
+                onConfirm={confirmDeleteSelfBeliefGroup}
+                onClose={() => setDeleteSelfBeliefGroupId(null)}
                 confirmText="删除"
                 cancelText="取消"
                 type="danger"

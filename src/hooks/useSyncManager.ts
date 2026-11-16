@@ -1,5 +1,6 @@
 /**
  * @file useSyncManager.ts
+ * @updated 2026-11-16: Backs up and restores self-belief groups with the self-belief library.
  * @updated 2026-11-15: Preflights AI data before changing application state and distinguishes confirmed replacements from automatic restores.
  * @updated 2026-11-04: Recovers and flushes chat persistence before snapshot transfer and local sync checkpoints.
  * @updated 2026-11-03: Coalesces content notifications and checks raw storage values before idle backup audits.
@@ -301,6 +302,10 @@ export const useSyncManager = () => {
                 localStorage.setItem('lumostime_self_beliefs', JSON.stringify(data.selfBeliefs));
                 window.dispatchEvent(new Event('selfBeliefLibraryChanged'));
             }
+            if (hasField('selfBeliefGroups')) {
+                localStorage.setItem('lumostime_self_belief_groups', JSON.stringify(data.selfBeliefGroups));
+                window.dispatchEvent(new Event('selfBeliefLibraryChanged'));
+            }
 
             if (hasField('customColorGroup')) {
                 customColorGroupService.saveGroup(data.customColorGroup);
@@ -379,6 +384,7 @@ export const useSyncManager = () => {
         const principleGroups = JSON.parse(localStorage.getItem('lumostime_principle_groups') || '[]');
         const selfBeliefsStr = localStorage.getItem('lumostime_self_beliefs');
         const selfBeliefs = selfBeliefsStr ? JSON.parse(selfBeliefsStr) : [];
+        const selfBeliefGroups = JSON.parse(localStorage.getItem('lumostime_self_belief_groups') || '[]');
         const widgetTemplates = loadWidgetTemplatesFromStorage();
         
         const customColorGroup = customColorGroupService.getGroup();
@@ -399,6 +405,7 @@ export const useSyncManager = () => {
             principles, // 添加原则库
             principleGroups,
             selfBeliefs, // 添加自我认知库
+            selfBeliefGroups,
             routines: loadRoutines(),
             version: '1.0.0',
             timestamp: getLocalDataTimestamp() // Use the latest persisted tracking timestamp

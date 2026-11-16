@@ -5,9 +5,12 @@
  * @pos Component (Settings / AI Integration)
  * @description Keeps self-belief title and description editing reusable so AI-created self-beliefs can be corrected without leaving the chat.
  * @updated 2026-07-06: Extracted from PrincipleLibraryView for reuse inside AI chat applied-action cards.
+ * @updated 2026-11-16: Adds optional self-belief group assignment for the library editor.
  */
 import React from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
+import { CustomSelect } from './CustomSelect';
+import type { SelfBeliefGroup } from '../utils/selfBeliefGroupUtils';
 
 export type SelfBeliefDescriptionSource = 'manual' | 'ai';
 
@@ -24,10 +27,13 @@ interface SelfBeliefEditModalProps {
   isEditing: boolean;
   title: string;
   descriptionDrafts: SelfBeliefDescriptionDraft[];
+  groups?: SelfBeliefGroup[];
+  groupId?: string;
   newDescriptionText: string;
   editingDescriptionId: string | null;
   editingDescriptionText: string;
   onChange: (value: string) => void;
+  onGroupChange?: (groupId?: string) => void;
   onNewDescriptionTextChange: (value: string) => void;
   onAddDescription: () => void;
   onStartEditDescription: (description: SelfBeliefDescriptionDraft) => void;
@@ -43,10 +49,13 @@ export const SelfBeliefEditModal: React.FC<SelfBeliefEditModalProps> = ({
   isEditing,
   title,
   descriptionDrafts,
+  groups,
+  groupId,
   newDescriptionText,
   editingDescriptionId,
   editingDescriptionText,
   onChange,
+  onGroupChange,
   onNewDescriptionTextChange,
   onAddDescription,
   onStartEditDescription,
@@ -64,6 +73,16 @@ export const SelfBeliefEditModal: React.FC<SelfBeliefEditModalProps> = ({
       </h2>
 
       <div className="space-y-4">
+        {groups && onGroupChange && (
+          <CustomSelect
+            ariaLabel="自我认知分组"
+            label="分组"
+            value={groupId || ''}
+            onChange={(value) => onGroupChange(value || undefined)}
+            options={[{ value: '', label: '未分组' }, ...groups.map((group) => ({ value: group.id, label: group.name }))]}
+            renderDropdownInPortal
+          />
+        )}
         <div>
           <label className="block text-xs sm:text-sm font-medium text-stone-700 mb-1">
             标题 <span className="text-red-500">*</span>

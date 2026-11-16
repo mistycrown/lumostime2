@@ -1,5 +1,7 @@
 # Settings Views
 
+Update 2026-11-16: `PrincipleLibraryView` gives self-beliefs their own groups with the same filter, create, rename, delete, and edit-assignment flow as principles. `lumostime_self_belief_groups` is included in exports and cloud sync alongside `lumostime_self_beliefs`.
+
 Update 2026-11-10: Desktop navigation preferences include Favorites, Achievement Bottle and Daily Check Overview shortcuts. Newly added shortcuts are hidden by default except for the achievement bottle and daily-check overview; users can toggle each shortcut independently.
 
 Update 2026-11-04: The experimental floating-ball preferences expose four configurable button positions, action/visibility dropdowns, icon choices, reordering and reset. The switch remains default-off and explicitly marked 开发中.

@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-16: Includes self-belief groups in exports and manual sync snapshots.
  * @updated 2026-11-10: Keeps the wide-screen custom-filter surface offset from the persistent navigation rail.
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
@@ -474,6 +475,7 @@ const AppContent: React.FC = () => {
     const principleGroups = JSON.parse(localStorage.getItem('lumostime_principle_groups') || '[]');
     const selfBeliefsStr = localStorage.getItem('lumostime_self_beliefs');
     const selfBeliefs = selfBeliefsStr ? JSON.parse(selfBeliefsStr) : [];
+    const selfBeliefGroups = JSON.parse(localStorage.getItem('lumostime_self_belief_groups') || '[]');
     const widgetTemplates = loadWidgetTemplatesFromStorage();
     const customColorGroup = customColorGroupService.getGroup();
     
@@ -494,6 +496,7 @@ const AppContent: React.FC = () => {
       principles, // 添加原则库
       principleGroups,
       selfBeliefs, // 添加自我认知库
+      selfBeliefGroups,
       version: '1.0.0',
       timestamp: getLocalDataTimestamp()
     };
@@ -1025,6 +1028,7 @@ const AppContent: React.FC = () => {
   const clearPrinciples = () => {
     localStorage.setItem('lumostime_principle_groups', JSON.stringify([]));
     localStorage.setItem('lumostime_principles', JSON.stringify([]));
+    localStorage.setItem('lumostime_self_belief_groups', JSON.stringify([]));
     localStorage.setItem('lumostime_self_beliefs', JSON.stringify([]));
     window.dispatchEvent(new Event('principleLibraryChanged'));
     window.dispatchEvent(new Event('selfBeliefLibraryChanged'));
@@ -1502,7 +1506,8 @@ const AppContent: React.FC = () => {
               appearanceData: appearanceBackupService.buildBackupPayload(),
               preferencesData: preferencesBackupService.buildBackupPayload(),
               widgetTemplates: loadWidgetTemplatesFromStorage(),
-              selfBeliefs: JSON.parse(localStorage.getItem('lumostime_self_beliefs') || '[]')
+              selfBeliefs: JSON.parse(localStorage.getItem('lumostime_self_beliefs') || '[]'),
+              selfBeliefGroups: JSON.parse(localStorage.getItem('lumostime_self_belief_groups') || '[]')
             }}
             onEditTodo={todoManager.openEditTodoModal}
 
