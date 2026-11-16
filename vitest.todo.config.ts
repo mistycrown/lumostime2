@@ -1,5 +1,6 @@
 /**
  * @file vitest.todo.config.ts
+ * @updated 2026-11-16: Covers first-render log form initialization for the multi-day record editor.
  * @updated 2026-11-12: Covers shared rail width bounds and duration-preserving cross-day block movement.
  * @updated 2026-11-12: Verifies Todo multi-day content modes and backfill gating.
  * @updated 2026-11-12: Includes multi-day drag scheduling and continuous mobile date regressions.
@@ -39,6 +40,7 @@ export default defineConfig({
       'src/hooks/useTodoManager.test.ts',
       'src/hooks/useTodoScheduleRail.test.ts',
       'src/hooks/useTodoQuickActions.test.ts',
+      'src/hooks/useLogForm.test.tsx',
       'src/components/TodoQuickActionsModal.test.tsx',
       'src/components/TodoDetailModal.test.tsx',
       'src/components/TodoExecutionTagPicker.test.tsx',

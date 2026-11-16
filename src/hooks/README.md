@@ -158,9 +158,11 @@ Update 2026-10-06: `useSyncManager.ts` includes node metadata in JSON/cloud back
 
 **功能**:
 - 统一管理所有表单字段
-- 自动处理初始化（编辑/新建/填充间隙）
+- 首帧同步处理初始化（编辑/新建/填充间隙），避免弹层先显示空表单再跳成真实记录
 - 计算上一条记录的结束时间
 - 提供简洁的更新方法
+
+> Update 2026-11-16: `useLogForm.ts` builds its initial form state synchronously from the edited log, gap range, draft, or defaults so opening a record never paints an empty form before the real content.
 
 **使用示例**:
 ```typescript

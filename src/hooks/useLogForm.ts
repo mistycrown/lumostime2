@@ -1,11 +1,12 @@
 /**
  * @file useLogForm.ts
  * @description Custom hook for managing log form state
+ * @updated 2026-11-16: Builds the initial record form synchronously so editing a log never paints a default empty form first.
  * @updated 2026-08-24: Added Activity custom attribute values to editable record form state.
  * @updated 2026-08-10: Excluded timeline Plan blocks from backfill previous-record inference.
  */
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Log, Category, TodoItem, TodoCategory, Scope, AutoLinkRule, Comment, ActivityAttributeValue } from '../types';
 import { filterActualLogs } from '../utils/statLogUtils';
 
@@ -41,6 +42,94 @@ export interface LogFormState {
   trackEndTime: number;
 }
 
+const createInitialLogFormState = ({
+  initialLog,
+  initialStartTime,
+  initialEndTime,
+  prefilledData,
+  categories,
+  lastLogEndTime,
+  draft
+}: UseLogFormProps): LogFormState => {
+  const base: LogFormState = {
+    selectedCategoryId: categories[0]?.id || '',
+    selectedActivityId: '',
+    attributeValues: [],
+    note: '',
+    linkedTodoId: undefined,
+    progressIncrement: 0,
+    focusScore: undefined,
+    moodScore: undefined,
+    scopeIds: undefined,
+    images: [],
+    comments: [],
+    reactions: [],
+    currentStartTime: 0,
+    currentEndTime: 0,
+    trackStartTime: 0,
+    trackEndTime: 0
+  };
+
+  if (initialLog) {
+    return {
+      ...base,
+      selectedCategoryId: initialLog.categoryId,
+      selectedActivityId: initialLog.activityId,
+      attributeValues: initialLog.attributeValues || [],
+      note: initialLog.note || '',
+      linkedTodoId: initialLog.linkedTodoId,
+      progressIncrement: initialLog.progressIncrement || 0,
+      focusScore: initialLog.focusScore,
+      moodScore: initialLog.moodScore,
+      scopeIds: initialLog.scopeIds,
+      images: initialLog.images || [],
+      comments: initialLog.comments || [],
+      reactions: initialLog.reactions || [],
+      currentStartTime: initialLog.startTime,
+      currentEndTime: initialLog.endTime,
+      trackStartTime: initialLog.startTime,
+      trackEndTime: initialLog.endTime
+    };
+  }
+
+  if (initialStartTime && initialEndTime) {
+    const timeRange = {
+      currentStartTime: initialStartTime,
+      currentEndTime: initialEndTime,
+      trackStartTime: initialStartTime,
+      trackEndTime: initialEndTime
+    };
+
+    if (prefilledData) {
+      return {
+        ...base,
+        ...timeRange,
+        selectedCategoryId: prefilledData.categoryId || base.selectedCategoryId,
+        selectedActivityId: prefilledData.activityId || '',
+        linkedTodoId: prefilledData.linkedTodoId
+      };
+    }
+
+    return {
+      ...base,
+      ...(draft || {}),
+      ...timeRange
+    };
+  }
+
+  const now = Date.now();
+  const startTime = lastLogEndTime || now - 60 * 60 * 1000;
+
+  return {
+    ...base,
+    ...(draft || {}),
+    currentStartTime: startTime,
+    currentEndTime: now,
+    trackStartTime: startTime,
+    trackEndTime: now
+  };
+};
+
 export const useLogForm = ({
   initialLog,
   initialStartTime,
@@ -53,143 +142,16 @@ export const useLogForm = ({
   allLogs = [],
   draft = null // 新增：草稿数据
 }: UseLogFormProps) => {
-  // 使用 ref 保存草稿，避免重复加载
-  const draftRef = useRef(draft);
-  const isInitializedRef = useRef(false);
-  
   // 合并状态到单个对象
-  const [formState, setFormState] = useState<LogFormState>(() => {
-    const defaultCategory = categories[0];
-    
-    return {
-      selectedCategoryId: defaultCategory?.id || '',
-      selectedActivityId: '', // 默认不选中任何活动
-      attributeValues: [],
-      note: '',
-      linkedTodoId: undefined,
-      progressIncrement: 0,
-      focusScore: undefined,
-      moodScore: undefined,
-      scopeIds: undefined,
-      images: [],
-      comments: [],
-      reactions: [],
-      currentStartTime: 0,
-      currentEndTime: 0,
-      trackStartTime: 0,
-      trackEndTime: 0
-    };
-  });
-
-  // 初始化表单状态 - 只在首次挂载时执行
-  useEffect(() => {
-    // 如果已经初始化过，不再执行
-    if (isInitializedRef.current) return;
-    isInitializedRef.current = true;
-    let tStart = 0;
-    let tEnd = 0;
-    let cStart = 0;
-    let cEnd = 0;
-
-    if (initialLog) {
-      // 编辑模式
-      tStart = initialLog.startTime;
-      tEnd = initialLog.endTime;
-      cStart = initialLog.startTime;
-      cEnd = initialLog.endTime;
-
-      setFormState({
-        selectedCategoryId: initialLog.categoryId,
-        selectedActivityId: initialLog.activityId,
-        attributeValues: initialLog.attributeValues || [],
-        note: initialLog.note || '',
-        linkedTodoId: initialLog.linkedTodoId,
-        progressIncrement: initialLog.progressIncrement || 0,
-        focusScore: initialLog.focusScore,
-        moodScore: initialLog.moodScore,
-        scopeIds: initialLog.scopeIds,
-        images: initialLog.images || [],
-        comments: initialLog.comments || [],
-        reactions: initialLog.reactions || [],
-        currentStartTime: cStart,
-        currentEndTime: cEnd,
-        trackStartTime: tStart,
-        trackEndTime: tEnd
-      });
-    } else if (initialStartTime && initialEndTime) {
-      // 填充间隙模式或补记模式
-      tStart = initialStartTime;
-      tEnd = initialEndTime;
-      cStart = initialStartTime;
-      cEnd = initialEndTime;
-
-      // 如果有预填充数据，使用预填充数据
-      if (prefilledData) {
-        const categoryId = prefilledData.categoryId || (categories[0]?.id || '');
-        const activityId = prefilledData.activityId || '';
-        const linkedTodoId = prefilledData.linkedTodoId;
-
-        setFormState(prev => ({
-          ...prev,
-          selectedCategoryId: categoryId,
-          selectedActivityId: activityId,
-          linkedTodoId: linkedTodoId,
-          currentStartTime: cStart,
-          currentEndTime: cEnd,
-          trackStartTime: tStart,
-          trackEndTime: tEnd
-        }));
-      }
-      // 如果有草稿，恢复草稿数据（除了时间）
-      else if (draftRef.current) {
-        setFormState(prev => ({
-          ...prev,
-          ...draftRef.current,
-          currentStartTime: cStart,
-          currentEndTime: cEnd,
-          trackStartTime: tStart,
-          trackEndTime: tEnd
-        }));
-      } else {
-        setFormState(prev => ({
-          ...prev,
-          currentStartTime: cStart,
-          currentEndTime: cEnd,
-          trackStartTime: tStart,
-          trackEndTime: tEnd
-        }));
-      }
-    } else {
-      // 新建模式
-      const now = Date.now();
-      const startTime = lastLogEndTime || now - 60 * 60 * 1000;
-
-      tStart = startTime;
-      tEnd = now;
-      cStart = startTime;
-      cEnd = now;
-
-      // 如果有草稿，恢复草稿数据（除了时间）
-      if (draftRef.current) {
-        setFormState(prev => ({
-          ...prev,
-          ...draftRef.current,
-          currentStartTime: cStart,
-          currentEndTime: cEnd,
-          trackStartTime: tStart,
-          trackEndTime: tEnd
-        }));
-      } else {
-        setFormState(prev => ({
-          ...prev,
-          currentStartTime: cStart,
-          currentEndTime: cEnd,
-          trackStartTime: tStart,
-          trackEndTime: tEnd
-        }));
-      }
-    }
-  }, [initialLog, initialStartTime, initialEndTime, lastLogEndTime, prefilledData, categories]); // 添加 prefilledData 和 categories 依赖
+  const [formState, setFormState] = useState<LogFormState>(() => createInitialLogFormState({
+    initialLog,
+    initialStartTime,
+    initialEndTime,
+    prefilledData,
+    categories,
+    lastLogEndTime,
+    draft
+  }));
 
   // 计算上一条记录的结束时间
   const previousLogEndTime = useMemo(() => {
