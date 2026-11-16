@@ -1,7 +1,7 @@
 /**
  * @file activitySetupCommands.ts
  * @updated 2026-11-16: Prepares migration journals and requires explicit manual migration acknowledgement.
- * @updated 2026-11-15: Resolves hidden default names locally for new-user drafts without modifying seed records.
+ * @updated 2026-11-15: Resolves verified default names locally for new-user drafts without modifying seed records.
  * @updated 2026-11-15: Rechecks declared deletions and restores removed automatic links on undo.
  * @updated 2026-11-09: Reconstructs missing legacy previews on read without changing stored transaction metadata.
  * @updated 2026-11-09: Tracks undo removals by typed identity while preserving conservative reference checks.
@@ -19,7 +19,7 @@ import { buildActivityMigrationTransaction } from './activitySetupMigration';
 import { activityMigrationSnapshot, executeActivitySetupMigration } from './activitySetupMigrationCommands';
 import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges, parseActivitySetupProposal } from './activitySetupProposal';
 import { getActivitySetupProfile, type ActivitySetupUsage } from './activitySetupProfile';
-import { normalizeNewUserActivityProposal, personalActivitySetupPreview } from './settingsAssistantInitialData';
+import { normalizeNewUserActivityProposal } from './settingsAssistantInitialData';
 import { buildActivitySetupPreview } from './activitySetupPreview';
 import { activitySetupIdentityGroups, activitySetupIdentityKey, assertActivitySetupHistorySafe, inspectActivitySetupDeletions } from './activitySetupSafety';
 
@@ -215,7 +215,6 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
       const state = structuredClone(options.getState());
       const isNewUser = !!options.getUsage && getActivitySetupProfile(state.categories, options.getUsage()).isNewUser;
       const plan = await buildActivitySetupPlan(state, isNewUser ? normalizeNewUserActivityProposal(state, parseActivitySetupProposal(raw)) : raw);
-      if (isNewUser) plan.preview = personalActivitySetupPreview(plan, state);
       const next = materializeActivitySetupChanges(state, plan);
       const existingTagChange = plan.changes.some((change) => {
         if (change.collection !== 'categories' || !change.before) return false;

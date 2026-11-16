@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-16: Gates requests on the local first-use choice before preparing messages or calling AI.
  * @updated 2026-11-16: Prevents chat-only migration approval and withholds private transaction snapshots.
  * @updated 2026-11-15: Supplies new-user evidence and avoids replaying generated seed-system messages.
  * @updated 2026-11-15: Shows full discussion and binds explicit chat confirmation to the latest reviewed plan.
@@ -30,6 +31,7 @@ interface SettingsAssistantChatTurnOptions {
   session: AIChatSession;
   text: string;
   setupProfile?: ReturnType<typeof getActivitySetupProfile>;
+  beforeStart?: () => Promise<ReturnType<typeof getActivitySetupProfile> | null>;
   retryOptions?: { replaceMessageId?: string; retrySourceUserMessageId?: string };
   activeRequestRef: MutableRefObject<{ controller: AbortController; sessionId: string; pendingMessageId: string } | null>;
   conversationHistoryCache: Map<string, AIConversationTurn[]>;
@@ -65,7 +67,18 @@ interface SettingsAssistantChatTurnOptions {
   getRetryableAIErrorMessage: (error: unknown) => string;
 }
 
+const waitingForInitialChoice = new WeakSet<SettingsAssistantChatTurnOptions['activeRequestRef']>();
+
 export async function runSettingsAssistantChatTurn(options: SettingsAssistantChatTurnOptions): Promise<void> {
+  if (options.activeRequestRef.current || waitingForInitialChoice.has(options.activeRequestRef)) return;
+  if (options.beforeStart) {
+    waitingForInitialChoice.add(options.activeRequestRef);
+    try {
+      const setupProfile = await options.beforeStart();
+      if (!setupProfile) return;
+      options = { ...options, setupProfile };
+    } finally { waitingForInitialChoice.delete(options.activeRequestRef); }
+  }
   const { session, text, activeRequestRef, replacePendingWithResult } = options;
   if (activeRequestRef.current) return;
   const { historyBeforeCurrent, pendingMessageId, userMessageId } = prepareForegroundTurn({
@@ -153,8 +166,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
     }
     const reply = await runSettingsAssistantTurn({
       message: text,
-      history: [...historyBeforeCurrent.filter((turn) => !options.setupProfile?.isNewUser || turn.role !== 'assistant'
-        || !session.messages.some((message) => message.activitySetupPlanId && message.content === turn.content)), ...planHistory],
+      history: [...historyBeforeCurrent, ...planHistory],
       setupProfile: options.setupProfile,
       reviewedActivityPlan,
       platform: options.platform,

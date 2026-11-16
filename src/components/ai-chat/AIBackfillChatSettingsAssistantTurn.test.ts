@@ -44,6 +44,24 @@ beforeEach(() => {
 });
 
 describe('settings assistant foreground lifecycle', () => {
+  it('waits for the initial-data choice before messages or model calls and blocks duplicate sends', async () => {
+    const { options } = fixture();
+    let choose: (profile: NonNullable<typeof options.setupProfile> | null) => void = () => undefined;
+    options.beforeStart = () => new Promise((resolve) => { choose = resolve; });
+    vi.mocked(runSettingsAssistantTurn).mockResolvedValueOnce('开始设置');
+    const pending = runSettingsAssistantChatTurn(options);
+    await runSettingsAssistantChatTurn(options);
+    expect(runSettingsAssistantTurn).not.toHaveBeenCalled(); expect(options.setInputText).not.toHaveBeenCalled();
+    const profile = { isDefaultTagSystem: false, isNewUser: false, onboardingCandidate: false, usage: { timeRecordCount: 0, activeTimerCount: 0, timeRecordState: 'empty' as const }, basis: '本机选择', guidance: '已清空' };
+    choose(profile); await pending;
+    expect(runSettingsAssistantTurn).toHaveBeenCalledOnce();
+    expect(vi.mocked(runSettingsAssistantTurn).mock.calls[0][0].setupProfile).toEqual(profile);
+  });
+  it('does not call AI or consume input when the initial-data choice is dismissed', async () => {
+    const { options } = fixture(); options.beforeStart = async () => null;
+    await runSettingsAssistantChatTurn(options);
+    expect(runSettingsAssistantTurn).not.toHaveBeenCalled(); expect(options.setInputText).not.toHaveBeenCalled();
+  });
   const reviewedPlan = (): ActivitySetupPlan => ({ id: 'reviewed', version: 1, skillId: 'activity_system', title: '完整讨论方案', createdAt: 1,
     baseRevision: 'revision', status: 'pending', changes: [], summary: [], rulesBefore: [], rulesAfter: [] });
   it('executes only the latest reviewed plan on explicit confirmation without another model call', async () => {

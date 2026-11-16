@@ -16,7 +16,6 @@ import { SETTINGS_ASSISTANT_HELP, SETTINGS_ASSISTANT_STRUCTURE_KINDS } from '../
 import { ACHIEVEMENT_RULES_SKILL, ACTIVITY_SYSTEM_SKILL, GOAL_BREAKDOWN_SKILL, TIME_BLOCKS_SKILL } from '../constants/settingsAssistantSkills';
 import { readSceneSetupState } from './sceneSetupCommands';
 import { getActivitySetupProfile } from './activitySetupProfile';
-import { personalSettingsAssistantSnapshot } from './settingsAssistantInitialData';
 import type { SceneGroupState } from '../types';
 import type {
   SettingsAssistantContextResult,
@@ -150,7 +149,7 @@ export function readSettingsAssistantContext(
       return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
     }
     if (request.moduleId === 'goals.structure') {
-      const snapshot = personalSettingsAssistantSnapshot(getSnapshot());
+      const snapshot = getSnapshot();
       if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成。' });
       if (!snapshot.majorGoals) return settingsAssistantResult(source, [], { status: 'not_ready', error: '目标系列尚未加载完成。' });
       const scopeNames = new Map(snapshot.scopes.map((scope) => [scope.id, scope.name]));
@@ -194,8 +193,7 @@ export function readSettingsAssistantContext(
       }));
       return pageItems(source, groups, request.offset, request.limit);
     }
-    const originalSnapshot = getSnapshot();
-    const snapshot = personalSettingsAssistantSnapshot(originalSnapshot);
+    const snapshot = getSnapshot();
     if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成，请稍后再试。' });
     if (request.moduleId === 'achievement.rules') {
       if (!snapshot.achievementReady || !snapshot.achievementRules || !snapshot.checkTemplates) return settingsAssistantResult(source, [], { status: 'not_ready', error: '成就规则或日课尚未加载完成。' });
@@ -221,7 +219,7 @@ export function readSettingsAssistantContext(
       ];
       const countsByKind = Object.fromEntries(SETTINGS_ASSISTANT_STRUCTURE_KINDS.map((kind) => [kind, items.filter((item) => item.kind === kind).length])) as SettingsAssistantContextResult['countsByKind'];
       const selected = items.filter((item) => (!request.kinds || request.kinds.some((kind) => kind === item.kind)) && (!request.id || item.id === request.id) && matches(request.query, item.name, item.id));
-      const setupProfile = getActivitySetupProfile(originalSnapshot.categories!, originalSnapshot);
+      const setupProfile = getActivitySetupProfile(snapshot.categories!, snapshot);
       return { ...pageItems(source, selected, request.offset, request.limit ?? 40), offset: request.offset ?? 0, countsByKind, collectionRevision: revisionOf([items, setupProfile]), setupProfile };
     }
     if (request.moduleId === 'settings.preferences' || request.moduleId === 'settings.appearance') {

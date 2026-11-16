@@ -1,7 +1,9 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-16: Verifies iconless task rows and category-owned task-category icons.
+ * @updated 2026-11-16: Drives first-use choices before model calls with real IndexedDB cleanup.
  * @updated 2026-11-16: Verifies migration warning/checkbox, actual IndexedDB reference moves and restored undo.
- * @updated 2026-11-15: Verifies new-user seed exclusion, local ID reuse and preserved demo records.
+ * @updated 2026-11-16: Verifies retained defaults reach the model, while local ID reuse preserves demo records.
  * @updated 2026-11-15: Verifies trailing uiicons, natural-language deletion drafts and chat-confirmed execution.
  * @updated 2026-11-11: Exercises goal and achievement previews, confirmations, restoration and undo.
  * @updated 2026-11-09: Verifies complete hierarchies, unchanged objects, exact markers, dual icons and legacy snapshot hydration.
@@ -35,8 +37,13 @@ import { IndexedDbStorageRepository } from '../../repositories/storageRepository
 import { REPOSITORY_KEYS } from '../../repositories/dataRepository';
 import { defaultActivitySetupState, emptyActivitySetupState, migrationActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
 import type { ActivitySetupMigrationEntry } from '../../types/activitySetup';
-import { INITIAL_GOALS, INITIAL_LOGS } from '../../constants';
+import { DEFAULT_CHECK_TEMPLATES, INITIAL_GOALS, INITIAL_LOGS } from '../../constants';
+import { REVIEW_KEYS } from '../../constants/storageKeys';
+import { normalizeCheckTemplates } from '../../utils/checkItemNormalizer';
 import { classifySettingsAssistantLogs } from '../../services/settingsAssistantInitialData';
+import { createSettingsAssistantOnboarding, SETTINGS_ASSISTANT_ONBOARDING_KEY } from '../../services/settingsAssistantOnboarding';
+import { useSettingsAssistantOnboarding } from '../ai-chat/useSettingsAssistantOnboarding';
+import { SettingsAssistantOnboardingDialog } from '../ai-chat/SettingsAssistantOnboardingDialog';
 import { getActivitySetupProfile } from '../../services/activitySetupProfile';
 import { ActivitySetupPlanCard } from '../ai-chat/ActivitySetupPlanCard';
 import { SceneSetupPlanCard } from '../ai-chat/SceneSetupPlanCard';
@@ -99,6 +106,9 @@ let restore: () => void;
 let state: AIChatSession;
 let navigation = '';
 let newSettingsSession: () => void;
+let onboardingEnabled = false;
+let onboardingLogs: typeof INITIAL_LOGS = [];
+let refreshOnboarding = () => {};
 const snapshot: SettingsAssistantSnapshot = {
   ...setupState,
   ready: true,
@@ -121,6 +131,21 @@ function Probe() {
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const composerMenuRef = useRef<HTMLDivElement | null>(null);
   const session = sessions.find((item) => item.id === activeId)!;
+  refreshOnboarding = () => setRestoreGeneration((value) => value + 1);
+  const [initialCommands] = useState(() => createSettingsAssistantOnboarding({
+    getState: () => ({ ...setupState, logs: onboardingLogs, goals: snapshot.goals, checkTemplates: snapshot.checkTemplates ?? [], activeTimerCount: snapshot.activeTimerCount ?? 0 }),
+    snapshot: () => structuredClone(migrationEntries), persistence: setupPersistence,
+    apply: (next) => {
+      setupState = { categories: next.categories, scopes: next.scopes, todoCategories: next.todoCategories, todos: next.todos, autoLinkRules: next.autoLinkRules };
+      onboardingLogs = next.logs; Object.assign(snapshot, setupState, { goals: next.goals, checkTemplates: next.checkTemplates, timeRecordCount: next.logs.length, timeRecordState: classifySettingsAssistantLogs(next.logs) });
+      refreshOnboarding();
+    }
+  }));
+  const initialChoice = useSettingsAssistantOnboarding({
+    sessionId: onboardingEnabled && session.templateMeta?.templateType === 'settings_assistant' ? session.id : null,
+    ready: true, commands: initialCommands,
+    getState: () => ({ ...setupState, logs: onboardingLogs, goals: snapshot.goals, checkTemplates: snapshot.checkTemplates ?? [], activeTimerCount: snapshot.activeTimerCount ?? 0 })
+  });
   state = session;
   const mutateSession = (id: string, update: (value: AIChatSession) => AIChatSession) => setSessions((previous) => previous.map((item) => item.id === id ? update(item) : item));
   const replace = (id: string, messageId: string, content: string, options = {}) => mutateSession(id, (value) => ({
@@ -136,6 +161,7 @@ function Probe() {
     handleSettingsAssistantTurn: (current: AIChatSession, text: string) => runSettingsAssistantChatTurn({
       session: current, text, activeRequestRef, conversationHistoryCache: new Map([[session.id, session.messages.map(({ role, content }) => ({ role, content }))]]),
       setupProfile: getActivitySetupProfile(setupState.categories, snapshot),
+      beforeStart: onboardingEnabled ? initialChoice.beforeStart : undefined,
       buildRetryConversationHistory: () => [], mutateSession, replacePendingWithResult: replace,
       readContext: async (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
         ? settingsAssistantResult('icons.catalog', [await getActivitySetupIconCatalog()]) : readSettingsAssistantContext(request, () => snapshot),
@@ -160,6 +186,7 @@ function Probe() {
     setRestoreGeneration((value) => value + 1);
   };
   return <main className="relative mx-auto flex h-screen max-w-3xl flex-col bg-stone-50">
+    <SettingsAssistantOnboardingDialog visible={initialChoice.visible} busy={initialChoice.busy} error={initialChoice.error} onChoose={(choice) => void initialChoice.choose(choice)} onDismiss={initialChoice.dismiss} />
     <AIBackfillChatHeader AI_CHAT_THEME={theme} activePersona={persona} assistantTitle="设置助手" isHomeView={false} isLoading={isLoading}
       setIsPersonaPanelOpen={noop} setIsHistoryPanelOpen={() => setIsDialogOpen(true)} setIsHomeView={noop} onClose={noop} />
     <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-28 pt-5" data-messages>
@@ -256,11 +283,17 @@ void (async () => {
   await capture('settings-assistant-setup-preview-desktop');
   await capture('settings-assistant-setup-preview-mobile');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Proposal overflows mobile viewport');
+  const settingsCard = [...document.querySelectorAll<HTMLElement>('section[aria-label="活动与关联方案"]')].at(-1)!;
+  const todoTab = [...settingsCard.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((item) => item.textContent?.startsWith('待办'))!;
+  todoTab.click(); await until(() => todoTab.getAttribute('aria-selected') === 'true', 'Todo preview tab did not activate');
+  const newPreviewTodo = [...document.querySelectorAll<HTMLElement>('[data-setup-todo]')].find((item) => item.textContent?.includes('读完当前书籍'));
+  check(newPreviewTodo && !newPreviewTodo.querySelector(':scope > [data-setup-entity] [data-setup-icons], :scope > [data-setup-entity] [data-setup-end-icon]'), 'New todo preview rendered empty icon slots');
+  check(!document.body.textContent?.includes('undefined 读完当前书籍'), 'Iconless todo leaked an undefined token into the discussion');
   clickText('确认并设置');
   await until(() => document.body.textContent?.includes('设置完成'), 'Confirmation did not finish');
   check(setupState.todos.length === 1 && setupState.autoLinkRules.length === 1, 'Confirmed relationships missing');
   check(setupState.todos[0].linkedActivityId === setupState.categories[0].activities[0].id, 'Todo activity reference incorrect');
-  check(setupState.todos[0].icon === '📖' && setupState.todos[0].uiIcon === 'ui:book', 'Todo dual icons missing');
+  check(setupState.todos[0].icon === undefined && setupState.todos[0].uiIcon === undefined, 'A concrete todo received an icon');
   check((await repository.get<any[]>('data', REPOSITORY_KEYS.TODOS))?.length === 1, 'Core objects were not persisted');
   restore(); await delay();
   await until(() => document.body.textContent?.includes('设置完成'), 'Reloaded plan status missing');
@@ -277,7 +310,7 @@ void (async () => {
   clickText('撤销本方案');
   await until(() => document.body.textContent?.includes('已撤销'), 'Undo did not finish');
   check(setupState.todos.length === 0 && setupState.autoLinkRules.length === 0, 'Undo left created objects or links');
-  passed.push('Preview → confirm → persisted links and dual icons → restore → undo');
+  passed.push('Preview → confirm → persisted links and category-owned icons → restore → undo');
   await send('再次设置阅读体系');
   await until(() => [...document.querySelectorAll('button')].some((button) => button.textContent === '取消方案'), 'Second proposal missing');
   clickText('取消方案');
@@ -373,8 +406,9 @@ void (async () => {
   await pickPart('待办');
   check(currentPanel().textContent?.includes(defaultBefore.todos[0].title), 'Unchanged tasks are missing from the complete system');
   check(currentPanel().querySelector('[data-setup-todo][data-depth="1"]')?.textContent?.includes('拆分实验步骤'), 'Task hierarchy is not visible');
-  check(!currentPanel().querySelector('[data-setup-entity="preview-child"] [data-setup-icon="uiicon"]'), 'A uiicon was invented for an emoji-only task');
-  check(currentPanel().textContent?.includes('整理设计作品集') && Boolean(currentPanel().querySelector('[data-setup-change="create"]')), 'New task markers are missing');
+  const newTodoRow = [...currentPanel().querySelectorAll<HTMLElement>('[data-setup-todo]')].find((item) => item.textContent?.includes('整理设计作品集'));
+  check(newTodoRow && Boolean(newTodoRow.querySelector('[data-setup-change="create"]')), 'New task markers are missing');
+  check(!newTodoRow?.querySelector(':scope > [data-setup-entity] [data-setup-icons], :scope > [data-setup-entity] [data-setup-end-icon]'), 'Empty icon slots remain on an iconless task');
   await capture('settings-assistant-full-todos-mobile');
   await pickPart('自动关联');
   check(currentPanel().textContent?.includes('工具开发') && currentPanel().textContent?.includes('专业输入'), 'Automatic associations are not readable');
@@ -460,23 +494,34 @@ void (async () => {
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Deletion changed historical logs');
   passed.push('Natural-language full draft → explicit removal list → restore → chat confirmation without model execution → live status refresh → undo restores tags/links and preserves history');
   setupState = defaultActivitySetupState(); Object.assign(snapshot, setupState);
+  onboardingEnabled = true; onboardingLogs = structuredClone(INITIAL_LOGS);
   snapshot.goals = structuredClone(INITIAL_GOALS); snapshot.majorGoals = [];
   snapshot.timeRecordCount = INITIAL_LOGS.length; snapshot.timeRecordState = classifySettingsAssistantLogs(INITIAL_LOGS); snapshot.activeTimerCount = 0;
   setupDependencies = [INITIAL_LOGS, INITIAL_GOALS];
   for (const [collection, key] of Object.entries({ categories: REPOSITORY_KEYS.CATEGORIES, scopes: REPOSITORY_KEYS.SCOPES,
     todos: REPOSITORY_KEYS.TODOS, todoCategories: REPOSITORY_KEYS.TODO_CATEGORIES })) await repository.set('data', key, setupState[collection as keyof typeof setupState]);
   await repository.set('data', REPOSITORY_KEYS.LOGS, INITIAL_LOGS);
+  await repository.set('data', REPOSITORY_KEYS.GOALS, INITIAL_GOALS);
   localStorage.setItem('lumostime_autoLinkRules', '[]');
   const originalNewUserState = structuredClone(setupState); const previousSession = state.id;
   newSettingsSession(); await until(() => state.id !== previousSession, 'Fresh onboarding session missing');
   const newUserCalls = modelCalls.length;
-  await send('新用户设置阅读体系');
+  await delay();
+  check(!document.querySelector('[data-settings-onboarding]'), 'First-use choice opened before the user sent a message');
+  const keepPending = send('新用户设置阅读体系'); await delay();
+  await until(() => document.querySelector('[data-settings-onboarding]'), 'First-use local choice missing after send');
+  check(modelCalls.length === newUserCalls, 'Request bypassed the first-use choice');
+  clickText('保留示例并继续'); await keepPending;
+  check(await repository.get('meta', SETTINGS_ASSISTANT_ONBOARDING_KEY) === 'keep', 'Keep choice was not persisted');
   const onboardingCard = () => document.querySelector<HTMLElement>('section[aria-label="活动与关联方案"]')!;
-  await until(() => onboardingCard()?.textContent?.includes('个人体系 · 内置示例已省略'), 'Personal-only new-user preview missing');
-  check(modelCalls.slice(newUserCalls).every((call) => !/博士课题|完成毕业论文第三章|Q1 广韵文献攻坚/.test(call)), 'Seed configuration leaked into new-user model context');
-  const emptyStructure = modelCalls.slice(newUserCalls).map((call) => JSON.parse(call)).flatMap((call) => call.results).find((item) => item.result.source === 'setup.structure')?.result;
-  check(emptyStructure?.setupProfile?.isNewUser === true && emptyStructure?.items.length === 0, 'Initial logs were mistaken for personal history');
-  check(!onboardingCard().textContent?.includes('博士课题') && !state.messages.at(-1)?.content.includes('完成毕业论文第三章'), 'Local draft reintroduced omitted examples');
+  await until(() => onboardingCard()?.textContent?.includes('完整体系 · 4 个部分'), 'Retained full-system preview missing');
+  check(modelCalls.slice(newUserCalls).some((call) => /博士课题|完成毕业论文第三章|Q1 广韵文献攻坚/.test(call)), 'Retained default system was omitted from model context');
+  const retainedStructure = modelCalls.slice(newUserCalls).map((call) => JSON.parse(call)).flatMap((call) => call.results).find((item) => item.result.source === 'setup.structure')?.result;
+  check(retainedStructure?.setupProfile?.isNewUser === true && retainedStructure?.items.some((item: { name?: string }) => item.name === '博士课题'), 'Retained structure was not available to the model');
+  const retainedTodoTab = [...onboardingCard().querySelectorAll<HTMLButtonElement>('button[role="tab"]')].find((button) => button.textContent?.includes('待办'));
+  check(Boolean(retainedTodoTab), 'Retained todo tab missing');
+  retainedTodoTab!.click();
+  await until(() => onboardingCard().textContent?.includes('完成毕业论文第三章'), 'Local draft omitted the retained todo system');
   check(JSON.stringify(setupState) === JSON.stringify(originalNewUserState), 'New-user discussion changed real data');
   await capture('settings-assistant-new-user-desktop'); await capture('settings-assistant-new-user-mobile');
   await send('确认执行');
@@ -488,7 +533,8 @@ void (async () => {
   latestOnboardingCard().querySelector<HTMLButtonElement>('button:not([role="tab"])')!.click();
   await until(() => latestOnboardingCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'New-user setup did not undo');
   check(JSON.stringify(setupState) === JSON.stringify(originalNewUserState), 'New-user undo did not preserve original seed state');
-  passed.push('New-user defaults + initial logs → empty personal model context → personal-only draft → local default-name reuse → explicit confirmation → preserved initial logs → undo');
+  passed.push('Keep defaults + initial logs → complete default model context → full-system draft → local default-name reuse → explicit confirmation → preserved initial logs → undo');
+  passed.push('First-use local prompt → no model call before selection → keep → persisted choice → queued request resumes');
   setupState = migrationActivitySetupState(); Object.assign(snapshot, setupState);
   snapshot.timeRecordCount = 1; snapshot.timeRecordState = 'personal'; snapshot.goals = []; snapshot.majorGoals = [];
   const migrationLog = [{ id: 'migration-past', activityId: 'run', categoryId: 'mixed', startTime: 100, endTime: 3600100, duration: 3600, note: 'PRIVATE_MIGRATION_LOG' }];
@@ -537,5 +583,40 @@ void (async () => {
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(migrationLog), 'Migration undo did not restore historical references');
   check(localStorage.getItem('lumostime_filters') === JSON.stringify(originalFilters), 'Migration undo did not restore name filters');
   passed.push('Referenced running activity → cross-category draft + filter migration → no chat bypass → manual checkbox → real IndexedDB move → reload → manual undo restores history and filters');
+  setupState = defaultActivitySetupState(); onboardingLogs = structuredClone(INITIAL_LOGS); migrationEntries = [];
+  snapshot.checkTemplates = normalizeCheckTemplates(structuredClone(DEFAULT_CHECK_TEMPLATES));
+  localStorage.setItem(REVIEW_KEYS.CHECK_TEMPLATES, JSON.stringify(snapshot.checkTemplates));
+  Object.assign(snapshot, setupState, { goals: structuredClone(INITIAL_GOALS), timeRecordCount: INITIAL_LOGS.length, timeRecordState: 'initial', activeTimerCount: 0 });
+  for (const key of ['categories', 'scopes', 'todos', 'todoCategories'] as const) await repository.set('data', key, setupState[key]);
+  await repository.set('data', 'logs', INITIAL_LOGS); await repository.set('data', 'goals', INITIAL_GOALS);
+  await repository.remove('meta', SETTINGS_ASSISTANT_ONBOARDING_KEY);
+  const beforeCleanupSession = state.id; newSettingsSession();
+  await until(() => state.id !== beforeCleanupSession, 'Cleanup session missing'); await delay();
+  check(!document.querySelector('[data-settings-onboarding]'), 'Cleanup choice opened before the user sent a message');
+  const beforeCleanupCalls = modelCalls.length;
+  const dismissedRequest = send('新用户设置阅读体系'); await delay();
+  await until(() => document.querySelector('[data-settings-onboarding]'), 'Cleanup choice missing after send');
+  document.querySelector<HTMLButtonElement>('[aria-label="稍后选择"]')!.click(); await dismissedRequest;
+  check(modelCalls.length === beforeCleanupCalls, 'Dismissal called AI');
+  const cleanupRequest = send('新用户设置阅读体系');
+  await until(() => document.querySelector('[data-settings-onboarding]'), 'Dismissed choice did not reopen');
+  await capture('settings-assistant-first-use-desktop'); await capture('settings-assistant-first-use-mobile');
+  check(modelCalls.length === beforeCleanupCalls, 'Cleanup request called AI before consent');
+  const realCommit = setupPersistence.compareAndSetBatch;
+  setupPersistence.compareAndSetBatch = async () => { throw new Error('测试：存储暂不可用'); };
+  clickText('清空示例并继续');
+  await until(() => document.querySelector('[data-settings-onboarding] [role="alert"]')?.textContent?.includes('存储暂不可用'), 'Cleanup failure did not remain in the local prompt');
+  check(modelCalls.length === beforeCleanupCalls && setupState.categories.length > 0 && onboardingLogs.length > 0, 'Failed cleanup called AI or deleted data');
+  setupPersistence.compareAndSetBatch = realCommit;
+  clickText('清空示例并继续'); await cleanupRequest;
+  check(!document.querySelector('[data-settings-onboarding]'), 'Cleanup did not release the local prompt');
+  for (const key of ['categories', 'scopes', 'todos', 'todoCategories', 'logs', 'goals']) check(JSON.stringify(await repository.get('data', key)) === '[]', `Cleanup failed to persist empty ${key}`);
+  check(setupState.categories.length === 0 && onboardingLogs.length === 0, 'AI resumed before React data refreshed');
+  check(await repository.get('meta', SETTINGS_ASSISTANT_ONBOARDING_KEY) === 'clear', 'Cleanup choice was not saved atomically');
+  check(snapshot.checkTemplates?.length === 0 && localStorage.getItem(REVIEW_KEYS.CHECK_TEMPLATES) === '[]', 'Default automatic daily-check example retained dangling name filters');
+  check(modelCalls.length > beforeCleanupCalls && modelCalls.slice(beforeCleanupCalls).every((call) => !/博士课题|Q1 广韵文献攻坚|完成毕业论文第三章/.test(call)), 'AI received removed example context');
+  const afterCleanupSession = state.id; newSettingsSession(); await until(() => state.id !== afterCleanupSession, 'Post-cleanup session missing'); await delay();
+  check(!document.querySelector('[data-settings-onboarding]'), 'Completed first-use choice repeated on a new session');
+  passed.push('First request opens local prompt → close calls no AI → next request reopens → failed cleanup blocks AI → retry → atomic empty data/choice → refreshed context → AI → no repeated prompt');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

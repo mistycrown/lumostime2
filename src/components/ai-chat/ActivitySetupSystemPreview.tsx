@@ -1,6 +1,7 @@
 /**
  * @file ActivitySetupSystemPreview.tsx
- * @updated 2026-11-15: Labels new-user previews that omit unchanged built-in examples.
+ * @updated 2026-11-16: Leaves iconless todo rows unindented by empty icon slots.
+ * @updated 2026-11-16: Always renders the complete current or proposed system after the first-use choice.
  * @updated 2026-11-15: Aligns emoji before names and uiicons at the end of each row.
  * @input Complete display-only setup snapshot with exact create/update markers
  * @output Four accessible sections, category/activity and task trees, and explicit associations
@@ -21,9 +22,9 @@ function ChangeMark({ change }: { change?: ActivitySetupPreviewEntity['change'] 
 
 function Entity({ item, mark = true, strong = false, suffix }: { item: ActivitySetupPreviewEntity; mark?: boolean; strong?: boolean; suffix?: ReactNode }) {
   return <div className={`flex min-w-0 flex-1 items-start gap-2 ${item.isArchived ? 'opacity-60' : ''}`} data-setup-entity={item.id}>
-    <span aria-hidden="true" className="inline-flex w-4 shrink-0 items-center pt-0.5" data-setup-icons>
-      {item.icon && <span data-setup-icon="emoji"><IconRenderer icon={item.icon} size={16} /></span>}
-    </span>
+    {item.icon && <span aria-hidden="true" className="inline-flex w-4 shrink-0 items-center pt-0.5" data-setup-icons>
+      <span data-setup-icon="emoji"><IconRenderer icon={item.icon} size={16} /></span>
+    </span>}
     <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
       <span className={strong ? 'font-semibold' : ''}>{item.name}</span>
       {item.isArchived && <span className="ml-2 text-[10px] text-stone-500">已归档</span>}
@@ -31,9 +32,9 @@ function Entity({ item, mark = true, strong = false, suffix }: { item: ActivityS
     </span>
     {mark && <ChangeMark change={item.change} />}
     {suffix}
-    <span aria-hidden="true" className="inline-flex w-4 shrink-0 items-center pt-0.5" data-setup-end-icon>
-      {item.uiIcon && <span data-setup-icon="uiicon"><IconRenderer icon={item.uiIcon} size={16} /></span>}
-    </span>
+    {item.uiIcon && <span aria-hidden="true" className="inline-flex w-4 shrink-0 items-center pt-0.5" data-setup-end-icon>
+      <span data-setup-icon="uiicon"><IconRenderer icon={item.uiIcon} size={16} /></span>
+    </span>}
   </div>;
 }
 
@@ -72,7 +73,7 @@ export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetup
   };
   return <div data-setup-system>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-stone-500">
-      <span>{preview.initialDefaultsOmitted ? '个人体系 · 内置示例已省略' : '完整体系 · 4 个部分'}</span>
+      <span>完整体系 · 4 个部分</span>
       <span className="inline-flex items-center gap-3">{created > 0 && <span>新增 {created}</span>}{updated > 0 && <span>修改 {updated}</span>}</span>
     </div>
     {Boolean(preview.removed?.length) && <div className="mb-3 border-b border-stone-300/50 pb-3" data-setup-removed>

@@ -1,7 +1,8 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-16: Requires a local keep/clear seed-data choice before first-use settings AI calls.
  * @updated 2026-11-16: Connects confirmed historical tag migrations to live app state and native mirrors.
- * @updated 2026-11-15: Classifies initial logs locally and gives the assistant personal-only onboarding context.
+ * @updated 2026-11-15: Classifies initial logs locally before first-use seed cleanup.
  * @updated 2026-11-15: Supplies usage counts and explicit confirmed activity execution to the settings assistant.
  * @updated 2026-11-12: Clears homepage folder navigation when switching settings tabs or closing settings.
  * @updated 2026-11-12: Opens visible memory organization and legacy migration commands from settings.
@@ -106,6 +107,9 @@ import { settingsAssistantResult } from '../services/settingsAssistantContext';
 import { getActivitySetupIconCatalog } from '../services/activitySetupIcons';
 import { useActivitySetupCommands } from './ai-chat/useActivitySetupCommands';
 import { useActivitySetupMigration } from './ai-chat/useActivitySetupMigration';
+import { createSettingsAssistantOnboarding, type SettingsAssistantInitialState } from '../services/settingsAssistantOnboarding';
+import { useSettingsAssistantOnboarding } from './ai-chat/useSettingsAssistantOnboarding';
+import { SettingsAssistantOnboardingDialog } from './ai-chat/SettingsAssistantOnboardingDialog';
 import { useSceneSetupCommands } from './ai-chat/useSceneSetupCommands';
 import { useGoalSetupCommands } from './ai-chat/useGoalSetupCommands';
 import { useAchievementSetupCommands } from './ai-chat/useAchievementSetupCommands';
@@ -502,6 +506,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     setMonthlyReviews,
     reviewTemplates,
     checkTemplates,
+    setCheckTemplates,
     isReady: isReviewReady
   } = useReview();
   const { activeSessions } = useSession();
@@ -569,8 +574,22 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     (next: GoalSetupState) => { setGoals(next.goals); setMajorGoals(next.majorGoals); }
   );
   const activitySetupUsage = useMemo(() => ({ timeRecordCount: logs.length, activeTimerCount: activeSessions.length, timeRecordState: classifySettingsAssistantLogs(logs) }), [logs, activeSessions.length]);
+  const activitySetupUsageRef = useRef(activitySetupUsage); activitySetupUsageRef.current = activitySetupUsage;
   const activitySetupProfile = useMemo(() => isDataReady && isCategoryScopeReady ? getActivitySetupProfile(categories, activitySetupUsage) : undefined, [isDataReady, isCategoryScopeReady, categories, activitySetupUsage]);
   const activitySetupMigration = useActivitySetupMigration();
+  const initialDataRef = useRef({ logs, goals, categories, scopes, todos, todoCategories, autoLinkRules, checkTemplates, activeTimerCount: activeSessions.length });
+  initialDataRef.current = { logs, goals, categories, scopes, todos, todoCategories, autoLinkRules, checkTemplates, activeTimerCount: activeSessions.length };
+  const applyInitialDataRef = useRef<(next: SettingsAssistantInitialState) => void>(() => undefined);
+  applyInitialDataRef.current = (next) => {
+    setLogs(next.logs); setTodos(next.todos); setTodoCategories(next.todoCategories); setGoals(next.goals);
+    setCheckTemplates(next.checkTemplates);
+    handleUpdateCategories(next.categories); handleUpdateScopes(next.scopes);
+  };
+  const initialDataCommands = useMemo(() => createSettingsAssistantOnboarding({
+    getState: () => initialDataRef.current,
+    snapshot: activitySetupMigration.snapshot, refresh: activitySetupMigration.refresh,
+    apply: (next) => applyInitialDataRef.current(next)
+  }), [activitySetupMigration]);
   const activitySetupCommands = useActivitySetupCommands({
     state: { categories, scopes, todos, todoCategories, autoLinkRules },
     usage: activitySetupUsage,
@@ -641,6 +660,11 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
 
     return sessions.find((session) => session.id === activeSessionId) || sortedSessions[0] || null;
   }, [activeSessionId, desktopWidgetPreferredSession, isDesktopWidgetMode, sessions, sortedSessions]);
+  const initialDataChoice = useSettingsAssistantOnboarding({
+    sessionId: isOpen && activeSession?.templateMeta?.templateType === 'settings_assistant' ? activeSession.id : null,
+    ready: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady,
+    commands: initialDataCommands, getState: () => initialDataRef.current
+  });
   const settingsAssistantMarkdown = useMemo(() => createSettingsAssistantMarkdown((page) => {
     if (isDesktopWidgetMode) {
       onOpenMainApp?.();
@@ -2537,6 +2561,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     handleSettingsAssistantTurn: (session: AIChatSession, text: string, retryOptions?: ForegroundSendOptions) => runSettingsAssistantChatTurn({
       session, text, retryOptions, activeRequestRef, conversationHistoryCache,
       setupProfile: activitySetupProfile,
+      beforeStart: initialDataChoice.beforeStart,
       buildRetryConversationHistory, mutateSession, replacePendingWithResult,
       prepareProposal: isDesktopWidgetMode ? undefined : activitySetupCommands.prepare,
       loadProposal: activitySetupCommands.load,
@@ -2552,7 +2577,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
         : readSettingsAssistantContext(request, () => ({
         ...settingsAssistantSnapshotRef.current,
         settings: { ...settingsAssistantSnapshotRef.current.settings },
-        ...activitySetupUsage,
+        ...activitySetupUsageRef.current,
         tagDeletionAvailability: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady ? activitySetupCommands.inspectDeletions() : undefined
       })),
       platform: isDesktopWidgetMode ? 'electron-widget' : window.desktopWidget ? 'electron' : Capacitor.getPlatform(),
@@ -2827,6 +2852,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
       }}
     >
       {desktopWidgetAnimationStyles}
+      <SettingsAssistantOnboardingDialog visible={initialDataChoice.visible} busy={initialDataChoice.busy} error={initialDataChoice.error}
+        onChoose={(choice) => void initialDataChoice.choose(choice)} onDismiss={initialDataChoice.dismiss} theme={AI_CHAT_THEME} />
       <div
         className={`relative flex h-full w-full flex-col overflow-hidden ${isDesktopWidgetMode ? 'rounded-[12px] border' : ''}`}
         style={{

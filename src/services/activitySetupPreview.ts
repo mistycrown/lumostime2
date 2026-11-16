@@ -1,5 +1,6 @@
 /**
  * @file activitySetupPreview.ts
+ * @updated 2026-11-16: Omits invented fallback icons from todo rows while retaining legacy task icons.
  * @updated 2026-11-16: Marks moved activities as updates rather than deletions or new objects.
  * @updated 2026-11-15: Lists removed categories and all removed activities beside the final system.
  * @input Live structure or saved proposal state plus stable plan changes
@@ -13,7 +14,7 @@ import { activitySetupIdentityKey } from './activitySetupSafety';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const categoryMetadata = (item: Category | null) => item && { name: item.name, icon: item.icon, uiIcon: item.uiIcon };
-const fallbackIcons: Record<string, string> = { category: '📁', activity: '⏱️', scope: '🌱', todoCategory: '📁', todo: '📋' };
+const fallbackIcons: Record<string, string | undefined> = { category: '📁', activity: '⏱️', scope: '🌱', todoCategory: '📁', todo: undefined };
 type Named = { id: string; name?: string; title?: string; icon?: string; uiIcon?: string; isArchived?: boolean };
 
 export function buildActivitySetupPreview(state: ActivitySetupState, plan: ActivitySetupPlan): ActivitySetupPreview {
@@ -55,7 +56,8 @@ export function buildActivitySetupPreview(state: ActivitySetupState, plan: Activ
   const entity = (item: Named, kind: string): ActivitySetupPreviewEntity => {
     const identity = activitySetupIdentityKey(kind, item.id); const previous = before.get(identity);
     const name = item.name ?? item.title ?? '';
-    return { id: item.id, name, icon: item.icon || fallbackIcons[kind], ...(item.uiIcon ? { uiIcon: item.uiIcon } : {}),
+    const icon = item.icon || fallbackIcons[kind];
+    return { id: item.id, name, ...(icon ? { icon } : {}), ...(item.uiIcon ? { uiIcon: item.uiIcon } : {}),
       ...(item.isArchived ? { isArchived: true } : {}),
       ...(before.has(identity) ? { change: previous ? 'update' as const : 'create' as const } : {}),
       ...(previous && (previous.name ?? previous.title) !== name ? { previousName: previous.name ?? previous.title } : {}) };
@@ -72,7 +74,7 @@ export function buildActivitySetupPreview(state: ActivitySetupState, plan: Activ
     }
     return { activityId, scopeIds: scopeIds ?? [] };
   };
-  const missing = (id: string, name: string): ActivitySetupPreviewEntity => ({ id, name, icon: '' });
+  const missing = (id: string, name: string): ActivitySetupPreviewEntity => ({ id, name });
   const taskGroups = [...after.todoCategories];
   for (const todo of after.todos) {
     if (!taskGroups.some((category) => category.id === todo.categoryId)) taskGroups.push({ id: todo.categoryId, name: '未分类待办', icon: '' });

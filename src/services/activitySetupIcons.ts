@@ -13,7 +13,7 @@ export function validateActivitySetupIcons(icon: unknown, uiIcon: unknown): void
   if (typeof icon !== 'string' || icon.length > 20 || !/[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(icon)
     || /[a-zA-Z<>]/.test(icon) || typeof uiIcon !== 'string' || !uiIcon.startsWith('ui:')
     || !Object.prototype.hasOwnProperty.call(ICON_LABELS, uiIcon.slice(3))) {
-    throw new Error('每个对象都需要有效的 emoji 和 uiicon；emoji 自行选择，uiicon 从图标目录中选择。');
+    throw new Error('需要图标的配置项都必须提供有效的 emoji 和 uiicon；emoji 自行选择，uiicon 从图标目录中选择。');
   }
 }
 

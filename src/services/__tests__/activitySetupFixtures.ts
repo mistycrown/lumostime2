@@ -27,7 +27,7 @@ export const sharedIdActivitySetupExample = (): ActivitySetupProposal => ({
     { ref: 'study_tasks', id: 'study', name: '学习计划', icon: '📚', uiIcon: 'ui:study' },
     { ref: 'dev_tasks', id: 'dev', name: '开发任务', icon: '⚙️', uiIcon: 'ui:tags' }
   ],
-  todos: [{ ref: 'portfolio', name: '整理设计作品集', icon: '📖', uiIcon: 'ui:book', categoryRef: 'study', activityRef: 'dev', scopeRefs: ['s1'] }],
+  todos: [{ ref: 'portfolio', name: '整理设计作品集', categoryRef: 'study', activityRef: 'dev', scopeRefs: ['s1'] }],
   links: [{ activityRef: 'dev', scopeRef: 's1' }]
 });
 
@@ -37,7 +37,7 @@ export const activitySetupExample = (): ActivitySetupProposal => ({
   categories: [{ ref: 'learning', name: '学习', icon: '🎓', uiIcon: 'ui:study', activities: [{ ref: 'reading', name: '阅读', icon: '📖', uiIcon: 'ui:book' }] }],
   scopes: [{ ref: 'growth', name: '个人成长', icon: '🌱', uiIcon: 'ui:wisdom' }],
   todoCategories: [{ ref: 'books', name: '阅读计划', icon: '📚', uiIcon: 'ui:book' }],
-  todos: [{ ref: 'finish', name: '读完当前书籍', icon: '📖', uiIcon: 'ui:book', categoryRef: 'books', activityRef: 'reading', scopeRefs: ['growth'] }],
+  todos: [{ ref: 'finish', name: '读完当前书籍', categoryRef: 'books', activityRef: 'reading', scopeRefs: ['growth'] }],
   links: [{ activityRef: 'reading', scopeRef: 'growth' }]
 });
 

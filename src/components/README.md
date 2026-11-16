@@ -632,6 +632,8 @@ Components for theme and appearance customization.
 
 - Update 2026-11-15: The settings assistant receives aggregate usage and per-tag deletion availability. Activity-system drafts show complete ordinary-language discussion before user confirmation; emoji lead each preview row and uiicons align at the end. Explicit confirmation messages execute only the latest reviewed local plan, and all cards refresh after the command result.
 
-- Update 2026-11-15: `AIBackfillChatModal.tsx` classifies initial logs locally and supplies a new-user profile before the first model request. New-user activity previews omit untouched examples while preserving local records and the confirmation/undo workflow.
+- Update 2026-11-15: `AIBackfillChatModal.tsx` classifies initial logs locally and supplies an aggregate new-user profile without sending log text. Personal records and the confirmation/undo workflow remain intact.
 
 - Update 2026-11-16: `AIBackfillChatModal.tsx` connects the activity migration adapter. Referenced tag moves/merges show historical/filter impacts and require a manual checkbox before applying or undoing; chat confirmation cannot bypass approval. The isolated renderer harness covers persisted migration, reload, undo and private-snapshot exclusion on desktop/mobile.
+
+- Update 2026-11-16: The first settings-assistant request shows a local first-use keep/clear dialog for default tags plus empty/initial logs. Foreground AI waits for the choice, persistence and refreshed application state; closing or a cleanup failure does not call AI. Keeping examples sends the complete retained tags, scopes, tasks and goals as current context; clearing them leaves naturally empty collections. The isolated renderer covers both choices, dismissal, failure/retry and persisted decisions on desktop/mobile.

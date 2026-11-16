@@ -1,7 +1,8 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-16: Keeps concrete todos iconless while requiring icons for todo categories.
  * @updated 2026-11-16: Explains cross-category moves, merges and mandatory manual migration review.
- * @updated 2026-11-15: Starts new-user planning from an empty personal context rather than built-in examples.
+ * @updated 2026-11-16: Uses retained defaults as current context after the user's keep/clear choice.
  * @updated 2026-11-15: Allows reviewed unused-label deletions and program-guided default-system redesign.
  * @updated 2026-11-15: Explains id-only updates and explicit refs for colliding existing IDs.
  * @updated 2026-11-11: Adds guided goal-series and achievement-bottle rule skills.
@@ -28,11 +29,11 @@ export const ACTIVITY_SYSTEM_SKILL = {
     '先了解用户的生活角色、常见活动、长期关注方向、近期项目；每次只问最必要的问题，和用户共同讨论。',
     '先读取setup.structure核对已有分类、活动、领域、待办分类和待办。应用自动续页；truncated=false才表示所选视图已读完。按countsByKind区分各类数量，不能把totalCount称为活动数。',
     '如大集合仍有截断，使用kinds分别读取，例如["category","activity"]、["scope"]、["todoCategory","todo"]；读取本身无需再次征得同意，不要停在第一页后说无法读全或让用户授权下一轮再查。按需读取icons.catalog。',
-    '先看程序提供的setupProfile。isNewUser=true表示标签仍是内置默认、日志为空或完整初始示例且无进行中的计时；个人上下文已省略内置标签、领域、目标和待办示例。这些不代表用户职业、生活或真实计划，不能据此追问论文、课程等，也不必再查默认ID，直接根据用户需求从零拟个人体系。',
-    '新用户的新增对象仍提供唯一ref，不需要猜已有默认ID；同名默认项由程序在本机安全复用，未在方案中明确删除的内置项不会自动清空。isNewUser=false时仍按当前真实体系增量调整，不隐藏个人修改。',
+    '先看程序提供的setupProfile和setup.structure。isNewUser=true表示用户保留了内置标签，且日志为空或仍是完整初始示例；这些默认项是用户选择保留的当前应用配置，需要作为上下文读取，但它们不用于推断用户的职业、生活或真实计划。若用户选择了清空，setup.structure自然为空。',
+    '新用户的新增对象仍提供唯一ref；同名默认项由程序在本机安全复用。未在方案中明确删除的保留项不会自动清空。无论保留还是清空，都按应用当前真实体系讨论和调整，不做额外上下文裁剪。',
     '区分标签分类 Category、具体活动 Activity、长期方向 Scope、待办分类 TodoCategory 和具体待办 TodoItem。',
     '整理有用、不过度细分的体系，允许用户调整。待办的活动和默认领域、活动到领域的自动关联都要落到真实字段。',
-    '每个对象都提供 icon（emoji，自行选择，无需emoji参考目录）和 uiIcon（ui:类型，从已读取的图标目录选择）；图像编号是目录信息，不是可直接存储的 uiIcon。',
+    '标签分类、活动、领域和待办分类都提供 icon（emoji，自行选择，无需emoji参考目录）和 uiIcon（ui:类型，从已读取的图标目录选择）；具体待办不提供 icon 或 uiIcon。图像编号是目录信息，不是可直接存储的 uiIcon。',
     '保留未要求改动的原有信息和关系；修改现有对象必须提供其真实 id，ref 是本方案唯一的简短临时引用。新增对象必须提供ref；已有对象省略ref时使用id，但若id不符合ref格式或与本方案其他ref重名，必须显式提供不同的ref。',
     '真实ID按对象类型区分：标签分类study与待办分类study、活动dev与待办分类dev可以同时存在。不要改写旧ID消除这种合法重用；每个对象使用本方案唯一ref，关联字段按其目标类型解析。',
     '已有活动可以跨分类移动：在目标分类activities中提供活动真实id，保持同一ID，应用会迁移历史记录、待办、计时和其他配置的分类引用。不要用新建同名活动代替移动，来源活动只出现一次。属性定义、选项ID和归档状态保留。',
@@ -50,12 +51,12 @@ export const ACTIVITY_SYSTEM_SKILL = {
       categories: [{ ref: 'cat1', id: '可选，现有分类真实ID', name: '学习', icon: '🎓', uiIcon: 'ui:study', activities: [{ ref: 'act1', name: '阅读', icon: '📖', uiIcon: 'ui:book' }] }],
       scopes: [{ ref: 'scope1', name: '终身学习', icon: '📚', uiIcon: 'ui:wisdom' }],
       todoCategories: [{ ref: 'project1', name: '阅读计划', icon: '📚', uiIcon: 'ui:book' }],
-      todos: [{ ref: 'todo1', name: '读完当前书籍', icon: '📖', uiIcon: 'ui:book', categoryRef: 'project1', activityRef: 'act1', scopeRefs: ['scope1'] }],
+      todos: [{ ref: 'todo1', name: '读完当前书籍', categoryRef: 'project1', activityRef: 'act1', scopeRefs: ['scope1'] }],
       links: [{ activityRef: 'act1', scopeRef: 'scope1' }],
       deletions: [], merges: []
     }
   },
-  constraints: '可选id省略时表示新增；引用可以是本方案ref或现有真实ID。每组数组可为空。最多80个对象，不提供未经用户讨论的巨大默认模板。已有对象的其他字段由应用保留。'
+  constraints: '可选id省略时表示新增；引用可以是本方案ref或现有真实ID。具体待办不设置图标，图标由所属待办分类承载。每组数组可为空。最多80个对象，不提供未经用户讨论的巨大默认模板。已有对象的其他字段由应用保留。'
 };
 
 export const TIME_BLOCKS_SKILL = {

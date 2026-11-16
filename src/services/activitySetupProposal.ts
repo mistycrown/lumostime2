@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProposal.ts
+ * @updated 2026-11-16: Keeps todo proposals iconless while preserving legacy task icons on updates.
  * @updated 2026-11-16: Enables confirmed cross-category moves and merges with historical attribute preservation.
  * @updated 2026-11-15: Builds explicit moves and merges with stable identifiers and transferred attributes.
  * @updated 2026-11-15: Builds explicit unused-tag removals and reversible before/after changes.
@@ -13,7 +14,7 @@
  * @updated 2026-11-08: Builds stable dual-icon changes while preserving existing domain metadata.
  */
 import type { Activity, Category, Scope, TodoCategory, TodoItem } from '../types';
-import type { ActivitySetupDeletion, ActivitySetupEntity, ActivitySetupMigration, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
+import type { ActivitySetupDeletion, ActivitySetupEntity, ActivitySetupMigration, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState, ActivitySetupTodoEntity } from '../types/activitySetup';
 import { mergeActivityAttributes } from './activitySetupMigration';
 import { validateActivitySetupIcons } from './activitySetupIcons';
 import { activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
@@ -46,15 +47,18 @@ export function parseActivitySetupProposal(value: unknown): ActivitySetupProposa
   });
   const scopes = list(value.scopes ?? [], 16, 'scopes').map((raw, index) => entity(raw, `scopes[${index}]`));
   const todoCategories = list(value.todoCategories ?? [], 16, 'todoCategories').map((raw, index) => entity(raw, `todoCategories[${index}]`));
-  const todos = list(value.todos ?? [], 30, 'todos').map((raw, index) => {
+  const todos = list(value.todos ?? [], 30, 'todos').map((raw, index): ActivitySetupTodoEntity => {
     const path = `todos[${index}]`;
-    const item = entity(raw, path, ['categoryRef', 'activityRef', 'scopeRefs']);
-    const data = raw as Record<string, unknown>;
-    if (!string(data.categoryRef, 150)) return invalid(`${path}.categoryRef`, '必须引用待办分类的 ref 或真实 ID');
-    if (data.activityRef !== undefined && !string(data.activityRef, 150)) return invalid(`${path}.activityRef`, '必须引用活动的 ref 或真实 ID');
-    const scopeRefs = list(data.scopeRefs ?? [], 16, `${path}.scopeRefs`);
+    if (!object(raw) || !only(raw, ['ref', 'id', 'name', 'categoryRef', 'activityRef', 'scopeRefs'])) return invalid(path, '待办仅支持 ref、id、name、categoryRef、activityRef 和 scopeRefs，不设置图标');
+    if (raw.id !== undefined && !string(raw.id, 150)) return invalid(`${path}.id`, '必须是已有对象的非空真实 ID，最多 150 字符');
+    const ref = raw.ref === undefined ? raw.id : raw.ref;
+    if (!string(ref, 100) || !/^[a-zA-Z0-9_-]+$/.test(ref)) return invalid(`${path}.ref`, '新增待办必须提供唯一 ref（1–100 位字母、数字、下划线或连字符）；已有待办可省略并使用符合此格式的 id');
+    if (!string(raw.name)) return invalid(`${path}.name`, '必须是非空字符串，最多 120 字符');
+    if (!string(raw.categoryRef, 150)) return invalid(`${path}.categoryRef`, '必须引用待办分类的 ref 或真实 ID');
+    if (raw.activityRef !== undefined && !string(raw.activityRef, 150)) return invalid(`${path}.activityRef`, '必须引用活动的 ref 或真实 ID');
+    const scopeRefs = list(raw.scopeRefs ?? [], 16, `${path}.scopeRefs`);
     if (scopeRefs.some((ref) => !string(ref, 150))) return invalid(`${path}.scopeRefs`, '每项必须引用领域的 ref 或真实 ID');
-    return { ...item, categoryRef: data.categoryRef, ...(data.activityRef ? { activityRef: data.activityRef as string } : {}), scopeRefs: scopeRefs as string[] };
+    return { ref, ...(raw.id ? { id: raw.id as string } : {}), name: raw.name.trim(), categoryRef: raw.categoryRef, ...(raw.activityRef ? { activityRef: raw.activityRef as string } : {}), scopeRefs: scopeRefs as string[] };
   });
   const links = list(value.links ?? [], 60, 'links').map((raw, index) => {
     if (!object(raw) || !only(raw, ['activityRef', 'scopeRef']) || !string(raw.activityRef, 150) || !string(raw.scopeRef, 150)) return invalid(`links[${index}]`, '仅支持非空 activityRef 和 scopeRef，引用对应类型的 ref 或真实 ID');
@@ -86,7 +90,7 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
   const refs = new Map<string, { id: string; kind: string; categoryId?: string }>();
   const editedIds = new Set<string>();
   const existingIds = new Set([...state.categories, ...state.scopes, ...state.todoCategories, ...state.todos, ...state.categories.flatMap((category) => category.activities)].map((item) => item.id));
-  const register = (item: ActivitySetupEntity, kind: string, existing: { id: string; name?: string; title?: string }[], categoryId?: string) => {
+  const register = (item: { ref: string; id?: string; name: string }, kind: string, existing: { id: string; name?: string; title?: string }[], categoryId?: string) => {
     if (item.id && !(kind === 'activity' ? next.categories.flatMap((entry) => entry.activities) : existing).some((entry) => entry.id === item.id)) throw new Error(`找不到要修改的对象：${item.name}`);
     if (existing.some((entry) => entry.id !== item.id && (entry.name || entry.title)?.trim() === item.name)) throw new Error(`已有同名对象“${item.name}”，请指定其 ID 或改名。`);
     if (existingIds.has(item.ref) && item.id !== item.ref) throw new Error('临时引用与现有对象 ID 冲突，请重新生成。');
@@ -154,13 +158,15 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
     const scopeIds = [...new Set(item.scopeRefs.map((ref) => resolve(ref, 'scope').id))];
     const value: TodoItem = {
       ...(before || { isCompleted: false, kind: 'project', createdAt: Date.now() }), id, title: item.name,
-      icon: item.icon, uiIcon: item.uiIcon, categoryId, defaultScopeIds: scopeIds,
+      categoryId, defaultScopeIds: scopeIds,
       ...(activity ? { linkedActivityId: activity.id, linkedCategoryId: activity.categoryId } : {})
     };
     upsert(next.todos, value);
     const activityName = next.categories.flatMap((entry) => entry.activities).find((entry) => entry.id === value.linkedActivityId)?.name;
     const scopeNames = scopeIds.map((scopeId) => next.scopes.find((entry) => entry.id === scopeId)?.name).join('、');
-    describe(item, '待办', `待办分类：${next.todoCategories.find((entry) => entry.id === categoryId)?.name}；活动：${activityName || '无'}；默认领域：${scopeNames || '无'}`, before?.title);
+    const category = next.todoCategories.find((entry) => entry.id === categoryId);
+    const description = [`待办分类：${category?.name || '无'}`, `活动：${activityName || '无'}`, `默认领域：${scopeNames || '无'}`, before?.title && before.title !== item.name ? `原名：${before.title}` : ''].filter(Boolean).join('；');
+    summary.push({ label: `待办：${item.name}`, icon: category?.icon || '📋', uiIcon: category?.uiIcon || 'ui:tags', action: item.id ? 'update' : 'create', ...(description ? { detail: description } : {}) });
   }
   for (const link of proposal.links) {
     const activityId = resolve(link.activityRef, 'activity').id;

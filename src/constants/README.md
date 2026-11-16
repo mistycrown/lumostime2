@@ -112,6 +112,6 @@ const emoji = getTimePalEmoji('cat');
 
 - Update 2026-11-15: Settings assistant profile v6 teaches program-guided redesign of default tags, explicit unused-label deletion and full discussion before confirmation. Deletion availability is supplied per tag; unavailable evidence must not be presented as proof of no references.
 
-- Update 2026-11-15: Profile v7 treats verified new-user initial data as examples rather than personal context; skills start planning from the user's description without requesting hidden default IDs.
+- Update 2026-11-16: The settings assistant asks whether to keep or clear verified first-use examples only after the user sends a request. Retained defaults remain complete model context; clearing leaves naturally empty collections. Profile v8 also keeps concrete todos iconless while requiring icons for todo categories.
 
 - Update 2026-11-16: Profile v8 teaches existing-ID cross-category moves and explicit `merges` targets. Referenced labels can enter migration review; the assistant must explain the complete draft and historical impact, then direct users to manual checkbox approval. References without replacement targets and conflicting attribute mappings still require resolution.

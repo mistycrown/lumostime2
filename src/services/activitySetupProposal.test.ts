@@ -36,16 +36,16 @@ const translatorProposal = () => ({
     { ref: 'tc_life', name: '生活事务', icon: '🧾', uiIcon: 'ui:bill' }
   ],
   todos: [
-    { ref: 'td1', name: '完成客户A说明书第一批翻译', icon: '📝', uiIcon: 'ui:editing', categoryRef: 'tc_clientA', activityRef: 'trans', scopeRefs: ['sc_trans'] },
-    { ref: 'td2', name: '建立客户A术语表并统一用词', icon: '📚', uiIcon: 'ui:tags', categoryRef: 'tc_clientA', activityRef: 'term', scopeRefs: ['sc_trans'] },
-    { ref: 'td3', name: '校对客户A说明书译文', icon: '🔍', uiIcon: 'ui:search', categoryRef: 'tc_clientA', activityRef: 'trans', scopeRefs: ['sc_trans'] },
-    { ref: 'td4', name: '与客户A确认交期与报价', icon: '📞', uiIcon: 'ui:call', categoryRef: 'tc_clientA', activityRef: 'client', scopeRefs: ['sc_trans'] },
-    { ref: 'td5', name: '准备下月口译任务背景资料', icon: '🎧', uiIcon: 'ui:language', categoryRef: 'tc_work', activityRef: 'interp', scopeRefs: ['sc_trans'] },
-    { ref: 'td6', name: '处理本月账单与开发票', icon: '🧾', uiIcon: 'ui:bill', categoryRef: 'tc_work', activityRef: 'billing', scopeRefs: ['sc_trans'] },
-    { ref: 'td7', name: '列出作品集目录与收录标准', icon: '🗂️', uiIcon: 'ui:folder', categoryRef: 'tc_portfolio', activityRef: 'organize', scopeRefs: ['sc_portfolio'] },
-    { ref: 'td8', name: '选3篇代表译文整理进作品集', icon: '📄', uiIcon: 'ui:editing', categoryRef: 'tc_portfolio', activityRef: 'trans', scopeRefs: ['sc_portfolio', 'sc_trans'] },
-    { ref: 'td9', name: '预约猫咪年度疫苗', icon: '🐱', uiIcon: 'ui:pet', categoryRef: 'tc_life', activityRef: 'petcare' },
-    { ref: 'td10', name: '恢复每周三次跑步', icon: '🏃', uiIcon: 'ui:workout', categoryRef: 'tc_life', activityRef: 'workout' }
+    { ref: 'td1', name: '完成客户A说明书第一批翻译', categoryRef: 'tc_clientA', activityRef: 'trans', scopeRefs: ['sc_trans'] },
+    { ref: 'td2', name: '建立客户A术语表并统一用词', categoryRef: 'tc_clientA', activityRef: 'term', scopeRefs: ['sc_trans'] },
+    { ref: 'td3', name: '校对客户A说明书译文', categoryRef: 'tc_clientA', activityRef: 'trans', scopeRefs: ['sc_trans'] },
+    { ref: 'td4', name: '与客户A确认交期与报价', categoryRef: 'tc_clientA', activityRef: 'client', scopeRefs: ['sc_trans'] },
+    { ref: 'td5', name: '准备下月口译任务背景资料', categoryRef: 'tc_work', activityRef: 'interp', scopeRefs: ['sc_trans'] },
+    { ref: 'td6', name: '处理本月账单与开发票', categoryRef: 'tc_work', activityRef: 'billing', scopeRefs: ['sc_trans'] },
+    { ref: 'td7', name: '列出作品集目录与收录标准', categoryRef: 'tc_portfolio', activityRef: 'organize', scopeRefs: ['sc_portfolio'] },
+    { ref: 'td8', name: '选3篇代表译文整理进作品集', categoryRef: 'tc_portfolio', activityRef: 'trans', scopeRefs: ['sc_portfolio', 'sc_trans'] },
+    { ref: 'td9', name: '预约猫咪年度疫苗', categoryRef: 'tc_life', activityRef: 'petcare' },
+    { ref: 'td10', name: '恢复每周三次跑步', categoryRef: 'tc_life', activityRef: 'workout' }
   ],
   links: [
     { activityRef: 'trans', scopeRef: 'sc_trans' }, { activityRef: 'interp', scopeRef: 'sc_trans' },

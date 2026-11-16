@@ -1,8 +1,9 @@
 /**
  * @file activitySetup.ts
+ * @updated 2026-11-16: Separates iconless todo proposals from icon-bearing setup entities.
  * @updated 2026-11-16: Adds migration approval, public review and device-local transaction contracts.
  * @updated 2026-11-15: Defines reviewed tag migrations and recoverable local transaction snapshots.
- * @updated 2026-11-15: Marks personal-only onboarding previews without changing stored domain data.
+ * @updated 2026-11-16: Removed the former new-user preview omission marker after context consolidation.
  * @updated 2026-11-15: Models explicitly reviewed category/activity deletions and removal previews.
  * @updated 2026-11-09: Adds optional display-only snapshots of the complete proposed system and exact change markers.
  * @input Activity-system skill proposals and existing domain state
@@ -19,6 +20,14 @@ export interface ActivitySetupEntity {
   icon: string;
   uiIcon: string;
 }
+export interface ActivitySetupTodoEntity {
+  ref: string;
+  id?: string;
+  name: string;
+  categoryRef: string;
+  activityRef?: string;
+  scopeRefs: string[];
+}
 export interface ActivitySetupDeletion {
   kind: 'category' | 'activity';
   id: string;
@@ -28,7 +37,7 @@ export interface ActivitySetupProposal {
   categories: (ActivitySetupEntity & { activities: ActivitySetupEntity[] })[];
   scopes: ActivitySetupEntity[];
   todoCategories: ActivitySetupEntity[];
-  todos: (ActivitySetupEntity & { categoryRef: string; activityRef?: string; scopeRefs: string[] })[];
+  todos: ActivitySetupTodoEntity[];
   links: { activityRef: string; scopeRef: string }[];
   deletions?: ActivitySetupDeletion[];
   merges?: { sourceActivityId: string; targetActivityRef: string }[];
@@ -82,14 +91,13 @@ export interface ActivitySetupChange {
 export interface ActivitySetupPreviewEntity {
   id: string;
   name: string;
-  icon: string;
+  icon?: string;
   uiIcon?: string;
   change?: 'create' | 'update';
   previousName?: string;
   isArchived?: boolean;
 }
 export interface ActivitySetupPreview {
-  initialDefaultsOmitted?: true;
   removed?: (ActivitySetupPreviewEntity & { kind: 'category' | 'activity' })[];
   categories: (ActivitySetupPreviewEntity & { activities: ActivitySetupPreviewEntity[] })[];
   scopes: ActivitySetupPreviewEntity[];

@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.test.ts
+ * @updated 2026-11-16: Verifies concrete tasks are created without per-task icons.
  * @updated 2026-11-15: Covers explicit unused-tag removal, live/persisted reference races and reversible links.
  * @updated 2026-11-09: Confirms legacy preview hydration stays read-only and preserves conditional command execution.
  * @updated 2026-11-09: Verifies confirmation/undo against shipped cross-type IDs and typed removal tracking.
@@ -49,7 +50,9 @@ describe('activity-system proposals', () => {
     const plan = await buildActivitySetupPlan(state, activitySetupExample());
     expect(state).toEqual(emptyActivitySetupState());
     const next = materializeActivitySetupChanges(state, plan);
-    expect(next.todos[0]).toMatchObject({ title: '读完当前书籍', icon: '📖', uiIcon: 'ui:book', linkedCategoryId: next.categories[0].id, linkedActivityId: next.categories[0].activities[0].id, defaultScopeIds: [next.scopes[0].id], categoryId: next.todoCategories[0].id });
+    expect(next.todos[0]).toMatchObject({ title: '读完当前书籍', linkedCategoryId: next.categories[0].id, linkedActivityId: next.categories[0].activities[0].id, defaultScopeIds: [next.scopes[0].id], categoryId: next.todoCategories[0].id });
+    expect(next.todos[0].icon).toBeUndefined(); expect(next.todos[0].uiIcon).toBeUndefined();
+    expect(plan.summary.find((item) => item.label === '待办：读完当前书籍')).toMatchObject({ icon: '📚', uiIcon: 'ui:book' });
     expect(next.autoLinkRules[0]).toMatchObject({ activityId: next.todos[0].linkedActivityId, scopeId: next.scopes[0].id });
     expect(plan.summary).toHaveLength(6);
   });
@@ -75,11 +78,11 @@ describe('activity-system proposals', () => {
 
   it('preserves existing task dates, progress and metadata on explicit updates', async () => {
     const state = materializeActivitySetupChanges(emptyActivitySetupState(), await buildActivitySetupPlan(emptyActivitySetupState(), activitySetupExample()));
-    state.todos[0] = { ...state.todos[0], scheduledDate: '2026-11-10', note: 'keep private note', completedUnits: 4 };
+    state.todos[0] = { ...state.todos[0], scheduledDate: '2026-11-10', note: 'keep private note', completedUnits: 4, icon: '📖', uiIcon: 'ui:book' };
     const item = state.todos[0];
-    const plan = await buildActivitySetupPlan(state, { title: '改名', todos: [{ ref: 't', id: item.id, name: '阅读新标题', icon: '📚', uiIcon: 'ui:book', categoryRef: item.categoryId, scopeRefs: item.defaultScopeIds }] });
+    const plan = await buildActivitySetupPlan(state, { title: '改名', todos: [{ ref: 't', id: item.id, name: '阅读新标题', categoryRef: item.categoryId, scopeRefs: item.defaultScopeIds }] });
     const updated = materializeActivitySetupChanges(state, plan).todos[0];
-    expect(updated).toMatchObject({ title: '阅读新标题', scheduledDate: item.scheduledDate, note: item.note, completedUnits: 4, linkedActivityId: item.linkedActivityId });
+    expect(updated).toMatchObject({ title: '阅读新标题', scheduledDate: item.scheduledDate, note: item.note, completedUnits: 4, linkedActivityId: item.linkedActivityId, icon: '📖', uiIcon: 'ui:book' });
     await expect(buildActivitySetupPlan(state, activitySetupExample())).rejects.toThrow('同名');
   });
 

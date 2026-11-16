@@ -3,6 +3,7 @@
  * @input Complete proposed structures and explicit deletion plans
  * @output Verifies that discussion covers unchanged content and deletion effects before writes
  * @pos Test (Settings Assistant Discussion)
+ * @updated 2026-11-16: Verifies iconless concrete todos do not leak undefined tokens into the draft.
  * @updated 2026-11-15: Checks full natural-language review rather than a generic preview invitation.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,6 @@ describe('complete natural-language activity discussion', () => {
     expect(text).toContain('一、活动标签'); expect(text).toContain('二、领域'); expect(text).toContain('三、待办'); expect(text).toContain('四、活动与领域自动关联');
     expect(text).toContain('通勤'); expect(text).toContain(state.scopes[0].name); expect(text).toContain(state.todos[0].title);
     expect(text).toContain('拟删除的标签'); expect(text).toContain('不需要的分类'); expect(text).toContain('确认执行');
-    expect(text).not.toContain('ui:'); expect(state).toEqual(original);
+    expect(text).not.toContain('ui:'); expect(text).not.toContain('undefined'); expect(state).toEqual(original);
   });
 });

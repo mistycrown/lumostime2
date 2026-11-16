@@ -1,7 +1,8 @@
 /**
  * @file activitySetupDiscussion.ts
+ * @updated 2026-11-16: Omits the leading icon token for iconless concrete todos.
  * @updated 2026-11-16: Adds reviewed migration impact and preserves moved activities in the final hierarchy.
- * @updated 2026-11-15: Distinguishes personal-only onboarding previews from deletion of local examples.
+ * @updated 2026-11-16: Presents the complete current or proposed system after the first-use choice.
  * @input A validated read-only plan containing the complete proposed structure
  * @output Human-readable discussion bound to exactly the plan awaiting confirmation
  * @pos Service (Settings Assistant Presentation)
@@ -10,15 +11,13 @@
 import type { ActivitySetupPlan, ActivitySetupPreviewEntity } from '../types/activitySetup';
 
 const escape = (value: string) => value.replace(/[\r\n]+/g, ' ').replace(/[\\`*_{}\[\]()<>#!|]/g, '\\$&');
-const name = (item: ActivitySetupPreviewEntity) => `${item.icon} ${escape(item.name)}${item.change === 'create' ? '（新增）' : item.change === 'update' ? '（修改）' : ''}`.trim();
+const name = (item: ActivitySetupPreviewEntity) => `${item.icon ? `${item.icon} ` : ''}${escape(item.name)}${item.change === 'create' ? '（新增）' : item.change === 'update' ? '（修改）' : ''}`;
 
 export function formatActivitySetupDiscussion(plan: ActivitySetupPlan): string | undefined {
   const preview = plan.preview;
   if (!preview) return undefined;
   const sections = [
-    preview.initialDefaultsOmitted
-      ? '下面是根据你的需求拟定的个人体系，内置示例已省略，目前还没有修改配置。未列出的内置项暂时保留，本方案不会自动删除它们。'
-      : '我建议按下面这套体系整理，先请你核对；目前还没有修改配置。',
+    '我建议按下面这套当前体系整理，先请你核对；目前还没有修改配置。',
     `**${escape(plan.title)}**`,
     '**一、活动标签**\n' + (preview.categories.map((category) => `- ${name(category)}\n${category.activities.map((activity) => `  - ${name(activity)}`).join('\n')}`).join('\n') || '暂无活动分类。'),
     '**二、领域**\n' + (preview.scopes.map((scope) => `- ${name(scope)}`).join('\n') || '暂无领域。'),

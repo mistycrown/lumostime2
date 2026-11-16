@@ -1,16 +1,17 @@
 /**
  * @file settingsAssistantInitialData.ts
+ * @updated 2026-11-16: Leaves all selected context visible to the model and removes new-user projection.
+ * @updated 2026-11-16: Shares verified initial-task matching with first-use cleanup.
  * @updated 2026-11-16: Resolves merge target refs alongside new-user default reference normalization.
  * @input Local records and configuration snapshots; no network or storage writes
- * @output Seed-data classification and personal-only context for new-user onboarding
+ * @output Seed-data classification, initial-task matching and safe default-name reuse
  * @pos Service (Settings Assistant Context)
- * @updated 2026-11-15: Excludes built-in examples without mistaking edited examples for personal-free data.
+ * @updated 2026-11-15: Distinguishes verified built-in examples from edited and personal data.
  */
-import { CATEGORIES, INITIAL_GOALS, INITIAL_LOGS, INITIAL_TODOS, MOCK_TODO_CATEGORIES, SCOPES } from '../constants';
+import { INITIAL_LOGS, INITIAL_TODOS, MOCK_TODO_CATEGORIES, SCOPES } from '../constants';
 import type { Log } from '../types';
 import type { SettingsAssistantSnapshot } from '../types/settingsAssistant';
-import { getActivitySetupProfile } from './activitySetupProfile';
-import type { ActivitySetupEntity, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
+import type { ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
 
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
@@ -42,25 +43,15 @@ export function classifySettingsAssistantLogs(logs: Log[]): 'empty' | 'initial' 
   }) ? 'initial' : 'personal';
 }
 
-export function personalSettingsAssistantSnapshot(snapshot: SettingsAssistantSnapshot): SettingsAssistantSnapshot {
-  if (!snapshot.categories || !getActivitySetupProfile(snapshot.categories, snapshot).isNewUser) return snapshot;
-  const initialTodo = (todo: NonNullable<SettingsAssistantSnapshot['todos']>[number]) => INITIAL_TODOS.some((template) => {
-    const fromDemoProgress = { ...template, ...(template.isProgress ? { completedUnits: INITIAL_LOGS.filter((log) => log.linkedTodoId === template.id).reduce((sum, log) => sum + (log.progressIncrement || 0), 0) } : {}) };
-    return matchesInitialSettingsItem(todo, template, ['icon', 'uiIcon', 'completedAt']) || matchesInitialSettingsItem(todo, fromDemoProgress, ['icon', 'uiIcon', 'completedAt']);
-  });
-  return { ...snapshot,
-    categories: [],
-    scopes: snapshot.scopes.filter((item) => !SCOPES.some((template) => matchesInitialSettingsItem(item, template))),
-    todos: snapshot.todos?.filter((item) => !initialTodo(item)),
-    todoCategories: snapshot.todoCategories?.filter((item) => !MOCK_TODO_CATEGORIES.some((template) => matchesInitialSettingsItem(item, template))),
-    goals: snapshot.goals.filter((item) => !INITIAL_GOALS.some((template) => matchesInitialSettingsItem(item, template)))
-  };
-}
+export const isInitialSettingsTodo = (todo: NonNullable<SettingsAssistantSnapshot['todos']>[number]) => INITIAL_TODOS.some((template) => {
+  const fromDemoProgress = { ...template, ...(template.isProgress ? { completedUnits: INITIAL_LOGS.filter((log) => log.linkedTodoId === template.id).reduce((sum, log) => sum + (log.progressIncrement || 0), 0) } : {}) };
+  return matchesInitialSettingsItem(todo, template, ['icon', 'uiIcon', 'completedAt']) || matchesInitialSettingsItem(todo, fromDemoProgress, ['icon', 'uiIcon', 'completedAt']);
+});
 
-/** Reuses only verified built-in names locally; the model never needs the hidden seed IDs. */
+/** Reuses only verified built-in names locally while keeping the retained system visible to the model. */
 export function normalizeNewUserActivityProposal(state: ActivitySetupState, proposal: ActivitySetupProposal): ActivitySetupProposal {
   const next = structuredClone(proposal);
-  const reuse = (item: ActivitySetupEntity, candidates: { id: string; name: string }[]) => {
+  const reuse = (item: { ref: string; id?: string; name: string }, candidates: { id: string; name: string }[]) => {
     const existing = !item.id && candidates.find((candidate) => candidate.name.trim() === item.name);
     if (existing) item.id = existing.id;
   };
@@ -93,21 +84,4 @@ export function normalizeNewUserActivityProposal(state: ActivitySetupState, prop
   if (next.merges) next.merges = next.merges.map((merge) => ({ ...merge, targetActivityRef: reference(merge.targetActivityRef, 'activity') }));
   for (const { item } of entries) item.ref = refs.get(item.ref) ?? item.ref;
   return next;
-}
-
-/** Keeps the complete personal draft while leaving untouched seed data in local storage. */
-export function personalActivitySetupPreview(plan: ActivitySetupPlan, state: ActivitySetupState): ActivitySetupPlan['preview'] {
-  const preview = plan.preview;
-  if (!preview) return preview;
-  const visible = personalSettingsAssistantSnapshot({ ...state, settings: {}, goals: [], ready: true, timeRecordCount: 0, activeTimerCount: 0 });
-  const scopes = new Set(visible.scopes.map((item) => item.id));
-  const todos = new Set(visible.todos?.map((item) => item.id));
-  const todoCategories = new Set(visible.todoCategories?.map((item) => item.id));
-  const categories = preview.categories.map((category) => ({ ...category, activities: category.activities.filter((activity) => activity.change || !CATEGORIES.some((template) => template.activities.some((item) => item.id === activity.id))) }))
-    .filter((category) => category.change || category.activities.length || !CATEGORIES.some((template) => template.id === category.id));
-  return { ...preview, initialDefaultsOmitted: true, categories,
-    scopes: preview.scopes.filter((scope) => scope.change || scopes.has(scope.id)),
-    todoCategories: preview.todoCategories.map((category) => ({ ...category, todos: category.todos.filter((todo) => todo.change || todos.has(todo.id)) }))
-      .filter((category) => category.change || category.todos.length || todoCategories.has(category.id))
-  };
 }

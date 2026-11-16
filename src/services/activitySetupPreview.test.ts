@@ -3,6 +3,7 @@
  * @input Existing unchanged structures, sparse proposals and legacy display-less plans
  * @output Complete hierarchical snapshots, precise markers, stable associations and privacy coverage
  * @pos Test (Settings Assistant Presentation)
+ * @updated 2026-11-16: Verifies concrete task rows do not invent fallback icons.
  * @updated 2026-11-09: Pins full-system display rather than a flat change-only list.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -22,7 +23,7 @@ describe('complete activity-system previews', () => {
     expect(preview.todoCategories.find((item) => item.id === 'study')?.change).toBe('update');
     expect(preview.scopes).toHaveLength(state.scopes.length); expect(preview.scopes.every((item) => !item.change)).toBe(true);
     expect(preview.todoCategories.flatMap((item) => item.todos)).toHaveLength(state.todos.length + 1);
-    expect(preview.todoCategories.flatMap((item) => item.todos).find((item) => item.id === state.todos[0].id)?.icon).toBe('📋');
+    expect(preview.todoCategories.flatMap((item) => item.todos).find((item) => item.id === state.todos[0].id)?.icon).toBeUndefined();
     expect(state.todos[0].icon).toBeUndefined();
     expect(preview.todoCategories.flatMap((item) => item.todos).find((item) => item.name === '整理设计作品集')).toMatchObject({ change: 'create', activity: { id: 'dev', name: '工具开发' }, scopes: [{ id: 's1' }] });
   });
