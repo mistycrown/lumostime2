@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.test.tsx
+ * @updated 2026-11-16: Verifies the next pending action target instead of a menu's historical date.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-11-04: Shows independent promotion only for subtasks with a save callback.
  * @updated 2026-11-03: Checks subtask entry counts and latest-parent eligibility across quick-action hosts.
@@ -26,6 +27,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test, vi } from 'vitest';
 import { TodoQuickActionsModal } from './TodoQuickActionsModal';
+import { formatDateKey } from '../utils/todoScheduleUtils';
 
 vi.mock('./IconRenderer', () => ({
   IconRenderer: () => <span data-testid="icon-renderer" />
@@ -70,6 +72,16 @@ const baseProps = {
 };
 
 describe('TodoQuickActionsModal category move', () => {
+  test('shows no pending target and no occurrence actions after the recurrence has ended', () => {
+    const todo = { id: 'ended-pattern', title: 'Read', categoryId: 'cat-a', isCompleted: false,
+      recurrenceRule: { frequency: 'daily' as const, startDate: '2026-01-01', endDate: '2026-01-02' } };
+    const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} />);
+    expect(html).toContain('最近未完成');
+    expect(html).toContain('暂无');
+    expect(html).not.toContain('title="完成本次"');
+    expect(html).not.toContain('跳过本次');
+    expect(html).not.toContain('改期本次');
+  });
   test('offers independent promotion for subtasks while retaining parent reassociation', () => {
     const todo = { id: 'child', categoryId: 'cat-a', title: 'Child', isCompleted: false, parentTodoId: 'parent' };
     const render = (patch = {}, onUnlinkParent: (() => void) | undefined = vi.fn()) => renderToStaticMarkup(
@@ -138,14 +150,16 @@ describe('TodoQuickActionsModal category move', () => {
     expect(configured).not.toContain('background-color:var(--accent-color)');
     expect(render({ scheduledDate: '2026-10-22', isCompleted: true })).not.toContain('设置安排提醒');
   });
-  test('offers single completion with an explicit occurrence date', () => {
+  test('offers direct completion of the nearest pending occurrence regardless of the opened date', () => {
     const todo = {
       id: 'repeat', title: 'Read', categoryId: 'cat-a', isCompleted: false,
       recurrenceRule: { frequency: 'daily', startDate: '2026-10-01' }
     } as any;
     const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} occurrenceDateKey="2026-10-16" />);
     expect(html).toContain('完成本次');
-    expect(html).toContain('10/16');
+    expect(html).toContain('最近未完成');
+    expect(html).toContain(formatDateKey(new Date()));
+    expect(html).not.toContain('选择完成日期');
     expect(html).not.toContain('撤销本次完成');
   });
 
@@ -157,7 +171,7 @@ describe('TodoQuickActionsModal category move', () => {
     } as any;
     const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} occurrenceDateKey="2026-10-16" />);
     expect(html).toContain('撤销本次完成');
-    expect(html).not.toContain('title="完成本次"');
+    expect(html).toContain('title="完成本次"');
     expect(html).not.toContain('恢复循环');
   });
   test('renders main-task association beside duplicate for eligible tasks', () => {

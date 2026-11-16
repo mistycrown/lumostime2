@@ -1,5 +1,6 @@
 /**
  * @file todoScheduleUtils.ts
+ * @updated 2026-11-16: Resolves the next pending occurrence from today for all recurring quick actions.
  * @updated 2026-11-15: Preserves skip history and separates rescheduled occurrence identities from display dates.
  * @updated 2026-10-18: Suppresses abandoned tasks from active schedules while preserving dated history.
  * @updated 2026-10-16: Displays occurrence completion on its scheduled date, including preserved history.
@@ -571,6 +572,39 @@ export const getTodoOccurrenceDateKeysForDate = (todo: TodoItem, dateKey: string
 export const getDefaultTodoOccurrenceDateKey = (todo: TodoItem, dateKey: string): string | undefined => {
   const keys = getTodoOccurrenceDateKeysForDate(todo, dateKey);
   return keys.find((key) => !todo.occurrenceCompletions?.[key]) || keys[0];
+};
+
+export interface TodoOccurrenceTarget {
+  occurrenceDateKey: string;
+  scheduledDateKey: string;
+}
+
+export const getNextPendingTodoOccurrence = (todo: TodoItem, referenceDate = new Date()): TodoOccurrenceTarget | null => {
+  if (!todo.recurrenceRule || todo.isCompleted || todo.abandonedAt) return null;
+  const today = formatDateKey(referenceDate);
+  const candidates: TodoOccurrenceTarget[] = [];
+  const addCandidate = (occurrenceDateKey: string, scheduledDateKey: string) => {
+    if (!parseDateKey(occurrenceDateKey) || !parseDateKey(scheduledDateKey) || scheduledDateKey < today
+      || todo.occurrenceCompletions?.[occurrenceDateKey]
+      || !getTodoOccurrenceDateKeysForDate(todo, scheduledDateKey).includes(occurrenceDateKey)) return;
+    candidates.push({ occurrenceDateKey, scheduledDateKey });
+  };
+  Object.entries(todo.occurrenceReschedules || {}).forEach(([source, target]) => addCandidate(source, target));
+  (todo.maybeDates || []).forEach((dateKey) => addCandidate(dateKey, dateKey));
+  const startDate = parseDateKey(todo.recurrenceRule.startDate);
+  const cursor = startDate && startDate.getTime() > referenceDate.getTime() ? startDate : normalizeDate(referenceDate);
+  const endDate = parseDateKey(todo.recurrenceRule.endDate);
+  for (let index = 0; index < 3660 && (!endDate || cursor <= endDate); index += 1) {
+    const dateKey = formatDateKey(cursor);
+    if (matchesRecurrenceRule(todo.recurrenceRule, dateKey) && !todo.occurrenceCompletions?.[dateKey]
+      && !todo.occurrenceReschedules?.[dateKey]) {
+      addCandidate(dateKey, dateKey);
+      break;
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return candidates.sort((left, right) => left.scheduledDateKey.localeCompare(right.scheduledDateKey)
+    || left.occurrenceDateKey.localeCompare(right.occurrenceDateKey))[0] || null;
 };
 
 export const isTodoCompletedOnDate = (todo: TodoItem, dateKey: string): boolean => {

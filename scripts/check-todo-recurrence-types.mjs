@@ -1,5 +1,6 @@
 /**
  * @file check-todo-recurrence-types.mjs
+ * @updated 2026-11-16: Checks next-occurrence actions and resolves deleted baseline files correctly.
  * @input Project TypeScript config and recurring-schedule changes against HEAD
  * @output New TypeScript diagnostics relative to the unchanged recurring-schedule sources
  * @pos Test runner
@@ -10,23 +11,14 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const files = [
-  'src/types.ts', 'src/plugins/WidgetBridgePlugin.ts',
-  'src/utils/todoScheduleUtils.ts', 'src/utils/todoScheduleUtils.test.ts',
+  'src/utils/todoScheduleUtils.ts',
   'src/utils/todoOccurrenceUtils.ts', 'src/utils/todoOccurrenceUtils.test.ts',
-  'src/utils/todoRecurringPlanUtils.ts', 'src/utils/todoRecurringPlanUtils.test.ts',
-  'src/utils/todoDuplicateUtils.ts', 'src/hooks/useRecurringPlanAutoCreation.ts',
-  'src/hooks/useTodoManager.ts', 'src/hooks/useTodoQuickActions.ts',
-  'src/services/widgetService.ts', 'src/services/widgetService.test.ts',
-  'src/services/desktopWidgetService.ts', 'src/services/desktopWidgetService.test.ts',
-  'src/components/AppRoutes.tsx', 'src/components/TodoDetailModal.tsx',
+  'src/hooks/useTodoQuickActions.ts',
   'src/components/TodoQuickActionsModal.tsx', 'src/components/TodoQuickActionsModal.test.tsx',
-  'src/components/TodoOccurrenceRescheduleModal.tsx', 'src/components/TodoMonthView.tsx',
-  'src/components/TodoBentoWeekView.tsx', 'src/components/DesktopTodoMonthView.tsx',
-  'src/components/TimelineMultiDayPanels.tsx', 'src/components/TimelineTodoSidebar.tsx',
-  'src/views/TodoView.tsx', 'src/views/TimelineView.tsx',
-  'src/views/desktop/DesktopTodayWidgetView.tsx', 'src/views/desktop/DesktopMonthCalendar.tsx',
-  ...['todoOccurrenceHarness', 'todoParentLinkHarness', 'todoParentUnlinkHarness', 'todoReminderHarness', 'todoSubtaskQuickHarness']
-    .map((name) => `src/components/__tests__/${name}.tsx`)
+  'src/components/TodoOccurrenceRescheduleModal.tsx',
+  'src/components/TodoRecurringActionConfirmModal.tsx', 'src/components/DesktopTodoQuickEditorPopover.tsx',
+  'src/views/desktop/DesktopTodoQuickEditorWindowView.tsx',
+  'src/components/__tests__/todoOccurrenceHarness.tsx'
 ];
 const configFile = ts.readConfigFile('tsconfig.json', ts.sys.readFile);
 if (configFile.error) throw new Error(ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n'));
@@ -42,7 +34,9 @@ for (const file of files) {
 }
 const baselineHost = ts.createCompilerHost(config.options);
 const readFile = baselineHost.readFile.bind(baselineHost);
+const fileExists = baselineHost.fileExists.bind(baselineHost);
 baselineHost.readFile = (file) => baseSources.has(key(file)) ? baseSources.get(key(file)) : readFile(file);
+baselineHost.fileExists = (file) => baseSources.has(key(file)) ? baseSources.get(key(file)) !== undefined : fileExists(file);
 const rootNames = config.fileNames.filter((file) => !baseSources.has(key(file)) || baseSources.get(key(file)) !== undefined);
 const baseline = ts.getPreEmitDiagnostics(ts.createProgram(rootNames, config.options, baselineHost));
 const current = ts.getPreEmitDiagnostics(ts.createProgram(config.fileNames, config.options));

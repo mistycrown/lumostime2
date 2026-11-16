@@ -1,5 +1,6 @@
 /**
  * @file useTodoQuickActions.ts
+ * @updated 2026-11-16: Unifies recurring actions on the next pending occurrence and rejects outdated confirmation targets.
  * @updated 2026-11-15: Uses live occurrence state for skip and reschedule without mixing completed or tentative dates.
  * @updated 2026-11-04: Promotes the latest saved subtask to an independent main task.
  * @updated 2026-11-03: Builds append-only child tasks from the latest eligible parent and sibling order.
@@ -29,10 +30,10 @@
  */
 import { useRef, useState } from 'react';
 import { TodoItem, TodoReminderField, TodoReminderSetting } from '../types';
-import { formatDateKey, getDefaultTodoOccurrenceDateKey, normalizeMaybeDates, parseDateKey } from '../utils/todoScheduleUtils';
+import { formatDateKey, getDefaultTodoOccurrenceDateKey, getNextPendingTodoOccurrence, normalizeMaybeDates, parseDateKey } from '../utils/todoScheduleUtils';
 import { isQuickTodo } from '../utils/todoKindUtils';
 import { buildTodoParentLink, buildTodoParentUnlink } from '../utils/todoParentLinkUtils';
-import { canCompleteTodoOccurrence, rescheduleTodoOccurrence, setTodoCompletion, setTodoOccurrenceSkipped } from '../utils/todoOccurrenceUtils';
+import { rescheduleTodoOccurrence, setTodoCompletion, setTodoOccurrenceSkipped } from '../utils/todoOccurrenceUtils';
 import { normalizeTodoReminders } from '../utils/todoReminderUtils';
 import { isTodoClosed, setTodoStatus } from '../utils/todoStatusUtils';
 import { applyParentTodoInheritance, getNextChildOrder } from '../utils/todoHierarchyUtils';
@@ -203,10 +204,11 @@ export const useTodoQuickActions = ({ todos, onSaveTodo, onEditTodo, onDeleteTod
     closeQuickActions(true);
   };
 
-  const handleQuickActionComplete = (dateKey?: string) => {
+  const handleQuickActionComplete = () => {
     if (!quickActionTodo) return;
-    const liveTodo = todos.find((item) => item.id === quickActionTodo.id) || quickActionTodo;
-    const occurrenceDate = dateKey || quickActionOccurrenceDateKey;
+    const liveTodo = todos.find((item) => item.id === quickActionTodo.id);
+    if (!liveTodo) return;
+    const occurrenceDate = liveTodo.recurrenceRule ? getNextPendingTodoOccurrence(liveTodo)?.occurrenceDateKey : undefined;
     if (liveTodo.recurrenceRule && !occurrenceDate) return;
     onSaveTodo(setTodoCompletion(liveTodo, true, occurrenceDate));
     closeQuickActions(true);
@@ -296,31 +298,23 @@ export const useTodoQuickActions = ({ todos, onSaveTodo, onEditTodo, onDeleteTod
   };
 
   const resolveActionOccurrenceDateKey = (todo?: TodoItem): string | undefined => {
-    if (!todo?.recurrenceRule || todo.isCompleted || todo.abandonedAt) return undefined;
-    if (quickActionOccurrenceDateKey) return quickActionOccurrenceDateKey;
-    const cursor = new Date();
-    for (let index = 0; index < 3660; index += 1) {
-      const dateKey = getDefaultTodoOccurrenceDateKey(todo, formatDateKey(cursor));
-      if (dateKey && !todo.occurrenceCompletions?.[dateKey]) return dateKey;
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    return undefined;
+    return todo ? getNextPendingTodoOccurrence(todo)?.occurrenceDateKey : undefined;
   };
 
-  const handleQuickActionSkipNextRecurrence = () => {
+  const handleQuickActionSkipNextRecurrence = (expectedOccurrenceDateKey?: string) => {
     const liveTodo = todos.find((todo) => todo.id === quickActionTodo?.id);
     const dateKey = resolveActionOccurrenceDateKey(liveTodo);
-    if (!liveTodo || !dateKey) return;
+    if (!liveTodo || !dateKey || (expectedOccurrenceDateKey && expectedOccurrenceDateKey !== dateKey)) return;
     const nextTodo = setTodoOccurrenceSkipped(liveTodo, dateKey, true);
     if (nextTodo === liveTodo) return;
     onSaveTodo(nextTodo);
     closeQuickActions(true);
   };
 
-  const handleQuickActionRescheduleOccurrence = (scheduledDate: string) => {
+  const handleQuickActionRescheduleOccurrence = (scheduledDate: string, expectedOccurrenceDateKey?: string) => {
     const liveTodo = todos.find((todo) => todo.id === quickActionTodo?.id);
     const dateKey = resolveActionOccurrenceDateKey(liveTodo);
-    if (!liveTodo || !dateKey || scheduledDate < formatDateKey(new Date())) return;
+    if (!liveTodo || !dateKey || (expectedOccurrenceDateKey && expectedOccurrenceDateKey !== dateKey)) return;
     const nextTodo = rescheduleTodoOccurrence(liveTodo, dateKey, scheduledDate);
     if (nextTodo !== liveTodo) onSaveTodo(nextTodo);
     closeQuickActions(true);

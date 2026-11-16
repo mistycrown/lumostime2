@@ -1,5 +1,6 @@
 /**
  * @file todoOccurrenceUtils.test.ts
+ * @updated 2026-11-16: Covers nearest pending targets and Skip plus Maybe rescheduling while retaining old moved records.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @input Recurring tasks and dated completion commands
  * @output Regression coverage for occurrence completion, undo and normalization
@@ -9,7 +10,7 @@
 import { describe, expect, test } from 'vitest';
 import type { TodoItem } from '../types';
 import { applyTodoCompletionActions, getTodoForOccurrence, normalizeOccurrenceCompletions, rescheduleTodoOccurrence, setTodoOccurrenceSkipped, setTodoCompletion, toggleTodoCompletion } from './todoOccurrenceUtils';
-import { buildTodoDateEntries, getTodoAssociationTodayTodos, getTodoScheduleMatches, isTodoInAssociationTodayCategory, normalizeOccurrenceReschedules } from './todoScheduleUtils';
+import { buildTodoDateEntries, getNextPendingTodoOccurrence, getTodoAssociationTodayTodos, getTodoScheduleMatches, isTodoInAssociationTodayCategory, normalizeOccurrenceReschedules } from './todoScheduleUtils';
 import { buildDuplicatedTodo, normalizeTodoScheduleFields } from './todoDuplicateUtils';
 import { getRecurringPlanOccurrenceDateKeys } from './todoRecurringPlanUtils';
 
@@ -20,16 +21,42 @@ const todo: TodoItem = {
 const now = new Date('2026-10-17T13:30:00+08:00');
 
 describe('recurring occurrence completion', () => {
+  test('targets the nearest pending occurrence from today, excluding past, skipped and completed dates', () => {
+    const target: TodoItem = { ...todo, recurrenceRule: { frequency: 'daily', startDate: '2026-10-01', skipDates: ['2026-10-18'] },
+      occurrenceCompletions: { '2026-10-17': { completedAt: now.toISOString() } } };
+    expect(getNextPendingTodoOccurrence(target, now)).toEqual({ occurrenceDateKey: '2026-10-19', scheduledDateKey: '2026-10-19' });
+    expect(getNextPendingTodoOccurrence({ ...target, maybeDates: ['2026-10-18'], recurrenceRule: { ...target.recurrenceRule!, interval: 3 } }, now))
+      .toEqual({ occurrenceDateKey: '2026-10-19', scheduledDateKey: '2026-10-19' });
+    expect(getNextPendingTodoOccurrence({ ...target, recurrenceRule: { ...target.recurrenceRule!, endDate: '2026-10-17' } }, now)).toBeNull();
+  });
+
+  test('reschedules by skipping the source and adding a Maybe date', () => {
+    const result = rescheduleTodoOccurrence(todo, '2026-10-17', '2026-10-19', now);
+    expect(result.recurrenceRule?.skipDates).toContain('2026-10-17');
+    expect(result.maybeDates).toContain('2026-10-19');
+    expect(result.occurrenceReschedules).toBeUndefined();
+    expect(buildTodoDateEntries([result], [], '2026-10-17')).toHaveLength(0);
+    expect(getNextPendingTodoOccurrence(result, now)?.scheduledDateKey).toBe('2026-10-19');
+  });
+
+  test('uses a pending Maybe date before the next regular recurrence and advances after completion', () => {
+    const weekly: TodoItem = { ...todo, recurrenceRule: { frequency: 'weekly', startDate: '2026-10-19', weekdays: [1] }, maybeDates: ['2026-10-17'] };
+    expect(getNextPendingTodoOccurrence(weekly, now)).toEqual({ occurrenceDateKey: '2026-10-17', scheduledDateKey: '2026-10-17' });
+    const completed = setTodoCompletion(weekly, true, '2026-10-17', now);
+    expect(getNextPendingTodoOccurrence(completed, now)?.scheduledDateKey).toBe('2026-10-19');
+    expect(getNextPendingTodoOccurrence({ ...weekly, isCompleted: true }, now)).toBeNull();
+    expect(getNextPendingTodoOccurrence({ ...weekly, abandonedAt: now.toISOString() }, now)).toBeNull();
+  });
   test('preserves moved exceptions after rule edits and suppresses pinned skipped destinations', () => {
     const weekly: TodoItem = { ...todo, pin: true, recurrenceRule: { frequency: 'weekly', startDate: '2026-10-12', weekdays: [1] } };
-    const moved = rescheduleTodoOccurrence(weekly, '2026-10-12', '2026-10-17');
+    const moved = { ...weekly, occurrenceReschedules: { '2026-10-12': '2026-10-17' } };
     const edited = { ...moved, recurrenceRule: { ...weekly.recurrenceRule, startDate: '2026-10-19' } };
     expect(buildTodoDateEntries([edited], [], '2026-10-17')).toHaveLength(1);
     expect(isTodoInAssociationTodayCategory(setTodoOccurrenceSkipped(moved, '2026-10-12', true), now)).toBe(false);
     expect(rescheduleTodoOccurrence(moved, '2026-10-12', '2026-10-17')).toBe(moved);
   });
   test('keeps a moved pending occurrence visible after the target regular occurrence is completed', () => {
-    const moved = rescheduleTodoOccurrence(todo, '2026-10-16', '2026-10-17');
+    const moved = { ...todo, occurrenceReschedules: { '2026-10-16': '2026-10-17' } };
     const completed = setTodoCompletion(moved, true, '2026-10-17', now);
     expect(getTodoAssociationTodayTodos([completed], now)).toHaveLength(1);
     expect(buildDuplicatedTodo(moved, { title: 'Copy', clearDates: false }).occurrenceReschedules).toBeUndefined();
@@ -44,15 +71,16 @@ describe('recurring occurrence completion', () => {
     expect(buildTodoDateEntries([skipped], [], '2026-10-18')).toHaveLength(0);
   });
 
-  test('moves legacy Maybe occurrences without leaving the source visible and restores them when moved back', () => {
+  test('reschedules Maybe occurrences by replacing the source with a new tentative date', () => {
     const maybe: TodoItem = { ...todo, recurrenceRule: { frequency: 'weekly', startDate: '2026-10-12', weekdays: [1] }, maybeDates: ['2026-10-17'] };
-    const moved = rescheduleTodoOccurrence(maybe, '2026-10-17', '2026-10-19');
+    const moved = rescheduleTodoOccurrence(maybe, '2026-10-17', '2026-10-19', now);
     expect(isTodoInAssociationTodayCategory(moved, now)).toBe(false);
-    expect(buildTodoDateEntries([moved], [], '2026-10-19')).toHaveLength(2);
-    expect(rescheduleTodoOccurrence(moved, '2026-10-17', '2026-10-17').maybeDates).toContain('2026-10-17');
+    expect(buildTodoDateEntries([moved], [], '2026-10-19')).toHaveLength(1);
+    expect(moved.maybeDates).toEqual(['2026-10-19']);
+    expect(moved.recurrenceRule?.skipDates).toContain('2026-10-17');
   });
-  test('keeps rescheduled and regular occurrences independent on the same day', () => {
-    const moved = rescheduleTodoOccurrence(todo, '2026-10-16', '2026-10-17');
+  test('keeps legacy rescheduled and regular occurrences independent on the same day', () => {
+    const moved = { ...todo, occurrenceReschedules: { '2026-10-16': '2026-10-17' } };
     expect(moved.occurrenceReschedules).toEqual({ '2026-10-16': '2026-10-17' });
     expect(buildTodoDateEntries([moved], [], '2026-10-16')).toHaveLength(0);
     const entries = buildTodoDateEntries([moved], [], '2026-10-17');
@@ -64,7 +92,7 @@ describe('recurring occurrence completion', () => {
   });
 
   test('skips a moved occurrence without suppressing the target day regular occurrence', () => {
-    const moved = rescheduleTodoOccurrence(todo, '2026-10-16', '2026-10-17');
+    const moved = { ...todo, occurrenceReschedules: { '2026-10-16': '2026-10-17' } };
     const skipped = setTodoOccurrenceSkipped(moved, '2026-10-16', true);
     expect(buildTodoDateEntries([skipped], [], '2026-10-17').map((entry) => entry.occurrenceDateKey)).toEqual(['2026-10-17']);
     expect(setTodoOccurrenceSkipped(skipped, '2026-10-16', false).occurrenceReschedules).toEqual(moved.occurrenceReschedules);

@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoQuickEditorPopover.tsx
+ * @updated 2026-11-16: Shows the next pending recurring occurrence beside its recurrence rule.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Shared desktop quick-editor model, anchor position, and save/open callbacks
  * @output Reusable inline todo quick editor for desktop widget surfaces
@@ -16,6 +17,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Circle, ExternalLink, ListTree } from 'lucide-react';
 import type { DesktopTodoQuickEditorModel } from '../utils/desktopTodoQuickEditorUtils';
+import { formatTodoRecurrenceSummary, getNextPendingTodoOccurrence } from '../utils/todoScheduleUtils';
 
 interface DesktopTodoQuickEditorPopoverProps {
   anchor: { x: number; y: number };
@@ -28,7 +30,6 @@ interface DesktopTodoQuickEditorPopoverProps {
   onSaveNote: (todoId: string, note: string) => void | Promise<void>;
   onSelectTodo?: (todoId: string) => void;
   onToggleComplete?: (todoId: string, isCompleted: boolean) => void | Promise<void>;
-  occurrenceDateKey?: string;
 }
 
 const POPOVER_WIDTH_PX = 280;
@@ -45,14 +46,12 @@ export const DesktopTodoQuickEditorPopover: React.FC<DesktopTodoQuickEditorPopov
   onSaveTitle,
   onSaveNote,
   onSelectTodo,
-  onToggleComplete,
-  occurrenceDateKey
+  onToggleComplete
 }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const nextOccurrence = getNextPendingTodoOccurrence(model.todo);
   const completionLabel = model.todo.recurrenceRule
-    ? (model.todo.isCompleted
-      ? (occurrenceDateKey && model.todo.occurrenceCompletions?.[occurrenceDateKey] ? '撤销本次完成' : '恢复循环')
-      : '完成本次')
+    ? (model.todo.isCompleted ? '恢复循环' : '完成本次')
     : (model.todo.isCompleted ? '取消完成' : '标记为完成');
   const lastSubmittedTitleRef = useRef(model.todo.title);
   const lastSubmittedNoteRef = useRef(model.todo.note || '');
@@ -199,6 +198,7 @@ export const DesktopTodoQuickEditorPopover: React.FC<DesktopTodoQuickEditorPopov
             </button>
             <button
               type="button"
+              disabled={Boolean(model.todo.recurrenceRule && !model.todo.isCompleted && !nextOccurrence)}
               onClick={() => {
                 if (onToggleComplete) {
                   onToggleComplete(model.todo.id, !model.todo.isCompleted);
@@ -219,6 +219,11 @@ export const DesktopTodoQuickEditorPopover: React.FC<DesktopTodoQuickEditorPopov
               )}
             </button>
           </div>
+
+          {model.todo.recurrenceRule && <div className="text-[11px] leading-5 text-stone-500">
+            <span>{formatTodoRecurrenceSummary(model.todo.recurrenceRule)}</span>
+            <div>最近未完成 {nextOccurrence?.scheduledDateKey || '暂无'}</div>
+          </div>}
 
           {model.parentTitle && (
             onSelectTodo && model.parentTodoId ? (

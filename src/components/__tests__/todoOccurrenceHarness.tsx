@@ -1,5 +1,6 @@
 /**
  * @file todoOccurrenceHarness.tsx
+ * @updated 2026-11-16: Verifies date confirmations, Maybe-calendar rescheduling and direct nearest-occurrence completion.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-10-18: Checks icon/date task rows, inline abandon/delete actions and concise detail controls.
  * @input Real todo views, quick actions, date picker and detail autosave
@@ -14,7 +15,7 @@ import { TodoDetailModal } from '../TodoDetailModal';
 import { TodoQuickActionsModal } from '../TodoQuickActionsModal';
 import { useTodoQuickActions } from '../../hooks/useTodoQuickActions';
 import { useRecurringPlanAutoCreation } from '../../hooks/useRecurringPlanAutoCreation';
-import { buildTodoDateEntries, formatDateKey, getWeekDates } from '../../utils/todoScheduleUtils';
+import { buildTodoDateEntries, formatDateKey, getNextPendingTodoOccurrence, getWeekDates } from '../../utils/todoScheduleUtils';
 import { TimelineMultiDayAgendaColumn } from '../TimelineMultiDayPanels';
 import { getTodoForOccurrence, toggleTodoCompletion } from '../../utils/todoOccurrenceUtils';
 import { runRegisteredHardwareBackHandler } from '../../utils/hardwareBackHandlerStack';
@@ -99,6 +100,13 @@ const click = async (label: string) => {
   target!.click();
   await delay();
 };
+const checkClickable = (label: string) => {
+  const target = button(label);
+  check(target, 'Missing button: ' + label);
+  const rect = target!.getBoundingClientRect();
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  check(target!.contains(hit), 'Button is covered: ' + label);
+};
 const capture = async (name: string, width = 390, height = 844) => {
   window.__todoOccurrenceCaptured = false;
   window.__todoOccurrenceCapture = { name, width, height };
@@ -136,21 +144,18 @@ async function run() {
   check(!tasks[0].occurrenceCompletions?.[today], 'Undo retained today completion');
   await open(yesterday);
   await click('完成本次');
-  check(tasks[0].occurrenceCompletions?.[yesterday] && !tasks[0].occurrenceCompletions?.[today], 'Backfill completed the wrong date');
-  passed.push('Dated undo and backfill preserve other occurrences');
+  check(tasks[0].occurrenceCompletions?.[today] && !tasks[0].occurrenceCompletions?.[yesterday], 'Completion followed a past menu date instead of the nearest pending occurrence');
+  replaceTasks((previous) => previous.map((todo) => todo.id === 'repeat'
+    ? { ...todo, occurrenceCompletions: { ...todo.occurrenceCompletions, [yesterday]: { completedAt: new Date().toISOString() } } } : todo));
+  await delay();
+  passed.push('Dated undo is preserved while completion always starts from today');
 
   await open(null);
+  check(document.body.textContent?.includes('最近未完成') && document.body.textContent?.includes(tomorrow), 'Missing nearest pending target beneath the title');
   await click('完成本次');
-  check(document.body.textContent?.includes('选择完成日期'), 'Undated weekly summary did not open date picker');
-  check(runRegisteredHardwareBackHandler(), 'Date picker did not consume hardware back');
-  await delay();
-  check(!document.body.textContent?.includes('选择完成日期') && button('完成本次'), 'Hardware back closed the sheet');
-  await click('完成本次');
-  const dayButton = Array.from(document.querySelectorAll('button')).find((item) => item.textContent?.trim() === String(new Date().getDate()) && !item.disabled);
-  check(dayButton, 'Missing selectable current date');
-  dayButton!.click();
-  await until(() => tasks[0].occurrenceCompletions?.[today], 'date picker completion');
-  passed.push('Undated actions select an occurrence; picker back keeps the sheet open');
+  await until(() => tasks[0].occurrenceCompletions?.[tomorrow], 'direct next occurrence completion');
+  check(!document.body.textContent?.includes('选择完成日期'), 'Completion opened a calendar');
+  passed.push('Undated completion immediately completes the displayed nearest pending date without a calendar');
 
   for (const mode of ['week', 'bento', 'month']) {
     setMode('quick');
@@ -182,17 +187,17 @@ async function run() {
     check(trigger && targetDate, 'Missing ' + mode + ' dated action trigger');
     trigger!.click();
     await delay(350);
-    const selectedDate = new Date(targetDate + 'T12:00:00');
-    check(document.body.textContent?.includes(`${selectedDate.getMonth() + 1}/${selectedDate.getDate()}`), mode + ' lost occurrence date');
+    const nextTarget = getNextPendingTodoOccurrence(tasks[0]);
+    check(nextTarget && document.body.textContent?.includes(nextTarget.scheduledDateKey), mode + ' lost nearest pending target');
     if (tasks[0].occurrenceCompletions?.[targetDate]) {
       await click('撤销本次完成');
       check(!tasks[0].occurrenceCompletions?.[targetDate], mode + ' undid the wrong date');
     } else {
       await click('完成本次');
-      check(tasks[0].occurrenceCompletions?.[targetDate], mode + ' completed the wrong date');
+      check(tasks[0].occurrenceCompletions?.[nextTarget!.occurrenceDateKey], mode + ' completed the wrong date');
     }
     check(!tasks[0].isCompleted, mode + ' ended the series');
-    passed.push(mode + ' view retains the clicked occurrence date');
+    passed.push(mode + ' view shares the nearest pending target and preserves dated undo');
   }
 
   // Restore today's completion for the detail autosave preservation check.
@@ -278,7 +283,16 @@ async function run() {
     recurringPlan: { enabled: true, startMinutes: 540, endMinutes: 600, horizonCount: 3 } }]);
   await until(() => planLogs.length === 3, 'initial automatic plans');
   await open(today);
-  await click('Skip 当前轮次');
+  await click('跳过本次');
+  check(document.body.textContent?.includes(`将跳过 ${today} 这一次`), 'Skip confirmation omitted its exact date');
+  check(!tasks[0].recurrenceRule?.skipDates?.includes(today), 'Skip changed data before confirmation');
+  await capture('recurring-skip-confirm-mobile');
+  checkClickable('确认跳过');
+  check(runRegisteredHardwareBackHandler(), 'Skip confirmation did not consume hardware back');
+  await delay();
+  check(!button('确认跳过') && button('跳过本次'), 'Closing skip confirmation closed the whole sheet');
+  await click('跳过本次');
+  await click('确认跳过');
   await until(() => tasks[0].recurrenceRule?.skipDates?.includes(today) && !planLogs.some((log) => log.plannedOccurrenceDate === today), 'skip removes automatic plan');
   passed.push('Skip removes existing automatic Plan and replenishes later pending occurrences');
 
@@ -299,29 +313,44 @@ async function run() {
     recurringPlan: { enabled: true, startMinutes: 540, endMinutes: 600, horizonCount: 3 } }]);
   await delay();
   await open(today);
+  await capture('recurring-next-target-mobile');
   await click('改期本次');
-  const dateInput = document.querySelector<HTMLInputElement>('#todo-reschedule-date')!;
-  check(dateInput && dateInput.inputMode === 'numeric' && dateInput.type === 'text', 'Reschedule date is not numeric text entry');
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(dateInput, tomorrow.replaceAll('-', ''));
-  dateInput.dispatchEvent(new Event('input', { bubbles: true }));
+  check(document.body.textContent?.includes(`将 ${today} 这一次改期到`), 'Reschedule calendar omitted the source date');
+  check(!document.querySelector('#todo-reschedule-date'), 'Reschedule retained the numeric editor');
+  await capture('recurring-reschedule-calendar-mobile');
+  const tomorrowButton = document.querySelector<HTMLButtonElement>(`[aria-label="${tomorrow}"]`);
+  check(tomorrowButton && !tomorrowButton.disabled, 'Reschedule calendar cannot select tomorrow');
+  tomorrowButton!.click();
   await delay();
-  await capture('recurring-reschedule-digits-mobile');
-  await click('确定');
-  await until(() => tasks[0].occurrenceReschedules?.[today] === tomorrow, 'single occurrence reschedule');
-  await until(() => planLogs.filter((log) => formatDateKey(new Date(log.startTime)) === tomorrow).length === 2, 'independent rescheduled Plan blocks');
+  check(document.body.textContent?.includes(`跳过 ${today} 这一次，并添加 Maybe 日期 ${tomorrow}`), 'Reschedule confirmation omitted source or destination');
+  check(!tasks[0].maybeDates?.includes(tomorrow), 'Reschedule changed data before confirmation');
+  await capture('recurring-reschedule-confirm-mobile');
+  checkClickable('确认改期');
+  await click('确认改期');
+  await until(() => tasks[0].recurrenceRule?.skipDates?.includes(today) && tasks[0].maybeDates?.includes(tomorrow), 'skip plus Maybe reschedule');
+  check(!tasks[0].occurrenceReschedules, 'New reschedule wrote a separate moved-occurrence record');
+  await until(() => !planLogs.some((log) => log.plannedOccurrenceDate === today), 'reschedule removed source Plan');
   setMode('agenda');
   await delay();
-  check(document.querySelectorAll('[data-overview-todo-row]').length === 2, 'Agenda merged two occurrences');
-  await capture('recurring-reschedule-collision-mobile');
+  check(document.querySelectorAll('[data-overview-todo-row]').length === 1, 'Maybe and recurrence target unexpectedly became separate occurrences');
   const occurrenceButtons = document.querySelectorAll<HTMLButtonElement>('[data-overview-todo-row] > button');
   occurrenceButtons[0].click();
-  await until(() => tasks[0].occurrenceCompletions?.[today], 'moved occurrence completion');
-  check(!tasks[0].occurrenceCompletions?.[tomorrow], 'Moved completion also completed the regular occurrence');
-  await open(today);
-  check(!button('Skip 当前轮次') && !button('改期本次'), 'Completed occurrence still exposes skip/reschedule');
+  await until(() => tasks[0].occurrenceCompletions?.[tomorrow], 'Maybe occurrence completion');
+  check(!tasks[0].occurrenceCompletions?.[today], 'Completing Maybe also completed the skipped source');
+  await open(tomorrow);
   await click('撤销本次完成');
-  check(!tasks[0].occurrenceCompletions?.[today] && tasks[0].occurrenceReschedules?.[today] === tomorrow, 'Undo lost the reschedule identity');
-  passed.push('Numeric rescheduling, collision agenda completion and undo preserve independent occurrence identities');
+  check(!tasks[0].occurrenceCompletions?.[tomorrow] && tasks[0].recurrenceRule?.skipDates?.includes(today), 'Undo restored the skipped source');
+  passed.push('Calendar rescheduling confirms source/destination and writes Skip plus Maybe with independent undo');
+
+  replaceTasks([{ ...fixture[0], recurrenceRule: { frequency: 'daily', startDate: today } }]);
+  await delay();
+  await open(null);
+  await click('跳过本次');
+  replaceTasks((previous) => previous.map((todo) => ({ ...todo, occurrenceCompletions: { [today]: { completedAt: new Date().toISOString() } } })));
+  await delay();
+  await click('确认跳过');
+  check(!tasks[0].recurrenceRule?.skipDates?.includes(tomorrow), 'A stale confirmation skipped an unshown occurrence');
+  passed.push('An outdated confirmation never skips a different occurrence');
   window.__todoOccurrenceResult = { passed };
 }
 

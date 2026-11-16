@@ -1,5 +1,6 @@
 /**
  * @file todoOccurrenceUtils.ts
+ * @updated 2026-11-16: Reschedules by skipping the selected occurrence and adding the chosen Maybe date.
  * @updated 2026-11-15: Centralizes skip and single-occurrence rescheduling and repairs legacy skip/completion conflicts.
  * @updated 2026-10-18: Clears abandonment when completing and suppresses occurrence actions on abandoned tasks.
  * @input Todo items, occurrence dates and completion commands
@@ -9,7 +10,7 @@
  */
 import type { TodoItem, TodoOccurrenceCompletion } from '../types';
 import { setTodoStatus } from './todoStatusUtils';
-import { formatDateKey, formatTodoOccurrenceTitle, matchesRecurrenceRule, normalizeSkipDates, parseDateKey } from './todoScheduleUtils';
+import { formatDateKey, formatTodoOccurrenceTitle, getTodoOccurrenceScheduledDate, matchesRecurrenceRule, normalizeMaybeDates, normalizeSkipDates, parseDateKey } from './todoScheduleUtils';
 
 export const normalizeOccurrenceCompletions = (value: unknown): TodoItem['occurrenceCompletions'] => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
@@ -47,17 +48,19 @@ export const setTodoOccurrenceSkipped = (todo: TodoItem, dateKey: string, skippe
   };
 };
 
-export const rescheduleTodoOccurrence = (todo: TodoItem, dateKey: string, scheduledDate: string): TodoItem => {
-  if (!todo.recurrenceRule || !canCompleteTodoOccurrence(todo, dateKey) || todo.occurrenceCompletions?.[dateKey] || !parseDateKey(scheduledDate)) return todo;
-  if ((todo.occurrenceReschedules?.[dateKey] || dateKey) === scheduledDate) return todo;
-  const reschedules = { ...todo.occurrenceReschedules };
-  if (scheduledDate === dateKey) delete reschedules[dateKey];
-  else reschedules[dateKey] = scheduledDate;
-  let maybeDates = todo.maybeDates?.filter((date) => date !== dateKey);
-  if (scheduledDate === dateKey && !matchesRecurrenceRule(todo.recurrenceRule, dateKey)) {
-    maybeDates = [...new Set([...(maybeDates || []), dateKey])].sort();
-  }
-  return { ...todo, maybeDates, occurrenceReschedules: Object.keys(reschedules).length ? reschedules : undefined };
+export const rescheduleTodoOccurrence = (todo: TodoItem, dateKey: string, scheduledDate: string, referenceDate = new Date()): TodoItem => {
+  if (!canCompleteTodoOccurrence(todo, dateKey) || todo.occurrenceCompletions?.[dateKey] || !parseDateKey(scheduledDate)
+    || scheduledDate < formatDateKey(referenceDate) || scheduledDate === dateKey
+    || getTodoOccurrenceScheduledDate(todo, dateKey) === scheduledDate) return todo;
+  const skipped = setTodoOccurrenceSkipped(todo, dateKey, true);
+  if (skipped === todo) return todo;
+  const reschedules = { ...skipped.occurrenceReschedules };
+  delete reschedules[dateKey];
+  return {
+    ...skipped,
+    maybeDates: normalizeMaybeDates([...(skipped.maybeDates || []), scheduledDate], referenceDate),
+    occurrenceReschedules: Object.keys(reschedules).length ? reschedules : undefined
+  };
 };
 
 // Display-only projection. Mutations must resolve the live task by id.
