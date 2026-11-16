@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-16: Aligns the schedule header AI and add actions with the execution header layout.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-13: Applies reduced effects to every todo row and avoids idle/background compositor layers on mobile WebViews.
  * @updated 2026-11-12: Makes the toolbar view menu discoverable with desktop labels and a mobile grid icon.
@@ -2908,8 +2909,8 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
         />
 
         {/* Header */}
-        <div className={`mb-6 items-center mt-2 md:mt-0 ${isVirtualExecutionCategory ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3' : 'flex justify-between'}`}>
-          <div className={isVirtualExecutionCategory ? 'contents' : 'min-w-0'}>
+        <div className="mb-6 mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:mt-0">
+          <div className="contents">
             <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex flex-wrap items-center gap-x-3 gap-y-2">
               {selectedCategoryName}
               <span className="text-stone-300 text-lg font-normal">Tasks</span>
@@ -2922,7 +2923,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
               </button>}
             </h1>
             {isVirtualScheduleCategory && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <div className="col-span-2 row-start-2 mt-3 flex flex-wrap items-center gap-1.5">
                 {VIRTUAL_SCHEDULE_FILTERS.map((filter) => {
                   const isActive = selectedScheduleFilter === filter.id;
                   const visibleCount = virtualScheduleVisibleCounts[filter.id];
@@ -2967,7 +2968,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
               </div>
             )}
           </div>
-          <div className={`flex shrink-0 items-center gap-3 ${isVirtualExecutionCategory ? 'col-start-2 row-start-1' : ''}`}>
+          <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-3">
             <button
               onClick={() => openAIChat({ targetDate: todayDate, initialInputText: QUICK_ADD_TODO_PREFIX })}
               className="theme-icon-button relative overflow-visible"
