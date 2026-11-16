@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-16: Connects confirmed historical tag migrations to live app state and native mirrors.
  * @updated 2026-11-15: Classifies initial logs locally and gives the assistant personal-only onboarding context.
  * @updated 2026-11-15: Supplies usage counts and explicit confirmed activity execution to the settings assistant.
  * @updated 2026-11-12: Clears homepage folder navigation when switching settings tabs or closing settings.
@@ -104,6 +105,7 @@ import { getActivitySetupProfile } from '../services/activitySetupProfile';
 import { settingsAssistantResult } from '../services/settingsAssistantContext';
 import { getActivitySetupIconCatalog } from '../services/activitySetupIcons';
 import { useActivitySetupCommands } from './ai-chat/useActivitySetupCommands';
+import { useActivitySetupMigration } from './ai-chat/useActivitySetupMigration';
 import { useSceneSetupCommands } from './ai-chat/useSceneSetupCommands';
 import { useGoalSetupCommands } from './ai-chat/useGoalSetupCommands';
 import { useAchievementSetupCommands } from './ai-chat/useAchievementSetupCommands';
@@ -568,9 +570,11 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   );
   const activitySetupUsage = useMemo(() => ({ timeRecordCount: logs.length, activeTimerCount: activeSessions.length, timeRecordState: classifySettingsAssistantLogs(logs) }), [logs, activeSessions.length]);
   const activitySetupProfile = useMemo(() => isDataReady && isCategoryScopeReady ? getActivitySetupProfile(categories, activitySetupUsage) : undefined, [isDataReady, isCategoryScopeReady, categories, activitySetupUsage]);
+  const activitySetupMigration = useActivitySetupMigration();
   const activitySetupCommands = useActivitySetupCommands({
     state: { categories, scopes, todos, todoCategories, autoLinkRules },
     usage: activitySetupUsage,
+    migration: activitySetupMigration,
     ready: isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady,
     dependencies: [logs, goals, majorGoals, activeSessions, collectionEntries, achievementRules,
       settings.filters, settings.appRules, settings.appAwarenessTemplates, settings.appAwarenessActiveRun,

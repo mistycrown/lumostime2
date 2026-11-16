@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-16: Verifies migration warning/checkbox, actual IndexedDB reference moves and restored undo.
  * @updated 2026-11-15: Verifies new-user seed exclusion, local ID reuse and preserved demo records.
  * @updated 2026-11-15: Verifies trailing uiicons, natural-language deletion drafts and chat-confirmed execution.
  * @updated 2026-11-11: Exercises goal and achievement previews, confirmations, restoration and undo.
@@ -32,7 +33,8 @@ import { getActivitySetupIconCatalog } from '../../services/activitySetupIcons';
 import { createActivitySetupCommands } from '../../services/activitySetupCommands';
 import { IndexedDbStorageRepository } from '../../repositories/storageRepository';
 import { REPOSITORY_KEYS } from '../../repositories/dataRepository';
-import { defaultActivitySetupState, emptyActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
+import { defaultActivitySetupState, emptyActivitySetupState, migrationActivitySetupState } from '../../services/__tests__/activitySetupFixtures';
+import type { ActivitySetupMigrationEntry } from '../../types/activitySetup';
 import { INITIAL_GOALS, INITIAL_LOGS } from '../../constants';
 import { classifySettingsAssistantLogs } from '../../services/settingsAssistantInitialData';
 import { getActivitySetupProfile } from '../../services/activitySetupProfile';
@@ -72,12 +74,18 @@ const achievementCommands = createAchievementSetupCommands({ getRules: () => ach
   applyRules: (next) => { achievementRules = structuredClone(next); snapshot.achievementRules = achievementRules; achievementRecalculations++; }, persistence: setupPersistence });
 let setupState = emptyActivitySetupState();
 let setupDependencies: unknown[] = [];
+let migrationEntries: ActivitySetupMigrationEntry[] = [];
 const sceneCommands = createSceneSetupCommands({ getStructure: () => setupState });
 const activityCommands = createActivitySetupCommands({
   getState: () => setupState,
   applyState: (next) => { setupState = structuredClone(next); Object.assign(snapshot, setupState); },
   getDependencies: () => setupDependencies,
   getUsage: () => ({ timeRecordCount: snapshot.timeRecordCount, timeRecordState: snapshot.timeRecordState, activeTimerCount: snapshot.activeTimerCount }),
+  migration: {
+    snapshot: () => migrationEntries.map((entry) => ({ ...structuredClone(entry), ...(entry.kind === 'local' ? { stored: localStorage.getItem(entry.key) } : {}) })),
+    apply: (entries) => { migrationEntries = migrationEntries.map((entry) => structuredClone(entries.find((item) => item.kind === entry.kind && item.key === entry.key) ?? entry)); },
+    syncNative: async () => undefined
+  },
   persistence: {
     initialize: async () => undefined,
     getData: (key) => repository.get('data', key), getMeta: (key) => repository.get('meta', key),
@@ -481,5 +489,53 @@ void (async () => {
   await until(() => latestOnboardingCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'New-user setup did not undo');
   check(JSON.stringify(setupState) === JSON.stringify(originalNewUserState), 'New-user undo did not preserve original seed state');
   passed.push('New-user defaults + initial logs → empty personal model context → personal-only draft → local default-name reuse → explicit confirmation → preserved initial logs → undo');
+  setupState = migrationActivitySetupState(); Object.assign(snapshot, setupState);
+  snapshot.timeRecordCount = 1; snapshot.timeRecordState = 'personal'; snapshot.goals = []; snapshot.majorGoals = [];
+  const migrationLog = [{ id: 'migration-past', activityId: 'run', categoryId: 'mixed', startTime: 100, endTime: 3600100, duration: 3600, note: 'PRIVATE_MIGRATION_LOG' }];
+  const originalFilters = [{ id: 'old-group', filterExpression: '#学习与运动' }];
+  migrationEntries = [{ kind: 'data', key: 'logs', label: '历史记录', value: migrationLog },
+    { kind: 'local', key: 'lumostime_filters', label: '筛选规则', value: originalFilters },
+    { kind: 'local', key: 'lumostime_autoLinkRules', label: '自动关联', value: [] }];
+  setupDependencies = [migrationLog, originalFilters];
+  localStorage.setItem('lumostime_filters', JSON.stringify(originalFilters)); localStorage.setItem('lumostime_autoLinkRules', '[]');
+  for (const [collection, key] of Object.entries({ categories: REPOSITORY_KEYS.CATEGORIES, scopes: REPOSITORY_KEYS.SCOPES,
+    todos: REPOSITORY_KEYS.TODOS, todoCategories: REPOSITORY_KEYS.TODO_CATEGORIES })) await repository.set('data', key, setupState[collection as keyof typeof setupState]);
+  await repository.set('data', REPOSITORY_KEYS.LOGS, migrationLog);
+  const migrationBefore = structuredClone(setupState); const previousMigrationSession = state.id;
+  newSettingsSession(); await until(() => state.id !== previousMigrationSession, 'Fresh migration session missing');
+  const callsBeforeMigration = modelCalls.length;
+  await send('测试迁移跑步');
+  const migrationCard = () => [...document.querySelectorAll<HTMLElement>('section[aria-label="活动与关联方案"]')].at(-1)!;
+  await until(() => migrationCard()?.querySelector('[data-setup-migration]'), 'Migration warning missing');
+  check(migrationCard().textContent?.includes('历史记录 1 项') && migrationCard().textContent?.includes('筛选规则变更'), 'Migration impact or filter changes missing');
+  check(!migrationCard().querySelector('[data-setup-removed]')?.textContent?.includes('跑步'), 'Moved activity is incorrectly listed as deleted');
+  check(modelCalls.slice(callsBeforeMigration).every((call) => !call.includes('PRIVATE_MIGRATION_LOG')), 'Private transaction history leaked into model requests');
+  const migrationModelCalls = modelCalls.length;
+  await send('确认执行');
+  await until(() => state.messages.at(-1)?.content.includes('这份方案涉及历史迁移') && Boolean(migrationCard()?.querySelector('input[type="checkbox"]')), 'Manual-confirmation reply did not render');
+  check(modelCalls.length === migrationModelCalls && setupState.categories.some((item) => item.id === 'mixed'), 'Chat confirmation bypassed manual migration consent');
+  const confirmMigration = () => [...migrationCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '确认迁移并设置')!;
+  await until(() => Boolean(confirmMigration()), 'Manual migration confirmation button missing');
+  check(confirmMigration().disabled, 'Migration can execute before checkbox consent');
+  migrationCard().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+  await until(() => !confirmMigration().disabled, 'Migration consent did not enable confirmation');
+  await capture('settings-assistant-migration-desktop'); await capture('settings-assistant-migration-mobile');
+  check(!confirmMigration().disabled, 'Migration consent was lost before applying');
+  confirmMigration().click();
+  try { await until(() => migrationCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Manual migration did not finish'); }
+  catch (error) { throw new Error(`${String(error)}: ${migrationCard()?.textContent}`); }
+  check(!setupState.categories.some((item) => item.id === 'mixed') && setupState.todos[0].categoryId === 'mixed' && setupState.todos[0].linkedCategoryId === 'sport', 'Move damaged task category or did not migrate activity parent');
+  check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify([{ ...migrationLog[0], categoryId: 'sport' }]), 'Migration changed historical content or time');
+  check(localStorage.getItem('lumostime_filters')?.includes('#跑步'), 'Category-name filter was not migrated');
+  restore(); await delay();
+  await until(() => migrationCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Migration did not restore');
+  migrationCard().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+  await delay();
+  [...migrationCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '撤销本方案')!.click();
+  await until(() => migrationCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'Migration undo did not finish');
+  check(JSON.stringify(setupState) === JSON.stringify(migrationBefore), 'Migration undo did not restore the category/activity/task graph');
+  check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(migrationLog), 'Migration undo did not restore historical references');
+  check(localStorage.getItem('lumostime_filters') === JSON.stringify(originalFilters), 'Migration undo did not restore name filters');
+  passed.push('Referenced running activity → cross-category draft + filter migration → no chat bypass → manual checkbox → real IndexedDB move → reload → manual undo restores history and filters');
   window.__settingsAssistantResult = { passed };
 })().catch((error) => { window.__settingsAssistantResult = { passed, error: String(error?.stack || error) }; });

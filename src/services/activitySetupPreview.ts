@@ -1,5 +1,6 @@
 /**
  * @file activitySetupPreview.ts
+ * @updated 2026-11-16: Marks moved activities as updates rather than deletions or new objects.
  * @updated 2026-11-15: Lists removed categories and all removed activities beside the final system.
  * @input Live structure or saved proposal state plus stable plan changes
  * @output Complete display-only hierarchies with typed change markers, without task notes or private fields
@@ -17,6 +18,15 @@ type Named = { id: string; name?: string; title?: string; icon?: string; uiIcon?
 
 export function buildActivitySetupPreview(state: ActivitySetupState, plan: ActivitySetupPlan): ActivitySetupPreview {
   const after = structuredClone(state);
+  const finalCategories = new Map(state.categories.map((category) => [category.id, category]));
+  const changedCategoryIds = new Set(plan.changes.filter((change) => change.collection === 'categories').map((change) => change.id));
+  const oldActivities = new Map(state.categories.filter((category) => !changedCategoryIds.has(category.id)).flatMap((category) => category.activities.map((activity) => [activity.id, activity] as const)));
+  for (const change of plan.changes.filter((item) => item.collection === 'categories')) {
+    const old = change.before as Category | null; const next = change.after as Category | null;
+    for (const activity of old?.activities ?? []) oldActivities.set(activity.id, activity);
+    if (next) finalCategories.set(next.id, next); else finalCategories.delete(change.id);
+  }
+  const remainingActivities = new Set([...finalCategories.values()].flatMap((category) => category.activities.map((activity) => activity.id)));
   const before = new Map<string, Named | null>();
   const removed: NonNullable<ActivitySetupPreview['removed']> = [];
   for (const change of plan.changes) {
@@ -31,13 +41,13 @@ export function buildActivitySetupPreview(state: ActivitySetupState, plan: Activ
     if (change.collection === 'categories') {
       const category = target as Category | null; const previous = old as Category | null;
       if (previous && !category) removed.push({ id: previous.id, name: previous.name, icon: previous.icon, uiIcon: previous.uiIcon, kind: 'category' });
-      for (const activity of previous?.activities ?? []) if (!category?.activities.some((item) => item.id === activity.id)) {
+      for (const activity of previous?.activities ?? []) if (!remainingActivities.has(activity.id)) {
         removed.push({ id: activity.id, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon, kind: 'activity' });
       }
       if (!same(categoryMetadata(previous), categoryMetadata(category))) before.set(activitySetupIdentityKey(kind, change.id), previous);
       for (const activity of category?.activities ?? []) {
-        const original = previous?.activities.find((item) => item.id === activity.id) ?? null;
-        if (!same(original, activity)) before.set(activitySetupIdentityKey('activity', activity.id), original);
+        const original = previous?.activities.find((item) => item.id === activity.id) ?? oldActivities.get(activity.id) ?? null;
+        if (!same(original, activity) || plan.migrations?.some((item) => item.targetActivityId === activity.id)) before.set(activitySetupIdentityKey('activity', activity.id), original);
       }
     } else before.set(activitySetupIdentityKey(kind, change.id), old);
   }

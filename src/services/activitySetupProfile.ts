@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProfile.ts
+ * @updated 2026-11-16: Directs referenced-tag changes into reviewed migration proposals.
  * @updated 2026-11-15: Recognizes new users with empty or verified initial logs and omits seed counts.
  * @input Current categories and optional aggregate usage counts
  * @output Deterministic default-tag detection without exposing historical records
@@ -37,7 +38,7 @@ export function getActivitySetupProfile(categories: Category[], usage: ActivityS
     guidance: isNewUser
       ? '用户尚未建立个人标签体系；内置标签、领域、待办和目标示例不代表用户背景，已从个人上下文省略。直接围绕用户描述从零拟定，不需要索取默认ID；程序在本地处理默认同名项的复用。'
       : isDefaultTagSystem
-      ? '可根据用户需求重新拟定体系，不必保留所有内置标签。先完整说明保留、新增、修改和删除；无引用的标签经用户确认可删除，有引用的标签需先处理关联。'
+      ? '可根据用户需求重新拟定体系，不必保留所有内置标签。先说明保留、新增、修改和删除；有引用的标签可提出明确移动/合并目标，手动确认后由应用迁移。'
       : '当前标签体系已定制。根据用户要求讨论调整，不能默认重置。'
   };
 }

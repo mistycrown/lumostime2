@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantInitialData.ts
+ * @updated 2026-11-16: Resolves merge target refs alongside new-user default reference normalization.
  * @input Local records and configuration snapshots; no network or storage writes
  * @output Seed-data classification and personal-only context for new-user onboarding
  * @pos Service (Settings Assistant Context)
@@ -89,6 +90,7 @@ export function normalizeNewUserActivityProposal(state: ActivitySetupState, prop
     todo.scopeRefs = todo.scopeRefs.map((ref) => reference(ref, 'scope'));
   }
   next.links = next.links.map((link) => ({ activityRef: reference(link.activityRef, 'activity'), scopeRef: reference(link.scopeRef, 'scope') }));
+  if (next.merges) next.merges = next.merges.map((merge) => ({ ...merge, targetActivityRef: reference(merge.targetActivityRef, 'activity') }));
   for (const { item } of entries) item.ref = refs.get(item.ref) ?? item.ref;
   return next;
 }

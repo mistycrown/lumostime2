@@ -633,3 +633,5 @@ Components for theme and appearance customization.
 - Update 2026-11-15: The settings assistant receives aggregate usage and per-tag deletion availability. Activity-system drafts show complete ordinary-language discussion before user confirmation; emoji lead each preview row and uiicons align at the end. Explicit confirmation messages execute only the latest reviewed local plan, and all cards refresh after the command result.
 
 - Update 2026-11-15: `AIBackfillChatModal.tsx` classifies initial logs locally and supplies a new-user profile before the first model request. New-user activity previews omit untouched examples while preserving local records and the confirmation/undo workflow.
+
+- Update 2026-11-16: `AIBackfillChatModal.tsx` connects the activity migration adapter. Referenced tag moves/merges show historical/filter impacts and require a manual checkbox before applying or undoing; chat confirmation cannot bypass approval. The isolated renderer harness covers persisted migration, reload, undo and private-snapshot exclusion on desktop/mobile.

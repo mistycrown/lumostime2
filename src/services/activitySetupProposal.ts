@@ -1,5 +1,7 @@
 /**
  * @file activitySetupProposal.ts
+ * @updated 2026-11-16: Enables confirmed cross-category moves and merges with historical attribute preservation.
+ * @updated 2026-11-15: Builds explicit moves and merges with stable identifiers and transferred attributes.
  * @updated 2026-11-15: Builds explicit unused-tag removals and reversible before/after changes.
  * @updated 2026-11-15: Accepts id-only existing entities and reports exact proposal field errors.
  * @updated 2026-11-09: Persists a full display-only system snapshot alongside each new proposal.
@@ -11,7 +13,8 @@
  * @updated 2026-11-08: Builds stable dual-icon changes while preserving existing domain metadata.
  */
 import type { Activity, Category, Scope, TodoCategory, TodoItem } from '../types';
-import type { ActivitySetupDeletion, ActivitySetupEntity, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
+import type { ActivitySetupDeletion, ActivitySetupEntity, ActivitySetupMigration, ActivitySetupPlan, ActivitySetupProposal, ActivitySetupState } from '../types/activitySetup';
+import { mergeActivityAttributes } from './activitySetupMigration';
 import { validateActivitySetupIcons } from './activitySetupIcons';
 import { activitySetupIdentityKey, assertActivitySetupHistorySafe } from './activitySetupSafety';
 import { buildActivitySetupPreview } from './activitySetupPreview';
@@ -23,7 +26,7 @@ const invalid = (path: string, expected: string): never => { throw new Error(`�
 const list = (value: unknown, max: number, path: string): unknown[] => Array.isArray(value) && value.length <= max ? value : invalid(path, `必须是最多 ${max} 项的数组`);
 
 export function parseActivitySetupProposal(value: unknown): ActivitySetupProposal {
-  if (!object(value) || !only(value, ['title', 'categories', 'scopes', 'todoCategories', 'todos', 'links', 'deletions'])) return invalid('proposal', '仅支持 title、categories、scopes、todoCategories、todos、links、deletions');
+  if (!object(value) || !only(value, ['title', 'categories', 'scopes', 'todoCategories', 'todos', 'links', 'deletions', 'merges'])) return invalid('proposal', '仅支持 title、categories、scopes、todoCategories、todos、links、deletions、merges');
   if (!string(value.title)) return invalid('title', '必须是非空字符串，最多 120 字符');
   const entity = (raw: unknown, path: string, extras: string[] = []): ActivitySetupEntity => {
     if (!object(raw) || !only(raw, ['ref', 'id', 'name', 'icon', 'uiIcon', ...extras])) return invalid(path, '必须是对象且不能包含未支持的字段');
@@ -58,14 +61,18 @@ export function parseActivitySetupProposal(value: unknown): ActivitySetupProposa
     return { activityRef: raw.activityRef, scopeRef: raw.scopeRef };
   });
   const entries = [...categories, ...categories.flatMap((category) => category.activities), ...scopes, ...todoCategories, ...todos];
+  const merges = list(value.merges ?? [], 40, 'merges').map((raw, index) => {
+    if (!object(raw) || !only(raw, ['sourceActivityId', 'targetActivityRef']) || !string(raw.sourceActivityId, 150) || !string(raw.targetActivityRef, 150)) return invalid(`merges[${index}]`, '提供 sourceActivityId 和 targetActivityRef，引用真实来源活动及方案目标活动');
+    return { sourceActivityId: raw.sourceActivityId, targetActivityRef: raw.targetActivityRef };
+  });
   const deletions = list(value.deletions ?? [], 80, 'deletions').map((raw, index): ActivitySetupDeletion => {
     if (!object(raw) || !only(raw, ['kind', 'id']) || (raw.kind !== 'category' && raw.kind !== 'activity') || !string(raw.id, 150)) return invalid(`deletions[${index}]`, '仅允许 kind=category/activity 和已有对象的真实 id');
     return { kind: raw.kind, id: raw.id };
   });
   if (new Set(deletions.map((item) => activitySetupIdentityKey(item.kind, item.id))).size !== deletions.length) return invalid('deletions', '同一对象不能重复删除');
-  if (entries.length + deletions.length > 80 || (!entries.length && !links.length && !deletions.length)) return invalid('proposal', '方案须非空且对象总数不能超过 80');
+  if (entries.length + deletions.length + merges.length > 80 || (!entries.length && !links.length && !deletions.length && !merges.length)) return invalid('proposal', '方案须非空且对象总数不能超过 80');
   if (new Set(entries.map((item) => item.ref)).size !== entries.length) return invalid('ref', '本方案内 ref 必须唯一；不同类型的已有对象 ID 相同时，请提供不同的显式 ref');
-  return { title: value.title.trim(), categories, scopes, todoCategories, todos, links, ...(deletions.length ? { deletions } : {}) };
+  return { title: value.title.trim(), categories, scopes, todoCategories, todos, links, ...(deletions.length ? { deletions } : {}), ...(merges.length ? { merges } : {}) };
 }
 
 export async function activitySetupRevision(state: ActivitySetupState): Promise<string> {
@@ -80,7 +87,7 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
   const editedIds = new Set<string>();
   const existingIds = new Set([...state.categories, ...state.scopes, ...state.todoCategories, ...state.todos, ...state.categories.flatMap((category) => category.activities)].map((item) => item.id));
   const register = (item: ActivitySetupEntity, kind: string, existing: { id: string; name?: string; title?: string }[], categoryId?: string) => {
-    if (item.id && !existing.some((entry) => entry.id === item.id)) throw new Error(`找不到要修改的对象：${item.name}`);
+    if (item.id && !(kind === 'activity' ? next.categories.flatMap((entry) => entry.activities) : existing).some((entry) => entry.id === item.id)) throw new Error(`找不到要修改的对象：${item.name}`);
     if (existing.some((entry) => entry.id !== item.id && (entry.name || entry.title)?.trim() === item.name)) throw new Error(`已有同名对象“${item.name}”，请指定其 ID 或改名。`);
     if (existingIds.has(item.ref) && item.id !== item.ref) throw new Error('临时引用与现有对象 ID 冲突，请重新生成。');
     const id = item.id || `setup-${crypto.randomUUID()}`;
@@ -106,9 +113,10 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
     describe(item, '标签分类', undefined, before?.name);
     for (const activity of item.activities) {
       const activityId = register(activity, 'activity', category.activities, id);
-      const old = category.activities.find((entry) => entry.id === activityId);
+      const old = state.categories.flatMap((entry) => entry.activities).find((entry) => entry.id === activityId);
       const value: Activity = { ...(old || { color: 'bg-stone-100' }), id: activityId, name: activity.name, icon: activity.icon, uiIcon: activity.uiIcon };
       upsert(category.activities, value);
+      for (const other of next.categories) if (other.id !== id) other.activities = other.activities.filter((entry) => entry.id !== activityId);
       describe(activity, '活动标签', `所属分类：${item.name}`, old?.name);
     }
     upsert(next.categories, category);
@@ -162,21 +170,56 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
     const scope = next.scopes.find((item) => item.id === scopeId)!;
     summary.push({ label: `自动关联：${activity.name} → ${scope.name}`, icon: activity.icon, uiIcon: activity.uiIcon || 'ui:tags', action: 'create' });
   }
+  const migrations: ActivitySetupMigration[] = [];
+  for (const sourceCategory of state.categories) for (const source of sourceCategory.activities) {
+    const targetCategory = next.categories.find((category) => category.activities.some((item) => item.id === source.id));
+    if (targetCategory && (sourceCategory.id !== targetCategory.id || targetCategory.activities.find((item) => item.id === source.id)!.name !== source.name)) migrations.push({ sourceActivityId: source.id, targetActivityId: source.id,
+      sourceCategoryId: sourceCategory.id, targetCategoryId: targetCategory.id, sourceName: source.name, targetName: targetCategory.activities.find((item) => item.id === source.id)!.name });
+  }
+  const mergeSources = new Set((proposal.merges ?? []).map((item) => item.sourceActivityId));
+  if (mergeSources.size !== (proposal.merges ?? []).length) throw new Error('同一活动只能合并一次。');
+  for (const merge of proposal.merges ?? []) {
+    const sourceCategory = state.categories.find((category) => category.activities.some((item) => item.id === merge.sourceActivityId));
+    const source = sourceCategory?.activities.find((item) => item.id === merge.sourceActivityId);
+    const targetId = resolve(merge.targetActivityRef, 'activity').id;
+    const targetCategory = next.categories.find((category) => category.activities.some((item) => item.id === targetId));
+    const target = targetCategory?.activities.find((item) => item.id === targetId);
+    if (!source || !target || !sourceCategory || !targetCategory || target.id === source.id || mergeSources.has(target.id) || targetCategory.isArchived || target.isArchived) throw new Error('合并来源或目标无效；目标必须是最终保留且未归档的活动，不能循环合并。');
+    if (editedIds.has(activitySetupIdentityKey('activity', source.id))) throw new Error('合并来源不能同时修改或移动。');
+    target.attributes = mergeActivityAttributes(target.attributes, source.attributes);
+    for (const category of next.categories) category.activities = category.activities.filter((item) => item.id !== source.id);
+    migrations.push({ sourceActivityId: source.id, targetActivityId: target.id, sourceCategoryId: sourceCategory.id, targetCategoryId: targetCategory.id, sourceName: source.name, targetName: target.name });
+    summary.push({ label: `合并活动：${source.name} → ${target.name}`, icon: target.icon, uiIcon: target.uiIcon || 'ui:tags', action: 'update' });
+  }
+  for (const todo of next.todos) {
+    const migration = migrations.find((item) => item.sourceActivityId === todo.linkedActivityId);
+    if (migration) { todo.linkedActivityId = migration.targetActivityId; todo.linkedCategoryId = migration.targetCategoryId; }
+  }
+  const linked = new Set<string>();
+  next.autoLinkRules = next.autoLinkRules.flatMap((rule) => {
+    const migration = migrations.find((item) => item.sourceActivityId === rule.activityId);
+    const nextRule = migration ? { ...rule, activityId: migration.targetActivityId } : rule;
+    const identity = JSON.stringify([nextRule.activityId, nextRule.scopeId]); if (linked.has(identity)) return [];
+    linked.add(identity); return [nextRule];
+  });
   const deletedActivities = new Set<string>();
   for (const deletion of proposal.deletions ?? []) {
     const category = state.categories.find((item) => deletion.kind === 'category' ? item.id === deletion.id : item.activities.some((activity) => activity.id === deletion.id));
     const original = deletion.kind === 'category' ? category : category?.activities.find((item) => item.id === deletion.id);
     if (!original) throw new Error(`找不到要删除的标签：${deletion.id}`);
-    if (editedIds.has(activitySetupIdentityKey(deletion.kind, deletion.id)) || (deletion.kind === 'category' && category!.activities.some((activity) => editedIds.has(activitySetupIdentityKey('activity', activity.id))))) throw new Error('同一标签不能同时修改和删除。');
+    if (editedIds.has(activitySetupIdentityKey(deletion.kind, deletion.id)) || (deletion.kind === 'category' && category!.activities.some((activity) =>
+      editedIds.has(activitySetupIdentityKey('activity', activity.id)) && next.categories.find((item) => item.id === deletion.id)?.activities.some((item) => item.id === activity.id)))) throw new Error('同一标签不能同时修改和删除。');
     if (deletion.kind === 'category') {
-      category!.activities.forEach((activity) => deletedActivities.add(activity.id));
+      category!.activities.forEach((activity) => {
+        if (!next.categories.some((entry) => entry.id !== deletion.id && entry.activities.some((item) => item.id === activity.id))) deletedActivities.add(activity.id);
+      });
       next.categories = next.categories.filter((item) => item.id !== deletion.id);
     } else {
       deletedActivities.add(deletion.id);
       next.categories.forEach((item) => { item.activities = item.activities.filter((activity) => activity.id !== deletion.id); });
     }
     summary.push({ label: `${deletion.kind === 'category' ? '删除分类' : '删除活动'}：${original.name}`, icon: original.icon, uiIcon: original.uiIcon || 'ui:tags', action: 'delete',
-      ...(deletion.kind === 'category' ? { detail: `同时删除分类内 ${category!.activities.length} 项活动及对应自动关联` } : { detail: '同时删除该活动的自动关联' }) });
+      ...(deletion.kind === 'category' ? { detail: '已移动的活动保留；仅移除分类及未迁移的剩余活动' } : { detail: '同时处理该活动的自动关联' }) });
   }
   if (proposal.links.some((link) => deletedActivities.has(resolve(link.activityRef, 'activity').id))) throw new Error('不能为将删除的活动创建关联。');
   next.autoLinkRules = next.autoLinkRules.filter((rule) => !deletedActivities.has(rule.activityId));
@@ -192,11 +235,12 @@ export async function buildActivitySetupPlan(state: ActivitySetupState, raw: unk
     }
   }
   if (!changes.length && JSON.stringify(state.autoLinkRules) === JSON.stringify(next.autoLinkRules)) throw new Error('方案与当前配置相同，无需重复设置。');
-  assertActivitySetupHistorySafe(state, next, [], false, proposal.deletions);
+  const deletions = [...(proposal.deletions ?? []), ...(proposal.merges ?? []).map((item): ActivitySetupDeletion => ({ kind: 'activity', id: item.sourceActivityId }))];
+  assertActivitySetupHistorySafe(state, next, [], false, deletions, migrations);
   const plan: ActivitySetupPlan = {
     id: crypto.randomUUID(), version: 1, skillId: 'activity_system', title: proposal.title, createdAt: Date.now(),
     baseRevision: await activitySetupRevision(state), status: 'pending', changes,
-    rulesBefore: state.autoLinkRules, rulesAfter: next.autoLinkRules, summary, ...(proposal.deletions ? { deletions: proposal.deletions } : {})
+    rulesBefore: state.autoLinkRules, rulesAfter: next.autoLinkRules, summary, ...(deletions.length ? { deletions } : {}), ...(migrations.length ? { migrations } : {})
   };
   return { ...plan, preview: buildActivitySetupPreview(next, plan) };
 }
@@ -214,6 +258,6 @@ export function materializeActivitySetupChanges(state: ActivitySetupState, plan:
     else entries[index] = structuredClone(target) as { id: string };
   }
   next.autoLinkRules = structuredClone(undo ? plan.rulesBefore : plan.rulesAfter);
-  assertActivitySetupHistorySafe(state, next, [], undo, plan.deletions);
+  assertActivitySetupHistorySafe(state, next, [], undo, plan.deletions, plan.migrations);
   return next;
 }

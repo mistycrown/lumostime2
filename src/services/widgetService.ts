@@ -1,5 +1,6 @@
 /**
  * @file widgetService.ts
+ * @updated 2026-11-16: Exposes read-only storage entries for confirmed activity migration journals.
  * @updated 2026-11-15: Excludes Plan blocks from the native quick-punch log tail.
  * @updated 2026-11-09: Exposes a strictly read-only dependency snapshot for assistant undo safety.
  * @updated 2026-11-01: Preserves app session fields and deterministic day-split identities on native timer switches.
@@ -1025,6 +1026,10 @@ export const readWidgetReferenceDependenciesFromStorage = (): unknown[] => [
   JSON.parse(localStorage.getItem(WIDGET_TEMPLATE_STORAGE_KEY) || 'null'),
   JSON.parse(localStorage.getItem(LEGACY_WIDGET_TIMER_STORAGE_KEY) || 'null')
 ];
+
+/** Read-only storage entries for a confirmed cross-resource tag migration journal. */
+export const readWidgetReferenceStorageEntries = () => [WIDGET_TEMPLATE_STORAGE_KEY, LEGACY_WIDGET_TIMER_STORAGE_KEY]
+  .map((key) => ({ key, stored: localStorage.getItem(key) }));
 
 export const loadWidgetTemplatesFromStorage = (): WidgetTemplate[] => {
   const raw = localStorage.getItem(WIDGET_TEMPLATE_STORAGE_KEY);

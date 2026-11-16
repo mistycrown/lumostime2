@@ -1,5 +1,6 @@
 /**
  * @file activitySetupSafety.ts
+ * @updated 2026-11-16: Validates declared migration destinations instead of blocking every historical reference.
  * @updated 2026-11-15: Allows explicitly declared unused-tag deletion with live reference checks.
  * @updated 2026-11-09: Validates IDs within each entity type, matching the shipped study/dev defaults.
  * @input Before/after setup state and local rule dependencies
@@ -7,7 +8,8 @@
  * @pos Service (Settings Assistant Safety)
  * @updated 2026-11-09: Rejects implicit migrations and renames that change saved filter matching.
  */
-import type { ActivitySetupDeletion, ActivitySetupState } from '../types/activitySetup';
+import type { ActivitySetupDeletion, ActivitySetupMigration, ActivitySetupState } from '../types/activitySetup';
+import { mergeActivityAttributes } from './activitySetupMigration';
 import { parseFilterExpression } from '../utils/filterUtils';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -25,10 +27,16 @@ export const activitySetupIdentityGroups = (state: ActivitySetupState) => [
 ] as const;
 
 /** Forward changes allow whitelisted edits and explicitly declared category/activity removals. */
-function assertStableStructure(before: ActivitySetupState, after: ActivitySetupState, deletions: ActivitySetupDeletion[]) {
+function assertStableStructure(before: ActivitySetupState, after: ActivitySetupState, deletions: ActivitySetupDeletion[], migrations: ActivitySetupMigration[]) {
   const deletedCategories = new Set(deletions.filter((item) => item.kind === 'category').map((item) => item.id));
   const deletedActivities = new Set(deletions.filter((item) => item.kind === 'activity').map((item) => item.id));
-  for (const category of before.categories) if (deletedCategories.has(category.id)) category.activities.forEach((activity) => deletedActivities.add(activity.id));
+  for (const category of before.categories) if (deletedCategories.has(category.id)) category.activities.forEach((activity) => {
+    if (!migrations.some((item) => item.sourceActivityId === activity.id && item.targetActivityId === activity.id)) deletedActivities.add(activity.id);
+  });
+  for (const migration of migrations) {
+    if (!before.categories.some((category) => category.id === migration.sourceCategoryId && category.activities.some((activity) => activity.id === migration.sourceActivityId))
+      || !after.categories.some((category) => category.id === migration.targetCategoryId && category.activities.some((activity) => activity.id === migration.targetActivityId))) throw new Error('迁移来源或目标与实际标签结构不一致。');
+  }
   if (after.categories.some((category) => deletedCategories.has(category.id) || category.activities.some((activity) => deletedActivities.has(activity.id)))) {
     throw new Error('删除清单中的对象仍存在于方案中，不能删除并迁移同一标签。');
   }
@@ -44,11 +52,20 @@ function assertStableStructure(before: ActivitySetupState, after: ActivitySetupS
   };
   for (const category of before.categories) {
     const next = after.categories.find((item) => item.id === category.id);
-    if (!next && deletedCategories.has(category.id)) continue;
-    preserve(category, next, ['name', 'icon', 'uiIcon', 'activities']);
+    if (next || !deletedCategories.has(category.id)) preserve(category, next, ['name', 'icon', 'uiIcon', 'activities']);
     for (const activity of category.activities) {
-      if (deletedActivities.has(activity.id) && !next!.activities.some((item) => item.id === activity.id)) continue;
-      preserve(activity, next!.activities.find((item) => item.id === activity.id), ['name', 'icon', 'uiIcon']);
+      if (deletedActivities.has(activity.id) && !after.categories.some((item) => item.activities.some((entry) => entry.id === activity.id))) continue;
+      const migration = migrations.find((item) => item.sourceActivityId === activity.id);
+      const destination = migration ? after.categories.find((item) => item.id === migration.targetCategoryId) : next;
+      if (migration && migration.sourceActivityId !== migration.targetActivityId) continue;
+      const target = destination?.activities.find((item) => item.id === activity.id);
+      const merged = migrations.filter((item) => item.targetActivityId === activity.id && item.sourceActivityId !== item.targetActivityId);
+      preserve(activity, target, ['name', 'icon', 'uiIcon', ...(merged.length ? ['attributes'] : [])]);
+      if (merged.length) {
+        let attributes = activity.attributes;
+        for (const item of merged) attributes = mergeActivityAttributes(attributes, before.categories.flatMap((entry) => entry.activities).find((entry) => entry.id === item.sourceActivityId)?.attributes);
+        if (!same(attributes, target?.attributes)) throw new Error('合并后的属性定义与来源不一致。');
+      }
     }
   }
   for (const collection of ['scopes', 'todoCategories', 'todos'] as const) {
@@ -85,8 +102,8 @@ export function inspectActivitySetupDeletions(state: ActivitySetupState, depende
   const expressions = new Set<string>(); dependencies.forEach((item) => collectExpressions(item, expressions));
   const keywords = [...expressions].map(parseFilterExpression).flatMap((item) => [...item.tags.flat(), ...item.excludedTags]).map((word) => word.toLowerCase());
   const status = (id: string, name: string, used: boolean) => {
-    if (used || references.has(id)) return { canDelete: false, reason: '已有记录、计时或配置引用，需先处理关联' };
-    if (keywords.some((word) => name.toLowerCase().includes(word))) return { canDelete: false, reason: '现有名称筛选规则引用了该标签' };
+    if (used || references.has(id)) return { canDelete: false, requiresMigration: true, reason: '已有引用，可在明确移动或合并目标后手动确认迁移' };
+    if (keywords.some((word) => name.toLowerCase().includes(word))) return { canDelete: false, requiresMigration: true, reason: '名称筛选引用了该标签，需展示筛选迁移后确认' };
     return { canDelete: true };
   };
   const activities = Object.fromEntries(state.categories.flatMap((category) => category.activities.map((activity) => [activity.id,
@@ -97,19 +114,20 @@ export function inspectActivitySetupDeletions(state: ActivitySetupState, depende
 }
 
 export function assertActivitySetupHistorySafe(
-  before: ActivitySetupState, after: ActivitySetupState, dependencies: unknown[], undo = false, deletions: ActivitySetupDeletion[] = []
+  before: ActivitySetupState, after: ActivitySetupState, dependencies: unknown[], undo = false, deletions: ActivitySetupDeletion[] = [], migrations: ActivitySetupMigration[] = [], migrateFilters = false
 ) {
   // Validate the original forward direction even when restoring an earlier state.
-  assertStableStructure(undo ? after : before, undo ? before : after, deletions);
+  assertStableStructure(undo ? after : before, undo ? before : after, deletions, migrations);
   const remainingCategories = new Set(after.categories.map((item) => item.id));
   const remainingActivities = new Set(after.categories.flatMap((item) => item.activities.map((activity) => activity.id)));
   const removedCategories = new Set(before.categories.filter((item) => !remainingCategories.has(item.id)).map((item) => item.id));
   const removedActivities = new Set(before.categories.flatMap((item) => item.activities).filter((item) => !remainingActivities.has(item.id)).map((item) => item.id));
-  const removed = new Set([...removedCategories, ...removedActivities]);
+  const migratedSources = new Set(migrations.map((item) => item.sourceActivityId));
+  const removed = new Set([...removedCategories, ...removedActivities].filter((id) => !migratedSources.has(id)));
   const referencesRemoved = (value: unknown): boolean => typeof value === 'string' ? removed.has(value)
     : Array.isArray(value) ? value.some(referencesRemoved)
       : !!value && typeof value === 'object' && Object.values(value).some(referencesRemoved);
-  if (removed.size && (dependencies.some(referencesRemoved)
+  if (!migrateFilters && removed.size && (dependencies.some(referencesRemoved)
     || after.todos.some((todo) => removedActivities.has(todo.linkedActivityId || '') || removedCategories.has(todo.linkedCategoryId || ''))
     || after.autoLinkRules.some((rule) => removedActivities.has(rule.activityId)))) {
     throw new Error('标签仍被历史记录、计时、待办或其他配置使用，请先处理关联，不能直接删除。');
@@ -123,7 +141,7 @@ export function assertActivitySetupHistorySafe(
     todos: conditions.flatMap((item) => [...item.todos.flat(), ...item.excludedTodos])
   };
   const checkName = (oldName: string, newName: string, kind: keyof typeof keywords) => {
-    if (oldName === newName) return;
+    if (oldName === newName || (kind === 'tags' && migrateFilters)) return;
     if (keywords[kind].some((word) => {
       const keyword = word.toLowerCase();
       return oldName.toLowerCase().includes(keyword) !== newName.toLowerCase().includes(keyword);

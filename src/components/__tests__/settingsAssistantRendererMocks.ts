@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-16: Proposes the referenced running-activity migration without accessing raw history.
  * @updated 2026-11-15: Supplies explicit unused-label deletion drafts for confirmed chat execution.
  * @updated 2026-11-11: Supplies synthetic goal and achievement proposal turns.
  * @updated 2026-11-09: Exercises shipped study/dev IDs shared across category/activity/task-category types.
@@ -12,7 +13,7 @@
  * @pos Renderer Test Support
  * @updated 2026-11-08: Exercises the real read loop without network access or credentials.
  */
-import { activitySetupExample, sharedIdActivitySetupExample } from '../../services/__tests__/activitySetupFixtures';
+import { activitySetupExample, sharedIdActivitySetupExample, migrationActivitySetupExample } from '../../services/__tests__/activitySetupFixtures';
 import { sceneSetupExample } from '../../services/__tests__/sceneSetupFixtures';
 export const modelCalls: string[] = [];
 export const useSettings = () => ({ emojiStyle: 'native' });
@@ -25,7 +26,11 @@ export const aiService = {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     }
     let output: unknown;
-    if (input.message === '测试删除标签') {
+    if (input.message === '测试迁移跑步') {
+      output = !input.results.length ? { kind: 'read', requests: [
+        { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
+      ] } : { kind: 'proposal', proposal: migrationActivitySetupExample() };
+    } else if (input.message === '测试删除标签') {
       output = !input.results.length ? { kind: 'read', requests: [
         { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
       ] } : { kind: 'proposal', proposal: { title: '删除闲置标签', deletions: [{ kind: 'category', id: 'unused-ui-category' }] } };

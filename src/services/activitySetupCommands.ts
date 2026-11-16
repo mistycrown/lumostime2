@@ -1,5 +1,6 @@
 /**
  * @file activitySetupCommands.ts
+ * @updated 2026-11-16: Prepares migration journals and requires explicit manual migration acknowledgement.
  * @updated 2026-11-15: Resolves hidden default names locally for new-user drafts without modifying seed records.
  * @updated 2026-11-15: Rechecks declared deletions and restores removed automatic links on undo.
  * @updated 2026-11-09: Reconstructs missing legacy previews on read without changing stored transaction metadata.
@@ -12,8 +13,10 @@
  */
 import { dataRepository, REPOSITORY_KEYS } from '../repositories/dataRepository';
 import { storageRepository, type StorageWrite } from '../repositories/storageRepository';
-import type { AutoLinkRule } from '../types';
-import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupState } from '../types/activitySetup';
+import type { AutoLinkRule, Category } from '../types';
+import type { ActivitySetupExecution, ActivitySetupMigrationAdapter, ActivitySetupPlan, ActivitySetupState } from '../types/activitySetup';
+import { buildActivityMigrationTransaction } from './activitySetupMigration';
+import { activityMigrationSnapshot, executeActivitySetupMigration } from './activitySetupMigrationCommands';
 import { activitySetupRevision, buildActivitySetupPlan, materializeActivitySetupChanges, parseActivitySetupProposal } from './activitySetupProposal';
 import { getActivitySetupProfile, type ActivitySetupUsage } from './activitySetupProfile';
 import { normalizeNewUserActivityProposal, personalActivitySetupPreview } from './settingsAssistantInitialData';
@@ -44,6 +47,7 @@ export interface ActivitySetupCommandOptions {
   applyState: (state: ActivitySetupState) => void;
   getDependencies: () => unknown[];
   getUsage?: () => ActivitySetupUsage;
+  migration?: ActivitySetupMigrationAdapter;
   persistence?: ActivitySetupPersistence;
   writeRules?: (expected: AutoLinkRule[], next: AutoLinkRule[]) => void;
 }
@@ -109,7 +113,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     return saved;
   };
 
-  const execute = (id: string, undo = false): Promise<ActivitySetupExecution> => serialize(async () => {
+  const execute = (id: string, undo = false, migrationConfirmed = false): Promise<ActivitySetupExecution> => serialize(async () => {
     let plan = await load(id);
     const state = structuredClone(options.getState());
     if ((!undo && plan.status === 'applied') || (undo && plan.status === 'undone')) {
@@ -118,6 +122,12 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     if (plan.status === 'cancelled' || (!undo && ['undone', 'undo_core_saved'].includes(plan.status)) || (undo && plan.status === 'pending')) throw new Error('此方案当前不能执行这项操作。');
     if (!undo && plan.status === 'pending' && (Date.now() - plan.createdAt > 30 * 60 * 1000 || await activitySetupRevision(state) !== plan.baseRevision)) {
       throw new Error('方案已过期或应用数据已变化，请重新生成预览后确认。');
+    }
+    if (plan.migrationTransaction) {
+      if (!migrationConfirmed) throw new Error('此方案涉及历史迁移，请在预览中勾选确认迁移后手动应用。');
+      await options.migration?.refresh?.();
+      const result = await executeActivitySetupMigration({ plan, state, options, repository, undo });
+      notify(); return result;
     }
     const addedRules = plan.rulesAfter.filter((rule) => !plan.rulesBefore.some((before) => before.id === rule.id));
     const removedRules = plan.rulesBefore.filter((rule) => !plan.rulesAfter.some((after) => after.id === rule.id));
@@ -154,7 +164,7 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
     const checkSafety = (persistedDependencies: unknown[] = []) => {
       if (!same(state, options.getState())) throw new Error('应用数据正在变化，请稍后重新核对方案。');
       const dependencies = [...options.getDependencies(), ...persistedDependencies];
-      assertActivitySetupHistorySafe(state, next, dependencies, undo, needsCore ? plan.deletions : undefined);
+      assertActivitySetupHistorySafe(state, next, dependencies, undo, needsCore ? plan.deletions : undefined, plan.migrations);
       if (!undo && !needsCore && plan.deletions?.length) {
         const original = structuredClone(state);
         for (const change of plan.changes) if (change.collection === 'categories' && change.before) {
@@ -206,12 +216,28 @@ export function createActivitySetupCommands(options: ActivitySetupCommandOptions
       const isNewUser = !!options.getUsage && getActivitySetupProfile(state.categories, options.getUsage()).isNewUser;
       const plan = await buildActivitySetupPlan(state, isNewUser ? normalizeNewUserActivityProposal(state, parseActivitySetupProposal(raw)) : raw);
       if (isNewUser) plan.preview = personalActivitySetupPreview(plan, state);
-      assertActivitySetupHistorySafe(state, materializeActivitySetupChanges(state, plan), options.getDependencies(), false, plan.deletions);
+      const next = materializeActivitySetupChanges(state, plan);
+      const existingTagChange = plan.changes.some((change) => {
+        if (change.collection !== 'categories' || !change.before) return false;
+        const old = change.before as Category; const target = change.after as Category | null;
+        return !target || old.name !== target.name || old.activities.some((activity) => !target.activities.some((item) => item.id === activity.id && item.name === activity.name));
+      });
+      if (options.migration && existingTagChange) {
+        await options.migration.refresh?.();
+        const prepared = buildActivityMigrationTransaction(plan, state, next, activityMigrationSnapshot(state, options));
+        if (prepared.requiresConfirmation) {
+          plan.migrationTransaction = prepared.transaction; plan.migrationReview = prepared.review;
+        }
+      }
+      if (!plan.migrationTransaction) {
+        if (plan.migrations?.some((item) => item.sourceCategoryId !== item.targetCategoryId || item.sourceActivityId !== item.targetActivityId)) throw new Error('请在已加载迁移数据的主应用中准备标签移动或合并。');
+        assertActivitySetupHistorySafe(state, next, options.getDependencies(), false, plan.deletions, plan.migrations);
+      }
       await repository.setMeta(key(plan.id), plan);
       return plan;
     },
-    confirm: (id: string) => execute(id),
-    undo: (id: string) => execute(id, true),
+    confirm: (id: string, approval?: { migrationConfirmed: boolean }) => execute(id, false, approval?.migrationConfirmed),
+    undo: (id: string, approval?: { migrationConfirmed: boolean }) => execute(id, true, approval?.migrationConfirmed),
     cancel: (id: string) => serialize(async () => {
       const plan = await load(id);
       if (plan.status !== 'pending') throw new Error('此方案已经开始执行，不能再取消。');

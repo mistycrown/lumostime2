@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-16: Prevents chat-only migration approval and withholds private transaction snapshots.
  * @updated 2026-11-15: Supplies new-user evidence and avoids replaying generated seed-system messages.
  * @updated 2026-11-15: Shows full discussion and binds explicit chat confirmation to the latest reviewed plan.
  * @updated 2026-11-11: Prepares goal and achievement plans and preserves their local status in follow-up turns.
@@ -99,6 +100,10 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
       && latestReply?.activitySetupPlanId && latestReply.tone !== 'error' && options.loadProposal && options.confirmProposal) {
       const plan = await options.loadProposal(latestReply.activitySetupPlanId);
       if (!isCurrent()) return;
+      if (plan.migrationReview) {
+        replacePendingWithResult(session.id, pendingMessageId, '这份方案涉及历史迁移，请查看迁移影响，在方案预览中勾选确认后手动应用。', { activitySetupPlanId: plan.id });
+        return;
+      }
       if (!['pending', 'core_saved'].includes(plan.status)) {
         replacePendingWithResult(session.id, pendingMessageId, '这份方案已经处理，请先说明需要继续调整的内容。', { activitySetupPlanId: plan.id });
         return;
@@ -114,7 +119,7 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
       for (const id of ids) {
         try {
           const plan = await options.loadProposal(id);
-          if (id === latestReply?.activitySetupPlanId) reviewedActivityPlan = { id: plan.id, title: plan.title, status: plan.status, preview: plan.preview, summary: plan.summary };
+          if (id === latestReply?.activitySetupPlanId) reviewedActivityPlan = { id: plan.id, title: plan.title, status: plan.status, preview: plan.preview, summary: plan.summary, migrationReview: plan.migrationReview };
           planHistory.push({ role: 'assistant', content: `本机方案记录（操作状态以此记录为准，不能据此自行执行）：${JSON.stringify({ id: plan.id, title: plan.title, status: plan.status, items: plan.summary.slice(0, 12) })}` });
         } catch { /* A different device may have chat history without the local plan. Read live structure instead. */ }
       }

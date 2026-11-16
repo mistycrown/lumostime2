@@ -1,5 +1,6 @@
 /**
  * @file activitySetupFixtures.ts
+ * @updated 2026-11-16: Adds a referenced 学习与运动 → 运动 move for offline interaction tests.
  * @updated 2026-11-09: Includes real shipped defaults with legal study/dev IDs shared across object types.
  * @input Synthetic onboarding examples without real user data
  * @output Shared activity-system state and proposal fixtures
@@ -39,3 +40,14 @@ export const activitySetupExample = (): ActivitySetupProposal => ({
   todos: [{ ref: 'finish', name: '读完当前书籍', icon: '📖', uiIcon: 'ui:book', categoryRef: 'books', activityRef: 'reading', scopeRefs: ['growth'] }],
   links: [{ activityRef: 'reading', scopeRef: 'growth' }]
 });
+
+export const migrationActivitySetupState = (): ActivitySetupState => ({
+  categories: [
+    { id: 'mixed', name: '学习与运动', icon: '📚', uiIcon: 'ui:study', themeColor: '#78716c', activities: [{ id: 'run', name: '跑步', icon: '🏃', uiIcon: 'ui:workout', color: 'bg-stone-100' }] },
+    { id: 'sport', name: '运动', icon: '🏃', uiIcon: 'ui:workout', themeColor: '#78716c', activities: [{ id: 'walk', name: '散步', icon: '🚶', uiIcon: 'ui:walk', color: 'bg-stone-100' }] }
+  ], scopes: [], todoCategories: [{ id: 'mixed', name: '项目', icon: '📋' }],
+  todos: [{ id: 'running-task', title: '周末跑步', categoryId: 'mixed', linkedCategoryId: 'mixed', linkedActivityId: 'run', isCompleted: false }], autoLinkRules: []
+});
+export const migrationActivitySetupExample = () => ({ title: '迁移跑步并清理旧分类', categories: [
+  { ref: 'sport', id: 'sport', name: '运动', icon: '🏃', uiIcon: 'ui:workout', activities: [{ ref: 'run', id: 'run', name: '跑步', icon: '🏃', uiIcon: 'ui:workout' }] }
+], deletions: [{ kind: 'category', id: 'mixed' }] });

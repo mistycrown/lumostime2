@@ -1,5 +1,7 @@
 /**
  * @file activitySetup.ts
+ * @updated 2026-11-16: Adds migration approval, public review and device-local transaction contracts.
+ * @updated 2026-11-15: Defines reviewed tag migrations and recoverable local transaction snapshots.
  * @updated 2026-11-15: Marks personal-only onboarding previews without changing stored domain data.
  * @updated 2026-11-15: Models explicitly reviewed category/activity deletions and removal previews.
  * @updated 2026-11-09: Adds optional display-only snapshots of the complete proposed system and exact change markers.
@@ -29,6 +31,37 @@ export interface ActivitySetupProposal {
   todos: (ActivitySetupEntity & { categoryRef: string; activityRef?: string; scopeRefs: string[] })[];
   links: { activityRef: string; scopeRef: string }[];
   deletions?: ActivitySetupDeletion[];
+  merges?: { sourceActivityId: string; targetActivityRef: string }[];
+}
+export interface ActivitySetupMigration {
+  sourceActivityId: string;
+  targetActivityId: string;
+  sourceCategoryId: string;
+  targetCategoryId: string;
+  sourceName: string;
+  targetName: string;
+}
+export interface ActivitySetupMigrationEntry {
+  kind: 'data' | 'local' | 'runtime';
+  key: string;
+  label: string;
+  value: unknown;
+  stored?: string | null;
+}
+export interface ActivitySetupMigrationTransaction {
+  before: ActivitySetupMigrationEntry[];
+  after: ActivitySetupMigrationEntry[];
+}
+export interface ActivitySetupMigrationAdapter {
+  refresh?: () => Promise<void>;
+  snapshot: () => ActivitySetupMigrationEntry[];
+  apply: (entries: ActivitySetupMigrationEntry[]) => void;
+  syncNative: (entries: ActivitySetupMigrationEntry[], changed?: ActivitySetupMigrationEntry[], migrations?: ActivitySetupMigration[]) => Promise<void>;
+}
+export interface ActivitySetupMigrationReview {
+  operations: string[];
+  impacts: { label: string; count: number }[];
+  filters: { before: string; after: string }[];
 }
 export interface ActivitySetupState {
   categories: Category[];
@@ -78,6 +111,9 @@ export interface ActivitySetupPlan {
   status: 'pending' | 'core_saved' | 'applied' | 'cancelled' | 'undo_core_saved' | 'undone';
   changes: ActivitySetupChange[];
   deletions?: ActivitySetupDeletion[];
+  migrations?: ActivitySetupMigration[];
+  migrationTransaction?: ActivitySetupMigrationTransaction;
+  migrationReview?: ActivitySetupMigrationReview;
   rulesBefore: AutoLinkRule[];
   rulesAfter: AutoLinkRule[];
   summary: { label: string; icon: string; uiIcon: string; action: 'create' | 'update' | 'delete'; detail?: string }[];

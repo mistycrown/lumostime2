@@ -1,5 +1,6 @@
 /**
  * @file useActivitySetupCommands.ts
+ * @updated 2026-11-16: Bridges live and native migration snapshots without exposing them to the model.
  * @updated 2026-11-15: Supplies locally classified new-user evidence for default-name reuse.
  * @updated 2026-11-15: Includes persisted active timers when checking unused-label deletion.
  * @updated 2026-11-09: Includes widget, TimePal and month-filter references without invoking migrations.
@@ -12,7 +13,7 @@ import { useMemo, useRef } from 'react';
 import { TIMEPAL_KEYS, USER_DATA_KEYS } from '../../constants/storageKeys';
 import { createActivitySetupCommands } from '../../services/activitySetupCommands';
 import { readWidgetReferenceDependenciesFromStorage } from '../../services/widgetService';
-import type { ActivitySetupState } from '../../types/activitySetup';
+import type { ActivitySetupMigrationAdapter, ActivitySetupState } from '../../types/activitySetup';
 import type { ActivitySetupUsage } from '../../services/activitySetupProfile';
 
 interface Options {
@@ -21,6 +22,7 @@ interface Options {
   applyState: (state: ActivitySetupState) => void;
   dependencies: unknown[];
   usage?: ActivitySetupUsage;
+  migration?: ActivitySetupMigrationAdapter;
 }
 
 export function useActivitySetupCommands(options: Options) {
@@ -33,6 +35,11 @@ export function useActivitySetupCommands(options: Options) {
     },
     applyState: (state) => ref.current.applyState(state),
     getUsage: () => ref.current.usage ?? {},
+    migration: options.migration ? {
+      refresh: async () => { await ref.current.migration!.refresh?.(); },
+      snapshot: () => ref.current.migration!.snapshot(), apply: (entries) => ref.current.migration!.apply(entries),
+      syncNative: (entries, changed, migrations) => ref.current.migration!.syncNative(entries, changed, migrations)
+    } : undefined,
     getDependencies: () => [
       ...ref.current.dependencies,
       ...['sceneGroupState', 'sceneTimeSlots', USER_DATA_KEYS.ACTIVE_SESSIONS, USER_DATA_KEYS.ROUTINES, USER_DATA_KEYS.ACTIVE_ROUTINE_RUN,

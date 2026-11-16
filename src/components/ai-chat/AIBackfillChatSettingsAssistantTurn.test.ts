@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.test.ts
+ * @updated 2026-11-16: Tests manual migration approval and exclusion of private transaction snapshots.
  * @updated 2026-11-15: Tests explicit confirmation, ambiguous discussion and current-plan binding.
  * @updated 2026-11-09: Keeps invalid model output and validation details in the foreground debug viewer.
  * @updated 2026-11-09: Covers prepared plan references and bounded local proposal history.
@@ -54,6 +55,28 @@ describe('settings assistant foreground lifecycle', () => {
     expect(options.confirmProposal).toHaveBeenCalledExactlyOnceWith('reviewed');
     expect(runSettingsAssistantTurn).not.toHaveBeenCalled();
     expect(options.replacePendingWithResult).toHaveBeenCalledWith('session', expect.any(String), '已设置完整体系。', { activitySetupPlanId: 'reviewed' });
+  });
+  it('requires the manual migration checkbox instead of treating chat confirmation as migration consent', async () => {
+    const { options } = fixture(); options.text = '确认执行';
+    options.session.messages = [{ id: 'draft', role: 'assistant', content: '迁移方案', createdAt: 1, activitySetupPlanId: 'reviewed' }];
+    options.loadProposal = vi.fn(async () => ({ ...reviewedPlan(), migrationReview: { operations: ['移动跑步'], impacts: [{ label: '历史记录', count: 2 }], filters: [] } }));
+    options.confirmProposal = vi.fn();
+    await runSettingsAssistantChatTurn(options);
+    expect(options.confirmProposal).not.toHaveBeenCalled(); expect(runSettingsAssistantTurn).not.toHaveBeenCalled();
+    expect(options.replacePendingWithResult).toHaveBeenCalledWith('session', expect.any(String), expect.stringContaining('勾选确认'), { activitySetupPlanId: 'reviewed' });
+  });
+  it('shares migration impact with the model without sharing the private transaction history', async () => {
+    const { options } = fixture(); options.text = '这次迁移会影响哪些数据？';
+    options.session.messages = [{ id: 'draft', role: 'assistant', content: '迁移方案', createdAt: 1, activitySetupPlanId: 'reviewed' }];
+    options.loadProposal = vi.fn(async (): Promise<ActivitySetupPlan> => ({ ...reviewedPlan(), migrationReview: { operations: ['移动跑步'], impacts: [{ label: '历史记录', count: 2 }], filters: [] },
+      migrationTransaction: { before: [{ kind: 'data', key: 'logs', label: '历史记录', value: [{ note: 'PRIVATE_MIGRATION_HISTORY' }] }], after: [] } }));
+    vi.mocked(runSettingsAssistantTurn).mockImplementationOnce(async (runtime) => {
+      expect(runtime.reviewedActivityPlan?.migrationReview?.impacts).toEqual([{ label: '历史记录', count: 2 }]);
+      expect(JSON.stringify(runtime.reviewedActivityPlan)).not.toContain('PRIVATE_MIGRATION_HISTORY');
+      expect(JSON.stringify(runtime.history)).not.toContain('PRIVATE_MIGRATION_HISTORY');
+      return '会迁移2条历史引用。';
+    });
+    await runSettingsAssistantChatTurn(options);
   });
   it('keeps ambiguous confirmation with requested changes in discussion and supplies the complete prior draft', async () => {
     const { options } = fixture(); options.text = '确认，但是先不要删除阅读';
