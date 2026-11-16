@@ -1,6 +1,6 @@
 /**
  * @file TodoQuickActionsModal.test.tsx
- * @updated 2026-11-16: Verifies the next pending action target instead of a menu's historical date.
+ * @updated 2026-11-16: Verifies recurring actions target the nearest pending occurrence without extra confirmation.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-11-04: Shows independent promotion only for subtasks with a save callback.
  * @updated 2026-11-03: Checks subtask entry counts and latest-parent eligibility across quick-action hosts.

@@ -1,6 +1,6 @@
 /**
  * @file TodoQuickActionsModal.tsx
- * @updated 2026-11-16: Shows the next pending action target, confirms skip/Maybe dates and completes directly.
+ * @updated 2026-11-16: Shows the next pending target and executes skip, calendar reschedule and completion directly.
  * @updated 2026-11-15: Hides skip/reschedule for completed occurrences and uses numeric single-occurrence rescheduling.
  * @updated 2026-11-04: Adds an independent-main-task shortcut for subtasks.
  * @updated 2026-11-03: Opens a same-sheet subtask preview/composer and retains unsaved titles on return.
@@ -60,7 +60,6 @@ import { TodoSubtaskQuickPanel } from './TodoSubtaskQuickPanel';
 import { isQuickTodo } from '../utils/todoKindUtils';
 import { IconRenderer } from './IconRenderer';
 import { TodoDatePickerModal } from './TodoDatePickerModal';
-import { TodoRecurringActionConfirmModal, TodoRecurringActionConfirmation } from './TodoRecurringActionConfirmModal';
 import { TodoReminderButton } from './TodoReminderButton';
 import { TodoReminderModal } from './TodoReminderModal';
 import { TodoDateQuickActionsModal } from './TodoDateQuickActionsModal';
@@ -152,7 +151,6 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   const [reminderField, setReminderField] = useState<TodoReminderField | null>(null);
   const [quickDateActions, setQuickDateActions] = useState<{ field: TodoReminderField; date: string } | null>(null);
   const [rescheduleTarget, setRescheduleTarget] = useState<TodoOccurrenceTarget | null>(null);
-  const [confirmation, setConfirmation] = useState<TodoRecurringActionConfirmation | null>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState('');
   const [isEditingNote, setIsEditingNote] = useState(false);
@@ -191,7 +189,6 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
     setReminderField(null);
     setQuickDateActions(null);
     setRescheduleTarget(null);
-    setConfirmation(null);
     setIsEditingTitle(false);
     setEditedTitle(todo?.title || '');
     setIsEditingNote(false);
@@ -207,7 +204,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
 
     return registerHardwareBackHandler(() => {
       // The reminder editor owns its own nested calendar/back stack, including after parent rerenders.
-      if (confirmation || reminderField || quickDateActions || isExecutionTagPickerOpen || (isSubtaskPanelOpen && canAddSubtask)) return false;
+      if (reminderField || quickDateActions || isExecutionTagPickerOpen || (isSubtaskPanelOpen && canAddSubtask)) return false;
       if (isParentPickerOpen) {
         setIsParentPickerOpen(false);
         return true;
@@ -266,7 +263,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
       }
       return true;
     });
-  }, [categoryPickerMode, datePickerType, reminderField, quickDateActions, isExecutionTagPickerOpen, isSubtaskPanelOpen, canAddSubtask, isDeleteConfirming, isEditingNote, isEditingTitle, isMaybePickerOpen, isParentPickerOpen, isOpen, rescheduleTarget, confirmation, onClose, onForceClose, todo?.note, todo?.title]);
+  }, [categoryPickerMode, datePickerType, reminderField, quickDateActions, isExecutionTagPickerOpen, isSubtaskPanelOpen, canAddSubtask, isDeleteConfirming, isEditingNote, isEditingTitle, isMaybePickerOpen, isParentPickerOpen, isOpen, rescheduleTarget, onClose, onForceClose, todo?.note, todo?.title]);
 
   if (!isOpen || !todo) return null;
 
@@ -741,7 +738,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={withActionGuard(() => setConfirmation({ kind: 'skip', target: nextOccurrence }))}
+                  onClick={withActionGuard(() => onSkipNextRecurrence(nextOccurrence.occurrenceDateKey))}
                   className="flex items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-left text-sm text-stone-700 transition-colors hover:border-stone-300 hover:bg-white"
                 >
                   <SkipForward size={15} className="text-stone-400" />
@@ -1020,16 +1017,9 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
         mode="date" minDate="today-or-future" initialMonthValue={rescheduleTarget?.scheduledDateKey}
         isDateSelectable={(dateKey) => dateKey !== rescheduleTarget?.scheduledDateKey && dateKey !== rescheduleTarget?.occurrenceDateKey}
         onSelect={(dateKey) => {
-          if (rescheduleTarget) setConfirmation({ kind: 'reschedule', target: rescheduleTarget, destinationDateKey: dateKey });
+          if (rescheduleTarget) onRescheduleOccurrence(dateKey, rescheduleTarget.occurrenceDateKey);
           setRescheduleTarget(null);
         }} onClose={() => setRescheduleTarget(null)} />
-
-      {confirmation && <TodoRecurringActionConfirmModal confirmation={confirmation}
-        onClose={() => setConfirmation(null)} onConfirm={() => {
-          if (confirmation.kind === 'skip') onSkipNextRecurrence(confirmation.target.occurrenceDateKey);
-          else onRescheduleOccurrence(confirmation.destinationDateKey, confirmation.target.occurrenceDateKey);
-          setConfirmation(null);
-        }} />}
 
       {categoryPickerMode && (
         <div

@@ -1,6 +1,6 @@
 /**
  * @file check-todo-recurrence-types.mjs
- * @updated 2026-11-16: Checks next-occurrence actions and resolves deleted baseline files correctly.
+ * @updated 2026-11-16: Checks direct next-occurrence actions and resolves deleted baseline files correctly.
  * @input Project TypeScript config and recurring-schedule changes against HEAD
  * @output New TypeScript diagnostics relative to the unchanged recurring-schedule sources
  * @pos Test runner
@@ -16,7 +16,7 @@ const files = [
   'src/hooks/useTodoQuickActions.ts',
   'src/components/TodoQuickActionsModal.tsx', 'src/components/TodoQuickActionsModal.test.tsx',
   'src/components/TodoOccurrenceRescheduleModal.tsx',
-  'src/components/TodoRecurringActionConfirmModal.tsx', 'src/components/DesktopTodoQuickEditorPopover.tsx',
+  'src/components/DesktopTodoQuickEditorPopover.tsx',
   'src/views/desktop/DesktopTodoQuickEditorWindowView.tsx',
   'src/components/__tests__/todoOccurrenceHarness.tsx'
 ];
