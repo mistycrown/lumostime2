@@ -4,10 +4,11 @@
  * @output Regression coverage for matching index/detail progress and inherited goal alerts
  * @pos View test
  * @updated 2026-11-03: Verify compact cards use detail-card filter context and current series inheritance.
+ * @updated 2026-11-18: Cover current-period cards, local date boundaries and retained expiry alerts.
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Category, Goal, Log, MajorGoal, Scope, TodoCategory, TodoItem } from '../types';
 import { GoalCard } from '../components/GoalCard';
 import { applyMajorGoalInheritance } from '../utils/goalInheritanceUtils';
@@ -44,7 +45,52 @@ const renderDetailCard = (goal: Goal) => renderToStaticMarkup(
   <GoalCard goal={goal} scopes={scopes} categories={categories} todoCategories={todoCategories} logs={logs} todos={todos} />
 );
 
+beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 18, 12).getTime()); });
 afterEach(() => { vi.restoreAllMocks(); alerts.items = []; });
+
+describe('scope index current-period goals', () => {
+  test('only shows unarchived goals whose date range includes today', () => {
+    const html = renderIndex([
+      makeGoal({ id: 'current', title: 'Current goal' }),
+      makeGoal({ id: 'future', title: 'Future goal', startDate: '2026-11-19' }),
+      makeGoal({ id: 'past', title: 'Past goal', endDate: '2026-11-17' }),
+      makeGoal({ id: 'archived', title: 'Archived goal', status: 'archived' })
+    ]);
+
+    expect(html).toContain('Current goal');
+    expect(html).not.toContain('Future goal');
+    expect(html).not.toContain('Past goal');
+    expect(html).not.toContain('Archived goal');
+    expect(alerts.items.map(({ goal }) => goal.id)).toEqual(['past']);
+  });
+
+  test.each([
+    new Date(2026, 10, 18, 0, 0, 0, 0),
+    new Date(2026, 10, 18, 23, 59, 59, 999)
+  ])('includes the full local start and end day at %s', (now) => {
+    vi.mocked(Date.now).mockReturnValue(now.getTime());
+    expect(renderIndex([makeGoal({ startDate: '2026-11-18', endDate: '2026-11-18' })]))
+      .toContain('写作目标');
+  });
+
+  test('keeps the scope visible without an empty goals section when all goals are in the future', () => {
+    const html = renderIndex([makeGoal({ startDate: '2026-11-19' })]);
+    expect(html).toContain('学习');
+    expect(html).not.toContain('写作目标');
+    expect(html).not.toContain('border-t border-stone-100 my-3');
+    expect(alerts.items).toHaveLength(0);
+  });
+
+  test('filters series phases by their own dates', () => {
+    const majorGoal: MajorGoal = { ...makeGoal(), id: 'major', createdAt: '', updatedAt: '' };
+    const html = renderIndex([
+      makeGoal({ id: 'current', title: 'Current phase', majorGoalId: 'major' }),
+      makeGoal({ id: 'future', title: 'Future phase', majorGoalId: 'major', startDate: '2026-11-19' })
+    ], [majorGoal]);
+    expect(html).toContain('Current phase');
+    expect(html).not.toContain('Future phase');
+  });
+});
 
 describe('scope index/detail goal consistency', () => {
   test('shows the same mixed-expression amount, target and bar as the detail card', () => {
@@ -65,8 +111,7 @@ describe('scope index/detail goal consistency', () => {
   });
 
   test('uses current series metric and filters in both compact cards and expired-goal alerts', () => {
-    vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 3).getTime());
-    const phase = makeGoal({ majorGoalId: 'major', metric: 'task_count', filterExpression: '@失效分类', endDate: '2026-10-31' });
+    const phase = makeGoal({ majorGoalId: 'major', metric: 'task_count', filterExpression: '@失效分类' });
     const majorGoal = { ...makeGoal(), id: 'major', filterExpression: '#阅读 OR #写作 -草稿',
       createdAt: '', updatedAt: '' } as MajorGoal;
     const inherited = applyMajorGoalInheritance(phase, majorGoal);
@@ -74,8 +119,10 @@ describe('scope index/detail goal consistency', () => {
       expect(html).toContain('1h 0m / 2h 0m');
       expect(html).toContain('width:50%');
     }
+    const expiredPhase = { ...phase, endDate: '2026-10-31' };
+    expect(renderIndex([expiredPhase], [majorGoal])).not.toContain('1h 0m / 2h 0m');
     expect(alerts.items).toHaveLength(1);
-    expect(alerts.items[0].goal).toEqual(inherited);
+    expect(alerts.items[0].goal).toEqual(applyMajorGoalInheritance(expiredPhase, majorGoal));
     expect(alerts.items[0].statusInfo.progress.current).toBe(3600);
     expect(alerts.items[0].statusInfo.isCompleted).toBe(false);
   });

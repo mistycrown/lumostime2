@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-18: `ScopeView` limits compact goal cards to unarchived goals whose local start/end dates include today. Future and ended goals remain manageable in scope details; expiry alerts remain available independently of the current-period cards.
+
 Update 2026-11-18: `TimelineView` offers separate daily timeline text/image exports. `TimelineShareView` previews Swiss-grid and editorial-index paper templates with actual daily records, bundled Chinese fonts, PNG saving and Escape/Android-back navigation. Image and text exports share the existing within-day boundaries and exclude planned blocks.
 
 Update 2026-11-15: `DailyCheckDetailView` opens `DailyCheckShareView` for the current item and displayed calendar month. Six general paper layouts plus four metric layouts (focus, trajectory, fold and number calendar) are available; focus, trajectory and fold support count, duration and time daily checks, while number calendar supports count only. Eight ink colors, stamp-grain controls and PNG saving use the app's default Song typography. Paper grain stays fixed. All layouts use existing month-history data and preserve review ownership and previous-night rules.
