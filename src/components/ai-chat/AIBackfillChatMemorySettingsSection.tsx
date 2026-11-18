@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-18: Refreshes coverage and history when background organizer state is saved.
  * @updated 2026-11-12: Adds confirmed trash and organizer-history clearing controls.
  * @updated 2026-11-12: Expands truncated aspect descriptions independently from folder navigation.
  * @updated 2026-11-12: Restricts add controls to aspect categories and their contents.
@@ -56,7 +57,10 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
   const perform = (action: () => void) => { try { setError(''); action(); setLibrary(libraryService.getLibrary()); } catch (e) { setError(e instanceof Error ? e.message : '保存失败'); } };
   useEffect(() => {
     const refresh = () => { try { setLibrary(libraryService.getLibrary()); setRuns(assistantMemoryDreamService.listRuns()); setCoverageRefresh(value => value + 1); } catch (e) { setError(String(e)); } };
-    refresh(); return libraryService.subscribe(refresh);
+    const unsubscribeLibrary = libraryService.subscribe(refresh);
+    const unsubscribeOrganizer = assistantMemoryDreamService.subscribe(refresh);
+    refresh();
+    return () => { unsubscribeLibrary(); unsubscribeOrganizer(); };
   }, []);
   useEffect(() => { setFolderId(initialFolderId || null); setAspectId(null); }, [initialFolderId]);
   const cancelEditor = () => { if (dirty.current) setDiscardConfirm(true); else { setEditor(null); setAspectEditor(null); } };

@@ -1,4 +1,4 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-11: Checks aspect category navigation and migrated content. */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Checks live calendar and history refresh after background organization. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
@@ -133,17 +133,30 @@ async function run() {
   check(organizationCommand === '整理记忆 20261101-20261111', 'selected historical date range passed to foreground');
   calendar.scrollIntoView(); await capture('memory-calendar-mobile-light');
   passed.push('clickable coverage calendar / digit entry / historical range');
+  const beforeBackground = service.getLibrary();
+  service.applyOperations(beforeBackground.entries.filter(entry => !entry.deletedAt && entry.folderId === 'events')
+    .map(entry => ({ type: 'update', id: entry.id, expectedRevision: entry.revision, eventStatus: 'ended' })),
+    { actor: 'user', epoch: beforeBackground.epoch });
+  await pause(); await pause();
   const time = Date.now(); assistantMemoryDreamScheduler.getRuntime(time);
+  const coverageDay = () => document.querySelector<HTMLButtonElement>('button[data-date="2026-11-10"]');
+  check(coverageDay()?.title.includes('待整理'), 'source starts unprocessed in the open calendar');
   check(await assistantMemoryDreamScheduler.runDueDream(time) === 'not_due', 'first-day no model');
   check(await assistantMemoryDreamScheduler.runDueDream(time + 86400000) === 'completed', 'automatic organization runs');
+  check(assistantMemoryDreamService.listRuns()[0].changes.length === 0, 'background coverage scenario makes no memory changes');
+  await pause(); await pause();
+  check(coverageDay()?.title.includes('已整理 1/1'), 'background organization updates the mounted calendar after checkpoint persistence');
+  check(document.body.textContent?.includes('记忆整理记录 · 1'), 'background organization updates mounted run history');
+  await capture('memory-calendar-organized-mobile-light');
   passed.push('automatic catchup / no redundant request');
+  await assistantMemoryDreamService.organizeMemory({ reason: 'manual', range: { start: '2026-11-10', end: '2026-11-10' } });
   const actualRun = assistantMemoryDreamService.listRuns()[0];
   assistantMemoryDreamService.saveRun({ ...actualRun, id: 'newest-history', startedAt: new Date().toISOString() });
-  service.updateAspect(newAspect!.id, { enabled: true }); await pause();
+  await pause();
   const historySummary = [...document.querySelectorAll('summary')].find(item => item.textContent?.startsWith('记忆整理记录'))!;
   historySummary.click(); await pause();
   const runDetails = [...document.querySelectorAll<HTMLDetailsElement>('[data-memory-run]')];
-  check(runDetails.length === 2 && runDetails.every(item => !item.open), 'organizer records start individually collapsed');
+  check(runDetails.length === 3 && runDetails.every(item => !item.open), 'organizer records start individually collapsed');
   runDetails[0].querySelector('summary')!.click(); await pause();
   check(runDetails[0].open && !runDetails[1].open, 'organizer record expands independently');
   check([...document.querySelectorAll('button')].filter(button => button.textContent === '撤回本次整理').length === 1, 'only latest organizer run exposes undo');

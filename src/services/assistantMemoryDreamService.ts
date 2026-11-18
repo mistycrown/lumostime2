@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryDreamService.ts
+ * @updated 2026-11-18: Publishes persisted organizer state independently of memory entry changes.
  * @updated 2026-11-12: Keeps undo snapshots only for the most recent organizer run and supports clearing history.
  * @updated 2026-11-12: Preserves failed request debug snapshots for organizer diagnostics.
  * @updated 2026-11-12: Supports visible progress, custom focus instructions, and persisted debug exchanges.
@@ -23,6 +24,10 @@ import { memoryDate } from '../utils/assistantMemoryStructure';
 const CHECKPOINT = '{{SECRET_ekfuzwy4}}';
 const HISTORY = '{{SECRET_hhyfv7oi}}';
 const LEASE = '{{SECRET_qnkvd6la}}';
+const CHANGED = 'lumostime:memory-organizer-changed';
+const publish = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGED));
+};
 let running = false;
 const abortIfNeeded = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException('已停止整理', 'AbortError'); };
 const normalizeRunHistory = (runs: MemoryDreamRun[]): MemoryDreamRun[] => runs.map((run, index) => ({
@@ -31,6 +36,17 @@ const normalizeRunHistory = (runs: MemoryDreamRun[]): MemoryDreamRun[] => runs.m
   changes: index === 0 && !run.revertedAt ? run.changes : run.changes.map(({ before: _before, ...change }) => change)
 }));
 export const assistantMemoryDreamService = {
+  subscribe(listener: () => void): () => void {
+    const storageListener = (event: StorageEvent) => {
+      if (!event.key || event.key === CHECKPOINT || event.key === HISTORY) listener();
+    };
+    window.addEventListener(CHANGED, listener);
+    window.addEventListener('storage', storageListener);
+    return () => {
+      window.removeEventListener(CHANGED, listener);
+      window.removeEventListener('storage', storageListener);
+    };
+  },
   listRuns(): MemoryDreamRun[] {
     const raw = localStorage.getItem(HISTORY) || '[]';
     const runs = normalizeRunHistory(JSON.parse(raw));
@@ -40,11 +56,13 @@ export const assistantMemoryDreamService = {
   clearRuns(): void {
     localStorage.setItem(HISTORY, '[]');
     notifyAIBackupDataChanged();
+    publish();
   },
   async getCoverage(): Promise<Array<{ date: string; total: number; processed: number }>> {
+    const evidence = await collectAllMemoryEvidence();
     const checkpoint: Record<string, string> = JSON.parse(localStorage.getItem(CHECKPOINT) || '{}');
     const dates = new Map<string, { date: string; total: number; processed: number }>();
-    for (const item of await collectAllMemoryEvidence()) {
+    for (const item of evidence) {
       const date = evidenceLocalDate(item.occurredAt);
       const bucket = dates.get(date) || { date, total: 0, processed: 0 };
       bucket.total++;
@@ -58,6 +76,7 @@ export const assistantMemoryDreamService = {
     const map = new Map<string, MemoryDreamRun>(current.map(run => [run.id, run]));
     for (const run of runs) if (run?.id && Array.isArray(run.changes) && (!map.has(run.id) || run.revertedAt)) map.set(run.id, run);
     localStorage.setItem(HISTORY, JSON.stringify(normalizeRunHistory([...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)))));
+    publish();
   },
   async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false, range, focusInstruction, onProgress }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean; range?: MemoryEvidenceRange; focusInstruction?: string; onProgress?: (progress: { phase: 'collecting' | 'analyzing' | 'applying' | 'completed'; batchIndex: number; batchTotal: number; evidenceCount: number; message: string }) => void }): Promise<MemoryDreamRun> {
     if (!lockHeld && typeof navigator !== 'undefined' && navigator.locks) {
@@ -174,6 +193,7 @@ export const assistantMemoryDreamService = {
     const runs = this.listRuns().filter(item => item.id !== run.id);
     localStorage.setItem(HISTORY, JSON.stringify(normalizeRunHistory([run, ...runs])));
     notifyAIBackupDataChanged();
+    publish();
   },
   async revertRun(id: string) {
     const run = this.listRuns()[0];

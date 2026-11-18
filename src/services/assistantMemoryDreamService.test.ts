@@ -1,4 +1,4 @@
-/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-11: Verifies attention topics and rejects writes to paused categories. */
+/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-18: Checks live coverage notifications for runs without memory changes. */
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.fn() } }));
 vi.mock('./assistantMemoryEvidenceService', () => ({ evidenceLocalDate: (value: string) => value.slice(0, 10), collectAllMemoryEvidence: vi.fn(async () => []),
@@ -40,6 +40,30 @@ it('does not call a model when no evidence changed', async () => {
   vi.mocked(evidence.collectMemoryEvidence).mockResolvedValue({ items: [], hasMore: false });
   expect((await service.organizeMemory({ reason: 'manual' })).status).toBe('no_evidence');
   expect(aiService.requestStructuredJsonWithDebug).not.toHaveBeenCalled();
+});
+it.each(['manual', 'scheduled'] as const)('publishes completed %s coverage even when the model makes no memory changes', async reason => {
+  library.getLibrary();
+  vi.mocked(collectAllMemoryEvidence).mockResolvedValue([item]);
+  vi.stubGlobal('window', new EventTarget());
+  try {
+    const snapshots: Array<ReturnType<typeof service.getCoverage>> = [];
+    const statuses: string[] = [];
+    const unsubscribe = service.subscribe(() => {
+      snapshots.push(service.getCoverage());
+      statuses.push(service.listRuns()[0]?.completedAt ? 'finished' : 'running');
+    });
+    const run = await service.organizeMemory({ reason });
+    expect(run).toMatchObject({ status: 'completed', changes: [] });
+    expect(statuses.at(-1)).toBe('finished');
+    expect((await Promise.all(snapshots)).at(-1)).toEqual([{ date: '2026-11-10', total: 1, processed: 1 }]);
+    unsubscribe();
+    const notificationCount = snapshots.length;
+    service.clearRuns();
+    expect(snapshots).toHaveLength(notificationCount);
+    expect(await service.getCoverage()).toEqual([{ date: '2026-11-10', total: 1, processed: 1 }]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 it('passes the focus instruction and reports organizer progress/debug exchanges', async () => {
   const progress: string[] = [];
