@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-18: Describes the expanded goal and achievement rule setup in profile v13.
  * @updated 2026-11-18: Lists scene card capabilities and linked-target reads in profile v12.
  * @updated 2026-11-18: Versions the sparse scene edit and reply protocol.
  * @updated 2026-11-18: Uses profile v10 for change-first previews and model-written proposal replies.
@@ -23,7 +24,7 @@ import type { SettingsAssistantHelpTopic } from '../types/settingsAssistant';
 export const SETTINGS_ASSISTANT_PROFILE = {
   id: 'settings_assistant',
   name: '设置助手',
-  version: 12,
+  version: 13,
   confirmationRequired: true,
   maxReadRounds: 4,
   maxRequestsPerRound: 3,
@@ -57,7 +58,7 @@ export const resolveSettingsAssistantPage = (href: string) => (
 );
 
 export const SETTINGS_ASSISTANT_MODULES = [
-  { id: 'achievement.rules', description: '成就瓶规则和日课组目录；包括对象、单位、光点与启用状态，不包含账户余额或历史快照。支持分页。' },
+  { id: 'achievement.rules', description: '成就瓶规则、已配置的属性经验以及日课组和人物属性目录。含真实ID、单位和启用状态，不包含余额、备注或历史快照。支持分页。' },
   { id: 'goals.structure', description: '目标系列及阶段目标的完整设置结构，含指标、单位、时间范围、领域和统计筛选，不包含进度或记录。支持 id、query、offset、limit。' },
   { id: 'scenes.structure', description: '场景结构：分组、时段、七类卡片的真实ID与关联设置。自动续页。支持id、query、offset、limit；id可用分组或时段ID。' },
   { id: 'scenes.cardTargets', description: '配置场景卡片时可选的手动日课、回顾模板问题、原则和随机原则分组的名称与ID。不包含回顾回答或原则正文。支持id、query、offset、limit。' },

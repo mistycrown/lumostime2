@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-18: Provides the current achievement attribute catalog to rule setup.
  * @updated 2026-11-18: Supplies live check and review template targets for scene-card changes.
  * @updated 2026-11-16: Requires a local keep/clear seed-data choice before first-use settings AI calls.
  * @updated 2026-11-16: Connects confirmed historical tag migrations to live app state and native mirrors.
@@ -511,7 +512,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     isReady: isReviewReady
   } = useReview();
   const { activeSessions } = useSession();
-  const { rules: achievementRules, replaceRules: replaceAchievementRules, isReady: isAchievementReady } = useAchievement();
+  const { rules: achievementRules, attributes: achievementAttributes, replaceRules: replaceAchievementRules, isReady: isAchievementReady } = useAchievement();
   const { categories, scopes, goals, setGoals, majorGoals, setMajorGoals, handleUpdateCategories, handleUpdateScopes, isReady: isCategoryScopeReady } = useCategoryScope();
   const { todoUpdateContext, subtaskParentContext, logEditContext } = useAIBackfillChatContextData({
     categories,
@@ -561,12 +562,13 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const { addToast } = useToast();
   const settings = useSettings();
   const { autoLinkRules, autoApplyAutoLinkRules, colorScheme, themeMode } = settings;
-  const settingsAssistantSnapshotRef = useRef({ settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady });
+  const settingsAssistantSnapshotRef = useRef({ settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, achievementAttributes, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady });
   const sceneSetupCommands = useSceneSetupCommands({ categories, scopes, todos, todoCategories, autoLinkRules }, isDataReady && isCategoryScopeReady, checkTemplates, reviewTemplates);
-  settingsAssistantSnapshotRef.current = { settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady };
+  settingsAssistantSnapshotRef.current = { settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, achievementAttributes, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady };
   const achievementSetupCommands = useAchievementSetupCommands(achievementRules, {
     activities: categories.flatMap((category) => category.activities.map((activity) => ({ id: activity.id, name: activity.name, isArchived: category.isArchived || activity.isArchived }))),
-    scopes, todoCategories, checkCategories: checkTemplates.filter((item) => item.enabled && item.isDaily).map((item) => ({ id: item.title, name: item.title }))
+    scopes, todoCategories, attributes: achievementAttributes,
+    checkCategories: checkTemplates.filter((item) => item.enabled && item.isDaily).map((item) => ({ id: item.title, name: item.title }))
   }, isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady, replaceAchievementRules);
   const goalSetupCommands = useGoalSetupCommands(
     { goals, majorGoals },

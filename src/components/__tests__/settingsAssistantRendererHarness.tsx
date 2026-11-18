@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-18: Verifies a one-field goal edit and rule deletion through the confirmation UI.
  * @updated 2026-11-18: Confirms a random principle from the reported request and verifies native selection.
  * @updated 2026-11-18: Verifies default scene boundary edits through preview, save and undo.
  * @updated 2026-11-18: Checks change-first defaults, full-system toggling and concise model replies.
@@ -504,26 +505,56 @@ void (async () => {
   await repository.set('data', REPOSITORY_KEYS.ACHIEVEMENT_RULES, []);
   await send('测试目标拆解');
   const goalCard = () => document.querySelector<HTMLElement>('section[aria-label="目标拆解方案"]')!;
+  const commandIn = (card: Element, label: string) => {
+    const button = [...card.querySelectorAll('button')].find((item) => item.textContent === label);
+    check(button, `Missing command ${label}`);
+    button!.click();
+  };
   await until(() => goalCard()?.textContent?.includes('完成一本书'), 'Goal preview missing');
   check(goalState.goals.length === 0 && goalCard().textContent?.includes('阅读计划'), 'Goal preview wrote data or omitted series');
   await capture('settings-assistant-goal-preview-desktop'); await capture('settings-assistant-goal-preview-mobile');
-  goalCard().querySelector<HTMLButtonElement>('button')!.click();
+  commandIn(goalCard(), '确认并设置');
   await until(() => goalCard().textContent?.includes('目标设置完成'), 'Goal confirmation failed');
   check(goalState.goals.length === 1 && goalState.majorGoals.length === 1 && goalState.goals[0].majorGoalId === goalState.majorGoals[0].id, 'Goal hierarchy not saved');
   restore(); await delay(); await until(() => goalCard()?.textContent?.includes('目标设置完成'), 'Goal result did not restore');
-  goalCard().querySelector<HTMLButtonElement>('button')!.click(); await until(() => goalCard()?.textContent?.includes('目标方案已撤销'), 'Goal undo failed');
+  const originalGoal = structuredClone(goalState.goals[0]);
+  await send('把完成一本书的目标值改成七小时');
+  const targetEditCard = () => [...document.querySelectorAll('section[aria-label="目标拆解方案"]')]
+    .find((card) => card.querySelector('h3')?.textContent === '编辑阅读目标值')!;
+  await until(() => targetEditCard()?.textContent?.includes('7 小时'), 'Sparse goal edit preview missing');
+  check(state.messages.at(-1)?.content.includes('请核对') && goalState.goals[0].targetValue === originalGoal.targetValue, 'Sparse edit lost the model reply or saved early');
+  await capture('settings-assistant-goal-edit-mobile');
+  commandIn(targetEditCard(), '确认并设置');
+  await until(() => targetEditCard()?.textContent?.includes('目标设置完成'), 'Sparse goal edit did not save');
+  check(JSON.stringify(goalState.goals[0]) === JSON.stringify({ ...originalGoal, targetValue: 25200 }), 'Goal edit changed fields beyond the target value');
+  commandIn(targetEditCard(), '撤销本方案');
+  await until(() => targetEditCard()?.textContent?.includes('目标方案已撤销'), 'Sparse goal edit did not undo');
+  commandIn(goalCard(), '撤销本方案'); await until(() => goalCard()?.textContent?.includes('目标方案已撤销'), 'Goal undo failed');
   check(goalState.goals.length === 0 && goalState.majorGoals.length === 0, 'Goal undo did not restore data');
-  passed.push('Goal skill → full preview → confirm → session restore → atomic undo');
+  passed.push('Goal skill → confirm → session restore → sparse edit from targeted read → exact save → atomic undo');
   await send('测试成就规则');
   const achievementCard = () => document.querySelector<HTMLElement>('section[aria-label="成就瓶规则方案"]')!;
   await until(() => achievementCard()?.textContent?.includes('专注获得光点'), 'Achievement preview missing');
   check(achievementRules.length === 0 && achievementCard().textContent?.includes('重新计算当前瓶'), 'Achievement preview changed rules or omitted recalculation impact');
   await capture('settings-assistant-achievement-preview-desktop'); await capture('settings-assistant-achievement-preview-mobile');
-  achievementCard().querySelector<HTMLButtonElement>('button')!.click(); await until(() => achievementCard()?.textContent?.includes('设置完成'), 'Achievement confirmation failed');
+  commandIn(achievementCard(), '确认并设置'); await until(() => achievementCard()?.textContent?.includes('设置完成'), 'Achievement confirmation failed');
   check(achievementRules.length === 1 && achievementRecalculations === 1, 'Rule save did not use recalculation adapter');
   restore(); await delay(); await until(() => achievementCard()?.textContent?.includes('设置完成'), 'Achievement result did not restore');
-  achievementCard().querySelector<HTMLButtonElement>('button')!.click(); await until(() => achievementCard()?.textContent?.includes('已撤销'), 'Achievement undo failed');
-  check(achievementRules.length === 0 && achievementRecalculations === 2, 'Rule undo failed or skipped recalculation adapter');
+  const originalRule = structuredClone(achievementRules[0]);
+  await send('删除专注获得光点规则');
+  const ruleRemovalCard = () => [...document.querySelectorAll('section[aria-label="成就瓶规则方案"]')]
+    .find((card) => card.querySelector('h3')?.textContent === '删除专注规则')!;
+  await until(() => ruleRemovalCard()?.querySelector('[data-achievement-setup-preview]')?.textContent?.includes('删除'), 'Rule removal preview missing');
+  check(achievementRules.length === 1, 'Rule was deleted before confirmation');
+  await capture('settings-assistant-achievement-delete-mobile');
+  commandIn(ruleRemovalCard(), '确认并设置');
+  await until(() => ruleRemovalCard()?.textContent?.includes('设置完成'), 'Rule deletion did not save');
+  check(achievementRules.length === 0 && achievementRecalculations === 2, 'Rule deletion skipped the recalculation adapter');
+  commandIn(ruleRemovalCard(), '撤销本方案');
+  await until(() => ruleRemovalCard()?.textContent?.includes('已撤销'), 'Rule deletion did not undo');
+  check(JSON.stringify(achievementRules[0]) === JSON.stringify(originalRule), 'Rule deletion undo changed rule fields');
+  commandIn(achievementCard(), '撤销本方案'); await until(() => achievementCard()?.textContent?.includes('已撤销'), 'Achievement undo failed');
+  check(achievementRules.length === 0 && achievementRecalculations === 4, 'Rule undo failed or skipped recalculation adapter');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Goal or achievement operation changed historical records');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'New setup cards overflow mobile');
   passed.push('Achievement skill → impact preview → confirmation → session restore → undo and recalculation adapter');
@@ -636,11 +667,15 @@ void (async () => {
   check(!setupState.categories.some((item) => item.id === 'mixed') && setupState.todos[0].categoryId === 'mixed' && setupState.todos[0].linkedCategoryId === 'sport', 'Move damaged task category or did not migrate activity parent');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify([{ ...migrationLog[0], categoryId: 'sport' }]), 'Migration changed historical content or time');
   check(localStorage.getItem('lumostime_filters')?.includes('#跑步'), 'Category-name filter was not migrated');
-  restore(); await delay();
-  await until(() => migrationCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Migration did not restore');
+  const beforeMigrationRemount = migrationCard();
+  restore();
+  await until(() => migrationCard() !== beforeMigrationRemount && migrationCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Migration did not restore');
+  const undoMigration = () => [...migrationCard().querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent === '撤销本方案');
+  check(undoMigration()?.disabled, 'Remounted migration can undo without checkbox consent');
   migrationCard().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-  await delay();
-  [...migrationCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '撤销本方案')!.click();
+  await until(() => undoMigration()?.disabled === false, 'Migration undo consent did not enable the button');
+  undoMigration()!.click();
   await until(() => migrationCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'Migration undo did not finish');
   check(JSON.stringify(setupState) === JSON.stringify(migrationBefore), 'Migration undo did not restore the category/activity/task graph');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(migrationLog), 'Migration undo did not restore historical references');

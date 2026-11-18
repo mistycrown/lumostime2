@@ -1,5 +1,6 @@
 /**
  * @file goalSetupCommands.test.ts
+ * @updated 2026-11-18: Exercises sparse edits and goal lifecycle through the confirmation boundary.
  * @input Synthetic goal configuration and conditional storage adapter
  * @output Checks explicit, atomic and conflict-aware goal operations
  * @pos Test (Settings Assistant)
@@ -37,6 +38,53 @@ function setup() {
 }
 
 describe('goal setup commands', () => {
+  it('updates one field by ID and refuses to interpret an old value in a new metric', async () => {
+    const h = setup();
+    const plan = await h.commands.prepare({ title: '改阅读目标', goals: [{ id: 'old', targetValue: 25200 }] });
+    expect(h.state()).toEqual(initial());
+    await h.commands.confirm(plan.id);
+    expect(h.state().goals).toEqual([{ ...initial().goals[0], targetValue: 25200 }]);
+    await expect(h.commands.prepare({ title: '改指标', goals: [{ id: 'old', metric: 'record_count' }] })).rejects.toThrow('目标值');
+    await expect(h.commands.prepare({ title: '改开始日期', goals: [{ id: 'old', startDate: '2027-01-01' }] })).rejects.toThrow('开始日期');
+    await h.commands.undo(plan.id);
+    expect(h.state()).toEqual(initial());
+  });
+
+  it.each([false, true])('deletes a series with an explicit child policy and restores both arrays: %s', async (deleteChildren) => {
+    const h = setup();
+    const add = await h.commands.prepare(proposal);
+    await h.commands.confirm(add.id);
+    const original = structuredClone(h.state());
+    const [series] = original.majorGoals;
+    const child = original.goals.find((goal) => goal.majorGoalId === series.id)!;
+    const plan = await h.commands.prepare({ title: '删除目标系列', deleteMajorGoals: [{ id: series.id, deleteChildren }] });
+    expect(plan.preview.removed).toContainEqual(expect.objectContaining({ id: series.id, keptChildren: !deleteChildren }));
+    expect(h.state()).toEqual(original);
+    await h.commands.confirm(plan.id);
+    expect(h.state().majorGoals).toEqual([]);
+    const retained = h.state().goals.find((goal) => goal.id === child.id);
+    if (deleteChildren) expect(retained).toBeUndefined();
+    else expect(retained).toEqual({ ...child, majorGoalId: undefined });
+    await h.commands.undo(plan.id);
+    expect(h.state()).toEqual(original);
+  });
+
+  it('archives and restores the series with its phases and supports detaching an existing goal', async () => {
+    const h = setup();
+    await h.commands.confirm((await h.commands.prepare(proposal)).id);
+    const seriesId = h.state().majorGoals[0].id;
+    const child = h.state().goals.find((goal) => goal.majorGoalId === seriesId)!;
+    const setStatus = async (status: 'archived' | 'active') => h.commands.confirm(
+      (await h.commands.prepare({ title: '调整归档', majorGoals: [{ id: seriesId, status }] })).id
+    );
+    await setStatus('archived');
+    expect(h.state().goals.find((goal) => goal.id === child.id)?.status).toBe('archived');
+    expect(h.state().goals.find((goal) => goal.id === 'old')?.status).toBe('active');
+    await setStatus('active');
+    expect(h.state().goals.find((goal) => goal.id === child.id)?.status).toBe('active');
+    await h.commands.confirm((await h.commands.prepare({ title: '解除归属', goals: [{ id: child.id, majorGoalId: null }] })).id);
+    expect(h.state().goals.find((goal) => goal.id === child.id)?.majorGoalId).toBeUndefined();
+  });
   it('prepares without writing goal arrays, confirms both collections and conditionally undoes', async () => {
     const h = setup();
     const plan = await h.commands.prepare(proposal);

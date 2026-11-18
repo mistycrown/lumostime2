@@ -1,9 +1,11 @@
 /**
  * @file GoalSetupSystemPreview.tsx
+ * @updated 2026-11-18: Shows changed goals and explicit deletions, with a full hierarchy toggle.
  * @input Complete goal-series preview with exact change and inheritance markers
  * @output Scannable series/stage hierarchy and metric/filter details
  * @pos Component (Settings Assistant Skills)
  */
+import { useState } from 'react';
 import type { GoalSetupPreview, GoalSetupPreviewEntity } from '../../types/goalSetup';
 
 const targetLabel = (item: GoalSetupPreviewEntity) => {
@@ -27,26 +29,36 @@ function GoalRow({ item, depth = 0 }: { item: GoalSetupPreviewEntity; depth?: nu
       <div>{item.scopeName} · {item.metricLabel} · {targetLabel(item)}</div>
       <div>{item.startDate} 至 {item.endDate}</div>
       {item.missingSeriesId && <div>原系列未找到：{item.missingSeriesId}</div>}
+      {item.previousSeries && <div>原归属：{item.previousSeries}</div>}
       <div>{item.filters.length ? item.filters.join('、') : '未限定筛选'}</div>
     </div>
   </div>;
 }
 
 export function GoalSetupSystemPreview({ preview }: { preview: GoalSetupPreview }) {
+  const [showAll, setShowAll] = useState(false);
+  const seriesRows = showAll ? preview.majorGoals : preview.majorGoals
+    .map((series) => ({ ...series, goals: series.goals.filter((goal) => goal.change) }))
+    .filter((series) => series.change || series.goals.length > 0);
+  const standaloneRows = showAll ? preview.standaloneGoals : preview.standaloneGoals.filter((goal) => goal.change);
   return <div className="max-h-[52vh] overflow-y-auto" data-goal-setup-preview>
     <div className="mb-2 flex items-baseline justify-between text-xs text-stone-500">
-      <span>完整目标体系</span><span>系列 {preview.majorGoals.length} · 独立目标 {preview.standaloneGoals.length}</span>
+      <span>{showAll ? '完整目标体系' : '目标更改'}</span>
+      <button type="button" aria-pressed={showAll} onClick={() => setShowAll(!showAll)} className="px-2 py-1 underline underline-offset-4">{showAll ? '仅看更改' : '展示全部'}</button>
     </div>
-    {!preview.majorGoals.length && !preview.standaloneGoals.length && <p className="py-4 text-sm text-stone-500">当前没有目标。</p>}
-    {preview.majorGoals.map((series) => <section className="border-t border-stone-200 py-2" key={series.id} data-goal-series={series.id}>
+    {Boolean(preview.removed?.length) && <ul className="mb-3 border-t border-stone-200 py-2 text-xs text-red-700 dark:text-red-300">
+      {preview.removed?.map((item) => <li key={`${item.kind}:${item.id}`} className="py-1">删除{item.kind === 'series' ? '系列' : '目标'}：{item.title}{item.keptChildren ? ' · 子目标保留为独立目标' : ''}</li>)}
+    </ul>}
+    {!seriesRows.length && !standaloneRows.length && !preview.removed?.length && <p className="py-4 text-sm text-stone-500">{showAll ? '当前没有目标。' : '暂无目标变更。'}</p>}
+    {seriesRows.map((series) => <section className="border-t border-stone-200 py-2" key={series.id} data-goal-series={series.id}>
       <GoalRow item={series} />
       <div className="ml-3 border-l border-stone-200 pl-3">
-        {series.goals.length ? series.goals.map((goal) => <GoalRow key={goal.id} item={goal} depth={1} />) : <p className="py-2 pl-3 text-xs text-stone-400">尚无阶段目标</p>}
+        {series.goals.map((goal) => <GoalRow key={goal.id} item={goal} depth={1} />)}
       </div>
     </section>)}
-    {preview.standaloneGoals.length > 0 && <section className="border-t border-stone-200 py-2" aria-label="独立目标">
+    {standaloneRows.length > 0 && <section className="border-t border-stone-200 py-2" aria-label="独立目标">
       <h4 className="px-3 py-2 text-xs font-medium text-stone-500">独立目标</h4>
-      {preview.standaloneGoals.map((goal) => <GoalRow key={goal.id} item={goal} />)}
+      {standaloneRows.map((goal) => <GoalRow key={goal.id} item={goal} />)}
     </section>}
   </div>;
 }

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-18: Documents partial edits and confirmed lifecycle operations for goals and achievement rules.
  * @updated 2026-11-18: Documents all seven scene card types, random principles and explicit deletion.
  * @updated 2026-11-18: Shows sparse scene boundary changes using existing IDs.
  * @updated 2026-11-18: Uses concise model replies and change-first previews for activity proposals.
@@ -133,14 +134,16 @@ export const GOAL_BREAKDOWN_SKILL = {
   workflow: [
     ...SETTINGS_ASSISTANT_INSTRUCTION_POLICY,
     '按用户指定的目标系列和子目标设置。仅给出大目标或要求“帮我拆解”时，询问具体子目标、时间、数值、领域及指标中缺少的必要项；不自行拆阶段、分配额度或推测截止日期。',
-    '先读取 goals.structure、scopes.catalog；当指标涉及活动或待办时，再读取 setup.structure 中相应类型。读取完整后再判断缺口。',
+    '先读取goals.structure。可按ID或名称查看；用系列ID可读到其子目标。新增/指定领域时读取scopes.catalog，更改筛选时读取setup.structure的对应类型。',
     '目标系列是 MajorGoal，阶段目标是 Goal。系列和阶段目标必须使用同一领域与统计指标；阶段目标按时间顺序拆解，整体时间覆盖系列目标。',
     '统计指标只使用 duration_raw、duration_weighted、duration_limit、task_count、frequency_days、record_count。三种时长目标值单位为秒；频率单位为天；其余单位为次数。不能把小时数直接填入时长 targetValue。',
-    'startDate/endDate 使用 YYYY-MM-DD，startDate 不晚于 endDate。指标目标值必须是有限非负数。统计筛选仅使用用户指定条件；不能根据目标名称自行选择活动或待办分类。',
+    'startDate/endDate 使用 YYYY-MM-DD，startDate 不晚于 endDate。指标目标值必须大于0。切换指标时必须明确新目标值。统计筛选仅使用用户指定条件。',
     'filterActivityIds 必须使用 setup.structure 中存在且未归档的活动 ID；filterTodoCategories 和 filterTodoCategorySource 必须使用真实待办分类 ID。不得用名称代替 ID。filterExpression 只在用户确认具体规则含义后设置。',
-    '提案按增量新增或更新，不删除/归档目标、不改变系列归属、不改目标状态，不伪造完成进度。更新必须提供真实 id；省略未讨论字段以保留现值。',
+    '已有对象用真实id和变更字段，例如goals:[{id:"真实ID",targetValue:18000}]即可修改为5小时。新增用唯一ref并提供必填字段，新阶段目标可继承所属系列的领域、指标和筛选。motivation可设置目标动机，description用于系列描述。空字符串可清除文字，筛选ID用空数组清除。',
+    '归档和恢复分别用status=archived/active，仅适用于已有对象。系列归档或恢复会同步其阶段目标。移动阶段归属用真实majorGoalId，解除关联用majorGoalId=null；新系列可用majorGoalRef。不能设定已完成、未达成或进度。',
+    '明确删除某个目标时使用deleteGoalIds。删除系列用deleteMajorGoals:[{id:"真实系列ID",deleteChildren:true或false}]，同时删子目标或将子目标保留为独立目标必须由用户明确决定。助手预览显示受影响对象。',
     '系列筛选或指标变更可能影响所有阶段目标，必须将继承后的结果一并展示。任何不匹配的阶段目标都先询问具体处理方式，不能自行调整或静默覆盖。',
-    '不要声称已读取实际进度；当前技能只配置目标。准备好后返回 kind=goal_proposal。应用展示完整目标树，用户点击确认后才保存；你不能执行、确认或撤销。'
+    '准备好后返回kind=goal_proposal，可附同级reply简要说明改动。预览默认显示改动，可以切换到全视图，用户点击确认后才保存。'
   ],
   schema: {
     kind: 'goal_proposal',
@@ -158,13 +161,14 @@ export const ACHIEVEMENT_RULES_SKILL = {
   workflow: [
     ...SETTINGS_ASSISTANT_INSTRUCTION_POLICY,
     '仅设置用户明确指定的规则对象、获得/扣除方向、每单位数量及光点数。只说“鼓励阅读”时询问具体计算方式，不自行选30分钟1光点或增加惩罚规则。',
-    '先读取 achievement.rules 和 setup.structure，核对已有规则及活动、领域、待办分类、日课组；日课组目标 ID 是组名而非模板 ID。',
+    '先读取achievement.rules，核对规则ID、日课组与现有属性。新增或改规则目标时再读setup.structure。日课组目标 ID 是组名而非模板 ID。',
     'targetType 使用 activity、scope、todoCategory、checkCategory、filterDuration。前三类的 targetIds 是真实 ID；checkCategory 使用日课组名；filterDuration 的 targetIds 必须为空并填写 filterExpression。',
     'activity、scope 和 filterDuration 的 unitAmount 单位是分钟；待办或日课的单位是完成项。deltaPerUnit 是正数，effectType 选择 earn 或 spend。按比例计算，可产生小数光点。',
-    'includeSubtasks 仅用于待办分类，useCheckStreakMultiplier 仅用于日课分类。修改规则使用真实 id，省略 id 表示新增，不删除或调整启用状态。',
+    'includeSubtasks 仅用于待办分类，useCheckStreakMultiplier 仅用于日课分类。修改规则只提交真实id和改动字段，例如rules:[{id:"真实ID",deltaPerUnit:2}]。新增使用唯一ref。改变目标类型时提供相应目标；按分钟和按项切换时明确新的unitAmount。',
+    'enabled可启停规则，deleteRuleIds可删除明确指定的规则，note可改备注。attributeEffects使用[{attributeId:"真实属性ID",expPerUnit:正整数,direction:"gain"或"loss"}]整体替换属性经验；空数组清除。没有明确要求时保留原设置。',
     '规则更改会使当前瓶已有日期的光点及成长快照重新计算，可能影响当前余额。与用户讨论影响后给出预览；归档瓶和兑换记录不通过此技能修改。',
-    '返回 achievement_proposal 仅生成本机方案，用户确认后保存；你不能执行、确认或直接修改规则。'
+    '返回achievement_proposal生成本机方案，reply简洁说明本次变化和重算影响。应用展示变更预览，用户确认后保存。'
   ],
   schema: { kind: 'achievement_proposal', proposal: { title: '阅读奖励', rules: [{ ref: 'reading', name: '阅读获得光点', effectType: 'earn', targetType: 'activity', targetIds: ['从活动结构读取的真实ID'], unitAmount: 30, deltaPerUnit: 1 }] } },
-  constraints: '最多40条规则。修改时保留现有规则的启用状态、备注与属性经验配置。筛选表达式必须对应用户明确指定的条件。'
+  constraints: '最多40项新增、修改或删除操作。筛选表达式必须对应用户明确指定的条件。封存、砸碎、兑换和人物属性本身的管理请在成就瓶页面操作。'
 };

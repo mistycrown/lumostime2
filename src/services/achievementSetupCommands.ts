@@ -1,5 +1,6 @@
 /**
  * @file achievementSetupCommands.ts
+ * @updated 2026-11-18: Rechecks the attribute targets of pending rule proposals before confirming.
  * @input Confirmed achievement rule plans, live rules and current catalogs
  * @output Conditional rule saves and undo with existing snapshot recalculation
  * @pos Service (Settings Assistant)
@@ -7,7 +8,7 @@
 import type { AchievementRule } from '../types';
 import type { AchievementSetupCatalogs, AchievementSetupPlan } from '../types/achievementSetup';
 import type { GoalSetupPersistence } from './goalSetupCommands';
-import { achievementCatalogRevision, buildAchievementSetupPlan } from './achievementSetupProposal';
+import { achievementAttributeCatalogRevision, achievementCatalogRevision, buildAchievementSetupPlan } from './achievementSetupProposal';
 import { dataRepository, REPOSITORY_KEYS } from '../repositories/dataRepository';
 import { storageRepository, type StorageWrite } from '../repositories/storageRepository';
 
@@ -28,6 +29,11 @@ export interface AchievementSetupCommandOptions {
 }
 export function createAchievementSetupCommands(options: AchievementSetupCommandOptions) {
   const repo = options.persistence || persistence;
+  const matchesCatalog = (plan: AchievementSetupPlan) => {
+    const catalogs = options.getCatalogs();
+    return achievementCatalogRevision(catalogs) === plan.catalogRevision
+      && (plan.attributeCatalogRevision === undefined || achievementAttributeCatalogRevision(catalogs) === plan.attributeCatalogRevision);
+  };
   const load = async (id: string): Promise<AchievementSetupPlan> => {
     if (!/^[a-zA-Z0-9_-]{1,160}$/.test(id)) throw new Error('无效的成就方案编号。');
     const plan = await repo.getMeta<AchievementSetupPlan>(key(id));
@@ -40,13 +46,13 @@ export function createAchievementSetupCommands(options: AchievementSetupCommandO
     if (plan.status !== (undo ? 'applied' : 'pending') || !options.ready()) throw new Error('当前不能执行该操作或成就数据尚未加载。');
     const before = undo ? plan.after : plan.before; const after = undo ? plan.before : plan.after;
     if (!same(options.getRules(), before)) throw new Error('成就规则已有变动，请重新核对。');
-    if (!undo && achievementCatalogRevision(options.getCatalogs()) !== plan.catalogRevision) throw new Error('规则目标目录已变化，请重新生成方案。');
+    if (!undo && !matchesCatalog(plan)) throw new Error('规则目标目录已变化，请重新生成方案。');
     const stored = await repo.getData<AchievementRule[]>(REPOSITORY_KEYS.ACHIEVEMENT_RULES);
     if (stored !== null && !same(stored, before)) throw new Error('已保存的成就规则已有变动，未覆盖。');
     const updated = { ...plan, status } as AchievementSetupPlan;
     const expected: StorageWrite[] = [{ namespace: 'meta', key: key(id), value: plan }, { namespace: 'data', key: REPOSITORY_KEYS.ACHIEVEMENT_RULES, value: stored }];
     const writes: StorageWrite[] = [{ namespace: 'meta', key: key(id), value: updated }, { namespace: 'data', key: REPOSITORY_KEYS.ACHIEVEMENT_RULES, value: after }];
-    if (!options.ready() || !same(options.getRules(), before) || (!undo && achievementCatalogRevision(options.getCatalogs()) !== plan.catalogRevision)) throw new Error('规则在操作期间发生变化，未覆盖。');
+    if (!options.ready() || !same(options.getRules(), before) || (!undo && !matchesCatalog(plan))) throw new Error('规则在操作期间发生变化，未覆盖。');
     if (!await repo.compareAndSetBatch(expected, writes)) throw new Error('成就规则或方案已变化，未覆盖。');
     if (!same(options.getRules(), before)) return { plan: updated, status, message: '规则方案已处理；检测到同时发生的编辑，请重新打开成就页核对最新规则。' };
     try { options.applyRules(structuredClone(after)); }

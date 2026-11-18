@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-18: Projects enabled attribute choices and rule experience effects without notes or balances.
  * @updated 2026-11-18: Projects editable scene card fields and safe linked-target names and IDs.
  * @updated 2026-11-15: Omits built-in onboarding examples from new users' personal context.
  * @updated 2026-11-15: Reports program-verified default labels and aggregate usage evidence.
@@ -179,7 +180,7 @@ export function readSettingsAssistantContext(
       const items = [
         ...snapshot.majorGoals.map((goal) => project(goal, 'series')),
         ...snapshot.goals.map((goal) => project(goal, 'goal'))
-      ].filter((item) => (!request.id || item.id === request.id) && matches(request.query, item.title, item.scopeName));
+      ].filter((item) => (!request.id || item.id === request.id || item.majorGoalId === request.id) && matches(request.query, item.title, item.scopeName));
       return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
     }
     if (request.moduleId === 'scenes.groups') {
@@ -212,7 +213,9 @@ export function readSettingsAssistantContext(
     if (request.moduleId === 'achievement.rules') {
       if (!snapshot.achievementReady || !snapshot.achievementRules || !snapshot.checkTemplates) return settingsAssistantResult(source, [], { status: 'not_ready', error: '成就规则或日课尚未加载完成。' });
       const items = [
-        ...snapshot.achievementRules.map((rule) => ({ kind: 'rule', id: rule.id, name: rule.name, enabled: rule.enabled, effectType: rule.effectType, targetType: rule.targetType, targetIds: rule.targetIds, filterExpression: rule.filterExpression, unitAmount: rule.unitAmount, deltaPerUnit: rule.deltaPerUnit, includeSubtasks: rule.includeSubtasks, useCheckStreakMultiplier: rule.useCheckStreakMultiplier })),
+        ...snapshot.achievementRules.map((rule) => ({ kind: 'rule', id: rule.id, name: rule.name, enabled: rule.enabled, effectType: rule.effectType, targetType: rule.targetType, targetIds: rule.targetIds, filterExpression: rule.filterExpression, unitAmount: rule.unitAmount, deltaPerUnit: rule.deltaPerUnit, includeSubtasks: rule.includeSubtasks, useCheckStreakMultiplier: rule.useCheckStreakMultiplier,
+          attributeEffects: (rule.attributeEffects ?? (rule.attributeEffect ? [rule.attributeEffect] : [])).map(({ attributeId, expPerUnit, direction }) => ({ attributeId, expPerUnit, direction })) })),
+        ...(snapshot.achievementAttributes ?? []).map(({ id, name, enabled }) => ({ kind: 'attribute', id, name, enabled })),
         ...snapshot.checkTemplates.filter((item) => item.enabled && item.isDaily).map((item) => ({ kind: 'checkCategory', id: item.title, name: item.title }))
       ].filter((item) => (!request.id || item.id === request.id) && matches(request.query, item.name));
       return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };

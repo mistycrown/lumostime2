@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantService.ts
+ * @updated 2026-11-18: Returns concise model replies after goal and rule changes pass preparation.
  * @updated 2026-11-18: Requires an authoritative card target read for new linked references.
  * @updated 2026-11-18: Accepts concise replies for scene proposals after successful preparation.
  * @updated 2026-11-18: Accepts a concise model-written proposal reply after successful preparation.
@@ -75,16 +76,16 @@ const parseProposalReply = (reply: unknown): { reply?: string } => {
 export function parseSettingsAssistantStep(raw: unknown): SettingsAssistantStep {
   if (!isRecord(raw)) return fail();
   if (raw.kind === 'achievement_proposal') {
-    if (!allowedKeys(raw, ['kind', 'proposal'])) return fail('$', 'achievement_proposal 仅允许 kind 和 proposal');
-    return { kind: 'achievement_proposal', proposal: parseProposal(parseAchievementSetupProposal, raw.proposal, 'proposal') };
+    if (!allowedKeys(raw, ['kind', 'proposal', 'reply'])) return fail('$', 'achievement_proposal 仅允许 kind、proposal 和可选 reply');
+    return { kind: 'achievement_proposal', proposal: parseProposal(parseAchievementSetupProposal, raw.proposal, 'proposal'), ...parseProposalReply(raw.reply) };
   }
   if (raw.kind === 'scene_proposal') {
     if (!allowedKeys(raw, ['kind', 'proposal', 'reply'])) return fail('$', 'scene_proposal 仅允许 kind、proposal 和可选 reply');
     return { kind: 'scene_proposal', proposal: parseProposal(parseSceneSetupProposal, raw.proposal, 'proposal'), ...parseProposalReply(raw.reply) };
   }
   if (raw.kind === 'goal_proposal') {
-    if (!allowedKeys(raw, ['kind', 'proposal'])) return fail('$', 'goal_proposal 仅允许 kind 和 proposal；说明文字请另用 reply 回答');
-    return { kind: 'goal_proposal', proposal: parseProposal(parseGoalSetupProposal, raw.proposal, 'proposal') };
+    if (!allowedKeys(raw, ['kind', 'proposal', 'reply'])) return fail('$', 'goal_proposal 仅允许 kind、proposal 和可选 reply');
+    return { kind: 'goal_proposal', proposal: parseProposal(parseGoalSetupProposal, raw.proposal, 'proposal'), ...parseProposalReply(raw.reply) };
   }
   if (raw.kind === 'proposal') {
     if (!allowedKeys(raw, ['kind', 'proposal', 'reply'])) return fail('$', 'proposal 仅允许 kind、proposal 和可选 reply');
@@ -158,13 +159,13 @@ const SYSTEM_PROMPT = [
   '{"kind":"read","requests":[{"tool":"search_help","query":"目标"}]}',
   '{"kind":"reply","reply":"回答正文","pageIds":["goals"]}；需要追问时 kind 为 clarify。',
   '{"kind":"clarify","reply":"请明确要新增或修改的对象、名称和具体内容。"}；clarify 的问题必须写在 reply 字符串内，不能使用 questions/question/content 等字段。',
-  'read 仅允许 kind/requests；reply 和 clarify 仅允许 kind/reply/可选pageIds；proposal 和 scene_proposal 允许 kind/proposal/可选reply；目标与成就方案仅允许 kind/proposal。活动或场景方案的reply简洁说明本次调整，与proposal字段一致，不复述未修改的配置，不声称已执行。每次只选一种形态，不混入warnings、工具调用或其他顶层字段。',
+  'read 仅允许 kind/requests；reply 和 clarify 仅允许 kind/reply/可选pageIds；四种配置方案均允许 kind/proposal/可选reply。方案reply简洁说明本次调整，与proposal字段一致，不复述未修改的配置，不声称已执行。每次只选一种形态，不混入warnings、工具调用或其他顶层字段。',
   '收到 outputValidation 时，上一回复未通过校验且没有执行其中请求；根据 path/expected 重新生成合法 JSON，沿用已有 results，不要要求用户重试或重复读取已获得的上下文。',
   '读取请求也可以是 {"tool":"get_help_topic","id":"goals"}，或 {"tool":"read_context","moduleId":"settings.preferences","keys":["autocompleteEnabled"]}。',
   '加载技能使用 {"tool":"read_skill","id":"activity_system"}。提交 proposal 前必须已读取该技能、setup.structure 和 icons.catalog。',
   '时间块加载 {"tool":"read_skill","id":"time_blocks"}；scene_proposal 前须读取该技能、setup.structure、scenes.structure和icons.catalog。新增或改绑手动日课、回顾问题、指定库原则或指定随机分组时再读scenes.cardTargets，可按名称缩小范围。随机原则从全部原则抽取时无需标题、正文或原则ID。已有卡片用真实ID修改或删除。',
-  '目标拆解加载 {"tool":"read_skill","id":"goal_breakdown"}；goal_proposal 前须读取该技能、goals.structure 与 scopes.catalog。提案引用活动或待办分类时还须读取 setup.structure 的对应 kinds。',
-  '成就规则加载 {"tool":"read_skill","id":"achievement_rules"}；achievement_proposal 前须读取该技能、achievement.rules 和 setup.structure。成就规则变更会重算当前瓶历史光点和成长快照。',
+  '目标设置加载 {"tool":"read_skill","id":"goal_breakdown"} 并读取goals.structure。指定领域时读取scopes.catalog，修改活动或待办筛选时读取setup.structure。可按ID/名称读取所涉及配置。',
+  '成就规则加载 {"tool":"read_skill","id":"achievement_rules"} 并读取achievement.rules。修改规则目标或筛选时读取setup.structure。成就规则变更会重算当前瓶历史光点和成长快照。',
   'read_context 对目标/领域/场景支持可选 id、query、offset、limit（1–40，默认20）；对设置仅支持可选 keys。',
   '每轮最多3个读取请求，最多4轮。优先一次读取互不依赖的资料。预算为0时不能再读取；可以根据已有资料回答、澄清或提交符合前置条件的方案。',
   '正文不要自行构造页面路径；需要入口时只返回 pageIds，应用会生成可点击链接。',
@@ -257,10 +258,10 @@ export async function runSettingsAssistantTurn({
     checkCancelled(signal);
     const hasRead = (source: string) => results.some((entry) => entry.result.source === source && ['ok', 'empty'].includes(entry.result.status));
     const hasSkill = (id: string) => results.some((entry) => entry.request.tool === 'read_skill' && entry.request.id === id && entry.result.status === 'ok');
-    const hasFullRead = (source: string) => results.some(({ request, result }) => request.tool === 'read_context' && request.moduleId === source && !request.id && !request.query && !request.offset && ['ok', 'empty'].includes(result.status) && !result.truncated);
     if (step.kind === 'achievement_proposal') {
-      if (!hasSkill('achievement_rules') || !hasFullRead('achievement.rules') || !hasRead('setup.structure')) {
-        results.push({ request: { tool: 'read_skill', id: 'achievement_rules' }, result: settingsAssistantResult('achievement_proposal', [], { status: 'error', error: '请先读取成就技能、现有规则和活动体系，再准备规则方案。' }) }); continue;
+      const needsStructure = step.proposal.rules.some((rule) => rule.targetIds?.length || rule.filterExpression);
+      if (!hasSkill('achievement_rules') || !hasRead('achievement.rules') || (needsStructure && !hasRead('setup.structure'))) {
+        results.push({ request: { tool: 'read_skill', id: 'achievement_rules' }, result: settingsAssistantResult('achievement_proposal', [], { status: 'error', error: '请先读取成就技能和现有规则；改规则目标时再读取活动体系。' }) }); continue;
       }
       if (!onAchievementProposal) throw new Error('当前窗口不支持成就规则方案，请在主应用中使用。');
       checkCancelled(signal);
@@ -268,13 +269,14 @@ export async function runSettingsAssistantTurn({
         results.push({ request: { tool: 'read_skill', id: 'achievement_rules' }, result: settingsAssistantResult('achievement_proposal', [], { status: 'error', error: error instanceof Error ? error.message.slice(0, 500) : '规则方案无法准备。' }) }); continue;
       }
       checkCancelled(signal);
-      return '成就规则方案已准备好，请查看下方预览。确认后才会保存并重新计算当前瓶快照。';
+      return step.reply || '成就规则方案已准备好，请查看下方预览。确认后才会保存并重新计算当前瓶快照。';
     }
     if (step.kind === 'goal_proposal') {
       const needsFilters = step.proposal.majorGoals.some((goal) => goal.filterActivityIds?.length || goal.filterTodoCategories?.length || goal.filterTodoCategorySource?.length || goal.filterExpression)
         || step.proposal.goals.some((goal) => goal.filterActivityIds?.length || goal.filterTodoCategories?.length || goal.filterTodoCategorySource?.length || goal.filterExpression);
-      if (!hasSkill('goal_breakdown') || !hasFullRead('goals.structure') || !hasFullRead('scopes.catalog') || (needsFilters && !hasRead('setup.structure'))) {
-        results.push({ request: { tool: 'read_skill', id: 'goal_breakdown' }, result: settingsAssistantResult('goal_proposal', [], { status: 'error', error: '目标方案前须读取目标拆解技能、目标系列、领域，以及筛选条件涉及的活动/待办结构。' }) }); continue;
+      const needsScopes = [...step.proposal.majorGoals, ...step.proposal.goals].some((goal) => goal.scopeId !== undefined);
+      if (!hasSkill('goal_breakdown') || !hasRead('goals.structure') || (needsScopes && !hasRead('scopes.catalog')) || (needsFilters && !hasRead('setup.structure'))) {
+        results.push({ request: { tool: 'read_skill', id: 'goal_breakdown' }, result: settingsAssistantResult('goal_proposal', [], { status: 'error', error: '请先读取目标技能和现有目标；指定领域或筛选时读取对应目录。' }) }); continue;
       }
       if (!onGoalProposal) throw new Error('当前窗口不支持目标方案，请在主应用中使用。');
       checkCancelled(signal);
@@ -284,7 +286,7 @@ export async function runSettingsAssistantTurn({
         continue;
       }
       checkCancelled(signal);
-      return '目标拆解方案已准备好，请查看下方预览。确认后才会保存。';
+      return step.reply || '目标拆解方案已准备好，请查看下方预览。确认后才会保存。';
     }
     if (step.kind === 'scene_proposal') {
       if (!hasSkill('time_blocks') || !hasRead('setup.structure') || !hasRead('scenes.structure') || !hasRead('icons.catalog')) {

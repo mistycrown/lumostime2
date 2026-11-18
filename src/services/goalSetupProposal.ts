@@ -1,5 +1,6 @@
 /**
  * @file goalSetupProposal.ts
+ * @updated 2026-11-18: Validates sparse edits and explicit goal lifecycle operations.
  * @updated 2026-11-10: Validates the isolated goal-series and stage-goal proposal contract.
  * @input Untrusted structured model output
  * @output A bounded, typed incremental goal setup proposal
@@ -15,49 +16,80 @@ const validDate = (value: unknown): value is string => typeof value === 'string'
   && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 const fail = (message: string): never => { throw new Error(`目标方案无效：${message}`); };
 
-function parseEntity(value: unknown, kind: 'series' | 'goal'): GoalSetupEntityInput | GoalSetupGoalInput {
+function parseEntity(value: unknown, kind: 'series' | 'goal'): GoalSetupGoalInput {
   if (!isObject(value)) return fail(`${kind}必须是对象。`);
-  const keys = ['ref', 'id', 'title', 'scopeId', 'metric', 'targetValue', 'startDate', 'endDate', 'filterActivityIds', 'filterTodoCategories', 'filterTodoCategorySource', 'filterExpression'];
+  const keys = ['ref', 'id', 'title', 'scopeId', 'metric', 'targetValue', 'startDate', 'endDate', 'filterActivityIds', 'filterTodoCategories', 'filterTodoCategorySource', 'filterExpression', 'status', 'motivation'];
   if (kind === 'goal') keys.push('majorGoalId', 'majorGoalRef');
+  else keys.push('description');
   if (!allowed(value, keys)) return fail(`${kind}包含不支持的字段。`);
-  if (!string(value.ref, 80) || !/^[\w.-]+$/u.test(value.ref)) return fail(`${kind}缺少有效ref。`);
   if (value.id !== undefined && !string(value.id, 160)) return fail(`${kind}的id无效。`);
-  if (!string(value.title) || !string(value.scopeId) || !metrics.has(value.metric as GoalSetupMetric)) return fail(`${kind}的名称、领域或统计指标无效。`);
-  if (typeof value.targetValue !== 'number' || !Number.isFinite(value.targetValue) || value.targetValue < 0 || value.targetValue > 1_000_000_000) return fail(`${kind}目标值必须是0到1000000000之间的有限数值。`);
-  if (!validDate(value.startDate) || !validDate(value.endDate) || value.startDate > value.endDate) return fail(`${kind}的日期必须有效，且开始日期不能晚于结束日期。`);
+  const id = typeof value.id === 'string' ? value.id.trim() : undefined;
+  const ref = value.ref === undefined ? id : value.ref;
+  if (!string(ref, 80) || !/^[\w.-]+$/u.test(ref)) return fail(`${kind}缺少有效ref。`);
+  const inherits = kind === 'goal' && (typeof value.majorGoalId === 'string' || value.majorGoalRef !== undefined);
+  if ((!id || value.title !== undefined) && !string(value.title)) return fail(`${kind}名称无效。`);
+  if ((!id && !inherits || value.scopeId !== undefined) && !string(value.scopeId)) return fail(`${kind}领域无效。`);
+  if ((!id && !inherits || value.metric !== undefined) && !metrics.has(value.metric as GoalSetupMetric)) return fail(`${kind}统计指标无效。`);
+  if ((!id || value.targetValue !== undefined) && (typeof value.targetValue !== 'number' || !Number.isFinite(value.targetValue)
+    || value.targetValue <= 0 || value.targetValue > 1_000_000_000)) return fail(`${kind}目标值必须大于0且不超过1000000000。`);
+  if ((!id || value.startDate !== undefined) && !validDate(value.startDate) || (!id || value.endDate !== undefined) && !validDate(value.endDate)
+    || validDate(value.startDate) && validDate(value.endDate) && value.startDate > value.endDate) return fail(`${kind}的日期必须有效，且开始日期不能晚于结束日期。`);
+  if (value.status !== undefined && (!id || (value.status !== 'active' && value.status !== 'archived'))) return fail('只可对已有目标设置归档或恢复，不能指定完成结果。');
   for (const field of ['filterActivityIds', 'filterTodoCategories', 'filterTodoCategorySource'] as const) {
     const list = value[field];
     if (list !== undefined && (!Array.isArray(list) || list.length > 100 || list.some((item) => !string(item, 160)))) return fail(`${kind}.${field}必须是最多100项的ID数组。`);
   }
-  if (value.filterExpression !== undefined && (typeof value.filterExpression !== 'string' || value.filterExpression.length > 2000)) return fail(`${kind}筛选表达式过长或无效。`);
+  for (const field of ['filterExpression', 'motivation', 'description'] as const) {
+    if (value[field] !== undefined && (typeof value[field] !== 'string' || value[field].length > 2000)) return fail(`${kind}.${field}过长或无效。`);
+  }
   const result = {
-    ref: value.ref.trim(), ...(typeof value.id === 'string' ? { id: value.id.trim() } : {}), title: value.title.trim(), scopeId: value.scopeId.trim(),
-    metric: value.metric as GoalSetupMetric, targetValue: value.targetValue,
-    startDate: value.startDate, endDate: value.endDate,
+    ref, ...(id ? { id } : {}),
+    ...(typeof value.title === 'string' ? { title: value.title.trim() } : {}),
+    ...(typeof value.scopeId === 'string' ? { scopeId: value.scopeId.trim() } : {}),
+    ...(value.metric !== undefined ? { metric: value.metric as GoalSetupMetric } : {}),
+    ...(typeof value.targetValue === 'number' ? { targetValue: value.targetValue } : {}),
+    ...(typeof value.startDate === 'string' ? { startDate: value.startDate } : {}),
+    ...(typeof value.endDate === 'string' ? { endDate: value.endDate } : {}),
     ...(value.filterActivityIds !== undefined ? { filterActivityIds: [...new Set(value.filterActivityIds as string[])] } : {}),
     ...(value.filterTodoCategories !== undefined ? { filterTodoCategories: [...new Set(value.filterTodoCategories as string[])] } : {}),
     ...(value.filterTodoCategorySource !== undefined ? { filterTodoCategorySource: [...new Set(value.filterTodoCategorySource as string[])] } : {}),
-    ...(typeof value.filterExpression === 'string' ? { filterExpression: value.filterExpression } : {})
-  };
+    ...(typeof value.filterExpression === 'string' ? { filterExpression: value.filterExpression.trim() } : {}),
+    ...(typeof value.motivation === 'string' ? { motivation: value.motivation.trim() } : {}),
+    ...(typeof value.description === 'string' ? { description: value.description.trim() } : {}),
+    ...(value.status === 'active' || value.status === 'archived' ? { status: value.status } : {})
+  } satisfies GoalSetupEntityInput;
   if (kind === 'goal') {
-    if (value.majorGoalId !== undefined && !string(value.majorGoalId, 160)) return fail('goal.majorGoalId无效。');
+    if (value.majorGoalId !== undefined && value.majorGoalId !== null && !string(value.majorGoalId, 160)) return fail('goal.majorGoalId无效。');
     if (value.majorGoalRef !== undefined && !string(value.majorGoalRef, 80)) return fail('goal.majorGoalRef无效。');
     if (value.majorGoalId !== undefined && value.majorGoalRef !== undefined) return fail('goal不能同时提供majorGoalId和majorGoalRef。');
-    return { ...result, ...(typeof value.majorGoalId === 'string' ? { majorGoalId: value.majorGoalId.trim() } : {}), ...(typeof value.majorGoalRef === 'string' ? { majorGoalRef: value.majorGoalRef.trim() } : {}) };
+    return { ...result, ...(value.majorGoalId === null ? { majorGoalId: null } : typeof value.majorGoalId === 'string' ? { majorGoalId: value.majorGoalId.trim() } : {}), ...(typeof value.majorGoalRef === 'string' ? { majorGoalRef: value.majorGoalRef.trim() } : {}) };
   }
   return result;
 }
 
 export function parseGoalSetupProposal(value: unknown): GoalSetupProposal {
-  if (!isObject(value) || !allowed(value, ['title', 'majorGoals', 'goals'])) return fail('仅允许title、majorGoals和goals。');
-  if (!string(value.title) || !Array.isArray(value.majorGoals) || !Array.isArray(value.goals) || value.majorGoals.length > 12 || value.goals.length > 48 || value.majorGoals.length + value.goals.length === 0) return fail('方案标题或目标数量无效。');
-  const majorGoals = value.majorGoals.map((item) => parseEntity(item, 'series') as GoalSetupEntityInput);
-  const goals = value.goals.map((item) => parseEntity(item, 'goal') as GoalSetupGoalInput);
+  if (!isObject(value) || !allowed(value, ['title', 'majorGoals', 'goals', 'deleteGoalIds', 'deleteMajorGoals'])) return fail('目标方案包含不支持的字段。');
+  const seriesInputs = value.majorGoals ?? [];
+  const goalInputs = value.goals ?? [];
+  const seriesDeletions = value.deleteMajorGoals ?? [];
+  const goalDeletions = value.deleteGoalIds ?? [];
+  if (!string(value.title) || !Array.isArray(seriesInputs) || !Array.isArray(goalInputs)
+    || !Array.isArray(seriesDeletions) || !Array.isArray(goalDeletions)) return fail('方案标题或目标列表无效。');
+  if (seriesInputs.length + seriesDeletions.length > 12 || goalInputs.length + goalDeletions.length > 48
+    || ![seriesInputs, goalInputs, seriesDeletions, goalDeletions].some((items) => items.length)) return fail('方案目标数量无效。');
+  const majorGoals = seriesInputs.map((item) => parseEntity(item, 'series'));
+  const goals = goalInputs.map((item) => parseEntity(item, 'goal'));
+  const deleteMajorGoals = seriesDeletions.map((item) => {
+    if (!isObject(item) || !allowed(item, ['id', 'deleteChildren']) || !string(item.id) || typeof item.deleteChildren !== 'boolean') return fail('删除系列需要真实 ID，并明确是否同时删除子目标。');
+    return { id: item.id.trim(), deleteChildren: item.deleteChildren };
+  });
+  const deleteGoalIds = goalDeletions.map((id) => string(id) ? id.trim() : fail('删除目标需要真实 ID。'));
   const refs = [...majorGoals, ...goals].map((item) => item.ref);
   if (new Set(refs).size !== refs.length) return fail('ref必须全局唯一。');
   const ids = [...majorGoals.flatMap((item) => item.id ? [`series:${item.id}`] : []), ...goals.flatMap((item) => item.id ? [`goal:${item.id}`] : [])];
-  if (new Set(ids).size !== ids.length) return fail('同一类型的对象不能重复修改。');
+  ids.push(...deleteMajorGoals.map((item) => `series:${item.id}`), ...deleteGoalIds.map((id) => `goal:${id}`));
+  if (new Set(ids).size !== ids.length) return fail('同一对象不能重复修改或同时删除。');
   const majorRefs = new Set(majorGoals.map((item) => item.ref));
   for (const goal of goals) if (goal.majorGoalRef && !majorRefs.has(goal.majorGoalRef)) return fail(`阶段目标${goal.title}引用了未提供的系列ref。`);
-  return { title: value.title.trim(), majorGoals, goals };
+  return { title: value.title.trim(), majorGoals, goals, ...(deleteGoalIds.length ? { deleteGoalIds } : {}), ...(deleteMajorGoals.length ? { deleteMajorGoals } : {}) };
 }

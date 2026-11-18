@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-18: Simulates focused reads for goal edits and rule removal.
  * @updated 2026-11-18: Simulates the reported random-principle request without title or text.
  * @updated 2026-11-18: Returns an existing-slot time change with a scene proposal reply.
  * @updated 2026-11-18: Supplies a concise model reply alongside deletion proposals.
@@ -37,12 +38,24 @@ export const aiService = {
       output = !input.results.length ? { kind: 'read', requests: [
         { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
       ] } : { kind: 'proposal', reply: '已准备删除“闲置分类”及其中活动，请核对删除清单后确认。', proposal: { title: '删除闲置标签', deletions: [{ kind: 'category', id: 'unused-ui-category' }] } };
+    } else if (input.message === '把完成一本书的目标值改成七小时') {
+      if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'goal_breakdown' }, { tool: 'read_context', moduleId: 'goals.structure', query: '完成一本书' }] };
+      else {
+        const id = input.results.find((item: any) => item.result.source === 'goals.structure').result.items[0].id;
+        output = { kind: 'goal_proposal', reply: '已准备把目标值改为 7 小时，请核对。', proposal: { title: '编辑阅读目标值', goals: [{ id, targetValue: 25200 }] } };
+      }
     } else if (input.message === '测试目标拆解') {
       if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'goal_breakdown' }, { tool: 'read_context', moduleId: 'goals.structure' }, { tool: 'read_context', moduleId: 'scopes.catalog' }] };
       else {
         const scopeId = input.results.find((item: any) => item.result.source === 'scopes.catalog').result.items[0].id;
         const base = { scopeId, metric: 'duration_raw', startDate: '2026-01-01', endDate: '2026-12-31' };
         output = { kind: 'goal_proposal', proposal: { title: '年度学习目标', majorGoals: [{ ref: 'series', title: '阅读计划', targetValue: 36000, ...base }], goals: [{ ref: 'child', title: '完成一本书', targetValue: 18000, majorGoalRef: 'series', ...base }] } };
+      }
+    } else if (input.message === '删除专注获得光点规则') {
+      if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'achievement_rules' }, { tool: 'read_context', moduleId: 'achievement.rules', query: '专注获得光点' }] };
+      else {
+        const id = input.results.find((item: any) => item.result.source === 'achievement.rules').result.items[0].id;
+        output = { kind: 'achievement_proposal', reply: '已准备删除这条规则，确认后当前瓶会重算。', proposal: { title: '删除专注规则', deleteRuleIds: [id] } };
       }
     } else if (input.message === '测试成就规则') {
       if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'achievement_rules' }, { tool: 'read_context', moduleId: 'achievement.rules' }, { tool: 'read_context', moduleId: 'setup.structure' }] };

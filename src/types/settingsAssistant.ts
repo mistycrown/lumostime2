@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-18: Adds safe attribute context and concise replies for goal and rule proposals.
  * @updated 2026-11-18: Adds a read-only catalog for linked scene-card targets.
  * @updated 2026-11-18: Scene proposals can carry the same optional reply as activity proposals.
  * @updated 2026-11-18: Allows an optional bounded model reply alongside activity proposals.
@@ -14,7 +15,7 @@
  * @pos Type Definitions (AI Settings Assistant)
  * @updated 2026-11-08: Defines the first-stage read-only profile and bounded context protocol.
  */
-import type { AchievementRule, AutoLinkRule, Category, CheckTemplate, Goal, MajorGoal, ReviewTemplate, Scope, TodoCategory, TodoItem } from '../types';
+import type { AchievementAttribute, AchievementRule, AutoLinkRule, Category, CheckTemplate, Goal, MajorGoal, ReviewTemplate, Scope, TodoCategory, TodoItem } from '../types';
 import type { ActivitySetupProposal } from './activitySetup';
 import type { GoalSetupProposal } from './goalSetup';
 import type { AchievementSetupProposal } from './achievementSetup';
@@ -30,6 +31,7 @@ export interface SettingsAssistantSnapshot {
   goals: Goal[];
   majorGoals?: MajorGoal[];
   achievementRules?: AchievementRule[];
+  achievementAttributes?: Pick<AchievementAttribute, 'id' | 'name' | 'enabled'>[];
   checkTemplates?: CheckTemplate[];
   reviewTemplates?: ReviewTemplate[];
   achievementReady?: boolean;
@@ -95,8 +97,8 @@ export type SettingsAssistantStep =
   | { kind: 'reply' | 'clarify'; reply: string; pageIds?: string[] }
   | { kind: 'proposal'; proposal: ActivitySetupProposal; reply?: string }
   | { kind: 'scene_proposal'; proposal: SceneSetupProposal; reply?: string }
-  | { kind: 'goal_proposal'; proposal: GoalSetupProposal }
-  | { kind: 'achievement_proposal'; proposal: AchievementSetupProposal };
+  | { kind: 'goal_proposal'; proposal: GoalSetupProposal; reply?: string }
+  | { kind: 'achievement_proposal'; proposal: AchievementSetupProposal; reply?: string };
 
 export interface SettingsAssistantHelpTopic {
   id: string;

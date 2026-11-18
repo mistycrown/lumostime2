@@ -1,5 +1,6 @@
 /**
  * @file achievementSetupCommands.test.ts
+ * @updated 2026-11-18: Covers single-field edits, disabling/deleting rules and attribute validation.
  * @input Synthetic achievement rules, reference catalogs and atomic repository
  * @output Tests for validation, confirmation, recalculation adapter and safe undo
  * @pos Test (Settings Assistant)
@@ -12,7 +13,8 @@ import { createAchievementSetupCommands } from './achievementSetupCommands';
 import { buildAchievementSetupPlan, parseAchievementSetupProposal } from './achievementSetupProposal';
 import { computeAchievementDailySnapshot } from '../utils/achievementUtils';
 
-const catalogs = { activities: [{ id: 'read', name: '阅读' }], scopes: [], todoCategories: [], checkCategories: [{ id: '晨间', name: '晨间' }] };
+const catalogs = { activities: [{ id: 'read', name: '阅读' }], scopes: [], todoCategories: [], checkCategories: [{ id: '晨间', name: '晨间' }],
+  attributes: [{ id: 'a', name: '专注', enabled: true }] };
 const input = { title: '奖励阅读', rules: [{ ref: 'r', name: '阅读', effectType: 'earn', targetType: 'activity', targetIds: ['read'], unitAmount: 30, deltaPerUnit: 1 }] };
 const existing: AchievementRule = { id: 'old', name: '原规则', enabled: true, effectType: 'earn', targetType: 'activity', targetIds: ['read'], unitAmount: 60, deltaPerUnit: 1, roundingMode: 'floor', createdAt: 1, updatedAt: 1, note: 'private', attributeEffects: [{ attributeId: 'a', expPerUnit: 1 }] };
 function fixture() {
@@ -27,6 +29,42 @@ function fixture() {
   return { commands, data, applyRules, getRules: () => current };
 }
 describe('achievement rule plans', () => {
+  it('changes only requested fields and sends disables and deletions through the recalculation adapter', async () => {
+    const h = fixture();
+    const edit = await h.commands.prepare({ title: '调整光点', rules: [{ id: existing.id, deltaPerUnit: 2 }] });
+    expect(h.getRules()).toEqual([existing]);
+    await h.commands.confirm(edit.id);
+    expect(h.getRules()).toEqual([{ ...existing, deltaPerUnit: 2, updatedAt: expect.any(Number) }]);
+    const start = new Date('2026-03-28T09:00:00').getTime();
+    const dailyNet = () => computeAchievementDailySnapshot('2026-03-28',
+      [{ id: 'log', activityId: 'read', categoryId: 'c', startTime: start, endTime: start + 3600000, duration: 3600 }],
+      [], [], h.getRules()).netDelta;
+    expect(dailyNet()).toBe(2);
+    const disable = await h.commands.prepare({ title: '停用规则', rules: [{ id: existing.id, enabled: false }] });
+    await h.commands.confirm(disable.id);
+    expect(h.getRules()[0].enabled).toBe(false);
+    expect(dailyNet()).toBe(0);
+    const disabled = structuredClone(h.getRules());
+    const removal = await h.commands.prepare({ title: '删除规则', deleteRuleIds: [existing.id] });
+    expect(removal.preview).toContainEqual(expect.objectContaining({ id: existing.id, change: 'delete' }));
+    await h.commands.confirm(removal.id);
+    expect(h.getRules()).toEqual([]);
+    await h.commands.undo(removal.id);
+    expect(h.getRules()).toEqual(disabled);
+    expect(h.applyRules).toHaveBeenCalledTimes(4);
+  });
+
+  it('changes a rule target with unit validation and shows explicitly changed attribute effects', () => {
+    const change = { id: existing.id, targetType: 'checkCategory', targetIds: ['晨间'], useCheckStreakMultiplier: true };
+    expect(() => buildAchievementSetupPlan([existing], { title: '改日课', rules: [change] }, catalogs)).toThrow('单位');
+    const plan = buildAchievementSetupPlan([existing], { title: '改日课',
+      rules: [{ ...change, unitAmount: 1, attributeEffects: [{ attributeId: 'a', expPerUnit: 3, direction: 'loss' }] }]
+    }, catalogs);
+    expect(plan.after[0]).toMatchObject({ targetType: 'checkCategory', unitAmount: 1, useCheckStreakMultiplier: true, note: 'private' });
+    expect(plan.preview[0].attributeEffects).toEqual([{ name: '专注', expPerUnit: 3, direction: 'loss' }]);
+    expect(() => buildAchievementSetupPlan([existing], { title: '改经验',
+      rules: [{ id: existing.id, attributeEffects: [{ attributeId: 'missing', expPerUnit: 3 }] }] }, catalogs)).toThrow('属性');
+  });
   it('previews all rules without private notes and never writes before confirmation', async () => {
     const h = fixture(); const plan = await h.commands.prepare(input);
     expect(h.getRules()).toEqual([existing]); expect(h.data.get('achievementRules')).toEqual([existing]);
