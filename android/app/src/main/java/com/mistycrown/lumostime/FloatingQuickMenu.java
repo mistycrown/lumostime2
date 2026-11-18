@@ -1,6 +1,6 @@
 /**
  * @file FloatingQuickMenu.java
- * @updated 2026-11-18: Measures wrapped label widths so the radial fan can sit closer to the bubble.
+ * @updated 2026-11-18: Places icons and radially outward labels independently so the fan stays centered and compact.
  * @updated 2026-11-04: Renders configurable Lucide/theme icons, disabled idle state and one-to-four actions.
  * @input Bubble anchor and one to four labeled actions
  * @output Focusable native quick-menu overlay with safe dismissal
@@ -20,7 +20,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -118,11 +117,12 @@ public final class FloatingQuickMenu {
                 int itemHeight = dp(80);
                 int iconSize = dp(48);
                 int labelHeight = dp(25);
-                int labelWidth = measureMaxLabelWidth(actions, itemWidth, labelHeight);
-                int[][] positions = FloatingQuickMenuLayout.place(menuRoot.getWidth(), menuRoot.getHeight(),
+                int[] labelWidths = measureLabelWidths(actions, itemWidth, labelHeight);
+                FloatingQuickMenuLayout.Placement[] placements = FloatingQuickMenuLayout.place(
+                        menuRoot.getWidth(), menuRoot.getHeight(),
                         anchorX, anchorY, size, itemWidth, itemHeight, dp(6), actions.length,
-                        iconSize, labelWidth, labelHeight);
-                if (positions.length != actions.length) {
+                        iconSize, labelWidths, labelHeight);
+                if (placements.length != actions.length) {
                     dismiss();
                     Toast.makeText(context, "屏幕空间不足，请调整悬浮球位置后重试", Toast.LENGTH_SHORT).show();
                     return;
@@ -147,7 +147,7 @@ public final class FloatingQuickMenu {
                 anchorParams.topMargin = anchorY;
                 menuRoot.addView(anchorControl, anchorParams);
                 for (int index = 0; index < actions.length; index++) {
-                    addAction(menuRoot, actions[index], positions[index], index);
+                    addAction(menuRoot, actions[index], placements[index], index);
                 }
             });
         } catch (Exception error) {
@@ -157,18 +157,8 @@ public final class FloatingQuickMenu {
         }
     }
 
-    private void addAction(FrameLayout menuRoot, Action action, int[] bounds, int index) {
-        LinearLayout item = new LinearLayout(context);
-        item.setOrientation(LinearLayout.VERTICAL);
-        item.setGravity(Gravity.CENTER);
-        item.setContentDescription(action.label);
-        item.setFocusable(action.enabled);
-        item.setOnClickListener(view -> {
-            // Dismiss before invoking business logic; one touch cannot reach the app below.
-            dismiss();
-            action.onClick.run();
-        });
-        item.setEnabled(action.enabled);
+    private void addAction(FrameLayout menuRoot, Action action,
+                           FloatingQuickMenuLayout.Placement placement, int index) {
         ImageView icon = new ImageView(context);
         android.graphics.Bitmap themed = FloatingQuickMenuIcons.themedBitmap(action.iconData);
         if (themed != null) icon.setImageBitmap(themed);
@@ -178,30 +168,26 @@ public final class FloatingQuickMenu {
         icon.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
         icon.setBackground(circle("#FFFDF8"));
         icon.setElevation(dp(2));
-        item.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        item.setOnFocusChangeListener((view, focused) ->
+        icon.setContentDescription(action.label);
+        icon.setFocusable(action.enabled);
+        icon.setEnabled(action.enabled);
+        icon.setOnClickListener(view -> invoke(action));
+        icon.setOnFocusChangeListener((view, focused) ->
                 icon.setBackground(circle(focused ? "#E7E5E4" : "#FFFDF8")));
         TextView label = text(action.label, 12);
         label.setPadding(dp(4), 0, dp(4), 0);
-        label.setMaxWidth(dp(72));
         GradientDrawable labelBackground = new GradientDrawable();
         labelBackground.setColor(Color.parseColor("#F2FFFDF8"));
         labelBackground.setCornerRadius(dp(5));
         label.setBackground(labelBackground);
         label.setMaxLines(1);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(25));
-        labelParams.topMargin = dp(3);
-        labelParams.gravity = Gravity.CENTER_HORIZONTAL;
-        item.addView(label, labelParams);
-        FrameLayout.LayoutParams itemParams = new FrameLayout.LayoutParams(bounds[2], bounds[3]);
-        itemParams.leftMargin = bounds[0];
-        itemParams.topMargin = bounds[1];
-        menuRoot.addView(item, itemParams);
-        item.setAlpha(0f);
-        item.setTranslationY(dp(6));
-        item.animate().alpha(action.enabled ? 1f : 0.45f).translationY(0f).setStartDelay(index * 20L).setDuration(150).start();
+        label.setEnabled(action.enabled);
+        label.setOnClickListener(view -> invoke(action));
+        menuRoot.addView(icon, params(placement.icon));
+        menuRoot.addView(label, params(placement.label));
+        animateIn(icon, action.enabled, index);
+        animateIn(label, action.enabled, index);
     }
 
     public void dismiss() {
@@ -226,9 +212,31 @@ public final class FloatingQuickMenu {
         return view;
     }
 
-    private int measureMaxLabelWidth(Action[] actions, int maxWidth, int labelHeight) {
-        int measured = 0;
-        for (Action action : actions) {
+    private void invoke(Action action) {
+        if (!action.enabled) return;
+        // Dismiss before invoking business logic; one touch cannot reach the app below.
+        dismiss();
+        action.onClick.run();
+    }
+
+    private FrameLayout.LayoutParams params(int[] bounds) {
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(bounds[2], bounds[3]);
+        params.leftMargin = bounds[0];
+        params.topMargin = bounds[1];
+        return params;
+    }
+
+    private void animateIn(View view, boolean enabled, int index) {
+        view.setAlpha(0f);
+        view.setTranslationY(dp(6));
+        view.animate().alpha(enabled ? 1f : 0.45f).translationY(0f)
+                .setStartDelay(index * 20L).setDuration(150).start();
+    }
+
+    private int[] measureLabelWidths(Action[] actions, int maxWidth, int labelHeight) {
+        int[] widths = new int[actions.length];
+        for (int index = 0; index < actions.length; index++) {
+            Action action = actions[index];
             TextView probe = text(action.label, 12);
             probe.setPadding(dp(4), 0, dp(4), 0);
             probe.setMaxWidth(maxWidth);
@@ -236,9 +244,9 @@ public final class FloatingQuickMenu {
             probe.measure(
                     View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
                     View.MeasureSpec.makeMeasureSpec(labelHeight, View.MeasureSpec.EXACTLY));
-            measured = Math.max(measured, probe.getMeasuredWidth());
+            widths[index] = Math.max(dp(18), Math.min(maxWidth, probe.getMeasuredWidth()));
         }
-        return Math.max(1, measured);
+        return widths;
     }
 
     private GradientDrawable circle(String color) {
