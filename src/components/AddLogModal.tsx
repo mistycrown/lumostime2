@@ -1,5 +1,6 @@
 /**
  * @file AddLogModal.tsx
+ * @updated 2026-11-18: Disables record modal entrance motion on desktop to prevent a visible flash over gallery and multi-day views.
  * @updated 2026-11-18: Removes the overlay backdrop blur that popped over gallery images when a record opened.
  * @updated 2026-11-04: Uses an icon-only completion toggle and quick task creation in the todo picker.
  * @updated 2026-10-16: Completes the recurring occurrence on the log start date.
@@ -724,7 +725,7 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
 
   return (
     <div
-      className="fixed inset-0 z-[220] flex items-end md:items-center justify-center bg-stone-900/40 animate-fadeIn pb-[env(safe-area-inset-bottom)]"
+      className="record-detail-modal-backdrop fixed inset-0 z-[220] flex items-end md:items-center justify-center bg-stone-900/40 animate-fadeIn pb-[env(safe-area-inset-bottom)]"
       onClick={handleClose}
     >
       {/* Modal Content - Bottom Sheet on Mobile, Center on Desktop */}
@@ -1382,6 +1383,12 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
         }
         .animate-slideUp {
           animation: slideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+        @media (min-width: 768px) {
+          .record-detail-modal,
+          .record-detail-modal-backdrop {
+            animation: none;
+          }
         }
       `}</style>
 

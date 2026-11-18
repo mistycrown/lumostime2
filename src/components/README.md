@@ -1,6 +1,6 @@
 # Components Directory
 
-Update 2026-11-18: `AddLogModal` uses an unblurred translucent scrim so opening a record no longer snaps the gallery from sharp to blurred before the dark layer fades in.
+Update 2026-11-18: `AddLogModal` keeps its scrim unblurred and disables record-opening entrance animations on desktop, preventing a sharpness snap or panel motion over gallery and multi-day views; the mobile bottom sheet animation remains enabled.
 
 Update 2026-11-15: The global stylesheet hides the entire `BottomNavigation`, including custom backgrounds and decorations, while a Memoir input has focus. It restores automatically on blur or when the comment form is removed.
 
