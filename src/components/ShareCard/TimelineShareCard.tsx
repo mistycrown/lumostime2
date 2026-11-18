@@ -1,18 +1,21 @@
 /**
  * @file TimelineShareCard.tsx
- * @input Daily timeline presentation data and selected paper template
- * @output Swiss-grid or editorial-index card matching the supplied 375px HTML designs
+ * @input Daily timeline presentation data and selected template
+ * @output Four timeline cards matching the supplied 375px HTML designs
  * @pos Component (ShareCard)
  * @updated 2026-11-18: Adds two data-driven daily timeline layouts with explicit Chinese fonts.
+ * @updated 2026-11-18: Adds dark terminal and minimal spine layouts with actual progress ratios.
  */
 import React from 'react';
 import type { TimelineShareData } from '../../utils/timelineShare';
 import './timelineShareCard.css';
 
-export type TimelineShareTemplate = 'swiss' | 'editorial';
+export type TimelineShareTemplate = 'swiss' | 'editorial' | 'terminal' | 'muji';
 export const TIMELINE_SHARE_TEMPLATES = [
   { id: 'swiss', name: '瑞士网格' },
-  { id: 'editorial', name: '书刊目录' }
+  { id: 'editorial', name: '书刊目录' },
+  { id: 'terminal', name: '暗夜终端' },
+  { id: 'muji', name: '极简轨道' }
 ] satisfies { id: TimelineShareTemplate; name: string }[];
 
 export const TIMELINE_SHARE_FONTS = ['Timeline Share Sans', 'Timeline Share Serif'];
@@ -42,6 +45,47 @@ export const TimelineShareCard = ({ data, template }: { data: TimelineShareData;
       </div>
     </div>)}</div>
     <div className="sw-footer"><span>SWISS TYPOGRAPHIC EDITION</span><span>{data.entries.length} ENTRIES LOGGED</span></div>
+  </div>;
+
+  if (template === 'terminal') return <div className="timeline-share-card card-terminal">
+    <div className="tm-winbar"><div className="tm-dots" aria-hidden="true">{['#EF4444', '#F59E0B', '#10B981'].map(color => <span className="tm-dot" key={color} style={{ backgroundColor: color }} />)}</div><span className="tm-path">~/lumostime/daily.sh</span></div>
+    <div className="tm-cmd"><span className="tm-prompt">$</span> timelog --export --date &quot;{data.dateLabel}&quot;</div>
+    <h2 className="tm-date">{data.dateLabel}</h2>
+    <div className="tm-stats">
+      <div><div className="tm-stat-k">TOTAL_DURATION</div><div className="tm-stat-v">{data.duration}</div></div>
+      <div><div className="tm-stat-k">AVG_FOCUS_INDEX</div><div className="tm-stat-v tm-stat-focus">{data.averageFocus}{data.averageFocus !== 'N/A' && ' / 5.0'}</div></div>
+    </div>
+    <div className="tm-logs">{data.entries.map(entry => {
+      const branches: React.ReactNode[] = [];
+      if (entry.todoLabel) branches.push(<div><div className="tm-goal-txt">{entry.todoLabel}</div>{entry.progress !== null && <div className="tm-ascii-bar">[{Array.from({ length: 10 }, (_, index) => index < Math.round(entry.progress / 10) ? '█' : '░').join('')}] {entry.progressLabel}</div>}</div>);
+      if (entry.scopes.length > 0 || entry.focus !== undefined) branches.push(<div className="tm-meta-line">
+        {entry.scopes.map((scope, index) => <span key={index} className="tm-domain-badge">{scope}</span>)}
+        {entry.focus !== undefined && <span className="tm-stars">⚡{entry.focus} {[1, 2, 3, 4, 5].map(value => value <= (entry.focus ?? 0) ? '★' : '☆').join('')}</span>}
+      </div>);
+      if (entry.note) branches.push(<div className="tm-note-txt">{entry.note}</div>);
+      return <div className="tm-entry" key={entry.id}>
+        <div className="tm-head-line"><span className="tm-time">[{entry.start}..{entry.end}]</span><span className="tm-dur">({entry.minutes})</span><span className="tm-l1">[{entry.category}/{entry.activity}]</span></div>
+        {branches.length > 0 && <div className="tm-tree">{branches.map((branch, index) => <div className="tm-branch" key={index}><span className="tm-glyph" aria-hidden="true">{index === branches.length - 1 ? '└─' : '├─'}</span><div className="tm-branch-content">{branch}</div></div>)}</div>}
+      </div>;
+    })}</div>
+    <div className="tm-foot"><span>PROCESS EXIT 0 · LUMOSTIME</span><span>{data.entries.length} EVENTS PARSED</span></div>
+  </div>;
+
+  if (template === 'muji') return <div className="timeline-share-card card-muji">
+    <header className="mj-header"><div className="mj-sub">TIMELINE SPINE · 日程轨道</div><h2 className="mj-date">{data.dateLabel}</h2>
+      <div className="mj-summary"><span>总记录时长 <strong>{data.duration}</strong></span><span>平均专注度 <strong>{data.averageFocus}</strong></span></div>
+    </header>
+    <div className="mj-timeline">{data.entries.map(entry => <div className="mj-item" key={entry.id}>
+      <div className="mj-time-col"><div className="mj-t1">{entry.start}</div><div className="mj-t2">{entry.end}</div></div>
+      <div className="mj-spine-col" aria-hidden="true"><div className="mj-spine-line" /><div className={`mj-node${entry.focus !== undefined ? ' solid' : ''}`} /></div>
+      <div className="mj-content">
+        <div className="mj-head-line"><div className="mj-act-wrap"><span className="mj-l2">{entry.activity}</span><span className="mj-l1">{entry.category}</span></div><div className="mj-right-meta"><span>{entry.minutes}</span>{entry.focus !== undefined && <span className="mj-focus-tag">⚡{entry.focus}</span>}</div></div>
+        {entry.scopes.length > 0 && <div className="mj-inline-meta">{entry.scopes.map((scope, index) => <span className="mj-domain" key={index}>{scope}</span>)}</div>}
+        {entry.todoLabel && <div className="mj-goal-block"><div className="mj-goal-row"><span>{entry.todoLabel}</span>{entry.progressLabel && <span className="mj-goal-ratio">{entry.progressLabel}</span>}</div>{entry.progress !== null && <div className="mj-hair-track"><div className="mj-hair-fill" style={{ width: `${entry.progress}%` }} /></div>}</div>}
+        {entry.note && <div className="mj-note">{entry.note}</div>}
+      </div>
+    </div>)}</div>
+    <footer className="mj-footer"><span>MINIMAL SCHEDULE</span><span>{data.entries.length} SESSIONS · LUMOSTIME</span></footer>
   </div>;
 
   return <div className="timeline-share-card card-editorial">

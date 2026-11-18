@@ -1,6 +1,6 @@
 # 图片优化脚本使用说明
 
-`node scripts/test-timeline-share-renderer.mjs` 验证时间轴图片分享的两个模板、真实字体加载、当日筛选、领域与待办进度、长备注完整 PNG 导出及返回操作，截图和 PNG 保存到系统临时目录。脚本独立编译实际分享组件与 Tailwind 样式。
+`node scripts/test-timeline-share-renderer.mjs` 验证时间轴图片分享的四种模板、主题背景、真实字体加载、当日筛选、领域与待办进度、长备注完整 PNG 导出及返回操作，截图和 PNG 保存到系统临时目录。脚本独立编译实际分享组件与 Tailwind 样式。
 
 2026-11-12：多日视图 renderer 检查宽屏只提供 5～10 天，手机日期面板不显示展示天数，且旧手机天数设置不影响固定三日布局。
 

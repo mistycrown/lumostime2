@@ -1,9 +1,10 @@
 /**
  * @file TimelineShareView.tsx
  * @input Selected day's actual logs, linked metadata and navigation callbacks
- * @output Two paper timeline previews and full-height PNG saving on web/native platforms
+ * @output Four timeline previews and full-height PNG saving on web/native platforms
  * @pos View (Timeline Sharing)
  * @updated 2026-11-18: Adds template switching, bundled Chinese fonts and hardware-back handling.
+ * @updated 2026-11-18: Preserves terminal/spine background colors in PNG exports.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, Download, LayoutTemplate } from 'lucide-react';
@@ -83,7 +84,8 @@ export const TimelineShareView = ({ date, logs, categories, todos, scopes, onBac
       const dataUrl = await toPng(node, {
         width: 375, height,
         pixelRatio: Math.min(3, 16384 / height, Math.sqrt(20000000 / (375 * height))),
-        backgroundColor: '#FAF8F3', fontEmbedCSS, cacheBust: false, skipAutoScale: true
+        backgroundColor: getComputedStyle(node.firstElementChild ?? node).backgroundColor,
+        fontEmbedCSS, cacheBust: false, skipAutoScale: true
       });
       const filename = `LumosTime_timeline_${data.dateKey}_${template}_${Date.now()}.png`;
       if (Capacitor.isNativePlatform()) {

@@ -4,6 +4,7 @@
  * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
+ * @updated 2026-11-18: Covers terminal/spine layouts, theme backgrounds and real goal progress.
  */
 import { createRequire } from 'node:module';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -50,10 +51,13 @@ const save = async name => {
   check(downloaded.filename.includes('2026-11-18'), 'Export filename loses selected day');
   check(image.naturalHeight > 0 && image.naturalHeight <= 16384, 'Full export height/resolution incorrect');
   check(Math.abs(image.naturalWidth / image.naturalHeight - 375 / height) < 0.002, 'PNG does not preserve the entire 375px card aspect ratio');
-  if (name !== 'long') check(image.naturalWidth === 1125, 'Normal card is not exported at 3x');
+  if (!name.startsWith('long')) check(image.naturalWidth === 1125, 'Normal card is not exported at 3x');
   const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
   const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
   check(ctx.getImageData(15, 15, 1, 1).data[3] === 255, 'Paper background is transparent');
+  const background = getComputedStyle(card).backgroundColor.match(/\\d+/g).map(Number);
+  const pixel = ctx.getImageData(15, 15, 1, 1).data;
+  check(background.slice(0, 3).every((channel, index) => Math.abs(channel - pixel[index]) <= 8), 'Export loses the selected template background');
   window.__exports = { ...window.__exports, [name]: downloaded.href };
 };
 async function run() {
@@ -68,17 +72,23 @@ async function run() {
   check(data.entries[2].todoLabel.includes('+ 20') && data.entries[2].progress === 5, 'Actual todo progress missing');
   await mount('normal');
   await until(() => !button('保存时间轴图片').disabled, 'Bundled Chinese fonts failed to load');
-  for (const [name, selector] of [['瑞士网格', '.card-swiss'], ['书刊目录', '.card-editorial']]) {
+  for (const [name, id] of [['瑞士网格', 'swiss'], ['书刊目录', 'editorial'], ['暗夜终端', 'terminal'], ['极简轨道', 'muji']]) {
     button(name).click(); await wait();
-    const card = document.querySelector(selector);
+    const card = document.querySelector('.card-' + id);
     check(card && card.textContent.includes('12h 50m') && card.textContent.includes('4.3'), 'Template lacks daily summary');
     check(card.textContent.includes('%博雅通识') && card.textContent.includes('@看完《百年孤独》') && card.textContent.includes('有氧运动 5km'), 'Template loses linked metadata or final record');
-    check(card.querySelectorAll('.sw-row, .ed-item').length === 5, 'Template loses records');
+    check(card.querySelectorAll('.sw-row, .ed-item, .tm-entry, .mj-item').length === 5, 'Template loses records');
     check((card.textContent.match(/LUMOSTIME/g) || []).length === 1, 'Template needs one brand label');
     check(getComputedStyle(card).fontFamily.includes('Timeline Share'), 'Explicit Chinese font missing');
     check(![...card.querySelectorAll('*')].some(node => node.scrollWidth > node.clientWidth + 2 && node.clientWidth > 0), 'Template content overflows');
-    await save(name === '瑞士网格' ? 'swiss' : 'editorial');
-    await capture(name === '瑞士网格' ? 'swiss-mobile' : 'editorial-mobile');
+    if (id === 'terminal') {
+      check(getComputedStyle(card.querySelector('.tm-stat-focus')).color === 'rgb(52, 211, 153)', 'Terminal average focus loses its green accent');
+      check(card.querySelector('.tm-ascii-bar').textContent.includes('20/400') && card.querySelector('.tm-ascii-bar').textContent.includes('[█░░░░░░░░░]'), 'Terminal progress is not based on the actual todo');
+      check([...card.querySelectorAll('.tm-tree')].every(tree => tree.lastElementChild.querySelector('.tm-glyph').textContent === '└─'), 'Terminal tree has an unclosed final branch');
+    }
+    if (id === 'muji') check(card.querySelectorAll('.mj-node.solid').length === 3 && card.querySelector('.mj-hair-fill').style.width === '5%', 'Spine focus nodes or progress are incorrect');
+    await save(id);
+    await capture(id + '-mobile');
   }
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Mobile preview overflows');
   check(runRegisteredHardwareBackHandler() && closed === 1, 'Android back does not close share');
@@ -90,15 +100,26 @@ async function run() {
   check(main.scrollHeight > main.clientHeight && document.querySelectorAll('.ed-item').length === 75, 'Long timeline cannot scroll to every entry');
   check(!document.querySelector('.timeline-share-card script'), 'Notes are interpreted as HTML');
   await save('long');
+  for (const [name, id] of [['暗夜终端', 'terminal'], ['极简轨道', 'muji']]) {
+    button(name).click(); await wait();
+    check(document.querySelectorAll('.tm-entry, .mj-item').length === 75, 'New template loses long-timeline entries');
+    await save('long-' + id);
+  }
   await mount('empty', { logs: [] });
   check(button('保存时间轴图片').disabled && document.querySelector('main').textContent.includes('当日无记录可导出'), 'Empty state can export');
   await mount('unknown', { logs: [{ ...logs[0], categoryId: 'deleted', activityId: 'deleted' }], todos: [], scopes: [] });
   check(document.querySelector('.timeline-share-card').textContent.includes('未知') && document.querySelector('.sw-metric-val:last-child'), 'Deleted metadata crashes card');
   check(document.querySelectorAll('.sw-meta-tags, .sw-note, .sw-focus-dots').length === 0 && document.querySelector('.timeline-share-card').textContent.includes('N/A'), 'Absent metadata leaves empty details');
+  for (const name of ['暗夜终端', '极简轨道']) {
+    button(name).click(); await wait();
+    check(document.querySelector('.timeline-share-card').textContent.includes('N/A'), 'New template invents a focus score');
+    check(!document.querySelector('.tm-tree, .mj-inline-meta, .mj-goal-block, .mj-note, .mj-focus-tag'), 'New template leaves empty metadata');
+  }
+  button('瑞士网格').click(); await wait();
   await capture('swiss-narrow');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Narrow mobile preview overflows');
   await mount('desktop'); button('书刊目录').click(); await wait(); await capture('editorial-desktop');
-  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'both templates export full 1125px PNGs with real statistics and metadata', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely within canvas limits', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
+  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all four templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal branches/ASCII progress and spine focus nodes/progress use real data', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
 }
 run().catch(error => { window.__result = { error: error.stack || String(error) }; });
 ` },

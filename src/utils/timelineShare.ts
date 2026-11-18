@@ -1,9 +1,10 @@
 /**
  * @file timelineShare.ts
  * @input Selected date, actual logs and linked category/todo/scope data
- * @output Chronological daily export records and presentation data for both image templates
+ * @output Chronological daily export records and presentation data for timeline image templates
  * @pos Utils (Timeline Sharing)
  * @updated 2026-11-18: Shares the existing text export's day boundaries with image exports.
+ * @updated 2026-11-18: Exposes actual todo progress ratios for terminal and spine layouts.
  */
 import type { Category, Log, Scope, TodoItem } from '../types';
 
@@ -58,6 +59,8 @@ export const buildTimelineShareData = ({ date, logs, categories, todos, scopes }
           return scope ? [`%${scope.name}`] : [];
         }),
         todoLabel,
+        progressLabel: todo?.isProgress && todo.totalAmount && todo.totalAmount > 0
+          ? `${todo.completedUnits ?? 0}/${todo.totalAmount}` : '',
         progress: todo?.isProgress && todo.totalAmount && todo.totalAmount > 0
           ? Math.max(0, Math.min(100, (todo.completedUnits ?? 0) / todo.totalAmount * 100)) : null,
         note: log.note?.trim() || ''

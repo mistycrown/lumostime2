@@ -3,6 +3,7 @@
  * @input Daily timeline card markup
  * @output Scoped styles from the two supplied HTML templates and bundled Chinese font faces
  * @updated 2026-11-18: Preserves paper layouts while allowing long names and multiline notes.
+ * @updated 2026-11-18: Adds scoped terminal-grid and minimal-spine template styles.
  */
 @font-face {
   font-family: 'Timeline Share Sans';
@@ -404,3 +405,386 @@
 .timeline-share-card .ed-title { flex-shrink: 1; min-width: 0; }
 .timeline-share-card .ed-kicker { flex-wrap: wrap; }
 .timeline-share-card .ed-colophon span { display: inline-block; margin-top: 6px; font-size: 8px; }
+
+.timeline-share-card.card-terminal {
+  width: 375px;
+  box-sizing: border-box;
+  background-color: #111317;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: #E2E8F0;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Timeline Share Sans", "Microsoft YaHei", monospace;
+  font-variant-numeric: tabular-nums;
+  padding: 18px 18px 18px;
+  border: 1px solid #262A33;
+  line-height: 1.5;
+}
+.timeline-share-card.card-terminal * { box-sizing: border-box; }
+.timeline-share-card.card-terminal .tm-winbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #242934;
+  margin-bottom: 12px;
+}
+.timeline-share-card.card-terminal .tm-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+.timeline-share-card.card-terminal .tm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.timeline-share-card.card-terminal .tm-path {
+  font-size: 10px;
+  color: #64748B;
+}
+.timeline-share-card.card-terminal .tm-cmd {
+  font-size: 11px;
+  color: #94A3B8;
+  margin-bottom: 4px;
+}
+.timeline-share-card.card-terminal .tm-prompt {
+  color: #34D399;
+  font-weight: 700;
+}
+.timeline-share-card.card-terminal .tm-date {
+  font-size: 18px;
+  font-weight: 700;
+  color: #F8FAFC;
+  margin: 0 0 10px;
+}
+.timeline-share-card.card-terminal .tm-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid #262A33;
+  border-radius: 6px;
+  margin-bottom: 14px;
+  font-size: 11px;
+}
+.timeline-share-card.card-terminal .tm-stat-k {
+  color: #64748B;
+  font-size: 9.5px;
+}
+.timeline-share-card.card-terminal .tm-stat-v {
+  color: #F59E0B;
+  font-weight: 700;
+  font-size: 14px;
+  margin-top: 1px;
+}
+.timeline-share-card.card-terminal .tm-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.timeline-share-card.card-terminal .tm-entry {
+  border-left: 1.5px solid #2A303D;
+  padding-left: 10px;
+}
+.timeline-share-card.card-terminal .tm-head-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.timeline-share-card.card-terminal .tm-time {
+  color: #F59E0B;
+  font-weight: 700;
+}
+.timeline-share-card.card-terminal .tm-dur {
+  color: #94A3B8;
+  font-size: 10.5px;
+}
+.timeline-share-card.card-terminal .tm-l1 {
+  color: #34D399;
+  font-weight: 700;
+  background-color: rgba(52, 211, 153, 0.1);
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.timeline-share-card.card-terminal .tm-l2 {
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  color: #F8FAFC;
+  font-weight: 700;
+  font-size: 13px;
+}
+.timeline-share-card.card-terminal .tm-tree {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+.timeline-share-card.card-terminal .tm-branch {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.timeline-share-card.card-terminal .tm-glyph {
+  color: #475569;
+  flex-shrink: 0;
+  user-select: none;
+}
+.timeline-share-card.card-terminal .tm-goal-txt {
+  color: #38BDF8;
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+}
+.timeline-share-card.card-terminal .tm-ascii-bar {
+  color: #38BDF8;
+  font-size: 10.5px;
+  margin-top: 1px;
+}
+.timeline-share-card.card-terminal .tm-domain-badge {
+  color: #C084FC;
+  font-weight: 600;
+}
+.timeline-share-card.card-terminal .tm-stars {
+  color: #FACC15;
+}
+.timeline-share-card.card-terminal .tm-note-txt {
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  color: #CBD5E1;
+  word-break: break-word;
+}
+.timeline-share-card.card-terminal .tm-note-empty {
+  color: #475569;
+  font-style: italic;
+}
+.timeline-share-card.card-terminal .tm-foot {
+  margin-top: 14px;
+  padding-top: 9px;
+  border-top: 1px solid #242934;
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: #64748B;
+}
+
+.timeline-share-card.card-muji {
+  width: 375px;
+  box-sizing: border-box;
+  background-color: #F8F7F4;
+  color: #1F1F1D;
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding: 24px 20px 20px;
+  border: 1px solid #E2DFD7;
+  line-height: 1.5;
+}
+.timeline-share-card.card-muji * { box-sizing: border-box; }
+.timeline-share-card.card-muji .mj-header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #D8D4CA;
+  margin-bottom: 16px;
+}
+.timeline-share-card.card-muji .mj-sub {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #78756E;
+  margin-bottom: 4px;
+}
+.timeline-share-card.card-muji .mj-date {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  margin: 0 0 8px;
+  color: #1F1F1D;
+}
+.timeline-share-card.card-muji .mj-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11px;
+  color: #78756E;
+}
+.timeline-share-card.card-muji .mj-summary strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #1F1F1D;
+  font-weight: 700;
+}
+.timeline-share-card.card-muji .mj-timeline {
+  display: flex;
+  flex-direction: column;
+}
+.timeline-share-card.card-muji .mj-item {
+  display: flex;
+  align-items: stretch;
+}
+.timeline-share-card.card-muji .mj-time-col {
+  width: 64px;
+  flex-shrink: 0;
+  text-align: right;
+  padding-right: 10px;
+  padding-top: 1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.timeline-share-card.card-muji .mj-t1 {
+  font-weight: 700;
+  color: #1F1F1D;
+}
+.timeline-share-card.card-muji .mj-t2 {
+  font-size: 10px;
+  color: #78756E;
+}
+.timeline-share-card.card-muji .mj-spine-col {
+  width: 18px;
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.timeline-share-card.card-muji .mj-spine-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background-color: #D0CCC2;
+}
+.timeline-share-card.card-muji .mj-item:first-child .mj-spine-line {
+  top: 6px;
+}
+.timeline-share-card.card-muji .mj-item:last-child .mj-spine-line {
+  bottom: calc(100% - 8px);
+}
+.timeline-share-card.card-muji .mj-node {
+  position: relative;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  border: 1.5px solid #1F1F1D;
+  background-color: #F8F7F4;
+}
+.timeline-share-card.card-muji .mj-node.solid {
+  background-color: #1F1F1D;
+}
+.timeline-share-card.card-muji .mj-content {
+  flex: 1;
+  min-width: 0;
+  padding-left: 10px;
+  padding-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.timeline-share-card.card-muji .mj-item:last-child .mj-content {
+  padding-bottom: 4px;
+}
+.timeline-share-card.card-muji .mj-head-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+.timeline-share-card.card-muji .mj-act-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.timeline-share-card.card-muji .mj-l2 {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #1F1F1D;
+}
+.timeline-share-card.card-muji .mj-l1 {
+  font-size: 11px;
+  color: #78756E;
+}
+.timeline-share-card.card-muji .mj-right-meta {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  color: #78756E;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.timeline-share-card.card-muji .mj-focus-tag {
+  color: #1F1F1D;
+  font-weight: 700;
+}
+.timeline-share-card.card-muji .mj-inline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.timeline-share-card.card-muji .mj-domain {
+  font-size: 10.5px;
+  color: #57544E;
+  background-color: #EFECE5;
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.timeline-share-card.card-muji .mj-goal-block {
+  font-size: 10.5px;
+  color: #4A4742;
+  padding: 4px 0;
+}
+.timeline-share-card.card-muji .mj-goal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.timeline-share-card.card-muji .mj-goal-ratio {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  color: #1F1F1D;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.timeline-share-card.card-muji .mj-hair-track {
+  width: 100%;
+  height: 1.5px;
+  background-color: #DCD8CE;
+  margin-top: 4px;
+}
+.timeline-share-card.card-muji .mj-hair-fill {
+  height: 100%;
+  background-color: #1F1F1D;
+}
+.timeline-share-card.card-muji .mj-note {
+  font-size: 12px;
+  color: #57544E;
+  line-height: 1.55;
+  word-break: break-word;
+}
+.timeline-share-card.card-muji .mj-note-empty {
+  font-size: 11px;
+  color: #A39F96;
+  font-style: italic;
+}
+.timeline-share-card.card-muji .mj-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #D8D4CA;
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: #78756E;
+}
+.timeline-share-card.card-terminal .tm-stat-focus { color: #34D399; }
+.timeline-share-card .tm-meta-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.timeline-share-card .tm-branch-content { flex: 1; min-width: 0; }
+.timeline-share-card .tm-note-txt,
+.timeline-share-card .mj-note { white-space: pre-wrap; }
+.timeline-share-card .tm-ascii-bar { overflow-wrap: normal; }
+.timeline-share-card .mj-summary { flex-wrap: wrap; gap: 4px 14px; }
+.timeline-share-card .mj-act-wrap { min-width: 0; }
+.timeline-share-card .mj-goal-row { align-items: flex-start; flex-wrap: wrap; }
+.timeline-share-card .mj-item:only-child .mj-spine-line { display: none; }
