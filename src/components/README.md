@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-18: `AddLogModal` uses an unblurred translucent scrim so opening a record no longer snaps the gallery from sharp to blurred before the dark layer fades in.
+
 Update 2026-11-15: The global stylesheet hides the entire `BottomNavigation`, including custom backgrounds and decorations, while a Memoir input has focus. It restores automatically on blur or when the comment form is removed.
 
 Update 2026-11-12: `TodoScheduleDateNavigation` offers six day-count presets from 5 through 10 when enabled; Todo multi-day only enables this footer on wide screens.

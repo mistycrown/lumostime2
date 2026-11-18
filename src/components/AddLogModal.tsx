@@ -1,5 +1,6 @@
 /**
  * @file AddLogModal.tsx
+ * @updated 2026-11-18: Removes the overlay backdrop blur that popped over gallery images when a record opened.
  * @updated 2026-11-04: Uses an icon-only completion toggle and quick task creation in the todo picker.
  * @updated 2026-10-16: Completes the recurring occurrence on the log start date.
  * @updated 2026-10-11: Settles note positioning after delayed keyboard panning/native scroll and stops correction on manual navigation.
@@ -723,7 +724,7 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
 
   return (
     <div
-      className="fixed inset-0 z-[220] flex items-end md:items-center justify-center bg-stone-900/40 backdrop-blur-sm animate-fadeIn pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-0 z-[220] flex items-end md:items-center justify-center bg-stone-900/40 animate-fadeIn pb-[env(safe-area-inset-bottom)]"
       onClick={handleClose}
     >
       {/* Modal Content - Bottom Sheet on Mobile, Center on Desktop */}
