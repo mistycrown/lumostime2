@@ -4,7 +4,7 @@
  * @output Regression coverage for matching index/detail progress and inherited goal alerts
  * @pos View test
  * @updated 2026-11-03: Verify compact cards use detail-card filter context and current series inheritance.
- * @updated 2026-11-18: Cover current-period cards, local date boundaries and retained expiry alerts.
+ * @updated 2026-11-18: Cover current-period cards, local boundaries and expired cards with pending alerts.
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -49,7 +49,7 @@ beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 18, 
 afterEach(() => { vi.restoreAllMocks(); alerts.items = []; });
 
 describe('scope index current-period goals', () => {
-  test('only shows unarchived goals whose date range includes today', () => {
+  test('shows current goals and expired goals with pending alerts while hiding future and archived goals', () => {
     const html = renderIndex([
       makeGoal({ id: 'current', title: 'Current goal' }),
       makeGoal({ id: 'future', title: 'Future goal', startDate: '2026-11-19' }),
@@ -59,9 +59,20 @@ describe('scope index current-period goals', () => {
 
     expect(html).toContain('Current goal');
     expect(html).not.toContain('Future goal');
-    expect(html).not.toContain('Past goal');
+    expect(html).toContain('Past goal');
     expect(html).not.toContain('Archived goal');
     expect(alerts.items.map(({ goal }) => goal.id)).toEqual(['past']);
+  });
+
+  test('retains both successful and failed expired goal cards while their alerts are visible', () => {
+    const html = renderIndex([
+      makeGoal({ id: 'success', title: 'Successful expired goal', endDate: '2026-11-17', targetValue: 1800 }),
+      makeGoal({ id: 'failure', title: 'Failed expired goal', endDate: '2026-11-17' })
+    ]);
+    expect(html).toContain('Successful expired goal');
+    expect(html).toContain('Failed expired goal');
+    expect(alerts.items.map(({ goal, statusInfo }) => [goal.id, statusInfo.isCompleted]))
+      .toEqual([['success', true], ['failure', false]]);
   });
 
   test.each([
@@ -120,7 +131,7 @@ describe('scope index/detail goal consistency', () => {
       expect(html).toContain('width:50%');
     }
     const expiredPhase = { ...phase, endDate: '2026-10-31' };
-    expect(renderIndex([expiredPhase], [majorGoal])).not.toContain('1h 0m / 2h 0m');
+    expect(renderIndex([expiredPhase], [majorGoal])).toContain('1h 0m / 2h 0m');
     expect(alerts.items).toHaveLength(1);
     expect(alerts.items[0].goal).toEqual(applyMajorGoalInheritance(expiredPhase, majorGoal));
     expect(alerts.items[0].statusInfo.progress.current).toBe(3600);

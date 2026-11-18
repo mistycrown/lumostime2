@@ -9,7 +9,7 @@
  * @updated 2026-08-09: Planned timeline blocks are excluded from scope overview statistics.
  * @updated 2026-09-26: Removes the extra transparent-title-bar background mask from the scope index.
  * @updated 2026-11-03: Match scope-detail goal progress by inheriting series rules and providing the full filter context to cards.
- * @updated 2026-11-18: Show only current-period goal cards using inclusive local dates while retaining expiry alerts.
+ * @updated 2026-11-18: Show current-period cards and expired cards with undismissed alerts; hide future goals.
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
@@ -218,7 +218,8 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
                         const scopeGoals = inheritedGoals.filter(goal => {
                             if (goal.scopeId !== scope.id || goal.status !== 'active') return false;
                             const { start, end } = getGoalDateRange(goal.startDate, goal.endDate);
-                            return now >= start && now <= end;
+                            // 过期目标在提醒关闭前保留进度卡片。
+                            return now >= start && (now <= end || !dismissedAlerts.has(goal.id));
                         });
 
                         return (
