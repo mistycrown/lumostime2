@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatAppliedActionRenderer.tsx
+ * @updated 2026-11-18: Displays execution labels on task create and update results, including restored values after undo.
  * @updated 2026-11-04: Keeps the task title visible after a Plan block is rescheduled.
  * @updated 2026-10-26: Displays application reminder timestamps and calendar preferences on todo results.
  * @updated 2026-10-09: Renders node description writebacks with open and undo actions.
@@ -409,6 +410,7 @@ const RenderTodoAction: React.FC<AIBackfillChatAppliedActionRendererProps & {
       return names.length > 0 ? names : action.snapshot.defaultScopeNames;
     })()
     : action.snapshot.defaultScopeNames;
+  const executionTags = liveTodo ? liveTodo.executionTags : action.snapshot.executionTags;
 
   return (
     <div
@@ -457,6 +459,8 @@ const RenderTodoAction: React.FC<AIBackfillChatAppliedActionRendererProps & {
             <span>{scopeName}</span>
           </span>
         ))}
+
+        {executionTags?.map((tag) => <span key={`execution-${tag.id}`} className="inline-flex items-center">{tag.name}</span>)}
 
         {action.snapshot.scheduledDate && (
           <span className="inline-flex items-center">
@@ -595,6 +599,7 @@ const RenderUpdateTodoAction: React.FC<AIBackfillChatAppliedActionRendererProps 
             </span>
           ))}
           {displayTodo.pin && <span className="inline-flex items-center">Pin</span>}
+          {displayTodo.executionTags?.map((tag) => <span key={`execution-${tag.id}`} className="inline-flex items-center">{tag.name}</span>)}
           {displayTodo.scheduledDate && <span className="inline-flex items-center">安排 {displayTodo.scheduledDate}</span>}
           {displayTodo.deadlineDate && <span className="inline-flex items-center">截止 {displayTodo.deadlineDate}</span>}
           {TODO_REMINDER_FIELDS.map((field) => {

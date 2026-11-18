@@ -1,5 +1,6 @@
 /**
  * @file assistantActionExecutor.ts
+ * @updated 2026-11-18: Applies reversible task execution-tag changes using current library identities and validates nested writes atomically.
  * @updated 2026-11-16: Preserves self-belief group membership during AI writes.
  * @updated 2026-11-04: Reschedules virtual Plan blocks and rolls back plan batches without changing todo progress.
  * @updated 2026-10-26: Executes reversible todo reminder patches with atomic date/time validation.
@@ -30,6 +31,7 @@ import type {
   Scope,
   TodoCategory,
   TodoItem,
+  TodoExecutionTag,
   TodoReminders,
   TodoRecurrenceRule
 } from '../types';
@@ -58,6 +60,10 @@ import { buildTimelinePlannedLog } from '../utils/todoRecurringPlanUtils';
 import { validateAILogAttributeValues } from '../utils/aiLogAttributeUtils';
 import { applyAINodeUpdate, linkAINoteNodes, type AINodeSnapshot } from '../utils/aiNodeUtils';
 import { applyAITodoReminderPatch } from '../utils/aiTodoReminderUtils';
+import { normalizeAITodoExecutionTags } from '../utils/aiTodoExecutionTagUtils';
+import { normalizeTodoExecutionTags } from '../utils/todoExecutionTags';
+import { discoverExecutionTags } from '../utils/todoExecutionLibrary';
+import { todoExecutionLibraryService } from './todoExecutionLibraryService';
 import type { AssistantToolCall, AssistantUpsertNodeToolCall } from '../types/assistant';
 
 export interface AppliedUpsertNodeAction {
@@ -115,6 +121,7 @@ export interface AppliedCreatePlannedLogAction {
 export interface AppliedCreateTodoSnapshot {
   todoId?: string;
   title: string;
+  executionTags?: TodoExecutionTag[];
   kind?: TodoItem['kind'];
   categoryId: string;
   categoryName: string;
@@ -358,6 +365,7 @@ const stripSubtaskDatesIfNotRequested = (
     args: {
       parentTodoId: toolCall.args.parentTodoId,
       title: toolCall.args.title,
+      ...(toolCall.args.executionTags !== undefined ? { executionTags: toolCall.args.executionTags } : {}),
       ...(toolCall.args.note ? { note: toolCall.args.note } : {})
     }
   }));
@@ -373,6 +381,7 @@ const stripNestedSubtaskDatesIfNotRequested = (
 
   return subtasks.map((subtask) => ({
     title: subtask.title,
+    ...(subtask.executionTags !== undefined ? { executionTags: subtask.executionTags } : {}),
     ...(subtask.note ? { note: subtask.note } : {})
   }));
 };
@@ -396,6 +405,18 @@ export const applyTodoSave = (currentTodos: TodoItem[], todo: TodoItem): TodoIte
   return syncSubtaskProgressToParentTodos(nextTodos);
 };
 
+const resolveAITodoExecutionTags = (value: unknown, todos: TodoItem[]): TodoExecutionTag[] => {
+  const library = discoverExecutionTags(todoExecutionLibraryService.getSnapshot(), todos);
+  const selected = normalizeAITodoExecutionTags(value).map((tag) => {
+    const existing = library.tags.find((item) => item.id === tag.id);
+    if (!existing || library.deletedTagIds.includes(tag.id)) {
+      throw new Error(`执行标签“${tag.name}”已删除或不存在，请使用现有标签`);
+    }
+    return { ...existing };
+  });
+  return normalizeTodoExecutionTags(selected);
+};
+
 const createSubtaskTodo = (
   currentTodos: TodoItem[],
   parentTodo: TodoItem,
@@ -410,6 +431,7 @@ const createSubtaskTodo = (
     isCompleted: false,
     pin: false,
     completedUnits: 0,
+    ...(args.executionTags !== undefined ? { executionTags: resolveAITodoExecutionTags(args.executionTags, currentTodos) } : {}),
     ...(args.note ? { note: args.note } : {}),
     ...(args.scheduledDate ? { scheduledDate: args.scheduledDate } : {}),
     ...(args.deadlineDate ? { deadlineDate: args.deadlineDate } : {})
@@ -1581,9 +1603,11 @@ export const assistantActionExecutor = {
       };
 
       try {
+        if (args.executionTags !== undefined) newTodo.executionTags = resolveAITodoExecutionTags(args.executionTags, nextTodos);
         newTodo.reminders = applyAITodoReminderPatch(newTodo, args.reminders);
         // Validate children before saving any part of the parent/child bundle.
         for (const child of args.subtasks || []) {
+          if (child.executionTags !== undefined) resolveAITodoExecutionTags(child.executionTags, nextTodos);
           applyAITodoReminderPatch({ ...newTodo, scheduledDate: child.scheduledDate,
             deadlineDate: child.deadlineDate, recurrenceRule: undefined, reminders: undefined }, child.reminders);
         }
@@ -1618,6 +1642,7 @@ export const assistantActionExecutor = {
         snapshot: {
           todoId: newTodo.id,
           title: newTodo.title,
+          ...(newTodo.executionTags !== undefined ? { executionTags: newTodo.executionTags } : {}),
           kind: todoKind,
           categoryId: newTodo.categoryId,
           categoryName: resolvedTodoCategory.name,
@@ -1784,6 +1809,7 @@ export const assistantActionExecutor = {
       };
 
       try {
+        if (patch.executionTags !== undefined) nextTodo.executionTags = resolveAITodoExecutionTags(patch.executionTags, nextTodos);
         nextTodo.reminders = applyAITodoReminderPatch(nextTodo, patch.reminders);
       } catch (error) {
         actions.push({ actionId: buildActionId(), kind: 'update_todo', status: 'failed',
@@ -1845,6 +1871,7 @@ export const assistantActionExecutor = {
 
       const resolvedCategory = context.todoCategories.find((category) => category.id === parentTodo.categoryId);
       try {
+        if (args.executionTags !== undefined) resolveAITodoExecutionTags(args.executionTags, nextTodos);
         applyAITodoReminderPatch({ ...parentTodo, scheduledDate: args.scheduledDate,
           deadlineDate: args.deadlineDate, reminders: undefined }, args.reminders);
       } catch (error) {
@@ -1864,6 +1891,7 @@ export const assistantActionExecutor = {
         snapshot: {
           todoId: liveSubtask.id,
           title: liveSubtask.title,
+          ...(liveSubtask.executionTags !== undefined ? { executionTags: liveSubtask.executionTags } : {}),
           categoryId: liveSubtask.categoryId,
           categoryName: resolvedCategory?.name || '',
           defaultScopeIds: liveSubtask.defaultScopeIds || [],

@@ -1,5 +1,6 @@
 /**
  * @file aiService.ts
+ * @updated 2026-11-18: Preserves validated execution-tag create, replace and clear payloads for tasks and subtasks.
  * @updated 2026-11-12: Accepts OpenAI-compatible structured content parts, including DeepSeek responses that return message content as an array.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Flushes/retries chat persistence before structured AI requests so unsaved local edits cannot be overlooked.
@@ -27,7 +28,8 @@
  Once I am updated, be sure to update my header comment and the folder's md.
  */
 import { normalizeMemoryOperations } from '../utils/assistantMemoryOperations';
-import { Scope, TodoKind, TodoRecurrenceRule, TodoReminders } from '../types';
+import { Scope, TodoExecutionTag, TodoKind, TodoRecurrenceRule, TodoReminders } from '../types';
+import { normalizeAITodoExecutionTags } from '../utils/aiTodoExecutionTagUtils';
 import type {
     AssistantLocalQueryRequest,
     AssistantLocalQueryTarget,
@@ -129,6 +131,7 @@ export interface AIPlannedLogToolCall {
 
 export interface AITodoNestedSubtaskArgs {
     title: string;
+    executionTags?: TodoExecutionTag[];
     note?: string;
     scheduledDate?: string;
     deadlineDate?: string;
@@ -137,6 +140,7 @@ export interface AITodoNestedSubtaskArgs {
 
 export interface AITodoCreateArgs {
     title: string;
+    executionTags?: TodoExecutionTag[];
     categoryId: string;
     kind?: TodoKind;
     linkedCategoryId?: string;
@@ -157,6 +161,7 @@ export interface AITodoToolCall {
 }
 
 export interface AITodoUpdatePatch {
+    executionTags?: TodoExecutionTag[] | null;
     title?: string;
     note?: string | null;
     kind?: TodoKind;
@@ -185,6 +190,7 @@ export interface AITodoUpdateToolCall {
 export interface AICreateSubtaskArgs {
     parentTodoId: string;
     title: string;
+    executionTags?: TodoExecutionTag[];
     note?: string;
     scheduledDate?: string;
     deadlineDate?: string;
@@ -1488,6 +1494,7 @@ const normalizeAssistantToolCalls = (value: unknown): AssistantToolCall[] => {
 
                     return [{
                         title,
+                        ...(candidate.executionTags !== undefined ? { executionTags: normalizeAITodoExecutionTags(candidate.executionTags) } : {}),
                         ...(candidate.reminders !== undefined ? { reminders: normalizeAITodoReminderPatch(candidate.reminders) as TodoReminders } : {}),
                         ...(typeof candidate.note === 'string' && candidate.note.trim() ? { note: candidate.note.trim() } : {}),
                         ...(normalizeOptionalDateString(candidate.scheduledDate) ? { scheduledDate: normalizeOptionalDateString(candidate.scheduledDate)! } : {}),
@@ -1498,6 +1505,7 @@ const normalizeAssistantToolCalls = (value: unknown): AssistantToolCall[] => {
             const normalized = {
                 toolName: 'create_todo' as const,
                 args: {
+                    ...(args.executionTags !== undefined ? { executionTags: normalizeAITodoExecutionTags(args.executionTags) } : {}),
                     title: typeof args.title === 'string' ? args.title.trim() : '',
                     categoryId: typeof args.categoryId === 'string' ? args.categoryId.trim() : '',
                     kind: normalizedKind,
@@ -1523,6 +1531,7 @@ const normalizeAssistantToolCalls = (value: unknown): AssistantToolCall[] => {
             const patch = args.patch || {};
             const normalizedRecurrenceRule = normalizeTodoRecurrenceRule(patch.recurrenceRule);
             const normalizedPatch = {
+                ...(patch.executionTags !== undefined ? { executionTags: normalizeAITodoExecutionTags(patch.executionTags) } : {}),
                 ...(patch.reminders !== undefined ? { reminders: normalizeAITodoReminderPatch(patch.reminders) } : {}),
                 ...(typeof patch.title === 'string' ? { title: patch.title.trim() } : {}),
                 ...(normalizeNullableString(patch.note) !== undefined ? { note: normalizeNullableString(patch.note) } : {}),
@@ -1556,6 +1565,7 @@ const normalizeAssistantToolCalls = (value: unknown): AssistantToolCall[] => {
             const normalized = {
                 toolName: 'create_subtask' as const,
                 args: {
+                    ...(args.executionTags !== undefined ? { executionTags: normalizeAITodoExecutionTags(args.executionTags) } : {}),
                     parentTodoId: typeof args.parentTodoId === 'string' ? args.parentTodoId.trim() : '',
                     ...(args.reminders !== undefined ? { reminders: normalizeAITodoReminderPatch(args.reminders) as TodoReminders } : {}),
                     title: typeof args.title === 'string' ? args.title.trim() : '',

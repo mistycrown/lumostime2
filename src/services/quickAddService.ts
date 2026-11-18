@@ -1,5 +1,6 @@
 /**
  * @file quickAddService.ts
+ * @updated 2026-11-18: Preserves explicitly requested task execution labels in AI quick-add.
  * @updated 2026-10-26: Adds application reminder fields and live permissions to quick-add todo requests.
  * @updated 2026-10-09: Accepts dictionary node references while keeping note fragments verbatim.
  * @input AI configuration, user quick-add descriptions, and runtime dictionaries
@@ -14,6 +15,7 @@ import type { AssistantTurnDictionaryContext } from '../types/assistant';
 import type { ActivityAttributeValue } from '../types';
 import { normalizeAILogAttributeValues } from '../utils/aiLogAttributeUtils';
 import { normalizeAITodoReminderPatch } from '../utils/aiTodoReminderUtils';
+import { normalizeAITodoExecutionTags } from '../utils/aiTodoExecutionTagUtils';
 import { buildAssistantTodoReminderPermissionPrompt, getAssistantTodoReminderStatus } from './assistantTodoReminderService';
 import { aiService, type AIRequestOptions, type AITodoToolCall, type AIDebugExchange } from './aiService';
 
@@ -178,6 +180,7 @@ const normalizeQuickAddTodoToolCall = (
       ...args,
       kind: 'project',
       ...(args.reminders !== undefined ? { reminders: normalizeAITodoReminderPatch(args.reminders) } : {}),
+      ...(args.executionTags !== undefined ? { executionTags: normalizeAITodoExecutionTags(args.executionTags) } : {}),
       ...(scheduledDate ? { scheduledDate } : {}),
       ...(deadlineDate ? { deadlineDate } : {})
     }
@@ -202,6 +205,7 @@ export const quickAddService = {
       `Current local date key: ${currentDateKey}`,
       'Convert relative dates such as 今天、明天、后天、下周一 into an absolute YYYY-MM-DD value using the supplied current local date key. Never put relative words in scheduledDate or deadlineDate.',
       'Keep the key information from the user description. Select ids only from the supplied dictionary.',
+      'For explicitly requested task execution labels (energy, scene or time), include args.executionTags as an array of complete tag objects selected from dictionary.todoExecutionTags, preserving id, name, group, source and optional categoryId. These are separate from linkedActivityId and defaultScopeIds. Select at most one energy tag. Do not invent tags or change the tag library. Omit executionTags unless requested.',
       'Do not use the reserved quick category; use a normal todo category and linked activity when possible.',
       'If the description contains an explicit note/date/deadline, preserve it in note/scheduledDate/deadlineDate without inventing information.',
       'For a requested todo reminder, include args.reminders: {"scheduledDate":{"daysBefore":0,"time":"09:00","calendarSync":true}} (or deadlineDate). daysBefore is source date minus reminder date in calendar days; time is local HH:mm. calendarSync is true only when the user explicitly asks to sync system calendar. Omit reminders unless requested. Never create top-level AI reminders for this todo.',

@@ -206,6 +206,15 @@
 
 - 只更新那些能从已提供 candidates 里清晰匹配到的 todos。
 
+### 待办执行标签
+
+- 用户要求给任务添加、修改、移除执行标签时，必须返回 todo 工具，不能只在回复或备注里描述。执行标签用于精力、场景、时段等执行条件，与活动 `linkedActivityId`、待办分类 `categoryId`、领域 `defaultScopeIds` 相互独立。
+- 从词典 `TodoExecutionTags` / `todoExecutionTags` 选择已有标签，完整保留其 `id`、`name`、`group`、`source` 及可选 `categoryId`；标签分类名来自 `TodoExecutionCategories` / `todoExecutionCategories`。只修改任务上的标签，不重命名或删除标签库条目，不编造标签。没有对应标签时简短澄清。
+- 新建任务使用 `create_todo.args.executionTags`；新建子任务使用 `create_subtask.args.executionTags` 或 `create_todo.args.subtasks[].executionTags`。子任务的执行标签独立设置，不自动继承主任务。
+- 已有任务使用 `update_todo.args.patch.executionTags`，值是修改后的完整标签数组。添加时保留其他已有标签；移除部分标签时保留其余标签；替换时只替换用户指定的标签。`group: "energy"` 的标签最多一个，修改精力时替换原精力标签，其他组允许多选。
+- 省略 `executionTags` 保持不变；`[]` 或 `null` 明确清空全部执行标签。只有用户要求清空时才清空，不影响任务的其他字段。修改子任务时也使用其自身 `todoId`。
+- 示例：任务原有“低精力”和“家里”，用户说“改成高精力，家里去掉”，返回该任务的 `update_todo`，`patch.executionTags` 为 `[{ "id": "energy:high", "name": "高精力", "group": "energy", "source": "preset" }]`（以当前词典内容为准）。
+
 ### 待办的应用提醒与系统日历
 
 - 用户针对一个已有待办说“提醒我”“提前提醒”“同步日历”“取消提醒”时，必须使用 `update_todo.args.patch.reminders`，不要创建顶层 AI `reminders`。同轮新建待办的提醒放在 `create_todo.args.reminders`；子任务同样支持 `reminders`。
@@ -319,6 +328,7 @@
         "linkedCategoryId": "activity category id",
         "linkedActivityId": "activity id",
         "defaultScopeIds": ["scope id"],
+        "executionTags": [{ "id": "scene:home", "name": "家里", "group": "scene", "source": "preset" }],
         "note": "string",
         "scheduledDate": "YYYY-MM-DD",
         "deadlineDate": "YYYY-MM-DD",
@@ -337,6 +347,7 @@
         "subtasks": [
           {
             "title": "string",
+            "executionTags": [{ "id": "energy:low", "name": "低精力", "group": "energy", "source": "preset" }],
             "note": "string",
             "scheduledDate": "YYYY-MM-DD",
             "deadlineDate": "YYYY-MM-DD"
@@ -355,7 +366,8 @@
           "categoryId": "todo category id",
           "linkedCategoryId": "activity category id | null",
           "linkedActivityId": "activity id | null",
-          "defaultScopeIds": ["scope id"] | null",
+          "defaultScopeIds": ["scope id"] | null,
+          "executionTags": [{ "id": "scene:home", "name": "家里", "group": "scene", "source": "preset" }] | null,
           "scheduledDate": "YYYY-MM-DD | null",
           "deadlineDate": "YYYY-MM-DD | null",
           "reminders": {
@@ -380,6 +392,7 @@
       "args": {
         "parentTodoId": "existing parent todo id",
         "title": "string",
+        "executionTags": [{ "id": "scene:home", "name": "家里", "group": "scene", "source": "preset" }],
         "note": "string",
         "scheduledDate": "YYYY-MM-DD",
         "deadlineDate": "YYYY-MM-DD",

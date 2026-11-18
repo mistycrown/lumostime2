@@ -1,5 +1,6 @@
 /**
  * @file aiService.test.ts
+ * @updated 2026-11-18: Verifies execution labels survive all foreground task tools and quick-add parsing.
  * @updated 2026-11-12: Covers OpenAI-compatible content-part arrays returned by native AI providers.
  * @updated 2026-11-12: Recovers folder-name create operations and reports malformed memory writes.
  * @updated 2026-10-26: Covers todo/calendar reminder parsing in ordinary chat and quick-add.
@@ -69,6 +70,36 @@ describe('aiService unified turn normalization', () => {
       configurable: true
     });
     vi.restoreAllMocks();
+  });
+
+  it('preserves execution-label create, child, replacement and clear operations from a model response', async () => {
+    const tag = { id: 'scene:home', name: '家里', group: 'scene', source: 'preset' };
+    const calls = [
+      { toolName: 'create_todo', args: { title: '整理报告', kind: 'quick', categoryId: '__virtual_quick__', executionTags: [tag],
+        subtasks: [{ title: '检查错字', executionTags: [tag] }] } },
+      { toolName: 'create_subtask', args: { parentTodoId: 'parent', title: '检查格式', executionTags: [tag] } },
+      { toolName: 'update_todo', args: { todoId: 'todo', patch: { executionTags: [tag] } } },
+      { toolName: 'update_todo', args: { todoId: 'todo', patch: { executionTags: [] } } },
+      { toolName: 'update_todo', args: { todoId: 'todo', patch: { executionTags: null } } },
+      { toolName: 'update_todo', args: { todoId: 'todo', patch: { note: '保留标签' } } }
+    ];
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, value: vi.fn().mockResolvedValue(createJsonTextResponse({
+      choices: [{ message: { content: JSON.stringify({ outcome: 'reply', assistantReply: '已处理', memoryAction: 'no_update', toolCalls: calls }) } }]
+    })) });
+    const { output } = await aiService.requestAssistantUnifiedTurnWithDebug({ mode: 'foreground', systemPrompt: 'system', userPrompt: 'user' });
+    expect(output.toolCalls).toEqual(calls.map((call, index) => index === 4
+      ? { ...call, args: { todoId: 'todo', patch: { executionTags: [] } } } : call));
+  });
+
+  it('preserves execution labels requested through quick-add', async () => {
+    const tag = { id: 'scene:home', name: '家里', group: 'scene', source: 'preset' };
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, value: vi.fn().mockResolvedValue(createJsonTextResponse({
+      choices: [{ message: { content: JSON.stringify({ toolCalls: [{ toolName: 'create_todo', args: {
+        title: '整理报告', categoryId: 'work', linkedActivityId: 'writing', executionTags: [tag]
+      } }] }) } }]
+    })) });
+    const { toolCall } = await quickAddService.requestQuickAddTodoWithDebug('整理报告，执行标签家里');
+    expect(toolCall?.args.executionTags).toEqual([tag]);
   });
 
   it('normalizes a folder-name memory create and reports any discarded operation', async () => {

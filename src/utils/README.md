@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-18: `aiTodoExecutionTagUtils` validates assistant tag arrays before task writes, accepts explicit clearing, and uses the existing deduplication and single-energy selection rules. Malformed replacements fail instead of silently clearing task labels.
+
 Update 2026-11-18: `timelineShare.ts` shares daily record selection between text/image timeline exports and resolves category/activity labels, linked todo progress, scopes, notes, duration and average focus for the two paper templates.
 
 Update 2026-11-12: `timelineMultiDayUtils` provides desktop presets from 5 through 10 and normalizes legacy preferences into that range without changing the shared date-range and paging helpers.

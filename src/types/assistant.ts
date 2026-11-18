@@ -1,5 +1,6 @@
 /**
  * @file assistant.ts
+ * @updated 2026-11-18: Supports execution-tag selection and clearing on task and subtask writes, with a complete tag dictionary.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Identifies planned blocks in assistant log dictionaries.
  * @updated 2026-10-29: Exposes structured todo execution tags to assistant dictionary contexts.
@@ -448,6 +449,8 @@ export interface AssistantLogDictionaryItem {
 }
 
 export interface AssistantTurnDictionaryContext {
+  todoExecutionCategories?: Array<{ id: string; name: string }>;
+  todoExecutionTags?: TodoExecutionTag[];
   nodes?: AssistantNodeDictionaryItem[];
   activityCategories?: AssistantActivityCategoryDictionaryItem[];
   scopes?: AssistantScopeDictionaryItem[];
@@ -555,6 +558,7 @@ export interface AssistantCreatePlannedLogToolCall {
 
 export interface AssistantCreateTodoSubtaskArgs {
   title: string;
+  executionTags?: TodoExecutionTag[];
   note?: string;
   scheduledDate?: string;
   deadlineDate?: string;
@@ -565,6 +569,7 @@ export interface AssistantCreateTodoToolCall {
   toolName: 'create_todo';
   args: {
     title: string;
+    executionTags?: TodoExecutionTag[];
     categoryId: string;
     kind?: TodoKind;
     linkedCategoryId?: string;
@@ -585,6 +590,7 @@ export interface AssistantUpdateTodoToolCall {
   args: {
     todoId: string;
     patch: {
+      executionTags?: TodoExecutionTag[] | null;
       title?: string;
       note?: string | null;
       kind?: TodoKind;
@@ -607,6 +613,7 @@ export interface AssistantCreateSubtaskToolCall {
   args: {
     parentTodoId: string;
     title: string;
+    executionTags?: TodoExecutionTag[];
     note?: string;
     scheduledDate?: string;
     deadlineDate?: string;

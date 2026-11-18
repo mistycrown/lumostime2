@@ -1,5 +1,6 @@
 /**
  * @file assistantLocalSearchService.test.ts
+ * @updated 2026-11-18: Verifies execution labels survive task lookup and digest serialization for later edits.
  * @updated 2026-11-11: Verifies exact-ID memory follow-up after canonical create/update/delete.
  * @updated 2026-10-26: Verifies reminder settings survive lookup and digest serialization.
  * @input Synthetic local assistant-query requests plus lightweight logs/todos/categories/reviews fixtures
@@ -77,6 +78,17 @@ describe('assistantLocalSearchService', () => {
     });
     expect(result.items[0].metadata?.reminders).toEqual(reminders);
     expect(result.digest).toContain(JSON.stringify(reminders));
+  });
+
+  it('returns existing execution labels so later edits can preserve unmentioned labels', () => {
+    const executionTags = [{ id: 'scene:home', name: '家里', group: 'scene' as const, source: 'preset' as const }];
+    const result = assistantLocalSearchService.runQuery({ round: 1,
+      request: { mode: 'keyword_search', targets: ['todos'], query: '提交报告' },
+      todos: [{ id: 'report', categoryId: 'work', title: '提交报告', isCompleted: false, executionTags }],
+      logs: [], categories: [], todoCategories: [{ id: 'work', name: '工作', icon: 'W' }], scopes: [], dailyReviews: [], weeklyReviews: [], monthlyReviews: []
+    });
+    expect(result.items[0].metadata?.executionTags).toEqual(executionTags);
+    expect(result.digest).toContain(JSON.stringify(executionTags));
   });
 
   it('returns all stored principles without keyword filtering or limit slicing', () => {

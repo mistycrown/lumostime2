@@ -1,5 +1,6 @@
 ﻿/**
  * @file assistantContextBuilder.ts
+ * @updated 2026-11-18: Exposes all available execution labels and categories, including labels not yet attached to tasks.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Exposes Plan markers and bounded cross-date foreground Plan candidates for rescheduling.
  * @updated 2026-10-29: Includes structured todo execution tags in compact and JSON assistant dictionaries.
@@ -47,6 +48,8 @@ import { getTodoKind } from '../utils/todoKindUtils';
 import { ensureQuickTodoCategory } from '../utils/todoQuickCategoryUtils';
 import { getSortedActivityAttributes } from '../utils/activityAttributeUtils';
 import { normalizeTodoExecutionTags } from '../utils/todoExecutionTags';
+import { discoverExecutionTags } from '../utils/todoExecutionLibrary';
+import { todoExecutionLibraryService } from './todoExecutionLibraryService';
 
 interface BuildStateContextParams {
   currentDateTime: string;
@@ -463,12 +466,15 @@ export const assistantContextBuilder = {
       buildExactTableSection('Scopes', ['id', 'name'], scopeRows),
       buildExactTableSection('Nodes', ['id', 'name', 'aliases', 'description', 'categoryId'], (context.nodes || []).map((node) => [node.id, node.name, node.aliases, node.description, node.categoryId])),
       buildExactTableSection('TodoCategories', ['id', 'name'], todoCategoryRows),
+      buildExactTableSection('TodoExecutionCategories', ['id', 'name'], (context.todoExecutionCategories || []).map(({ id, name }) => [id, name])),
+      buildExactTableSection('TodoExecutionTags', ['id', 'name', 'group', 'source', 'categoryId'], (context.todoExecutionTags || []).map((tag) => [tag.id, tag.name, tag.group, tag.source, tag.categoryId])),
       buildExactTableSection('Todos', ['id', 'title', 'kind', 'path', 'parentTodoId', 'parentTodoTitle', 'categoryId', 'categoryName', 'linkedCategoryId', 'linkedActivityId', 'linkedActivityName', 'defaultScopeIds', 'executionTags', 'scheduledDate', 'deadlineDate', 'reminders', 'pin', 'isCompleted', 'abandonedAt'], todoRows),
       buildExactTableSection('Logs', ['id', 'date', 'timeRange', 'categoryId', 'categoryName', 'activityId', 'activityName', 'linkedTodoId', 'linkedTodoTitle', 'note', 'isPlanned'], logRows)
     ].join('\n\n');
   },
 
   buildDictionaryContext(params: BuildDictionaryContextParams): AssistantTurnDictionaryContext {
+    const executionLibrary = discoverExecutionTags(todoExecutionLibraryService.getSnapshot(), params.todos || []);
     const activityCategories: AssistantActivityCategoryDictionaryItem[] = (params.categories || []).map((category) => ({
       id: category.id,
       name: category.name,
@@ -554,6 +560,8 @@ export const assistantContextBuilder = {
     });
 
     return {
+      todoExecutionCategories: executionLibrary.categories,
+      todoExecutionTags: executionLibrary.tags,
       ...(activityCategories.length > 0 ? { activityCategories } : {}),
       nodes: (params.nodes || []).map(({ id, name, aliases, description, categoryId }) => ({ id, name, aliases: [...aliases], description, ...(categoryId ? { categoryId } : {}) })),
       ...(scopes.length > 0 ? { scopes } : {}),

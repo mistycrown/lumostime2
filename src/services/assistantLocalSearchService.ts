@@ -1,5 +1,6 @@
 /**
  * @file assistantLocalSearchService.ts
+ * @updated 2026-11-18: Includes current execution labels in task lookups so edits preserve unmentioned labels beyond foreground candidates.
  * @updated 2026-11-11: Returns aspect category IDs for local memory query results.
  * @updated 2026-11-11: Returns full file metadata and event timeline for memory queries.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
@@ -185,6 +186,7 @@ const buildTodoItem = (todo: TodoItem, context: AssistantLocalSearchContext): As
       todo.scheduledDate ? `arrange ${todo.scheduledDate}` : '',
       todo.deadlineDate ? `due ${todo.deadlineDate}` : '',
       todo.reminders ? `reminders ${JSON.stringify(todo.reminders)}` : '',
+      todo.executionTags?.length ? `executionTags ${JSON.stringify(todo.executionTags)}` : '',
       linkedCategory?.name ? `#${linkedCategory.name}` : '',
       linkedActivityName ? `#${linkedActivityName}` : '',
       todo.note
@@ -195,6 +197,7 @@ const buildTodoItem = (todo: TodoItem, context: AssistantLocalSearchContext): As
       scheduledDate: todo.scheduledDate,
       deadlineDate: todo.deadlineDate,
       reminders: todo.reminders,
+      executionTags: todo.executionTags,
       linkedCategoryName: linkedCategory?.name,
       linkedActivityName: linkedActivityName || undefined,
       note: todo.note
