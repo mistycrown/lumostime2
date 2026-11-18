@@ -3,15 +3,58 @@
  * @input Text-only share content, theme and selected text layout
  * @output Magazine, poetry, note, split, deepened-card, glass and graph-paper journal typography
  * @pos Component (ShareCard)
+ * @updated 2026-11-18: Flows vertical poetry into bounded rows and reserves their full height for previews and exports.
  * @updated 2026-10-12: Refines text-only film-story into an editorial page with balanced whitespace and distinct title/date typography.
  * @updated 2026-10-12: Adds theme-tinted graph paper with a notebook margin, record title and diary typography.
  * @updated 2026-10-12: Extracts text layouts and removes all photo-grid rendering.
  */
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Hash, Calendar, Quote, Feather } from 'lucide-react';
 import { ShareTemplateRendererProps } from './types';
 import { deepenThemeColor } from './shareCardTheme';
-import { getShareCardPlainText, ShareCardText } from './ShareCardText';
+import { ShareCardText } from './ShareCardText';
+
+const VerticalPoetryBody: React.FC<{ text: string; color: string }> = ({ text, color }) => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    const body = textRef.current;
+    if (!wrapper || !body) return;
+
+    // Vertical CSS columns continue in rows below the first frame. Reserve that
+    // overflow in normal flow so the preview and its cloned export include it.
+    const updateHeight = () => { wrapper.style.height = `${body.scrollHeight}px`; };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(body);
+    document.fonts.addEventListener('loadingdone', updateHeight);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', updateHeight);
+    };
+  });
+
+  return (
+    <div ref={wrapperRef} className="w-full min-w-0">
+      <div ref={textRef} data-share-poetry-body className="w-full text-base md:text-lg font-serif leading-loose"
+        style={{
+          color,
+          height: '360px',
+          writingMode: 'vertical-rl',
+          textOrientation: 'mixed',
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
+          columnWidth: '360px',
+          columnGap: '32px',
+          columnFill: 'auto'
+        }}>
+        <ShareCardText text={text} />
+      </div>
+    </div>
+  );
+};
 
 // Improved TagPill component to prevent layout shifts during export
 const TagPill: React.FC<{ text: string; icon: React.ReactNode; color: string; bg?: string; borderColor?: string }> = ({ text, icon, color, bg, borderColor }) => (
@@ -70,71 +113,8 @@ export const TextTemplateRenderer: React.FC<ShareTemplateRendererProps> = ({ con
 
   // --- Template: Vertical Poetry (New Chinese Style) - Pure Text ---
   if (templateId === 'vertical-poetry') {
-    // 按段落分割文本（保留换行符）
-    const paragraphs = content.body.split('\n').filter(p => p.trim().length > 0);
-    const totalChars = getShareCardPlainText(content.body).replace(/\n/g, '').length; // 不计算换行符和节点语法
-    const maxColumns = 8; // 最多8列
-
-    // 根据字数决定列数
-    let numColumns: number;
-    if (totalChars <= 30) {
-      numColumns = 1;
-    } else if (totalChars <= 60) {
-      numColumns = 2;
-    } else if (totalChars <= 100) {
-      numColumns = 3;
-    } else if (totalChars <= 150) {
-      numColumns = 4;
-    } else if (totalChars <= 200) {
-      numColumns = 5;
-    } else if (totalChars <= 250) {
-      numColumns = 6;
-    } else if (totalChars <= 300) {
-      numColumns = 7;
-    } else {
-      numColumns = maxColumns;
-    }
-
-    // 计算每列的理想字数
-    const charsPerColumn = Math.ceil(totalChars / numColumns);
-
-    // 智能分配段落到列（尽量保持段落完整）
-    const columns: string[] = [];
-    let currentColumn = '';
-    let currentColumnLength = 0;
-
-    for (let i = 0; i < paragraphs.length; i++) {
-      const para = paragraphs[i];
-      const paraLength = getShareCardPlainText(para).length;
-
-      // 如果当前列为空，直接添加段落
-      if (currentColumnLength === 0) {
-        currentColumn = para;
-        currentColumnLength = paraLength;
-      }
-      // 如果添加这个段落不会超过太多，就添加到当前列
-      else if (currentColumnLength + paraLength <= charsPerColumn * 1.3) {
-        currentColumn += '\n' + para;
-        currentColumnLength += paraLength;
-      }
-      // 否则，开始新列
-      else {
-        columns.push(currentColumn);
-        currentColumn = para;
-        currentColumnLength = paraLength;
-      }
-
-      // 最后一个段落
-      if (i === paragraphs.length - 1) {
-        columns.push(currentColumn);
-      }
-    }
-
-    // 反转数组，实现从右往左排列
-    columns.reverse();
-
     return (
-      <div className="w-full p-6 md:p-8 relative min-h-[500px]">
+      <div data-share-template="vertical-poetry" className="w-full p-6 md:p-8 relative min-h-[500px]">
         {/* Background Element */}
         <div className="absolute top-0 right-0 w-32 h-32 opacity-5 rounded-bl-full pointer-events-none" style={bgStyle}></div>
 
@@ -145,22 +125,9 @@ export const TextTemplateRenderer: React.FC<ShareTemplateRendererProps> = ({ con
           </div>
         </div>
 
-        {/* Vertical Body Text - multiple columns, right to left */}
-        <div className="flex justify-center items-start py-8 pr-16 gap-3">
-          {columns.map((columnText, index) => (
-            <div
-              key={index}
-              className="text-base md:text-lg font-serif leading-loose"
-              style={{
-                ...primaryStyle,
-                writingMode: 'vertical-rl',
-                textOrientation: 'mixed',
-                whiteSpace: 'pre-wrap'
-              }}
-            >
-              <ShareCardText text={columnText} />
-            </div>
-          ))}
+        {/* Vertical text reads right to left, continuing in rows down the card. */}
+        <div className="py-8 pr-16">
+          <VerticalPoetryBody text={content.body} color={theme.primaryColor} />
         </div>
 
         {/* LumosTime Watermark */}

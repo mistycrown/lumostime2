@@ -3,6 +3,7 @@
  * @input Actual ShareView, production CSS, synthetic PNG/JPEG/WebP Blob images and isolated storage adapters
  * @output Renderer assertions and Chinese-font-verified preview/export PNGs in a disposable directory
  * @pos Test Runner
+ * @updated 2026-11-18: Checks vertical poetry overflow, paragraph/node order and final-glyph PNG pixels at phone and desktop widths.
  * @updated 2026-10-12: Isolates sponsorship verification for existing locked-share export regressions.
  * @updated 2026-10-12: Verifies the editorial text film-story title, metadata hierarchy and complete node text.
  * @updated 2026-10-12: Checks graph-paper typography, pure-text isolation and visible grid lines in the exported PNG.
@@ -34,6 +35,7 @@ import { toPng } from 'html-to-image';
 import { ShareView } from './src/views/ShareView';
 import { TemplateRenderer } from './src/components/ShareCard/TemplateRenderer';
 import { SHARE_THEMES } from './src/components/ShareCard/constants';
+import { getShareCardPlainText } from './src/components/ShareCard/ShareCardText';
 const root = createRoot(document.getElementById('root'));
 const wait = (ms = 60) => new Promise(resolve => setTimeout(resolve, ms));
 const check = (value, message) => { if (!value) throw new Error(message); };
@@ -52,6 +54,7 @@ const mount = async (images, key, decodeImages = true, note = log.note) => {
   if (decodeImages) await Promise.all([...document.images].map(image => image.decode()));
 };
 const capture = async name => { window.__longImageCapture = name; await until(() => !window.__longImageCapture, 'Screenshot timeout'); };
+const resize = async width => { window.__longImageResize = width; await until(() => !window.__longImageResize, 'Resize timeout'); await wait(); };
 async function run() {
   photos = await Promise.all([['image/png', 160, '#aec5b2'], ['image/jpeg', 320, '#d9af94'], ['image/webp', 640, '#92a7bd']].map(async ([type, height, fill]) => {
     const canvas = document.createElement('canvas'); canvas.width = 400; canvas.height = height;
@@ -62,6 +65,64 @@ async function run() {
   }));
   await document.fonts.load('16px VerifiedChinese', '分享卡片长图杭州朋友');
   check(document.fonts.check('16px VerifiedChinese', '分享卡片长图杭州朋友'), 'Chinese font unavailable');
+  const poetryNotes = [
+    '山中有清风，纸上有余温。',
+    '长文也应完整保留，沿着竖排慢慢读下去。'.repeat(50) + '终',
+    Array.from({ length: 24 }, (_, index) => '第' + (index + 1) + '段：在[[杭州]]读书，和[[朋友丨小林]]一起留下此刻的想法。').join('\\n\\n') + '终',
+    '[[朋友丨小林]]写下的记录。\\n' + 'LongUnbrokenEnglishText'.repeat(30) + '\\n' + '混合文字与标点继续保留。'.repeat(12) + '终'
+  ];
+  for (const width of [320, 390, 1000]) {
+    await resize(width);
+    const resizedBody = document.querySelector('[data-share-poetry-body]');
+    if (resizedBody) {
+      check(Math.abs(resizedBody.parentElement.getBoundingClientRect().height - resizedBody.scrollHeight) < 1,
+        'Poetry height did not update after resizing the existing preview');
+    }
+    for (const [index, note] of poetryNotes.entries()) {
+      await mount([], 'poetry-' + width + '-' + index, true, note);
+      button('古韵').click(); await wait();
+      const body = document.querySelector('[data-share-poetry-body]');
+      const frame = body.parentElement.getBoundingClientRect();
+      const card = document.querySelector('[data-share-template="vertical-poetry"]');
+      const bounds = card.getBoundingClientRect();
+      check(body.textContent === getShareCardPlainText(note), 'Poetry dropped or reordered text/paragraphs');
+      check(body.scrollWidth <= body.clientWidth + 1 && card.scrollWidth <= card.clientWidth + 1, 'Poetry overflows horizontally at ' + width);
+      check(frame.bottom <= bounds.bottom - 20, 'Poetry overlaps its footer');
+      const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+      let lastText;
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.textContent.trim()) continue;
+        lastText = node;
+        const range = document.createRange(); range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (!rect.width || !rect.height) continue;
+          check(rect.left >= frame.left - 1 && rect.right <= frame.right + 1 && rect.top >= frame.top - 1 && rect.bottom <= frame.bottom + 1,
+            'Poetry glyph lies outside its reserved frame at ' + width + ': ' + JSON.stringify(rect));
+        }
+      }
+      if (index === 2) check(body.querySelectorAll('span.underline').length === 48, 'Poetry lost linked node styling');
+      if (index === 1) {
+        await capture('poetry-long-' + width);
+        toast = null; downloaded = null;
+        document.querySelector('button[title="保存"]').click();
+        await until(() => { if (toast?.type === 'error') throw new Error(toast.message); return downloaded && toast?.type === 'success'; }, 'Poetry export failed');
+        const image = new Image(); image.src = downloaded; await image.decode();
+        check(Math.abs(image.naturalHeight - bounds.height * 2) < 3, 'Poetry export cropped the extended card');
+        const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+        const range = document.createRange(); range.setStart(lastText, lastText.length - 1); range.setEnd(lastText, lastText.length);
+        const tail = range.getBoundingClientRect();
+        const pixels = context.getImageData(Math.floor((tail.left - bounds.left) * 2), Math.floor((tail.top - bounds.top) * 2), Math.ceil(tail.width * 2), Math.ceil(tail.height * 2)).data;
+        let ink = 0;
+        for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 150 && pixels[i + 3] > 200) ink++;
+        check(ink > 10, 'Poetry final glyph is absent from the saved PNG');
+        window.__poetryExport = downloaded;
+      }
+    }
+  }
+  await resize(390);
+  passed.push('Vertical poetry keeps short/long paragraphs, nodes and unbroken English inside the card at 320/390/1000px; saved PNGs include the final glyph');
   await mount([], 'empty'); check(!button('无缝长图') && !button('边框长图'), 'Long-image mode appears without photos');
   check(button('纯文字').getAttribute('aria-selected') === 'true' && button('图文').disabled, 'Empty record does not enter text mode');
   check(button('经典') && !button('摄影日记'), 'Text mode contains photo templates');
@@ -375,12 +436,18 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 app.setPath('userData', path.join(__dirname, 'profile'));
-setTimeout(() => app.exit(1), 60000);
+setTimeout(() => app.exit(1), 90000);
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false, width: 390, height: 844, webPreferences: { contextIsolation: true, backgroundThrottling: false, offscreen: true } });
   await window.loadFile(path.join(__dirname, 'index.html'));
   let result;
   for (let i = 0; i < 600; i++) {
+    const width = await window.webContents.executeJavaScript('window.__longImageResize');
+    if (width) {
+      window.setSize(width, 844);
+      await new Promise(resolve => setTimeout(resolve, 180));
+      await window.webContents.executeJavaScript('window.__longImageResize = null');
+    }
     const capture = await window.webContents.executeJavaScript('window.__longImageCapture');
     if (capture) {
       if(capture.endsWith('desktop')) window.setSize(1000, 900);
@@ -396,7 +463,7 @@ app.whenReady().then(async () => {
   if(exported) await fs.writeFile(path.join(__dirname, 'long-image-export.png'), Buffer.from(exported.split(',')[1], 'base64'));
   const framedExport = await window.webContents.executeJavaScript('window.__framedLongImageExport');
   if(framedExport) await fs.writeFile(path.join(__dirname, 'framed-long-image-export.png'), Buffer.from(framedExport.split(',')[1], 'base64'));
-  for (const [key, name] of [['__filmTextExport', 'film-story-no-image-export'], ['__filmPhotoExport', 'film-story-photo-export'], ['__diaryExport', 'photo-diary-export'], ['__filmStripExport', 'film-strip-export'], ['__circleNoteExport', 'circle-note-export'], ['__gridJournalExport', 'grid-journal-export']]) {
+  for (const [key, name] of [['__poetryExport', 'poetry-long-export'], ['__filmTextExport', 'film-story-no-image-export'], ['__filmPhotoExport', 'film-story-photo-export'], ['__diaryExport', 'photo-diary-export'], ['__filmStripExport', 'film-strip-export'], ['__circleNoteExport', 'circle-note-export'], ['__gridJournalExport', 'grid-journal-export']]) {
     const exported = await window.webContents.executeJavaScript('window.' + key);
     if(exported) await fs.writeFile(path.join(__dirname, name + '.png'), Buffer.from(exported.split(',')[1], 'base64'));
   }
