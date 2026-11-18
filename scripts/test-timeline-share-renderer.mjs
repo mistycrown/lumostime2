@@ -5,6 +5,7 @@
  * @pos Test Runner
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
  * @updated 2026-11-18: Covers terminal/spine layouts, theme backgrounds and real goal progress.
+ * @updated 2026-11-18: Checks exported progress ink stays within its brackets.
  */
 import { createRequire } from 'node:module';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -59,6 +60,37 @@ const save = async name => {
   const pixel = ctx.getImageData(15, 15, 1, 1).data;
   check(background.slice(0, 3).every((channel, index) => Math.abs(channel - pixel[index]) <= 8), 'Export loses the selected template background');
   window.__exports = { ...window.__exports, [name]: downloaded.href };
+  for (const bar of card.querySelectorAll('.tm-ascii-bar')) {
+    const graphic = bar.querySelector('svg');
+    let bounds;
+    if (graphic) bounds = graphic.getBoundingClientRect();
+    else {
+      const range = document.createRange();
+      const closing = [...bar.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.includes(']'));
+      range.setStart(bar.firstChild, 0); range.setEnd(closing, closing.textContent.indexOf(']') + 1);
+      bounds = range.getBoundingClientRect();
+    }
+    const cardBounds = card.getBoundingClientRect();
+    const scale = image.naturalWidth / cardBounds.width;
+    const rowBounds = bar.getBoundingClientRect();
+    const x = Math.round((bounds.left - cardBounds.left) * scale);
+    const y = Math.floor((rowBounds.top - cardBounds.top) * scale);
+    const width = Math.round(bounds.width * scale);
+    const height = Math.ceil(rowBounds.height * scale);
+    const inkRows = (left, right) => {
+      const pixels = ctx.getImageData(x + left, y, right - left, height).data;
+      const rows = [];
+      for (let row = 0; row < height; row++) for (let col = 0; col < right - left; col++) {
+        const offset = (row * (right - left) + col) * 4;
+        if (pixels[offset + 2] > 60 && pixels[offset + 1] > 50 && pixels[offset + 2] - pixels[offset] > 40) { rows.push(row); break; }
+      }
+      check(rows.length > 0, 'Progress ink is missing');
+      return [Math.min(...rows), Math.max(...rows)];
+    };
+    const bracket = inkRows(0, Math.round(width / 12));
+    const fill = inkRows(Math.round(width / 6), Math.round(width * 5 / 6));
+    check(fill[0] >= bracket[0] && fill[1] <= bracket[1], 'Progress fill exceeds bracket bounds: ' + JSON.stringify({ bracket, fill }));
+  }
 };
 async function run() {
   const planned = { ...logs[0], id: 'planned', isPlanned: true };
@@ -83,7 +115,7 @@ async function run() {
     check(![...card.querySelectorAll('*')].some(node => node.scrollWidth > node.clientWidth + 2 && node.clientWidth > 0), 'Template content overflows');
     if (id === 'terminal') {
       check(getComputedStyle(card.querySelector('.tm-stat-focus')).color === 'rgb(52, 211, 153)', 'Terminal average focus loses its green accent');
-      check(card.querySelector('.tm-ascii-bar').textContent.includes('20/400') && card.querySelector('.tm-ascii-bar').textContent.includes('[█░░░░░░░░░]'), 'Terminal progress is not based on the actual todo');
+      check(card.querySelector('.tm-ascii-bar').textContent.includes('20/400') && card.querySelector('.tm-ascii-bar svg').getAttribute('aria-label') === '进度 20/400', 'Terminal progress is not based on the actual todo');
       check([...card.querySelectorAll('.tm-tree')].every(tree => tree.lastElementChild.querySelector('.tm-glyph').textContent === '└─'), 'Terminal tree has an unclosed final branch');
     }
     if (id === 'muji') check(card.querySelectorAll('.mj-node.solid').length === 3 && card.querySelector('.mj-hair-fill').style.width === '5%', 'Spine focus nodes or progress are incorrect');
@@ -94,6 +126,13 @@ async function run() {
   check(runRegisteredHardwareBackHandler() && closed === 1, 'Android back does not close share');
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check(closed === 2, 'Escape does not close share');
   button('返回脉络').click(); check(closed === 3, 'Header back does not return to timeline');
+  await mount('progress-boundaries', {
+    logs: [0, 20, 400].map(value => ({ ...logs[2], id: 'progress-' + value, linkedTodoId: 'todo-' + value })),
+    todos: [0, 20, 400].map(value => ({ ...todos[0], id: 'todo-' + value, completedUnits: value }))
+  });
+  button('暗夜终端').click(); await wait();
+  await save('terminal-progress-boundaries');
+  await capture('terminal-progress-boundaries-mobile');
   await mount('long', { logs: Array.from({ length: 75 }, (_, i) => ({ ...logs[2], id: String(i), note: '长备注第一行\\n第二行 <script>保持纯文本</script>\\n' + '中英文长备注与数字123'.repeat(5) })) });
   button('书刊目录').click(); await wait();
   const main = document.querySelector('main');
@@ -119,7 +158,7 @@ async function run() {
   await capture('swiss-narrow');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Narrow mobile preview overflows');
   await mount('desktop'); button('书刊目录').click(); await wait(); await capture('editorial-desktop');
-  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all four templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal branches/ASCII progress and spine focus nodes/progress use real data', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
+  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all four templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal progress ink stays inside brackets at 0%, 5% and 100%', 'terminal branches and spine focus nodes/progress use real data', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
 }
 run().catch(error => { window.__result = { error: error.stack || String(error) }; });
 ` },

@@ -5,8 +5,9 @@
  * @pos Component (ShareCard)
  * @updated 2026-11-18: Adds two data-driven daily timeline layouts with explicit Chinese fonts.
  * @updated 2026-11-18: Adds dark terminal and minimal spine layouts with actual progress ratios.
+ * @updated 2026-11-18: Draws terminal progress with fixed SVG geometry so font glyphs cannot overflow brackets.
  */
-import React from 'react';
+import React, { useId } from 'react';
 import type { TimelineShareData } from '../../utils/timelineShare';
 import './timelineShareCard.css';
 
@@ -19,6 +20,16 @@ export const TIMELINE_SHARE_TEMPLATES = [
 ] satisfies { id: TimelineShareTemplate; name: string }[];
 
 export const TIMELINE_SHARE_FONTS = ['Timeline Share Sans', 'Timeline Share Serif'];
+
+const TerminalProgressBar = ({ progress, label }: { progress: number; label: string }) => {
+  const patternId = `terminal-progress-${useId().replace(/:/g, '')}`;
+  return <svg className="tm-progress-graphic" viewBox="0 0 72 12" role="img" aria-label={`进度 ${label}`}>
+    <defs><pattern id={patternId} width="2" height="2" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.4" fill="currentColor" /></pattern></defs>
+    <path d="M3 1H1V11H3 M69 1H71V11H69" fill="none" stroke="currentColor" strokeWidth="1" />
+    <rect x="5" y="3" width="62" height="6" fill={`url(#${patternId})`} />
+    <rect x="5" y="3" width={62 * Math.round(progress / 10) / 10} height="6" fill="currentColor" />
+  </svg>;
+};
 
 export const TimelineShareCard = ({ data, template }: { data: TimelineShareData; template: TimelineShareTemplate }) => {
   if (template === 'swiss') return <div className="timeline-share-card card-swiss">
@@ -57,7 +68,7 @@ export const TimelineShareCard = ({ data, template }: { data: TimelineShareData;
     </div>
     <div className="tm-logs">{data.entries.map(entry => {
       const branches: React.ReactNode[] = [];
-      if (entry.todoLabel) branches.push(<div><div className="tm-goal-txt">{entry.todoLabel}</div>{entry.progress !== null && <div className="tm-ascii-bar">[{Array.from({ length: 10 }, (_, index) => index < Math.round(entry.progress / 10) ? '█' : '░').join('')}] {entry.progressLabel}</div>}</div>);
+      if (entry.todoLabel) branches.push(<div><div className="tm-goal-txt">{entry.todoLabel}</div>{entry.progress !== null && <div className="tm-ascii-bar"><TerminalProgressBar progress={entry.progress} label={entry.progressLabel} /><span>{entry.progressLabel}</span></div>}</div>);
       if (entry.scopes.length > 0 || entry.focus !== undefined) branches.push(<div className="tm-meta-line">
         {entry.scopes.map((scope, index) => <span key={index} className="tm-domain-badge">{scope}</span>)}
         {entry.focus !== undefined && <span className="tm-stars">⚡{entry.focus} {[1, 2, 3, 4, 5].map(value => value <= (entry.focus ?? 0) ? '★' : '☆').join('')}</span>}
