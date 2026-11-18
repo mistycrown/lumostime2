@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-18: Simulates the reported random-principle request without title or text.
  * @updated 2026-11-18: Returns an existing-slot time change with a scene proposal reply.
  * @updated 2026-11-18: Supplies a concise model reply alongside deletion proposals.
  * @updated 2026-11-16: Proposes the referenced running-activity migration without accessing raw history.
@@ -63,13 +64,20 @@ export const aiService = {
         if (result.truncated || result.retrievedCount !== 85 || !result.items.some((item: any) => item.id === 'todo-1')) throw new Error('Activity paging did not complete');
         output = { kind: 'reply', reply: `完整读取：${result.countsByKind.category} 个分类、${result.countsByKind.activity} 项活动、${result.countsByKind.scope} 个领域、${result.countsByKind.todoCategory} 个待办分类和 ${result.countsByKind.todo} 项待办，续读 ${result.readPages} 页。` };
       }
-    } else if (input.message === '把早晨和上午的分界改到0800') {
+    } else if (['把早晨和上午的分界改到0800', '帮我在早上添加一个随机原则卡片'].includes(input.message)) {
       if (!input.results.length) output = { kind: 'read', requests: [
         { tool: 'read_skill', id: 'time_blocks' }, { tool: 'read_context', moduleId: 'scenes.structure' },
         { tool: 'read_context', moduleId: 'setup.structure' }
       ] };
       else if (!input.results.some((entry: any) => entry.result.source === 'icons.catalog')) output = {
         kind: 'read', requests: [{ tool: 'read_context', moduleId: 'icons.catalog' }]
+      };
+      else if (input.message === '帮我在早上添加一个随机原则卡片') output = {
+        kind: 'scene_proposal', reply: '已准备在早晨添加随机原则卡片，请核对预览。', proposal: {
+          title: '早晨新增随机原则', groups: [{ id: 'scene-group-default', timeSlots: [{
+            id: 'morning', cards: [{ ref: 'random_principle', type: 'principle', principleSource: 'random' }]
+          }] }]
+        }
       };
       else output = { kind: 'scene_proposal', reply: '已准备把早晨和上午的分界调整到 08:00，请核对预览。', proposal: {
         title: '调整早晨和上午的分界', groups: [{ id: 'scene-group-default',

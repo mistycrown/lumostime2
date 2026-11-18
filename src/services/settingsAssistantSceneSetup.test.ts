@@ -104,4 +104,25 @@ describe('scene skill runtime', () => {
     expect(JSON.stringify(page)).not.toContain('PRIVATE'); expect(storage.setItem).not.toHaveBeenCalled();
     expect(readSettingsAssistantContext({ tool: 'read_context', moduleId: 'scenes.structure' }, snapshot, { getItem: () => '{invalid' })).toMatchObject({ status: 'error', items: [] });
   });
+
+  it('offers the actual editable card targets without principle text or automatic checks', () => {
+    const storage = { getItem: (key: string) => key === 'lumostime_principles'
+      ? JSON.stringify([{ id: 'p', title: '专注眼前', frontText: 'PRIVATE_FRONT', backText: 'PRIVATE_BACK', groupId: 'group' }])
+      : key === 'lumostime_principle_groups' ? JSON.stringify([{ id: 'group', name: '专注' }]) : null };
+    const result = readSettingsAssistantContext({ tool: 'read_context', moduleId: 'scenes.cardTargets' }, () => ({
+      ready: true, goals: [], settings: {}, ...sceneSetupStructure(),
+      checkTemplates: [{ id: 'check', title: '习惯', enabled: true, isDaily: true, order: 1,
+        items: [{ id: 'water', content: '喝水', manualMode: 'count' }, { id: 'auto', content: '自动日课', type: 'auto' },
+          { id: 'disabled', content: '已停用', enabled: false }] }],
+      reviewTemplates: [{ id: 'review', title: '日回顾', isDailyTemplate: true, isSystem: true, order: 1, syncToTimeline: false,
+        questions: [{ id: 'q', question: '学了什么', type: 'text' }] }]
+    }), storage);
+    expect(result.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'manualCheck', id: 'water', manualMode: 'count' }),
+      expect.objectContaining({ kind: 'reviewQuestion', id: 'q', sourceType: 'dailyReview' }),
+      expect.objectContaining({ kind: 'principle', id: 'p', groupId: 'group' }),
+      expect.objectContaining({ kind: 'principleGroup', id: 'group' })
+    ]));
+    expect(JSON.stringify(result)).not.toMatch(/PRIVATE_|"id":"auto"|"id":"disabled"/);
+  });
 });

@@ -1,5 +1,6 @@
 /**
  * @file sceneSetupCommands.ts
+ * @updated 2026-11-18: Rechecks linked daily checks, review questions and principles before saving.
  * @input Explicit scene-plan confirmation, current storage and activity structure
  * @output Version-checked saves, durable recovery intents and selective conflict-aware undo
  * @pos Service (Settings Assistant Business Commands)
@@ -7,12 +8,12 @@
  */
 import type { SceneGroupState } from '../types';
 import type { ActivitySetupState } from '../types/activitySetup';
-import type { SceneSetupExecution, SceneSetupPlan } from '../types/sceneSetup';
+import type { SceneCardTarget, SceneSetupExecution, SceneSetupPlan } from '../types/sceneSetup';
 import { storageRepository } from '../repositories/storageRepository';
 import { loadSceneGroupStateFromStorage, saveSceneGroupStateToStorage, SCENE_GROUP_STATE_KEY, SCENE_TIME_SLOTS_LEGACY_KEY } from '../utils/sceneGroupStorage';
 import { updateLocalDataTimestamp } from '../utils/localDataTimestamp';
 import { activitySetupRevision } from './activitySetupProposal';
-import { buildSceneSetupPlan, sceneSetupSame, validateSceneSetupSchedule } from './sceneSetupProposal';
+import { buildSceneSetupPlan, sceneSetupSame, validateSceneSetupChanges } from './sceneSetupProposal';
 
 const key = (id: string) => `assistant-scene-setup:${id}`;
 let queue: Promise<unknown> = Promise.resolve();
@@ -38,6 +39,7 @@ export function publishSceneSetupChange(): void {
 }
 export interface SceneSetupCommandOptions {
   getStructure: () => ActivitySetupState;
+  getCardTargets?: () => SceneCardTarget[];
   readScenes?: () => SceneGroupState;
   saveScenes?: (expected: SceneGroupState, next: SceneGroupState) => void;
   notify?: () => void;
@@ -70,6 +72,13 @@ export function createSceneSetupCommands(options: SceneSetupCommandOptions) {
     saveSceneGroupStateToStorage(next);
   });
   const notify = options.notify || publishSceneSetupChange;
+  const checkCardTargets = (plan: SceneSetupPlan) => {
+    if (!plan.cardTargets?.length) return;
+    const current = options.getCardTargets?.() ?? [];
+    if (plan.cardTargets.some((target) => !current.some((item) => sceneSetupSame(item, target)))) {
+      throw new Error('卡片关联的日课、回顾问题或原则已变化，请重新生成预览。');
+    }
+  };
   const load = async (id: string): Promise<SceneSetupPlan> => {
     if (!/^[a-zA-Z0-9_-]{1,160}$/.test(id)) throw new Error('无效的场景方案编号。');
     const plan = await repository.getMeta<SceneSetupPlan>(key(id));
@@ -88,6 +97,7 @@ export function createSceneSetupCommands(options: SceneSetupCommandOptions) {
     let state = read();
     if (plan.status === 'pending') {
       if (Date.now() - plan.createdAt > 30 * 60 * 1000 || !sceneSetupSame(state, plan.baseScene) || await activitySetupRevision(options.getStructure()) !== plan.baseStructureRevision) throw new Error('场景方案已过期或资料已变化，请重新生成预览后确认。');
+      checkCardTargets(plan);
     }
     // An unfinished apply is either wholly before or wholly after its single authoritative scene write.
     if (undo && plan.status === 'saving') {
@@ -101,7 +111,7 @@ export function createSceneSetupCommands(options: SceneSetupCommandOptions) {
     const continuing = undo ? plan.status === 'reverting' : plan.status === 'saving';
     if (!continuing) {
       const next = materialize(state, plan, undo);
-      validateSceneSetupSchedule(next.groups, new Set(plan.changes.map((c) => c.id)), []);
+      validateSceneSetupChanges(state, next, []);
       plan = await set(plan, { ...plan, status: undo ? 'reverting' : 'saving', execution: { before: state, after: next } });
     }
     const intent = plan.execution;
@@ -111,6 +121,7 @@ export function createSceneSetupCommands(options: SceneSetupCommandOptions) {
       if (!sceneSetupSame(state, intent.after)) {
         if (!sceneSetupSame(state, intent.before)) throw new Error('场景已有后续编辑。');
         if (!undo && await activitySetupRevision(options.getStructure()) !== plan.baseStructureRevision) throw new Error('活动或待办资料已变化。');
+        if (!undo) checkCardTargets(plan);
         // No await between the final scene comparison and the existing synchronous save path.
         if (!sceneSetupSame(read(), intent.before)) throw new Error('场景正在变化。');
         save(intent.before, intent.after);
@@ -129,7 +140,8 @@ export function createSceneSetupCommands(options: SceneSetupCommandOptions) {
   return {
     load,
     prepare: async (raw: unknown) => {
-      const plan = await buildSceneSetupPlan({ scenes: read(), structure: structuredClone(options.getStructure()) }, raw);
+      const plan = await buildSceneSetupPlan({ scenes: read(), structure: structuredClone(options.getStructure()),
+        cardTargets: options.getCardTargets?.() }, raw);
       await repository.setMeta(key(plan.id), plan); return plan;
     },
     confirm: (id: string) => execute(id), undo: (id: string) => execute(id, true),

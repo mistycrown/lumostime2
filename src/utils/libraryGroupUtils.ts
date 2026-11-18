@@ -1,5 +1,6 @@
 /**
  * @file libraryGroupUtils.ts
+ * @updated 2026-11-18: Supports read-only storage adapters for group lookups.
  * @input Persisted library groups and group-aware items
  * @output Shared group normalization, storage loading, and filtering helpers
  * @pos Utility (Settings)
@@ -24,9 +25,9 @@ export const normalizeLibraryGroups = (value: unknown): LibraryGroup[] => {
   });
 };
 
-export const loadLibraryGroups = (storageKey: string): LibraryGroup[] => {
+export const loadLibraryGroups = (storageKey: string, storage: Pick<Storage, 'getItem'> = localStorage): LibraryGroup[] => {
   try {
-    return normalizeLibraryGroups(JSON.parse(localStorage.getItem(storageKey) || '[]'));
+    return normalizeLibraryGroups(JSON.parse(storage.getItem(storageKey) || '[]'));
   } catch {
     return [];
   }

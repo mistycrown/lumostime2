@@ -61,8 +61,8 @@ describe('settings assistant loop', () => {
       requestModel, onProposal, onSceneProposal, onGoalProposal, onAchievementProposal });
     const sent = requestModel.mock.calls[0][0];
     for (const rule of SETTINGS_ASSISTANT_INSTRUCTION_POLICY) expect(sent.systemPrompt).toContain(rule);
-    expect(sent.cacheHint.scope).toBe('settings-assistant-v11');
-    expect(JSON.parse(sent.userPrompt).profile.version).toBe(11);
+    expect(sent.cacheHint.scope).toBe('settings-assistant-v12');
+    expect(JSON.parse(sent.userPrompt).profile.version).toBe(12);
     expect(options.readContext).not.toHaveBeenCalled();
     for (const prepare of [onProposal, onSceneProposal, onGoalProposal, onAchievementProposal]) expect(prepare).not.toHaveBeenCalled();
   });

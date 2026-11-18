@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-18: Adds a read-only catalog for linked scene-card targets.
  * @updated 2026-11-18: Scene proposals can carry the same optional reply as activity proposals.
  * @updated 2026-11-18: Allows an optional bounded model reply alongside activity proposals.
  * @updated 2026-11-15: Carries local seed-log classification without sending original logs.
@@ -13,7 +14,7 @@
  * @pos Type Definitions (AI Settings Assistant)
  * @updated 2026-11-08: Defines the first-stage read-only profile and bounded context protocol.
  */
-import type { AchievementRule, AutoLinkRule, Category, CheckTemplate, Goal, MajorGoal, Scope, TodoCategory, TodoItem } from '../types';
+import type { AchievementRule, AutoLinkRule, Category, CheckTemplate, Goal, MajorGoal, ReviewTemplate, Scope, TodoCategory, TodoItem } from '../types';
 import type { ActivitySetupProposal } from './activitySetup';
 import type { GoalSetupProposal } from './goalSetup';
 import type { AchievementSetupProposal } from './achievementSetup';
@@ -30,6 +31,7 @@ export interface SettingsAssistantSnapshot {
   majorGoals?: MajorGoal[];
   achievementRules?: AchievementRule[];
   checkTemplates?: CheckTemplate[];
+  reviewTemplates?: ReviewTemplate[];
   achievementReady?: boolean;
   scopes: Scope[];
   ready: boolean;
@@ -50,7 +52,7 @@ export type SettingsAssistantModuleId =
   | 'scopes.catalog'
   | 'scenes.groups';
 // Onboarding modules are read only; confirmed writes use the separate command service.
-export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog' | 'scenes.structure' | 'goals.structure' | 'achievement.rules';
+export type SettingsAssistantContextModuleId = SettingsAssistantModuleId | 'setup.structure' | 'icons.catalog' | 'scenes.structure' | 'scenes.cardTargets' | 'goals.structure' | 'achievement.rules';
 export type SettingsAssistantStructureKind = 'category' | 'activity' | 'scope' | 'todoCategory' | 'todo' | 'autoLink';
 
 export type SettingsAssistantRequest =

@@ -1,5 +1,6 @@
 /**
  * @file principleGroupUtils.ts
+ * @updated 2026-11-18: Lets the settings assistant project the same principle library from read-only storage.
  * @updated 2026-11-16: Reuses the shared library group helpers so self-belief groups share the same behavior.
  * @updated 2026-11-08: Expires historical random-choice caches and keeps quota failures out of rendering.
  * @updated 2026-10-18: Adds immutable batch grouping and relative ordering helpers.
@@ -58,11 +59,12 @@ export const reorderPrincipleGroups = (groups: PrincipleGroup[], id: string, tar
 
 export const normalizePrincipleGroups = normalizeLibraryGroups;
 
-export const loadPrincipleGroups = (): PrincipleGroup[] => loadLibraryGroups(PRINCIPLE_GROUPS_STORAGE_KEY);
+export const loadPrincipleGroups = (storage: Pick<Storage, 'getItem'> = localStorage): PrincipleGroup[] =>
+  loadLibraryGroups(PRINCIPLE_GROUPS_STORAGE_KEY, storage);
 
-export const loadGroupedPrinciples = (): GroupedPrinciple[] => {
+export const loadGroupedPrinciples = (storage: Pick<Storage, 'getItem'> = localStorage): GroupedPrinciple[] => {
   try {
-    const value = JSON.parse(localStorage.getItem('lumostime_principles') || '[]');
+    const value = JSON.parse(storage.getItem('lumostime_principles') || '[]');
     return Array.isArray(value) ? value.filter((item) => item && typeof item.id === 'string'
       && typeof item.title === 'string' && typeof item.frontText === 'string') : [];
   } catch {

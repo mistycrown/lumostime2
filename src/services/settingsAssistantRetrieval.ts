@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRetrieval.ts
+ * @updated 2026-11-18: Continues scene structure and linked-target pages within the shared budget.
  * @updated 2026-11-11: Continues goal, scope and achievement pages within the shared retrieval budget.
  * @input Agent-selected activity structure views and bounded context readers
  * @output Automatically continued pages with explicit coverage and failure provenance
@@ -20,7 +21,7 @@ export function createSettingsAssistantRetrieval({ readContext, signal, onProgre
   const check = () => { if (signal.aborted) throw new DOMException('Request aborted', 'AbortError'); };
   return async (request: SettingsAssistantRequest): Promise<SettingsAssistantContextResult> => {
     check();
-    if (request.tool !== 'read_context' || !['setup.structure', 'goals.structure', 'achievement.rules', 'scopes.catalog'].includes(request.moduleId)) return readContext(request);
+    if (request.tool !== 'read_context' || !['setup.structure', 'goals.structure', 'achievement.rules', 'scopes.catalog', 'scenes.structure', 'scenes.cardTargets'].includes(request.moduleId)) return readContext(request);
     const start = request.offset ?? 0;
     if (pagesLeft <= 0 || charsLeft <= 0) return {
       source: request.moduleId, schemaVersion: 1, loadedAt: new Date().toISOString(), dataRevision: 'unread',

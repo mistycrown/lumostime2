@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-18: Documents all seven scene card types, random principles and explicit deletion.
  * @updated 2026-11-18: Shows sparse scene boundary changes using existing IDs.
  * @updated 2026-11-18: Uses concise model replies and change-first previews for activity proposals.
  * @updated 2026-11-18: Requires explicit configuration instructions across all skills.
@@ -19,6 +20,8 @@
  * @pos Constants (Settings Assistant Skills)
  * @updated 2026-11-08: Implements the first guided activity-system skill with explicit confirmation.
  */
+import { SCENE_NAVIGATION_TARGETS, SCENE_REVIEW_OFFSETS } from '../services/sceneCardTargets';
+
 export const SETTINGS_ASSISTANT_SKILLS = [
   { id: 'activity_system', title: '活动与关联体系', available: true, description: '按明确指令调整标签、领域、待办及关联，预览确认后保存。' },
   { id: 'time_blocks', title: '时间块场景', available: true, description: '按用户指定的分组、时段、卡片和切换规则调整场景。' },
@@ -83,12 +86,30 @@ export const TIME_BLOCKS_SKILL = {
     '自动时间段不得重叠，可相接；确实需要并列的可选时段须明确 disableAutoSwitch=true，并告诉用户需手动选择。未覆盖的时间按现有应用逻辑显示，不声称留白会自动变为休息场景。',
     '分组 autoSwitch 支持 disabled、weekday、weekend、dateRange（startDate/endDate）、customWeekdays（weekdays=0至6，0为周日）；自动规则不能冲突。',
     'switchMode 和 activeGroupRef 仅在用户明确讨论过需要修改时提供；省略则保持。自动分组模式与时间段自动切换是两件事，不擅自改为永久手动模式。',
-    'timer卡片提供真实activityId；todo卡片提供真实todoId，任务必须未结束且自身/父任务已关联可用活动；principle为无动作手写提示/休息说明。新增时段与卡片需提供emoji和合法uiIcon；编辑已有时段时仅在用户要求换图标时提交图标字段。',
-    '领域沿用已有活动到领域的自动关联和待办默认领域；场景卡片没有独立scope字段，不能伪造字段。不要创建无法操作的虚构日课/任务、应用启动、跳转或日志动作。',
-    '更新用已读到的真实id。已有分组可以只提交id和timeSlots；已有时段可以只提交id和要改的字段。省略的名称、起止时间、图标和卡片沿用现值。新增对象必须提供唯一ref；已有对象在id不能直接用作ref或ref有冲突时才需要另给唯一ref。数组是增量，不删除未列出的对象，不改变已有卡片类型。',
+    '七类卡片都可增删改：timer计时、todo待办、checklist日课、navigation导航、principle原则、reference回顾引用、stats统计。cardFields列出各类型字段，直接放在卡片对象上，不能提交action对象。新增时段需emoji和uiIcon，卡片图标可选。',
+    '默认使用用户所指的现有分组和时段，读取真实ID。更新已有卡片用cards:[{id:真实卡片ID,只提交要改的字段}]。新增用cards:[{ref:唯一临时引用,type:类型,...}]；通常需要title，随机原则或指定库条目可由程序处理标题。删除用时段内deleteCardIds:[真实卡片ID]，只移除场景卡片。cards是增量，不删除未列出的卡片。',
+    '新增或改绑日课、引用问题、指定原则或指定随机原则分组时，先查scenes.cardTargets。随机原则用principleSource=random，从全部原则抽取时省略principleGroupId，不要追问标题正文或自行选定一条。修改为全部原则时用principleGroupId=null。指定库条目用principleSource=library和真实principleId；手写原则用principleSource=manual及用户给的内容。',
+    'timer的activityId必须有效；todo必须未结束且自身或父任务已关联可用活动。统计filterActivityIds=[]表示全部活动，目标数值单位为分钟。导航仅支持navigationTargets列出的应用内目的地。已有平台应用启动配置沿用，方案不配置应用启动或执行卡片。',
+    '已有组和时段可只提供id与目标字段，未提供字段沿用原值。新增对象必须提供唯一ref；已有对象在id不能用作ref或有冲突时提供不同ref。七类卡片均可编辑；用户明确要求切换类型时，提供新类型需要的关联字段。',
     '调整相邻时段的分界时，只提交前一段的endTime和后一段的startTime，由应用检查合并后的时段是否重叠。',
     '准备好后返回kind=scene_proposal，可附同级reply简述本次调整，确保时间与方案一致。应用展示时间、卡片入口与切换设置，用户点击确认后保存。'
   ],
+  cardFields: {
+    common: 'ref/id、type、title、icon、uiIcon、color（十六进制）、frontText、backText',
+    timer: 'activityId、autoEnterFocus',
+    todo: 'todoId、autoEnterFocus',
+    checklist: 'checkItemId；计数日课可设置checkActionMode=toggle/increment/reset',
+    navigation: 'targetView',
+    principle: 'principleSource=manual/library/random；library使用principleId；random可指定principleGroupId',
+    reference: 'sourceType、dateOffset、questionId，可选fallbackText',
+    stats: 'filterActivityIds；enableGoal为true时指定goalValue（分钟）和goalType=min/max'
+  },
+  navigationTargets: SCENE_NAVIGATION_TARGETS,
+  reviewOffsets: SCENE_REVIEW_OFFSETS,
+  randomExample: { kind: 'scene_proposal', reply: '已准备在早晨新增随机原则卡片，请核对预览。', proposal: {
+    title: '早晨新增随机原则', groups: [{ id: 'scene-group-default',
+      timeSlots: [{ id: 'morning', cards: [{ ref: 'random_principle', type: 'principle', principleSource: 'random' }] }] }]
+  } },
   editExample: { kind: 'scene_proposal', reply: '已准备把两个时段的分界调整到 08:00，请核对预览。', proposal: {
     title: '调整早晨和上午的分界', groups: [{ id: 'scene-group-default',
       timeSlots: [{ id: 'morning', endTime: '0800' }, { id: 'forenoon', startTime: '0800' }] }]
@@ -104,7 +125,7 @@ export const TIME_BLOCKS_SKILL = {
       ] }
     ] }]
   } },
-  constraints: '最多8组、每组24时间段、每段16卡片、总计100对象。模型不调用确认或执行工具。已有复杂日课/统计/应用卡片仍由场景编辑器管理并保留。'
+  constraints: '最多8组、每组24时段、每段16条卡片新增/修改和16条删除，合计最多100个对象。应用确认后保存，模型不执行卡片或直接修改关联数据。'
 };
 
 export const GOAL_BREAKDOWN_SKILL = {

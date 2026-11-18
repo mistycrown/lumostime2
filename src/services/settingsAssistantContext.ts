@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-18: Projects editable scene card fields and safe linked-target names and IDs.
  * @updated 2026-11-15: Omits built-in onboarding examples from new users' personal context.
  * @updated 2026-11-15: Reports program-verified default labels and aggregate usage evidence.
  * @updated 2026-11-11: Projects paginated goal hierarchy and achievement rules without private notes or progress.
@@ -15,6 +16,8 @@ import { DEFAULT_SCENE_PRESETS } from '../constants/scenePresets';
 import { SETTINGS_ASSISTANT_HELP, SETTINGS_ASSISTANT_STRUCTURE_KINDS } from '../constants/settingsAssistantHelp';
 import { ACHIEVEMENT_RULES_SKILL, ACTIVITY_SYSTEM_SKILL, GOAL_BREAKDOWN_SKILL, TIME_BLOCKS_SKILL } from '../constants/settingsAssistantSkills';
 import { readSceneSetupState } from './sceneSetupCommands';
+import { sceneSetupCardTitle } from './sceneSetupCards';
+import { readSceneCardTargets } from './sceneCardTargets';
 import { getActivitySetupProfile } from './activitySetupProfile';
 import type { SceneGroupState } from '../types';
 import type {
@@ -142,10 +145,21 @@ export function readSettingsAssistantContext(
         { kind: 'group', id: g.id, name: g.name, autoSwitch: g.autoSwitch, switchMode: state.switchMode, isActive: state.activeGroupId === g.id },
         ...g.timeSlots.flatMap((s) => [
           { kind: 'slot', id: s.id, name: s.name, groupId: g.id, groupName: g.name, icon: s.icon, uiIcon: s.uiIcon, startTime: s.startTime, endTime: s.endTime, disableAutoSwitch: s.disableAutoSwitch === true },
-          ...s.cards.map((c) => ({ kind: 'card', id: c.id, name: c.title, groupId: g.id, slotId: s.id, type: c.type, icon: c.icon, uiIcon: c.uiIcon,
-            action: { type: c.action?.type, categoryId: c.action?.categoryId, activityId: c.action?.activityId, todoId: c.action?.todoId }, autoEnterFocus: c.autoEnterFocus }))
+          ...s.cards.map((c) => ({ kind: 'card', id: c.id, name: sceneSetupCardTitle(c), groupId: g.id, groupName: g.name, slotId: s.id, slotName: s.name,
+            type: c.type, icon: c.icon, uiIcon: c.uiIcon, color: c.color, autoEnterFocus: c.autoEnterFocus,
+            principleSource: c.principleSource, principleId: c.principleId, principleGroupId: c.principleGroupId,
+            filterActivityIds: c.filterActivityIds, enableGoal: c.enableGoal, goalValue: c.goalValue, goalType: c.goalType,
+            action: { type: c.action?.type, categoryId: c.action?.categoryId, activityId: c.action?.activityId, todoId: c.action?.todoId,
+              checkItemId: c.action?.checkItemId, checkActionMode: c.action?.checkActionMode, targetView: c.action?.targetView,
+              sourceType: c.action?.sourceType, dateOffset: c.action?.dateOffset, questionId: c.action?.questionId } }))
         ])
-      ] as Record<string, unknown>[]).filter((item) => (!request.id || item.id === request.id || item.groupId === request.id || item.slotId === request.id) && matches(request.query, item.name as string, item.groupName as string));
+      ] as Record<string, unknown>[]).filter((item) => (!request.id || item.id === request.id || item.groupId === request.id || item.slotId === request.id)
+        && matches(request.query, item.name as string, item.groupName as string, item.slotName as string));
+      return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
+    }
+    if (request.moduleId === 'scenes.cardTargets') {
+      const items = readSceneCardTargets(getSnapshot(), storage).filter((item) => (!request.id || item.id === request.id)
+        && matches(request.query, item.id, item.name, item.kind, 'groupName' in item ? item.groupName : undefined));
       return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
     }
     if (request.moduleId === 'goals.structure') {

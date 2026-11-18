@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-18: Confirms a random principle from the reported request and verifies native selection.
  * @updated 2026-11-18: Verifies default scene boundary edits through preview, save and undo.
  * @updated 2026-11-18: Checks change-first defaults, full-system toggling and concise model replies.
  * @updated 2026-11-18: Captures the explicit-instruction greeting on desktop and mobile.
@@ -57,6 +58,7 @@ import { createGoalSetupCommands } from '../../services/goalSetupCommands';
 import { createAchievementSetupCommands } from '../../services/achievementSetupCommands';
 import { createSceneSetupCommands, readSceneSetupState } from '../../services/sceneSetupCommands';
 import { sceneSetupState } from '../../services/__tests__/sceneSetupFixtures';
+import { resolvePrincipleCard } from '../../utils/principleGroupUtils';
 import { settingsAssistantPaginationFixture } from '../../services/__tests__/settingsAssistantPaginationFixtures';
 import { buildSceneWidgetPayload } from '../../services/widgetSceneService';
 import type { AIChatSession } from '../ai-chat/AIBackfillChatShared';
@@ -396,8 +398,25 @@ void (async () => {
   clickText('撤销场景方案');
   await until(() => boundaryCard()?.querySelector('[role="status"]')?.textContent === '场景已撤销', 'Default scene edit did not undo');
   check(JSON.stringify(readSceneSetupState()) === JSON.stringify(defaultScenes), 'Default scene undo did not restore the schedule');
-  localStorage.setItem('sceneGroupState', originalScenes!);
   passed.push('Default morning boundary → model reply → exact two-slot preview → save → undo');
+  localStorage.setItem('lumostime_principles', JSON.stringify([{ id: 'smoke-principle', title: '今日原则', frontText: '按任务推进', backText: '回看进展' }]));
+  await send('帮我在早上添加一个随机原则卡片');
+  const randomCard = () => [...document.querySelectorAll('section[aria-label="时间块场景方案"]')]
+    .find((card) => card.querySelector('h3')?.textContent === '早晨新增随机原则');
+  await until(() => randomCard()?.textContent?.includes('每日随机 · 全部原则'), 'Random principle preview missing');
+  check(JSON.stringify(readSceneSetupState()) === JSON.stringify(defaultScenes), 'Random card saved before confirmation');
+  await capture('settings-assistant-random-principle-mobile');
+  clickText('确认场景设置');
+  await until(() => randomCard()?.querySelector('[role="status"]')?.textContent === '场景设置完成', 'Random principle did not save');
+  const randomPrinciple = readSceneSetupState().groups[0].timeSlots[0].cards.at(-1)!;
+  check(randomPrinciple.principleSource === 'random' && !randomPrinciple.title
+    && resolvePrincipleCard(randomPrinciple).title === '今日原则', 'Saved random card did not resolve through the principle library');
+  clickText('撤销场景方案');
+  await until(() => randomCard()?.querySelector('[role="status"]')?.textContent === '场景已撤销', 'Random principle did not undo');
+  check(JSON.stringify(readSceneSetupState()) === JSON.stringify(defaultScenes), 'Random principle undo did not restore the scenario');
+  localStorage.removeItem('lumostime_principles');
+  localStorage.setItem('sceneGroupState', originalScenes!);
+  passed.push('Random principle chat request → preview → native daily selection → undo');
   setupState = defaultActivitySetupState(); Object.assign(snapshot, setupState);
   setupState.todos.push({ id: 'preview-child', title: '拆分实验步骤', categoryId: setupState.todos[0].categoryId,
     parentTodoId: setupState.todos[0].id, icon: '📑', isCompleted: false });

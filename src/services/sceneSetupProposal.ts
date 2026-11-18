@@ -1,19 +1,21 @@
 /**
  * @file sceneSetupProposal.ts
+ * @updated 2026-11-18: Applies typed card edits and explicit per-slot deletions in a reversible preview.
  * @updated 2026-11-18: Applies partial edits to existing groups and slots before validating the resulting schedule.
  * @input Strict scene proposal and current activity/scene snapshots
  * @output Stable scene changes, actionable references and time/auto-rule validation
  * @pos Service (Settings Assistant Skills)
  * @updated 2026-11-09: Validates overnight blocks and preserves unrequested scene configuration.
  */
-import type { SceneCardData, SceneGroup, SceneGroupAutoSwitchConfig, SceneGroupState } from '../types';
-import type { SceneSetupPlan, SceneSetupProposal, SceneSetupSnapshot } from '../types/sceneSetup';
-import { isActivitySetupEmoji, isActivitySetupUIIcon, validateActivitySetupIcons } from './activitySetupIcons';
+import type { SceneGroup, SceneGroupAutoSwitchConfig, SceneGroupState } from '../types';
+import type { SceneCardTarget, SceneSetupPlan, SceneSetupProposal, SceneSetupSnapshot } from '../types/sceneSetup';
+import { isActivitySetupEmoji, isActivitySetupUIIcon } from './activitySetupIcons';
 import { activitySetupRevision } from './activitySetupProposal';
+import { buildSceneSetupCard, parseSceneSetupCardFields, sceneSetupCardTitle, SceneSetupProposalError } from './sceneSetupCards';
+export { SceneSetupProposalError } from './sceneSetupCards';
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown, max = 120): v is string => typeof v === 'string' && !!v.trim() && v.length <= max;
-export class SceneSetupProposalError extends Error {}
 const fail = (message = '场景方案格式无效，请重新生成。'): never => { throw new SceneSetupProposalError(message); };
 const exact = (v: unknown, keys: string[]): Record<string, unknown> => object(v) && Object.keys(v).every((k) => keys.includes(k)) ? v : fail();
 const list = (v: unknown, max: number): unknown[] => Array.isArray(v) && v.length <= max ? v : fail();
@@ -53,6 +55,7 @@ export function parseSceneSetupProposal(raw: unknown): SceneSetupProposal {
   const data = exact(raw, ['title', 'groups', 'switchMode', 'activeGroupRef']);
   if (!text(data.title) || (data.switchMode !== undefined && !['auto', 'manual'].includes(String(data.switchMode))) || (data.activeGroupRef !== undefined && !text(data.activeGroupRef, 150))) return fail();
   const refs = new Set<string>(); const ids = new Set<string>();
+  let deletionCount = 0;
   const entity = (value: Record<string, unknown>, parent: string) => {
     const { id } = value;
     if (id !== undefined && !text(id, 150)) return fail('对象 ID 无效。');
@@ -67,7 +70,7 @@ export function parseSceneSetupProposal(raw: unknown): SceneSetupProposal {
     const groupName = g.name;
     if ((!identity.id || groupName !== undefined) && !text(groupName)) return fail('新增分组必须提供有效名称。');
     const timeSlots = list(g.timeSlots ?? [], 24).map((rawSlot) => {
-      const s = exact(rawSlot, ['ref', 'id', 'name', 'icon', 'uiIcon', 'startTime', 'endTime', 'disableAutoSwitch', 'cards']); const slotIdentity = entity(s, `group:${g.id || g.ref}`);
+      const s = exact(rawSlot, ['ref', 'id', 'name', 'icon', 'uiIcon', 'startTime', 'endTime', 'disableAutoSwitch', 'cards', 'deleteCardIds']); const slotIdentity = entity(s, `group:${g.id || g.ref}`);
       const { name, icon, uiIcon, startTime, endTime } = s;
       const isNew = !slotIdentity.id;
       if ((isNew || name !== undefined) && !text(name)) return fail('新增时段必须提供有效名称。');
@@ -78,22 +81,27 @@ export function parseSceneSetupProposal(raw: unknown): SceneSetupProposal {
       const end = isNew || endTime !== undefined ? parseSceneSetupClock(endTime) : undefined;
       if (start !== undefined && start === end) return fail('起止时间相同的时间块无法自动切换，请拆分。');
       const cards = list(s.cards ?? [], 16).map((rawCard) => {
-        const c = exact(rawCard, ['ref', 'id', 'title', 'type', 'icon', 'uiIcon', 'activityId', 'todoId', 'frontText', 'backText', 'autoEnterFocus']); const cardIdentity = entity(c, `group:${g.id || g.ref}/slot:${s.id || s.ref}`);
-        if (!text(c.title) || !['timer', 'todo', 'principle'].includes(String(c.type))) return fail(); validateActivitySetupIcons(c.icon, c.uiIcon); optionalBoolean(c.autoEnterFocus);
-        for (const key of ['frontText', 'backText']) if (c[key] !== undefined && (typeof c[key] !== 'string' || (c[key] as string).length > 600)) return fail();
-        if ((c.type === 'timer' && (!text(c.activityId, 150) || c.todoId !== undefined)) || (c.type === 'todo' && (!text(c.todoId, 150) || c.activityId !== undefined)) || (c.type === 'principle' && (c.activityId !== undefined || c.todoId !== undefined || c.autoEnterFocus !== undefined))) return fail('卡片需要与类型匹配的真实活动或待办 ID。');
-        return { ...cardIdentity, type: c.type, title: c.title.trim(), icon: c.icon, uiIcon: c.uiIcon,
-          ...Object.fromEntries(['activityId', 'todoId', 'frontText', 'backText', 'autoEnterFocus'].filter((k) => c[k] !== undefined).map((k) => [k, c[k]])) } as SceneSetupProposal['groups'][number]['timeSlots'][number]['cards'][number];
+        if (!object(rawCard)) return fail('场景卡片必须是对象。');
+        const cardIdentity = entity(rawCard, `group:${g.id || g.ref}/slot:${s.id || s.ref}`);
+        const fields = parseSceneSetupCardFields(rawCard);
+        if (!cardIdentity.id && !fields.type) return fail('新增场景卡片必须指定类型。');
+        return { ...cardIdentity, ...fields };
       });
+      const deleteCardIds = list(s.deleteCardIds === undefined ? [] : s.deleteCardIds, 16).map((id) =>
+        text(id, 150) ? id : fail('删除卡片必须提供真实 ID。'));
+      if (deleteCardIds.length && (isNew || new Set(deleteCardIds).size !== deleteCardIds.length
+        || cards.some((card) => card.id && deleteCardIds.includes(card.id)))) return fail('删除必须指定现有时段的卡片，同一卡片不能重复删除或同时修改。');
+      deletionCount += deleteCardIds.length;
       return { ...slotIdentity, ...(typeof name === 'string' ? { name: name.trim() } : {}),
         ...(typeof icon === 'string' ? { icon } : {}), ...(typeof uiIcon === 'string' ? { uiIcon } : {}),
         ...(typeof startTime === 'string' ? { startTime } : {}), ...(typeof endTime === 'string' ? { endTime } : {}),
-        ...(typeof s.disableAutoSwitch === 'boolean' ? { disableAutoSwitch: s.disableAutoSwitch } : {}), cards };
+        ...(typeof s.disableAutoSwitch === 'boolean' ? { disableAutoSwitch: s.disableAutoSwitch } : {}),
+        ...(deleteCardIds.length ? { deleteCardIds } : {}), cards };
     });
     return { ...identity, ...(typeof groupName === 'string' ? { name: groupName.trim() } : {}),
       ...(g.autoSwitch !== undefined ? { autoSwitch: autoRule(g.autoSwitch) } : {}), timeSlots };
   });
-  if (refs.size > 100 || (!groups.length && data.switchMode === undefined && data.activeGroupRef === undefined)) return fail();
+  if (refs.size + deletionCount > 100 || (!groups.length && data.switchMode === undefined && data.activeGroupRef === undefined)) return fail();
   return { title: data.title.trim(), groups, ...(data.switchMode ? { switchMode: data.switchMode as 'auto' | 'manual' } : {}), ...(data.activeGroupRef ? { activeGroupRef: data.activeGroupRef as string } : {}) };
 }
 
@@ -134,9 +142,21 @@ export function validateSceneSetupSchedule(groups: SceneGroup[], touched: Set<st
   }
 }
 
+export function validateSceneSetupChanges(before: SceneGroupState, after: SceneGroupState, warnings: string[]): void {
+  const timing = (group?: SceneGroup) => group && {
+    autoSwitch: group.autoSwitch,
+    slots: group.timeSlots.map(({ id, startTime, endTime, disableAutoSwitch }) => ({ id, startTime, endTime, disableAutoSwitch }))
+  };
+  const activatingAuto = before.switchMode !== 'auto' && after.switchMode === 'auto';
+  const touched = after.groups.filter((group) => activatingAuto
+    || !sceneSetupSame(timing(before.groups.find((old) => old.id === group.id)), timing(group)));
+  validateSceneSetupSchedule(after.groups, new Set(touched.map((group) => group.id)), warnings);
+}
+
 export async function buildSceneSetupPlan(snapshot: SceneSetupSnapshot, raw: unknown): Promise<SceneSetupPlan> {
   const p = parseSceneSetupProposal(raw); const next = structuredClone(snapshot.scenes); const summary: SceneSetupPlan['summary'] = []; const warnings: string[] = [];
   const groupRefs = new Map<string, string>();
+  const usedTargets = new Set<SceneCardTarget>();
   const sameName = (items: { id: string; name?: string; title?: string }[], item: { id?: string; name?: string; title?: string }) => {
     if (item.id && !items.some((x) => x.id === item.id)) fail('要修改的场景对象不存在或不属于此父对象。');
     const name = item.name ?? item.title;
@@ -166,36 +186,27 @@ export async function buildSceneSetupPlan(snapshot: SceneSetupSnapshot, raw: unk
         summary.push({ label: `${group.name} / ${slot.name}`, icon: slot.icon, uiIcon: slot.uiIcon,
           detail: `${slot.startTime}—${slot.endTime}${slot.endTime < slot.startTime ? '（次日）' : ''}；${slot.disableAutoSwitch ? '手动选择' : '按时自动切换'}` });
       }
-      for (const c of s.cards) {
-        sameName(slot.cards, c); const cardId = c.id || `scene-card-${crypto.randomUUID()}`; const old = slot.cards.find((x) => x.id === cardId);
-        if (old && old.type !== c.type) fail('修改卡片类型请使用场景编辑器，本技能保留既有卡片类型。');
-        if (old?.type === 'principle' && old.principleSource && old.principleSource !== 'manual') fail('原则库或随机原则卡片请使用场景编辑器，避免改变原有来源。');
-        let detail = '无动作说明 / 休息缓冲'; let action: SceneCardData['action'] = { type: 'none' };
-        if (c.type === 'timer') {
-          const category = snapshot.structure.categories.find((cat) => !cat.isArchived && cat.activities.some((a) => a.id === c.activityId && !a.isArchived));
-          const activity = category?.activities.find((a) => a.id === c.activityId);
-          if (!category || !activity) fail('计时卡片引用的活动不存在或已归档。');
-          action = { ...old?.action, type: 'startTimer', activityId: activity.id, categoryId: category.id };
-          detail = `计时入口：${category.name} / ${activity.name}`;
-          const ruleScopes = snapshot.structure.autoLinkRules.filter((r) => r.activityId === activity.id).map((r) => snapshot.structure.scopes.find((scope) => scope.id === r.scopeId)?.name).filter(Boolean);
-          if (ruleScopes.length) detail += `；已有领域关联规则：${ruleScopes.join('、')}`;
-        }
-        if (c.type === 'todo') {
-          const todo = snapshot.structure.todos.find((t) => t.id === c.todoId);
-          if (!todo || todo.isCompleted || todo.abandonedAt || snapshot.structure.todoCategories.some((cat) => cat.id === todo.categoryId && cat.isArchived)) fail('待办卡片引用的任务不存在、已结束或已归档。');
-          const parent = todo.parentTodoId ? snapshot.structure.todos.find((t) => t.id === todo.parentTodoId) : undefined;
-          if (parent?.isCompleted || parent?.abandonedAt) fail('此子待办的主任务已经结束，请先核对任务状态。');
-          const candidates = [todo, ...(parent ? [parent] : [])];
-          if (!candidates.some((t) => snapshot.structure.categories.some((cat) => !cat.isArchived && (!t.linkedCategoryId || t.linkedCategoryId === cat.id) && cat.activities.some((a) => a.id === t.linkedActivityId && !a.isArchived)))) fail('待办尚未关联可用活动，请先完善活动关联后再设置待办卡片。');
-          action = { ...old?.action, type: 'startTodo', todoId: todo.id }; detail = `待办入口：${todo.title}`;
-          const scopeNames = (todo.defaultScopeIds ?? parent?.defaultScopeIds ?? []).map((id) => snapshot.structure.scopes.find((scope) => scope.id === id)?.name).filter(Boolean);
-          if (scopeNames.length) detail += `；待办默认领域：${scopeNames.join('、')}`;
-        }
-        const value: SceneCardData = { ...old, id: cardId, type: c.type, title: c.title, icon: c.icon, uiIcon: c.uiIcon, action,
-          ...(c.frontText !== undefined ? { frontText: c.frontText } : {}), ...(c.backText !== undefined ? { backText: c.backText } : {}),
-          ...(c.autoEnterFocus !== undefined ? { autoEnterFocus: c.autoEnterFocus } : {}), ...(c.type === 'principle' ? { principleSource: 'manual' } : {}) };
-        const notes = [c.frontText !== undefined ? `正面：${c.frontText || '留空'}` : '', c.backText !== undefined ? `背面：${c.backText || '留空'}` : ''].filter(Boolean).join('；');
-        upsert(slot.cards, value); summary.push({ label: `卡片：${c.title}`, icon: c.icon, uiIcon: c.uiIcon, detail: `${group.name} / ${slot.name}；${detail}${value.autoEnterFocus ? '；点击后进入专注' : ''}${value.action.launchApp ? `；沿用已有应用启动：${value.action.appName || '关联应用'}` : ''}${notes ? `；${notes}` : ''}` });
+      for (const id of s.deleteCardIds ?? []) {
+        const index = slot.cards.findIndex((card) => card.id === id);
+        if (index < 0) fail('要删除的卡片不存在或不属于此时段。');
+        const [removed] = slot.cards.splice(index, 1);
+        summary.push({ label: `删除卡片：${sceneSetupCardTitle(removed)}`, icon: removed.icon, uiIcon: removed.uiIcon,
+          detail: `${group.name} / ${slot.name}` });
+      }
+      for (const patch of s.cards) {
+        const old = patch.id ? slot.cards.find((card) => card.id === patch.id) : undefined;
+        if (patch.id && !old) fail('要修改的卡片不存在或不属于此时段。');
+        const { card, detail } = buildSceneSetupCard(patch, old, snapshot, usedTargets);
+        if (sceneSetupSame(old, card)) continue;
+        upsert(slot.cards, card);
+        const descriptions = [`${group.name} / ${slot.name}`, detail];
+        if (patch.frontText !== undefined) descriptions.push(`正面：${patch.frontText || '留空'}`);
+        if (patch.backText !== undefined) descriptions.push(`背面：${patch.backText || '留空'}`);
+        if (patch.fallbackText !== undefined) descriptions.push(`备用文字：${patch.fallbackText || '留空'}`);
+        if (patch.color !== undefined) descriptions.push(`颜色：${patch.color}`);
+        if (patch.autoEnterFocus !== undefined) descriptions.push(patch.autoEnterFocus ? '点击后进入专注' : '关闭自动进入专注');
+        summary.push({ label: `${old ? '修改' : '新增'}卡片：${sceneSetupCardTitle(card)}`, icon: card.icon, uiIcon: card.uiIcon,
+          detail: descriptions.join('；') });
       }
       upsert(group.timeSlots, slot);
     }
@@ -206,16 +217,16 @@ export async function buildSceneSetupPlan(snapshot: SceneSetupSnapshot, raw: unk
     const id = groupRefs.get(p.activeGroupRef) || p.activeGroupRef;
     if (!next.groups.some((g) => g.id === id)) fail('要激活的场景组不存在。'); next.activeGroupId = id;
   }
-  const touched = new Set(p.groups.map((g) => groupRefs.get(g.ref)!));
-  if (p.switchMode === 'auto') next.groups.forEach((g) => touched.add(g.id));
-  validateSceneSetupSchedule(next.groups, touched, warnings);
+  validateSceneSetupChanges(snapshot.scenes, next, warnings);
   summary.unshift({ label: '场景切换', detail: `分组${next.switchMode === 'auto' ? '自动' : '手动'}切换${p.switchMode ? '（本方案明确设置）' : '（保持原设置）'}；默认分组：${next.groups.find((g) => g.id === next.activeGroupId)?.name}` });
   if (next.switchMode === 'manual' && p.groups.some((g) => g.autoSwitch && g.autoSwitch.mode !== 'disabled')) warnings.push('当前仍为手动分组模式；已配置的星期/日期规则在启用自动分组后生效。');
   const changes = next.groups.flatMap((after) => { const before = snapshot.scenes.groups.find((g) => g.id === after.id) || null; return sceneSetupSame(before, after) ? [] : [{ id: after.id, before, after }]; });
   const pick = (state: SceneGroupState) => ({ switchMode: state.switchMode, activeGroupId: state.activeGroupId });
   const switching = { before: pick(snapshot.scenes), after: pick(next) };
   if (!changes.length && sceneSetupSame(switching.before, switching.after)) fail('方案与当前场景相同，无需重复设置。');
-  return { id: crypto.randomUUID(), version: 1, skillId: 'time_blocks', title: p.title, createdAt: Date.now(), baseScene: structuredClone(snapshot.scenes), baseStructureRevision: await activitySetupRevision(snapshot.structure), changes, switching, summary, warnings: [...new Set(warnings)], status: 'pending' };
+  return { id: crypto.randomUUID(), version: 1, skillId: 'time_blocks', title: p.title, createdAt: Date.now(), baseScene: structuredClone(snapshot.scenes),
+    baseStructureRevision: await activitySetupRevision(snapshot.structure), ...(usedTargets.size ? { cardTargets: [...usedTargets] } : {}),
+    changes, switching, summary, warnings: [...new Set(warnings)], status: 'pending' };
 }
 
 export function sceneRuleLabel(rule?: SceneGroupAutoSwitchConfig): string {

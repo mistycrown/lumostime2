@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantService.ts
+ * @updated 2026-11-18: Requires an authoritative card target read for new linked references.
  * @updated 2026-11-18: Accepts concise replies for scene proposals after successful preparation.
  * @updated 2026-11-18: Accepts a concise model-written proposal reply after successful preparation.
  * @updated 2026-11-18: Applies explicit-instruction policy even in existing planning conversations.
@@ -161,7 +162,7 @@ const SYSTEM_PROMPT = [
   '收到 outputValidation 时，上一回复未通过校验且没有执行其中请求；根据 path/expected 重新生成合法 JSON，沿用已有 results，不要要求用户重试或重复读取已获得的上下文。',
   '读取请求也可以是 {"tool":"get_help_topic","id":"goals"}，或 {"tool":"read_context","moduleId":"settings.preferences","keys":["autocompleteEnabled"]}。',
   '加载技能使用 {"tool":"read_skill","id":"activity_system"}。提交 proposal 前必须已读取该技能、setup.structure 和 icons.catalog。',
-  '时间块加载 {"tool":"read_skill","id":"time_blocks"}；scene_proposal 前须读取该技能、setup.structure、scenes.structure和icons.catalog。分两轮读取，不能凭历史猜测ID。',
+  '时间块加载 {"tool":"read_skill","id":"time_blocks"}；scene_proposal 前须读取该技能、setup.structure、scenes.structure和icons.catalog。新增或改绑手动日课、回顾问题、指定库原则或指定随机分组时再读scenes.cardTargets，可按名称缩小范围。随机原则从全部原则抽取时无需标题、正文或原则ID。已有卡片用真实ID修改或删除。',
   '目标拆解加载 {"tool":"read_skill","id":"goal_breakdown"}；goal_proposal 前须读取该技能、goals.structure 与 scopes.catalog。提案引用活动或待办分类时还须读取 setup.structure 的对应 kinds。',
   '成就规则加载 {"tool":"read_skill","id":"achievement_rules"}；achievement_proposal 前须读取该技能、achievement.rules 和 setup.structure。成就规则变更会重算当前瓶历史光点和成长快照。',
   'read_context 对目标/领域/场景支持可选 id、query、offset、limit（1–40，默认20）；对设置仅支持可选 keys。',
@@ -288,6 +289,15 @@ export async function runSettingsAssistantTurn({
     if (step.kind === 'scene_proposal') {
       if (!hasSkill('time_blocks') || !hasRead('setup.structure') || !hasRead('scenes.structure') || !hasRead('icons.catalog')) {
         results.push({ request: { tool: 'read_skill', id: 'time_blocks' }, result: settingsAssistantResult('scene_proposal', [], { status: 'error', error: '场景方案前须读取时间块技能、现有结构、场景结构和图标目录。' }) }); continue;
+      }
+      const needsTargets = step.proposal.groups.some((group) => group.timeSlots.some((slot) => slot.cards.some((card) =>
+        card.checkItemId || card.questionId || card.principleId || card.principleGroupId
+      )));
+      if (needsTargets && !hasRead('scenes.cardTargets')) {
+        results.push({ request: { tool: 'read_skill', id: 'time_blocks' }, result: settingsAssistantResult('scene_proposal', [], {
+          status: 'error', error: '设置日课、回顾问题或原则关联前，请读取 scenes.cardTargets 核对真实 ID。'
+        }) });
+        continue;
       }
       if (!onSceneProposal) throw new Error('当前窗口不支持场景方案，请在主应用中使用。');
       checkCancelled(signal);

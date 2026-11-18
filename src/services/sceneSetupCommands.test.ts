@@ -1,5 +1,6 @@
 /**
  * @file sceneSetupCommands.test.ts
+ * @updated 2026-11-18: Verifies add, edit, delete and undo for all native scene card types.
  * @input Synthetic schedules, interrupted saves and subsequent manual edits
  * @output Scene confirmation/recovery/undo and time-block validation coverage
  * @pos Test (Settings Assistant Skills)
@@ -12,6 +13,7 @@ import { buildSceneSetupPlan, parseSceneSetupProposal, sceneAutoRulesOverlap, sc
 import { sceneSetupExample, sceneSetupState, sceneSetupStructure } from './__tests__/sceneSetupFixtures';
 import { LocalStorageFallbackRepository } from '../repositories/storageRepository';
 import type { SceneGroupState } from '../types';
+import type { SceneCardTarget, SceneSetupCard } from '../types/sceneSetup';
 import { getSceneCardAction } from '../utils/sceneCardActionUtils';
 import { getCurrentSceneSlotWindow } from '../utils/sceneTimelineMatchUtils';
 
@@ -30,8 +32,15 @@ const harness = () => {
     if (!sceneSetupSame(expected, scenes)) throw new Error('conflict'); scenes = structuredClone(next);
   });
   const notify = vi.fn();
-  const options = { getStructure: () => structure, readScenes: () => structuredClone(scenes), saveScenes: save, notify, repository };
-  return { commands: createSceneSetupCommands(options), options, structure, repository, records, save, notify,
+  const cardTargets: SceneCardTarget[] = [
+    { kind: 'manualCheck', id: 'water', name: '喝水', groupName: '习惯', manualMode: 'count' },
+    { kind: 'reviewQuestion', id: 'daily-q', name: '今天学了什么', groupName: '日回顾', sourceType: 'dailyReview' },
+    { kind: 'principle', id: 'principle', name: '专注眼前', groupId: 'habits' },
+    { kind: 'principle', id: 'principle-2', name: '定期复盘' },
+    { kind: 'principleGroup', id: 'habits', name: '习惯' }
+  ];
+  const options = { getStructure: () => structure, getCardTargets: () => cardTargets, readScenes: () => structuredClone(scenes), saveScenes: save, notify, repository };
+  return { commands: createSceneSetupCommands(options), options, structure, cardTargets, repository, records, save, notify,
     get scenes() { return scenes; }, setScenes: (next: SceneGroupState) => { scenes = next; } };
 };
 beforeEach(() => localStorage.clear());
@@ -136,6 +145,105 @@ describe('scene time-block proposals', () => {
 });
 
 describe('confirmed scene commands', () => {
+  const cardCases = [
+    { ref: 'timer', type: 'timer', title: '读书', activityId: 'reading' },
+    { ref: 'todo', type: 'todo', title: '读完一本书', todoId: 'read-book' },
+    { ref: 'check', type: 'checklist', title: '喝水', checkItemId: 'water', checkActionMode: 'increment' },
+    { ref: 'nav', type: 'navigation', title: '看统计', targetView: 'stats-today' },
+    { ref: 'manual', type: 'principle', title: '凡事有始终', principleSource: 'manual', frontText: '今天做一件事' },
+    { ref: 'library', type: 'principle', principleSource: 'library', principleId: 'principle' },
+    { ref: 'random', type: 'principle', principleSource: 'random' },
+    { ref: 'reference', type: 'reference', title: '回看今天', sourceType: 'dailyReview', dateOffset: 'today', questionId: 'daily-q' },
+    { ref: 'stats', type: 'stats', title: '阅读时长', filterActivityIds: ['reading'], enableGoal: true, goalValue: 30, goalType: 'min' }
+  ] satisfies (SceneSetupCard & { ref: keyof typeof typeEdits })[];
+  const typeEdits = {
+    timer: { patch: { autoEnterFocus: true }, expected: { autoEnterFocus: true } },
+    todo: { patch: { autoEnterFocus: true }, expected: { autoEnterFocus: true } },
+    check: { patch: { checkActionMode: 'reset' }, expected: { action: { checkActionMode: 'reset' } } },
+    nav: { patch: { targetView: 'weekly-review' }, expected: { action: { targetView: 'weekly-review' } } },
+    manual: { patch: { frontText: '专注一个目标' }, expected: { frontText: '专注一个目标' } },
+    library: { patch: { principleId: 'principle-2' }, expected: { principleId: 'principle-2', title: '定期复盘' } },
+    random: { patch: { principleGroupId: 'habits' }, expected: { principleGroupId: 'habits' } },
+    reference: { patch: { dateOffset: 'yesterday' }, expected: { action: { dateOffset: 'yesterday', questionId: 'daily-q' } } },
+    stats: { patch: { goalValue: 45 }, expected: { goalValue: 45, goalType: 'min', filterActivityIds: ['reading'] } }
+  };
+  const morning = () => readSceneSetupState({ getItem: () => null });
+  const cardPatch = (fields: { cards?: unknown[]; deleteCardIds?: string[] }) => ({
+    title: '调整早晨卡片', groups: [{ id: 'scene-group-default', timeSlots: [{ id: 'morning', ...fields }] }]
+  });
+
+  it.each(cardCases)('adds, edits, deletes and restores $ref cards through confirmed commands', async (cardInput) => {
+    const h = harness(); const original = morning(); h.setScenes(original);
+    const current = () => h.scenes.groups[0].timeSlots[0].cards;
+    const add = await h.commands.prepare(cardPatch({ cards: [cardInput] }));
+    expect(h.scenes).toEqual(original);
+    await h.commands.confirm(add.id);
+    const added = current().at(-1)!;
+    expect(current().slice(0, -1)).toEqual(original.groups[0].timeSlots[0].cards);
+    expect(added.type).toBe(cardInput.type);
+    const expectedActions = { timer: 'startTimer', todo: 'startTodo', checklist: 'toggleCheck', navigation: 'navigate',
+      principle: 'none', reference: 'reference', stats: 'none' };
+    expect(added.action.type).toBe(expectedActions[cardInput.type]);
+    if (cardInput.ref === 'random') expect(added).toMatchObject({ title: '', principleSource: 'random' });
+    if (cardInput.ref === 'library') expect(added).toMatchObject({ title: '专注眼前', principleId: 'principle' });
+    const edit = await h.commands.prepare(cardPatch({ cards: [{ id: added.id, color: '#123456' }] }));
+    await h.commands.confirm(edit.id);
+    expect(current().at(-1)).toEqual({ ...added, color: '#123456' });
+    const typeEdit = typeEdits[cardInput.ref];
+    const adjustment = await h.commands.prepare(cardPatch({ cards: [{ id: added.id, ...typeEdit.patch }] }));
+    await h.commands.confirm(adjustment.id);
+    const adjusted = current().at(-1)!;
+    expect(adjusted).toMatchObject(typeEdit.expected);
+    const removal = await h.commands.prepare(cardPatch({ deleteCardIds: [added.id] }));
+    expect(removal.summary.some((row) => row.label.startsWith('删除卡片：'))).toBe(true);
+    expect(current().at(-1)?.id).toBe(added.id);
+    await h.commands.confirm(removal.id);
+    expect(current()).toEqual(original.groups[0].timeSlots[0].cards);
+    await h.commands.undo(removal.id);
+    expect(current().at(-1)).toEqual(adjusted);
+  });
+
+  it('sets and clears a random principle group and rejects stale linked targets', async () => {
+    const h = harness(); h.setScenes(morning());
+    const add = await h.commands.prepare(cardPatch({ cards: [{ ref: 'random', type: 'principle', principleSource: 'random', principleGroupId: 'habits' }] }));
+    await h.commands.confirm(add.id);
+    const card = h.scenes.groups[0].timeSlots[0].cards.at(-1)!;
+    expect(card.principleGroupId).toBe('habits');
+    const clear = await h.commands.prepare(cardPatch({ cards: [{ id: card.id, principleGroupId: null }] }));
+    await h.commands.confirm(clear.id);
+    expect(h.scenes.groups[0].timeSlots[0].cards.at(-1)?.principleGroupId).toBeUndefined();
+    const linked = await h.commands.prepare(cardPatch({ cards: [cardCases[2]] }));
+    h.cardTargets.splice(0, 1);
+    await expect(h.commands.confirm(linked.id)).rejects.toThrow('已变化');
+    expect(h.scenes.groups[0].timeSlots[0].cards.some((item) => item.id.startsWith('scene-card') && item.type === 'checklist')).toBe(false);
+  });
+
+  it('rejects incorrect target types, unsupported actions and cross-slot deletions', async () => {
+    const h = harness(); h.setScenes(morning());
+    const reference = { ref: 'r', type: 'reference', title: '引用', sourceType: 'weeklyReview', dateOffset: 'thisWeek', questionId: 'daily-q' };
+    await expect(h.commands.prepare(cardPatch({ cards: [reference] }))).rejects.toThrow('真实问题');
+    await expect(h.commands.prepare(cardPatch({ cards: [{ ref: 'n', type: 'navigation', title: '跳转', targetView: 'https://example.test' }] }))).rejects.toThrow('targetView');
+    await expect(h.commands.prepare(cardPatch({ deleteCardIds: ['6'] }))).rejects.toThrow('不属于此时段');
+    await expect(h.commands.prepare(cardPatch({ cards: [{ id: '1', title: '改名' }], deleteCardIds: ['1'] }))).rejects.toThrow('同时修改');
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it('converts a card type by ID and clears the previous type’s fields without editing legacy timing', async () => {
+    const h = harness(); const original = morning();
+    const slot = original.groups[0].timeSlots[0];
+    slot.endTime = '09:15';
+    h.setScenes(original);
+    const source = slot.cards.find((item) => item.type === 'principle')!;
+    const plan = await h.commands.prepare(cardPatch({ cards: [{ id: source.id, type: 'navigation', title: '看统计', targetView: 'stats-today' }] }));
+    await h.commands.confirm(plan.id);
+    const editedSlot = h.scenes.groups[0].timeSlots[0];
+    const card = editedSlot.cards.find((item) => item.id === source.id);
+    expect(card).toMatchObject({ id: source.id, type: 'navigation', action: { type: 'navigate', targetView: 'stats-today' } });
+    expect(card?.principleId).toBeUndefined();
+    expect(editedSlot.endTime).toBe('09:15');
+    await h.commands.undo(plan.id);
+    expect(h.scenes).toEqual(original);
+  });
   it('prepares and cancels without saving any scene configuration', async () => {
     const h = harness(); const plan = await h.commands.prepare(sceneSetupExample());
     expect(h.save).not.toHaveBeenCalled(); expect(h.notify).not.toHaveBeenCalled();
