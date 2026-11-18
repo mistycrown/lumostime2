@@ -1,0 +1,406 @@
+/**
+ * @file timelineShareCard.css
+ * @input Daily timeline card markup
+ * @output Scoped styles from the two supplied HTML templates and bundled Chinese font faces
+ * @updated 2026-11-18: Preserves paper layouts while allowing long names and multiline notes.
+ */
+@font-face {
+  font-family: 'Timeline Share Sans';
+  src: url('/fonts/NotoSansSC-500.woff') format('woff');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Timeline Share Serif';
+  src: url('/fonts/LXGWNeoZhiSong.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+.timeline-share-card.card-swiss {
+  width: 375px;
+  box-sizing: border-box;
+  background-color: #FAF8F3;
+  color: #181817;
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding: 26px 22px 22px;
+  border: 1px solid #D8D3C8;
+  line-height: 1.45;
+}
+.timeline-share-card.card-swiss * {
+  box-sizing: border-box;
+}
+.timeline-share-card.card-swiss .sw-kicker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7E7A70;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #181817;
+}
+.timeline-share-card.card-swiss .sw-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 0 12px;
+  border-bottom: 1px solid #181817;
+}
+.timeline-share-card.card-swiss .sw-date {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: #181817;
+}
+.timeline-share-card.card-swiss .sw-subtitle {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #4A4741;
+}
+.timeline-share-card.card-swiss .sw-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 2px solid #181817;
+}
+.timeline-share-card.card-swiss .sw-metric-cell {
+  padding: 10px 0;
+}
+.timeline-share-card.card-swiss .sw-metric-cell:first-child {
+  padding-right: 12px;
+  border-right: 1px solid #D8D3C8;
+}
+.timeline-share-card.card-swiss .sw-metric-cell:last-child {
+  padding-left: 14px;
+}
+.timeline-share-card.card-swiss .sw-metric-label {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: #7E7A70;
+  margin-bottom: 2px;
+}
+.timeline-share-card.card-swiss .sw-metric-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: #181817;
+}
+.timeline-share-card.card-swiss .sw-list {
+  display: flex;
+  flex-direction: column;
+}
+.timeline-share-card.card-swiss .sw-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid #D8D3C8;
+}
+.timeline-share-card.card-swiss .sw-row:last-child {
+  border-bottom: 2px solid #181817;
+}
+.timeline-share-card.card-swiss .sw-time-col {
+  width: 78px;
+  flex-shrink: 0;
+  padding: 13px 10px 13px 0;
+  border-right: 1px solid #D8D3C8;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.timeline-share-card.card-swiss .sw-time-start {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #181817;
+}
+.timeline-share-card.card-swiss .sw-time-end {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #7E7A70;
+  margin-top: 2px;
+}
+.timeline-share-card.card-swiss .sw-dur-pill {
+  margin-top: 6px;
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #4A4741;
+  background-color: #F2EFE7;
+  border: 1px solid #D8D3C8;
+  border-radius: 2px;
+}
+.timeline-share-card.card-swiss .sw-main-col {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 0 13px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.timeline-share-card.card-swiss .sw-top-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.timeline-share-card.card-swiss .sw-tag-group {
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: #181817;
+}
+.timeline-share-card.card-swiss .sw-l1 {
+  color: #7E7A70;
+  font-weight: 400;
+}
+.timeline-share-card.card-swiss .sw-l2 {
+  color: #181817;
+  font-weight: 700;
+}
+.timeline-share-card.card-swiss .sw-focus-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #181817;
+}
+.timeline-share-card.card-swiss .sw-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  border: 1px solid #181817;
+  display: inline-block;
+}
+.timeline-share-card.card-swiss .sw-dot.filled {
+  background-color: #181817;
+}
+.timeline-share-card.card-swiss .sw-focus-num {
+  margin-left: 3px;
+  font-size: 10.5px;
+}
+.timeline-share-card.card-swiss .sw-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.timeline-share-card.card-swiss .sw-chip {
+  display: inline-block;
+  font-size: 10.5px;
+  line-height: 1.35;
+  padding: 1.5px 6px;
+  border: 1px solid #181817;
+  color: #181817;
+  background: transparent;
+  border-radius: 2px;
+}
+.timeline-share-card.card-swiss .sw-chip-goal {
+  border-color: #D8D3C8;
+  background-color: #F2EFE7;
+  color: #4A4741;
+}
+.timeline-share-card.card-swiss .sw-note {
+  font-size: 11.5px;
+  color: #4A4741;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.timeline-share-card.card-swiss .sw-note-empty {
+  color: #7E7A70;
+  font-style: italic;
+}
+.timeline-share-card.card-swiss .sw-footer {
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #7E7A70;
+}
+
+.timeline-share-card.card-editorial {
+  width: 375px;
+  box-sizing: border-box;
+  background-color: #FAF8F3;
+  color: #181817;
+  font-family: "Timeline Share Serif", "SimSun", serif;
+  font-variant-numeric: tabular-nums;
+  padding: 28px 26px 24px;
+  border: 1px solid #D8D3C8;
+  line-height: 1.55;
+}
+.timeline-share-card.card-editorial * {
+  box-sizing: border-box;
+}
+.timeline-share-card.card-editorial .ed-masthead {
+  text-align: center;
+  border-top: 2px solid #181817;
+  border-bottom: 2px solid #181817;
+  padding: 3px 0;
+  margin-bottom: 20px;
+}
+.timeline-share-card.card-editorial .ed-masthead-inner {
+  border-top: 1px solid #181817;
+  border-bottom: 1px solid #181817;
+  padding: 14px 8px 13px;
+}
+.timeline-share-card.card-editorial .ed-series {
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  color: #7E7A70;
+  margin-bottom: 6px;
+}
+.timeline-share-card.card-editorial .ed-date {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 0 0 8px;
+  color: #181817;
+}
+.timeline-share-card.card-editorial .ed-summary {
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #4A4741;
+}
+.timeline-share-card.card-editorial .ed-summary strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  color: #181817;
+}
+.timeline-share-card.card-editorial .ed-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.timeline-share-card.card-editorial .ed-item {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #D8D3C8;
+}
+.timeline-share-card.card-editorial .ed-item:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+.timeline-share-card.card-editorial .ed-kicker {
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #7E7A70;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.timeline-share-card.card-editorial .ed-kicker-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #4A4741;
+}
+.timeline-share-card.card-editorial .ed-leader-row {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+}
+.timeline-share-card.card-editorial .ed-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #181817;
+  flex-shrink: 0;
+}
+.timeline-share-card.card-editorial .ed-dots {
+  flex: 1;
+  border-bottom: 1px dotted #7E7A70;
+  margin: 0 8px 4px;
+  min-width: 16px;
+}
+.timeline-share-card.card-editorial .ed-right-meta {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: #181817;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.timeline-share-card.card-editorial .ed-focus-tag {
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-size: 10px;
+  color: #4A4741;
+  padding-left: 6px;
+  border-left: 1px solid #D8D3C8;
+}
+.timeline-share-card.card-editorial .ed-details {
+  margin-top: 7px;
+  padding-left: 12px;
+  border-left: 1.5px solid #D8D3C8;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.timeline-share-card.card-editorial .ed-domain-badge {
+  display: inline-block;
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: #4A4741;
+}
+.timeline-share-card.card-editorial .ed-footnote {
+  font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  font-size: 10.5px;
+  color: #4A4741;
+  background-color: #F2EFE7;
+  padding: 5px 8px;
+  border-radius: 2px;
+}
+.timeline-share-card.card-editorial .ed-progress-track {
+  width: 100%;
+  height: 2px;
+  background-color: #D8D3C8;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.timeline-share-card.card-editorial .ed-progress-fill {
+  height: 100%;
+  background-color: #181817;
+}
+.timeline-share-card.card-editorial .ed-quote {
+  font-size: 12px;
+  color: #4A4741;
+  line-height: 1.5;
+}
+.timeline-share-card.card-editorial .ed-quote-empty {
+  font-size: 11px;
+  color: #7E7A70;
+  font-style: italic;
+}
+.timeline-share-card.card-editorial .ed-colophon {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid #181817;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #7E7A70;
+}
+
+.timeline-share-card {
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.timeline-share-card .sw-note,
+.timeline-share-card .ed-quote { white-space: pre-wrap; }
+.timeline-share-card .sw-chip { max-width: 100%; }
+.timeline-share-card .ed-title { flex-shrink: 1; min-width: 0; }
+.timeline-share-card .ed-kicker { flex-wrap: wrap; }
+.timeline-share-card .ed-colophon span { display: inline-block; margin-top: 6px; font-size: 8px; }

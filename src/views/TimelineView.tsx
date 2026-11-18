@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-18: Adds daily timeline image sharing with two paper templates beside the text export.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Passes todo categories to the plan replacement picker.
  * @updated 2026-11-12: Moves the multi-day workspace and its navigation out to Todo.
@@ -51,7 +52,7 @@
  * @updated 2026-08-25: Rendered the More menu through a page-level portal so split-pane dividers cannot cover it.
  * @updated 2026-08-25: Rendered custom activity attributes below notes in the main timeline.
  */
-import React, { useMemo, useState, useRef } from 'react';
+import React, { lazy, Suspense, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppView, Log, Activity, TodoItem, Category, TodoCategory, Scope, DailyReview, ReviewTemplate, WeeklyReview, MonthlyReview, AutoLinkRule, Goal, CheckItem, CheckTemplate } from '../types';
@@ -84,6 +85,7 @@ import { CollapsibleText } from '../components/CollapsibleText';
 import { NodeText } from '../components/NodeText';
 import { calculateGoalProgress } from '../utils/goalUtils';
 import { GalleryView } from '../components/GalleryView';
+import { getTimelineExportLogs } from '../utils/timelineShare';
 import { toCssColor } from '../utils/colorUtils';
 import { TimelineStyleRail } from '../components/TimelineStyleRail';
 import { TimelineStyleAdjuster } from '../components/TimelineStyleAdjuster';
@@ -101,6 +103,8 @@ import { applyDailyCheckActionForDate, buildDailyCheckItems, filterDailyCheckIte
 import { ensureQuickTodoCategory, isFutureTodoCategoryId } from '../utils/todoQuickCategoryUtils';
 import { clampTimelineSidebarRatio } from '../utils/timelineSidebarRatioUtils';
 import type { TimelineLayoutMode } from '../services/timelineLayoutService';
+
+const TimelineShareView = lazy(() => import('./TimelineShareView').then(module => ({ default: module.TimelineShareView })));
 
 // Image Thumbnail Component
 const TimelineImage: React.FC<{ filename: string, className?: string, useThumbnail?: boolean, refreshKey?: number }> = ({ filename, className = "w-16 h-16", useThumbnail = false, refreshKey = 0 }) => {
@@ -276,6 +280,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     const { isPrivacyMode } = usePrivacy();
     const { backgroundUrl, hasBackground, panelOverlayOpacity } = useBackgroundDisplay();
     const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
+    const [timelineShareDate, setTimelineShareDate] = useState<Date | null>(null);
     const [previewImage, setPreviewImage] = useState<{ images: string[]; index: number } | null>(null);
     const [copyFailureModal, setCopyFailureModal] = useState<{ isOpen: boolean; text: string }>({ isOpen: false, text: '' });
     const [sidebarTodoCategoryId, setSidebarTodoCategoryId] = useState<string | null>(null);
@@ -876,7 +881,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     }, [startDateTransition]);
 
     const onTouchStart = (e: React.TouchEvent) => {
-        if (timelineLayout !== 'timeline' || isDateTransitioning) {
+        if (timelineShareDate || timelineLayout !== 'timeline' || isDateTransitioning) {
             return;
         }
 
@@ -885,7 +890,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     };
 
     const onTouchMove = (e: React.TouchEvent) => {
-        if (timelineLayout !== 'timeline' || isDateTransitioning) {
+        if (timelineShareDate || timelineLayout !== 'timeline' || isDateTransitioning) {
             return;
         }
 
@@ -893,7 +898,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     };
 
     const onTouchEnd = () => {
-        if (timelineLayout !== 'timeline' || isDateTransitioning) {
+        if (timelineShareDate || timelineLayout !== 'timeline' || isDateTransitioning) {
             setTouchStart(null);
             setTouchEnd(null);
             return;
@@ -1337,18 +1342,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     };
 
     const handleExport = () => {
-        // 1. Filter Logs
-        const startOfDay = new Date(currentDate);
-        startOfDay.setHours(0, 0, 0, 0);
-        const endOfDay = new Date(currentDate);
-        endOfDay.setHours(23, 59, 59, 999);
-
-        const dayLogs = timelineEntityLogs.filter(log => {
-            return log.startTime >= startOfDay.getTime() && log.endTime <= endOfDay.getTime();
-        }).sort((a, b) => a.startTime - b.startTime);
+        const dayLogs = getTimelineExportLogs(timelineEntityLogs, currentDate);
 
         if (dayLogs.length === 0) {
-            onToast?.('info', '今日无无记录可导出');
+            onToast?.('info', '当日无记录可导出');
             return;
         }
 
@@ -2402,7 +2399,20 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                             className="flex items-center gap-2 text-stone-400 hover:text-stone-600 transition-colors text-xs font-medium"
                         >
                             <Share size={14} />
-                            <span>导出当日时间轴</span>
+                            <span>导出时间轴文本</span>
+                        </button>
+                        <button
+                            onClick={() => {
+                                if (!getTimelineExportLogs(timelineEntityLogs, currentDate).length) {
+                                    onToast?.('info', '当日无记录可导出');
+                                    return;
+                                }
+                                setTimelineShareDate(new Date(currentDate));
+                            }}
+                            className="flex items-center gap-2 text-stone-400 hover:text-stone-600 transition-colors text-xs font-medium"
+                        >
+                            <ImageIcon size={14} />
+                            <span>导出时间轴图片</span>
                         </button>
                         <button
                             onClick={() => onOpenOnThisDay?.(currentDate)}
@@ -2628,6 +2638,20 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
 
             {timelineStyleAdjusterOpen && timelineStyleTheme !== 'default' && (
                 <TimelineStyleAdjuster onClose={() => setTimelineStyleAdjusterOpen(false)} />
+            )}
+
+            {timelineShareDate && createPortal(
+                <Suspense fallback={<div className="fixed inset-0 z-[230] flex items-center justify-center bg-[#fdfbf7] text-sm text-stone-400">加载中...</div>}>
+                    <TimelineShareView
+                        date={timelineShareDate}
+                        logs={getTimelineExportLogs(timelineEntityLogs, timelineShareDate)}
+                        categories={categories}
+                        todos={todos}
+                        scopes={scopes}
+                        onBack={() => setTimelineShareDate(null)}
+                        onToast={onToast}
+                    />
+                </Suspense>, document.body
             )}
 
             {/* 画廊视图 */}

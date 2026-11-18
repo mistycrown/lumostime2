@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-18: `timelineShare.ts` shares daily record selection between text/image timeline exports and resolves category/activity labels, linked todo progress, scopes, notes, duration and average focus for the two paper templates.
+
 Update 2026-11-12: `timelineMultiDayUtils` provides desktop presets from 5 through 10 and normalizes legacy preferences into that range without changing the shared date-range and paging helpers.
 
 Update 2026-11-12: `timelineMultiDayLayout.ts` now resolves an agenda/time split and applicable review rows (daily, Sunday weekly, month-end monthly). `timelineMultiDayUtils.ts` supplies a complete Monday-first month grid for the explicitly requested calendar navigation panel, including leap days and year boundaries.

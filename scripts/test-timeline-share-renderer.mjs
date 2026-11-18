@@ -1,0 +1,159 @@
+/**
+ * @file test-timeline-share-renderer.mjs
+ * @input Actual timeline share view, production CSS, bundled fonts and synthetic daily records
+ * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
+ * @pos Test Runner
+ * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
+ */
+import { createRequire } from 'node:module';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+
+const root = process.cwd();
+const require = createRequire(path.join(root, 'package.json'));
+const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-timeline-share-'));
+await require('esbuild').build({
+  stdin: { resolveDir: root, loader: 'tsx', contents: `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { TimelineShareView } from './src/views/TimelineShareView';
+import { buildTimelineShareData, getTimelineExportLogs } from './src/utils/timelineShare';
+import { runRegisteredHardwareBackHandler } from './src/utils/hardwareBackHandlerStack';
+const root = createRoot(document.getElementById('root'));
+const wait = (ms = 70) => new Promise(resolve => setTimeout(resolve, ms));
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const until = async (condition, message) => { for (let i = 0; i < 300; i++) { if (condition()) return; await wait(); } throw new Error(message); };
+const button = name => [...document.querySelectorAll('button')].find(node => node.textContent === name || node.getAttribute('aria-label') === name);
+const capture = async name => { window.__capture = name; await until(() => !window.__capture, 'Screenshot timeout'); };
+const date = new Date(2026, 10, 18);
+const at = (h, m) => new Date(2026, 10, 18, h, m).getTime();
+const makeLog = (id, start, end, patch = {}) => ({ id, categoryId: 'learn', activityId: id, startTime: at(...start), endTime: at(...end), duration: (at(...end) - at(...start)) / 1000, ...patch });
+const logs = [makeLog('sleep', [0, 30], [7, 30]), makeLog('wash', [7, 30], [7, 50]), makeLog('read', [9, 0], [11, 0], { focusScore: 4, scopeIds: ['scope'], linkedTodoId: 'book', progressIncrement: 20, note: '《百年孤独》第3章' }), makeLog('code', [14, 0], [16, 30], { focusScore: 5, note: '尝试新的 LLM API' }), makeLog('sport', [17, 0], [18, 0], { focusScore: 4, note: '有氧运动 5km' })];
+const categories = [{ id: 'learn', name: '学习', activities: ['睡觉', '洗护', '书籍文献', '代码编程', '运动健身'].map((name, i) => ({ id: logs[i].id, name })) }];
+const todos = [{ id: 'book', title: '看完《百年孤独》', isProgress: true, completedUnits: 20, totalAmount: 400 }];
+const scopes = [{ id: 'scope', name: '博雅通识' }];
+let downloaded, toast, closed = 0;
+HTMLAnchorElement.prototype.click = function() { downloaded = { href: this.href, filename: this.download }; };
+const props = { date, logs, categories, todos, scopes, onBack: () => { closed++; }, onToast: (type, message) => { toast = { type, message }; } };
+const mount = async (key, patch = {}) => { root.render(<TimelineShareView key={key} {...props} {...patch} />); await wait(150); };
+const save = async name => {
+  downloaded = null; toast = null;
+  await until(() => !button('保存时间轴图片').disabled, 'Save unavailable');
+  const card = document.querySelector('.timeline-share-card');
+  const height = card.offsetHeight;
+  button('保存时间轴图片').click();
+  await until(() => { if (toast?.type === 'error') throw new Error(toast.message); return downloaded && toast?.type === 'success'; }, 'PNG export timeout');
+  const image = new Image(); image.src = downloaded.href; await image.decode();
+  check(downloaded.filename.includes('2026-11-18'), 'Export filename loses selected day');
+  check(image.naturalHeight > 0 && image.naturalHeight <= 16384, 'Full export height/resolution incorrect');
+  check(Math.abs(image.naturalWidth / image.naturalHeight - 375 / height) < 0.002, 'PNG does not preserve the entire 375px card aspect ratio');
+  if (name !== 'long') check(image.naturalWidth === 1125, 'Normal card is not exported at 3x');
+  const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
+  check(ctx.getImageData(15, 15, 1, 1).data[3] === 255, 'Paper background is transparent');
+  window.__exports = { ...window.__exports, [name]: downloaded.href };
+};
+async function run() {
+  const planned = { ...logs[0], id: 'planned', isPlanned: true };
+  const crossing = { ...logs[0], id: 'crossing', endTime: new Date(2026, 10, 19, 1).getTime() };
+  const previous = { ...logs[0], id: 'previous', startTime: new Date(2026, 10, 17, 23).getTime() };
+  const source = [logs[4], crossing, logs[0], previous, planned, ...logs.slice(1, 4)];
+  check(getTimelineExportLogs(source, date).map(log => log.id).join() === logs.map(log => log.id).join(), 'Daily filtering, planning exclusion or sorting differs from text export');
+  check(source[0].id === 'sport', 'Export mutates source order');
+  const data = buildTimelineShareData(props);
+  check(data.duration === '12h 50m' && data.averageFocus === '4.3' && data.dateLabel === '2026-11-18 周三', 'Daily summary is incorrect');
+  check(data.entries[2].todoLabel.includes('+ 20') && data.entries[2].progress === 5, 'Actual todo progress missing');
+  await mount('normal');
+  await until(() => !button('保存时间轴图片').disabled, 'Bundled Chinese fonts failed to load');
+  for (const [name, selector] of [['瑞士网格', '.card-swiss'], ['书刊目录', '.card-editorial']]) {
+    button(name).click(); await wait();
+    const card = document.querySelector(selector);
+    check(card && card.textContent.includes('12h 50m') && card.textContent.includes('4.3'), 'Template lacks daily summary');
+    check(card.textContent.includes('%博雅通识') && card.textContent.includes('@看完《百年孤独》') && card.textContent.includes('有氧运动 5km'), 'Template loses linked metadata or final record');
+    check(card.querySelectorAll('.sw-row, .ed-item').length === 5, 'Template loses records');
+    check((card.textContent.match(/LUMOSTIME/g) || []).length === 1, 'Template needs one brand label');
+    check(getComputedStyle(card).fontFamily.includes('Timeline Share'), 'Explicit Chinese font missing');
+    check(![...card.querySelectorAll('*')].some(node => node.scrollWidth > node.clientWidth + 2 && node.clientWidth > 0), 'Template content overflows');
+    await save(name === '瑞士网格' ? 'swiss' : 'editorial');
+    await capture(name === '瑞士网格' ? 'swiss-mobile' : 'editorial-mobile');
+  }
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'Mobile preview overflows');
+  check(runRegisteredHardwareBackHandler() && closed === 1, 'Android back does not close share');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check(closed === 2, 'Escape does not close share');
+  button('返回脉络').click(); check(closed === 3, 'Header back does not return to timeline');
+  await mount('long', { logs: Array.from({ length: 75 }, (_, i) => ({ ...logs[2], id: String(i), note: '长备注第一行\\n第二行 <script>保持纯文本</script>\\n' + '中英文长备注与数字123'.repeat(5) })) });
+  button('书刊目录').click(); await wait();
+  const main = document.querySelector('main');
+  check(main.scrollHeight > main.clientHeight && document.querySelectorAll('.ed-item').length === 75, 'Long timeline cannot scroll to every entry');
+  check(!document.querySelector('.timeline-share-card script'), 'Notes are interpreted as HTML');
+  await save('long');
+  await mount('empty', { logs: [] });
+  check(button('保存时间轴图片').disabled && document.querySelector('main').textContent.includes('当日无记录可导出'), 'Empty state can export');
+  await mount('unknown', { logs: [{ ...logs[0], categoryId: 'deleted', activityId: 'deleted' }], todos: [], scopes: [] });
+  check(document.querySelector('.timeline-share-card').textContent.includes('未知') && document.querySelector('.sw-metric-val:last-child'), 'Deleted metadata crashes card');
+  check(document.querySelectorAll('.sw-meta-tags, .sw-note, .sw-focus-dots').length === 0 && document.querySelector('.timeline-share-card').textContent.includes('N/A'), 'Absent metadata leaves empty details');
+  await capture('swiss-narrow');
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'Narrow mobile preview overflows');
+  await mount('desktop'); button('书刊目录').click(); await wait(); await capture('editorial-desktop');
+  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'both templates export full 1125px PNGs with real statistics and metadata', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely within canvas limits', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
+}
+run().catch(error => { window.__result = { error: error.stack || String(error) }; });
+` },
+  bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
+  define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
+  external: ['/fonts/*']
+});
+const postcss = require('postcss');
+const styles = await postcss([require('tailwindcss')({ content: ['./src/views/TimelineShareView.tsx'], theme: { extend: {} } })])
+  .process('@tailwind base; @tailwind components; @tailwind utilities;', { from: undefined });
+await writeFile(path.join(directory, 'test.css'), styles.css + '\n' + await readFile(path.join(directory, 'test.css'), 'utf8'), 'utf8');
+await writeFile(path.join(directory, 'index.html'), '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="test.css"><body><div id="root" style="height:100vh"></div><script src="test.js"></script></body></html>', 'utf8');
+const server = createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const file = pathname.startsWith('/fonts/') ? path.join(root, 'public', pathname) : path.join(directory, pathname === '/' ? 'index.html' : pathname);
+    const data = await readFile(file);
+    response.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.woff') ? 'font/woff' : 'text/html; charset=utf-8');
+    response.end(data);
+  } catch { response.writeHead(404); response.end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const url = `http://127.0.0.1:${server.address().port}`;
+await writeFile(path.join(directory, 'main.cjs'), `
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+app.setPath('userData', path.join(__dirname, 'profile'));
+setTimeout(() => app.exit(1), 120000);
+app.whenReady().then(async () => {
+  const window = new BrowserWindow({ show: false, width: 390, height: 844, webPreferences: { contextIsolation: true, backgroundThrottling: false, offscreen: true } });
+  await window.loadURL(${JSON.stringify(url)});
+  let result;
+  for (let i = 0; i < 1200; i++) {
+    const capture = await window.webContents.executeJavaScript('window.__capture');
+    if (capture) {
+      if (capture.endsWith('desktop')) window.setSize(1100, 900);
+      if (capture.endsWith('narrow')) window.setSize(320, 720);
+      await new Promise(resolve => setTimeout(resolve, 180));
+      await fs.writeFile(path.join(__dirname, capture + '.png'), (await window.webContents.capturePage()).toPNG());
+      await window.webContents.executeJavaScript('window.__capture = null');
+    }
+    result = await window.webContents.executeJavaScript('window.__result');
+    if (result) break;
+    await new Promise(resolve => setTimeout(resolve, 70));
+  }
+  if (result?.error) await fs.writeFile(path.join(__dirname, 'failure.png'), (await window.webContents.capturePage()).toPNG());
+  const exports = await window.webContents.executeJavaScript('window.__exports || {}');
+  for (const [name, value] of Object.entries(exports)) await fs.writeFile(path.join(__dirname, name + '-export.png'), Buffer.from(value.split(',')[1], 'base64'));
+  console.log(JSON.stringify({ ...result, directory: __dirname }, null, 2));
+  app.exit(result && !result.error ? 0 : 1);
+}).catch(error => { console.error(error); app.exit(1); });
+`, 'utf8');
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const child = spawn(require('electron'), [path.join(directory, 'main.cjs')], { env, stdio: 'inherit', windowsHide: true });
+child.on('exit', code => { server.close(); process.exitCode = code ?? 1; });
+child.on('error', error => { server.close(); console.error(error); process.exitCode = 1; });
