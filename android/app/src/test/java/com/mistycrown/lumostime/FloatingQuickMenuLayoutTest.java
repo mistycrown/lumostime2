@@ -1,8 +1,9 @@
 /**
  * @file FloatingQuickMenuLayoutTest.java
- * @updated 2026-11-04: Covers hidden/customized button counts and invalid counts.
+ * @updated 2026-11-18: Asserts that actions stay clustered beside the bubble, including at every edge and corner.
  * @input Portrait, landscape, split-screen and scaled display dimensions
- * @output Bounds and overlap checks for menu actions and the bubble anchor
+ * @output Bounds, overlap and bubble-to-action distance checks for menu actions
+ * @updated 2026-11-04: Covers hidden/customized button counts and invalid counts.
  * @updated 2026-11-03: Covers edge/corner placement without an Android runtime.
  */
 package com.mistycrown.lumostime;
@@ -40,7 +41,59 @@ public class FloatingQuickMenuLayoutTest {
             int[][] positions = FloatingQuickMenuLayout.place(width, height, x, y, 45, 72, 80, 6);
             assertEquals(4, positions.length);
             assertValid(positions, width, height, new int[]{x, y, 45, 45}, 6);
+            assertTrue("actions should hug the bubble",
+                    nearestActionDistance(positions, x, y, 45) <= 72 * 1.75);
         }
+    }
+
+    @Test public void actionsStayInACompactBlockBesideTheBubble() {
+        int[][] screens = {{320, 480}, {360, 720}, {412, 892}, {720, 360}, {480, 320}};
+        for (int scale : new int[]{1, 2, 3}) {
+            for (int[] screen : screens) {
+                int width = screen[0] * scale;
+                int height = screen[1] * scale;
+                int size = 45 * scale;
+                int itemWidth = 72 * scale;
+                int itemHeight = 80 * scale;
+                int gap = 6 * scale;
+                for (int x : new int[]{0, width / 2 - size / 2, width - size}) {
+                    for (int y : new int[]{0, height / 2 - size / 2, height - size}) {
+                        int[][] positions = FloatingQuickMenuLayout.place(width, height, x, y,
+                                size, itemWidth, itemHeight, gap);
+                        assertEquals(4, positions.length);
+                        assertTrue("nearest action should stay adjacent at " + x + "," + y,
+                                nearestActionDistance(positions, x, y, size) <= itemWidth * 1.75);
+                        int minX = Integer.MAX_VALUE;
+                        int minY = Integer.MAX_VALUE;
+                        int maxX = Integer.MIN_VALUE;
+                        int maxY = Integer.MIN_VALUE;
+                        for (int[] rect : positions) {
+                            minX = Math.min(minX, rect[0]);
+                            minY = Math.min(minY, rect[1]);
+                            maxX = Math.max(maxX, rect[0] + rect[2]);
+                            maxY = Math.max(maxY, rect[1] + rect[3]);
+                        }
+                        assertTrue(maxX - minX <= itemWidth * 2 + gap);
+                        assertTrue(maxY - minY <= itemHeight * 2 + gap);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void cornerAnchorsOpenTheClusterTowardTheScreenInterior() {
+        int gap = 6;
+        int[][] topLeft = FloatingQuickMenuLayout.place(360, 720, 0, 0, 45, 72, 80, gap);
+        for (int[] rect : topLeft) assertTrue(rect[0] >= 45 + gap || rect[1] >= 45 + gap);
+
+        int[][] topRight = FloatingQuickMenuLayout.place(360, 720, 315, 0, 45, 72, 80, gap);
+        for (int[] rect : topRight) assertTrue(rect[0] + rect[2] <= 315 - gap || rect[1] >= 45 + gap);
+
+        int[][] bottomLeft = FloatingQuickMenuLayout.place(360, 720, 0, 675, 45, 72, 80, gap);
+        for (int[] rect : bottomLeft) assertTrue(rect[0] >= 45 + gap || rect[1] + rect[3] <= 675 - gap);
+
+        int[][] bottomRight = FloatingQuickMenuLayout.place(360, 720, 315, 675, 45, 72, 80, gap);
+        for (int[] rect : bottomRight) assertTrue(rect[0] + rect[2] <= 315 - gap || rect[1] + rect[3] <= 675 - gap);
     }
 
     @Test public void insufficientSpaceDoesNotExposeOverlappingActions() {
@@ -69,6 +122,19 @@ public class FloatingQuickMenuLayoutTest {
             assertFalse(overlaps(rect, anchor, gap));
             for (int previous = 0; previous < index; previous++) assertFalse(overlaps(rect, positions[previous], gap));
         }
+    }
+
+    private double nearestActionDistance(int[][] positions, int anchorX, int anchorY, int anchorSize) {
+        double centerX = anchorX + anchorSize / 2.0;
+        double centerY = anchorY + anchorSize / 2.0;
+        double nearest = Double.MAX_VALUE;
+        for (int[] rect : positions) {
+            double distance = Math.hypot(
+                    rect[0] + rect[2] / 2.0 - centerX,
+                    rect[1] + rect[3] / 2.0 - centerY);
+            nearest = Math.min(nearest, distance);
+        }
+        return nearest;
     }
 
     private boolean overlaps(int[] a, int[] b, int gap) {
