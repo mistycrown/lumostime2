@@ -1,5 +1,6 @@
 /**
  * @file activitySetupPreview.test.ts
+ * @updated 2026-11-18: Covers change-only selection, hierarchy context and retained full snapshots.
  * @input Existing unchanged structures, sparse proposals and legacy display-less plans
  * @output Complete hierarchical snapshots, precise markers, stable associations and privacy coverage
  * @pos Test (Settings Assistant Presentation)
@@ -8,11 +9,45 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('./imageService', () => ({ imageService: { getImageUrl: vi.fn() } }));
-import { buildActivitySetupPreview } from './activitySetupPreview';
+import { buildActivitySetupPreview, selectActivitySetupPreviewChanges } from './activitySetupPreview';
 import { buildActivitySetupPlan } from './activitySetupProposal';
 import { defaultActivitySetupState, sharedIdActivitySetupExample } from './__tests__/activitySetupFixtures';
 
 describe('complete activity-system previews', () => {
+  it('selects only changes and necessary parents without altering the full preview', async () => {
+    const plan = await buildActivitySetupPlan(defaultActivitySetupState(), sharedIdActivitySetupExample());
+    const full = plan.preview!; const original = structuredClone(full);
+    const changes = selectActivitySetupPreviewChanges(full);
+    expect(changes.categories.some((item) => item.id === 'life')).toBe(false);
+    expect(changes.categories.flatMap((item) => item.activities).every((item) => item.change)).toBe(true);
+    expect(changes.scopes).toEqual([]);
+    expect(changes.todoCategories.flatMap((item) => item.todos).map((item) => item.name)).toEqual(['整理设计作品集']);
+    expect(full).toEqual(original);
+  });
+
+  it('keeps ancestor tasks for a changed descendant while hiding unchanged siblings', () => {
+    const changes = selectActivitySetupPreviewChanges({ categories: [], scopes: [], links: [],
+      todoCategories: [{ id: 'c', name: '项目', todos: [
+        { id: 'p', name: '父任务', depth: 0, scopes: [] },
+        { id: 's', name: '无关子任务', depth: 1, scopes: [] },
+        { id: 'm', name: '中间任务', depth: 1, scopes: [] },
+        { id: 'x', name: '修改项', depth: 2, scopes: [], change: 'update' },
+        { id: 'other', name: '其他任务', depth: 0, scopes: [] }
+      ] }], removed: [{ kind: 'activity', id: 'old', name: '删除项' }] });
+    expect(changes.todoCategories[0].todos.map((item) => item.id)).toEqual(['p', 'm', 'x']);
+    expect(changes.todoCategories[0].todos[0].change).toBeUndefined();
+    expect(changes.removed?.[0].id).toBe('old');
+  });
+
+  it('shows only changed automatic relationships and category metadata changes', () => {
+    const changes = selectActivitySetupPreviewChanges({ scopes: [], todoCategories: [],
+      categories: [{ id: 'c', name: '改名分类', change: 'update', activities: [{ id: 'a', name: '未变活动' }] }],
+      links: [{ activity: { id: 'a', name: '活动' }, scopes: [
+        { id: 's', name: '旧领域', ruleId: 'r' }, { id: 'n', name: '新领域', ruleId: 'r2', change: 'create' }
+      ] }] });
+    expect(changes.categories[0].activities).toEqual([]);
+    expect(changes.links[0].scopes.map((item) => item.ruleId)).toEqual(['r2']);
+  });
   it('includes unchanged entities and uses typed identities for change markers', async () => {
     const state = defaultActivitySetupState(); const plan = await buildActivitySetupPlan(state, sharedIdActivitySetupExample());
     const preview = plan.preview!;

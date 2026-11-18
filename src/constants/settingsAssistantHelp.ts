@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-18: Uses profile v10 for change-first previews and model-written proposal replies.
  * @updated 2026-11-18: Documents instruction-driven settings and first-request seed cleanup.
  * @updated 2026-11-16: Advertises v8 migration support with manual history acknowledgement.
  * @updated 2026-11-15: Explains omitted seed contexts for program-verified new users.
@@ -20,7 +21,7 @@ import type { SettingsAssistantHelpTopic } from '../types/settingsAssistant';
 export const SETTINGS_ASSISTANT_PROFILE = {
   id: 'settings_assistant',
   name: '设置助手',
-  version: 9,
+  version: 10,
   confirmationRequired: true,
   maxReadRounds: 4,
   maxRequestsPerRound: 3,

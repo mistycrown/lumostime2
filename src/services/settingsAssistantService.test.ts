@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantService.test.ts
+ * @updated 2026-11-18: Expects the v10 change-first proposal profile and cache scope.
  * @updated 2026-11-18: Verifies the model receives instruction policy even with old planning history.
  * @updated 2026-11-11: Verifies goal and achievement proposals require their context reads.
  * @input Scripted model responses and isolated context readers
@@ -60,8 +61,8 @@ describe('settings assistant loop', () => {
       requestModel, onProposal, onSceneProposal, onGoalProposal, onAchievementProposal });
     const sent = requestModel.mock.calls[0][0];
     for (const rule of SETTINGS_ASSISTANT_INSTRUCTION_POLICY) expect(sent.systemPrompt).toContain(rule);
-    expect(sent.cacheHint.scope).toBe('settings-assistant-v9');
-    expect(JSON.parse(sent.userPrompt).profile.version).toBe(9);
+    expect(sent.cacheHint.scope).toBe('settings-assistant-v10');
+    expect(JSON.parse(sent.userPrompt).profile.version).toBe(10);
     expect(options.readContext).not.toHaveBeenCalled();
     for (const prepare of [onProposal, onSceneProposal, onGoalProposal, onAchievementProposal]) expect(prepare).not.toHaveBeenCalled();
   });

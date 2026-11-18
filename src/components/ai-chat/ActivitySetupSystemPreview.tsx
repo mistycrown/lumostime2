@@ -1,5 +1,6 @@
 /**
  * @file ActivitySetupSystemPreview.tsx
+ * @updated 2026-11-18: Defaults to changed rows with an accessible full-system toggle.
  * @updated 2026-11-16: Leaves iconless todo rows unindented by empty icon slots.
  * @updated 2026-11-16: Always renders the complete current or proposed system after the first-use choice.
  * @updated 2026-11-15: Aligns emoji before names and uiicons at the end of each row.
@@ -12,6 +13,7 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { ActivitySetupPreview, ActivitySetupPreviewEntity } from '../../types/activitySetup';
 import { IconRenderer } from '../IconRenderer';
+import { selectActivitySetupPreviewChanges } from '../../services/activitySetupPreview';
 
 function ChangeMark({ change }: { change?: ActivitySetupPreviewEntity['change'] }) {
   if (!change) return null;
@@ -48,8 +50,15 @@ function TreeGroup({ item, count, children }: { item: ActivitySetupPreviewEntity
   </details>;
 }
 
-export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetupPreview }) {
-  const id = useId(); const [active, setActive] = useState(0);
+export function ActivitySetupSystemPreview({ preview: completePreview }: { preview: ActivitySetupPreview }) {
+  const [showAll, setShowAll] = useState(false);
+  const preview = showAll ? completePreview : selectActivitySetupPreviewChanges(completePreview);
+  const id = useId(); const [active, setActive] = useState(() => {
+    if (preview.categories.length || preview.removed?.length) return 0;
+    if (preview.scopes.length) return 1;
+    if (preview.todoCategories.length) return 2;
+    return preview.links.length ? 3 : 0;
+  });
   const activityCount = preview.categories.reduce((count, item) => count + item.activities.length, 0);
   const todoCount = preview.todoCategories.reduce((count, item) => count + item.todos.length, 0);
   const linkCount = preview.links.reduce((count, item) => count + item.scopes.length, 0);
@@ -73,7 +82,11 @@ export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetup
   };
   return <div data-setup-system>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-stone-500">
-      <span>完整体系 · 4 个部分</span>
+      <span>{showAll ? '完整体系' : '仅看更改'} · 4 个部分</span>
+      <button type="button" aria-pressed={showAll} onClick={() => setShowAll((value) => !value)}
+        className="rounded px-2 py-1 text-xs text-stone-600 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400 dark:text-stone-300">
+        {showAll ? '仅看更改' : '展示全部'}
+      </button>
       <span className="inline-flex items-center gap-3">{created > 0 && <span>新增 {created}</span>}{updated > 0 && <span>修改 {updated}</span>}</span>
     </div>
     {Boolean(preview.removed?.length) && <div className="mb-3 border-b border-stone-300/50 pb-3" data-setup-removed>
@@ -96,7 +109,7 @@ export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetup
       <div className="max-h-[40vh] min-h-16 overflow-y-auto overscroll-contain pr-2 sm:max-h-[50vh]" data-setup-scroll>
         {active === 0 && preview.categories.map((category) => <TreeGroup key={category.id} item={category} count={category.activities.length}>
           {category.activities.map((activity) => <div key={activity.id} className="py-1.5 text-[13px]" data-setup-activity><Entity item={activity} /></div>)}
-          {!category.activities.length && <p className="py-1 text-xs text-stone-400">暂无活动</p>}
+          {!category.activities.length && <p className="py-1 text-xs text-stone-400">{showAll ? '暂无活动' : '活动无更改'}</p>}
         </TreeGroup>)}
         {active === 1 && <div className="divide-y divide-stone-300/40">{preview.scopes.map((scope) => <div key={scope.id} className="py-3 text-sm"><Entity item={scope} /></div>)}</div>}
         {active === 2 && preview.todoCategories.map((category) => <TreeGroup key={category.id} item={category} count={category.todos.length}>
@@ -108,7 +121,7 @@ export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetup
               {todo.scopes.length > 0 && <div className="flex items-start gap-2"><span className="w-6 shrink-0">领域</span><div className="min-w-0 flex-1 space-y-1">{todo.scopes.map((scope) => <Entity key={scope.id} item={scope} mark={false} />)}</div></div>}
             </div>}
           </div>)}
-          {!category.todos.length && <p className="py-1 text-xs text-stone-400">暂无待办</p>}
+          {!category.todos.length && <p className="py-1 text-xs text-stone-400">{showAll ? '暂无待办' : '待办无更改'}</p>}
         </TreeGroup>)}
         {active === 3 && preview.links.map((link) => <div key={link.activity.id} className="border-b border-stone-300/40 py-3 last:border-b-0">
           <div className="text-sm"><Entity item={link.activity} mark={false} strong /></div>
@@ -117,7 +130,7 @@ export function ActivitySetupSystemPreview({ preview }: { preview: ActivitySetup
           </div>)}</div>
         </div>)}
         {parts[active].count === 0 && (active !== 0 || preview.categories.length === 0) && (active !== 2 || preview.todoCategories.length === 0)
-          && <p className="py-5 text-center text-xs text-stone-400">暂无{parts[active].title}</p>}
+          && <p className="py-5 text-center text-xs text-stone-400">{showAll ? `暂无${parts[active].title}` : `${parts[active].title}无更改`}</p>}
       </div>
     </div>
   </div>;

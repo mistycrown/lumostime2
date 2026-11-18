@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistant.ts
+ * @updated 2026-11-18: Allows an optional bounded model reply alongside activity proposals.
  * @updated 2026-11-15: Carries local seed-log classification without sending original logs.
  * @updated 2026-11-15: Supplies aggregate onboarding evidence separately from private history.
  * @updated 2026-11-11: Adds goal and achievement proposal types and bounded context modules.
@@ -89,7 +90,7 @@ export interface SettingsAssistantContextResult {
 export type SettingsAssistantStep =
   | { kind: 'read'; requests: SettingsAssistantRequest[] }
   | { kind: 'reply' | 'clarify'; reply: string; pageIds?: string[] }
-  | { kind: 'proposal'; proposal: ActivitySetupProposal }
+  | { kind: 'proposal'; proposal: ActivitySetupProposal; reply?: string }
   | { kind: 'scene_proposal'; proposal: SceneSetupProposal }
   | { kind: 'goal_proposal'; proposal: GoalSetupProposal }
   | { kind: 'achievement_proposal'; proposal: AchievementSetupProposal };

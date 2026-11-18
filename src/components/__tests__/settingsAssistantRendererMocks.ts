@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-18: Supplies a concise model reply alongside deletion proposals.
  * @updated 2026-11-16: Proposes the referenced running-activity migration without accessing raw history.
  * @updated 2026-11-15: Supplies explicit unused-label deletion drafts for confirmed chat execution.
  * @updated 2026-11-11: Supplies synthetic goal and achievement proposal turns.
@@ -33,7 +34,7 @@ export const aiService = {
     } else if (input.message === '测试删除标签') {
       output = !input.results.length ? { kind: 'read', requests: [
         { tool: 'read_skill', id: 'activity_system' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'icons.catalog' }
-      ] } : { kind: 'proposal', proposal: { title: '删除闲置标签', deletions: [{ kind: 'category', id: 'unused-ui-category' }] } };
+      ] } : { kind: 'proposal', reply: '已准备删除“闲置分类”及其中活动，请核对删除清单后确认。', proposal: { title: '删除闲置标签', deletions: [{ kind: 'category', id: 'unused-ui-category' }] } };
     } else if (input.message === '测试目标拆解') {
       if (!input.results.length) output = { kind: 'read', requests: [{ tool: 'read_skill', id: 'goal_breakdown' }, { tool: 'read_context', moduleId: 'goals.structure' }, { tool: 'read_context', moduleId: 'scopes.catalog' }] };
       else {

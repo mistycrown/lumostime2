@@ -1,5 +1,7 @@
 # Constants Directory
 
+Update 2026-11-18: Settings profile v10 lets activity proposals include an optional concise `reply`. The activity skill asks the model to summarize only requested changes; previews default to changes and offer a full-system toggle. Confirmation and historical migration requirements remain explicit.
+
 Update 2026-11-18: Settings profile v9 and all four skill workflows share `SETTINGS_ASSISTANT_INSTRUCTION_POLICY`. Configuration changes require concrete user instructions; missing business parameters trigger clarification. Default-system detection does not authorize redesign. Icons, IDs and unit conversions remain automatic; schema examples do not supply business defaults.
 
 Update 2026-11-11: The settings assistant can load goal breakdown and achievement rule skills. Guidance identifies goal duration values as seconds, achievement duration units as minutes, and warns that rule changes recalculate the current bottle's historical snapshots.

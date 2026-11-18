@@ -1,5 +1,7 @@
 # Services Architecture
 
+Update 2026-11-18: `selectActivitySetupPreviewChanges` derives a change-only view without mutating the complete stored snapshot, retaining needed category/task ancestors and hiding unrelated siblings. Activity proposal replies now come from the model's bounded optional `reply` after successful plan preparation, with a concise fallback. The former full-system formatter was removed; deletions and migration warnings remain in the plan card. The model cache scope is now v10.
+
 Update 2026-11-18: The settings assistant sends the shared explicit-instruction policy in every model request, including conversations with older planning greetings. Tags, scopes, todos, scenes, goal series/stages and achievement rules require user-specified business changes; missing details prompt clarification. The model cache scope is v9. New-user profile guidance no longer suggests redesign. First-request cleanup, previews, execution and undo contracts remain unchanged. Tests verify actual prompt delivery, all four on-demand skill policies and session greeting creation; mocked model tests do not establish real-provider compliance.
 
 Update 2026-11-16: Activity-system proposals now separate icon-bearing categories, activities, scopes and todo categories from iconless concrete todos. New tasks preserve no per-task emoji/uiIcon fields, task preview rows omit synthetic fallback icons, summaries inherit the owning todo category's icons, and edits keep legacy optional task icons intact.
@@ -341,7 +343,7 @@ Update 2026-11-10: `timelineLayoutService.ts` includes 多日视图 in persisted
 
 - Update 2026-11-15: `activitySetupProposal.ts` accepts an omitted temporary ref only when an existing ID is explicitly supplied, preserves identity/history checks, and reports indexed field errors for model repairs.
 
-- Update 2026-11-15: `activitySetupProfile.ts` detects default tag structure separately from aggregate usage evidence. `activitySetupDiscussion.ts` presents the complete proposed system and deletion list in ordinary language. Explicit category/activity removals preserve referenced labels, recheck live and stored dependencies before conditional writes, remove matching automatic links, and restore original order on undo. Draft preparation remains read-only for business data; user confirmation triggers execution.
+- Update 2026-11-15: `activitySetupProfile.ts` detects default tag structure separately from aggregate usage evidence. Explicit category/activity removals preserve referenced labels, recheck live and stored dependencies before conditional writes, remove matching automatic links, and restore original order on undo. Draft preparation remains read-only for business data; user confirmation triggers execution.
 
 - Update 2026-11-16: `settingsAssistantInitialData.ts` classifies complete initial logs locally, including prior-day relative examples and fixed-date examples, and treats edited records as personal. New-user proposals reuse verified matching default names and disambiguate temporary refs locally. The former personal-context projection was removed: retained tags, scopes, tasks and goals stay visible to the model in full, while choosing cleanup leaves those collections naturally empty.
 

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantActivitySetup.test.ts
+ * @updated 2026-11-18: Checks model-written summaries, bounded text and preparation failure handling.
  * @updated 2026-11-11: Distinguishes the newly enabled goal skill from unsupported tools.
  * @input Scripted onboarding model output and safe context readers
  * @output Skill discovery and proposal-boundary integration coverage
@@ -28,6 +29,20 @@ const options = () => ({ message: '一起设置活动体系', history: [], platf
     : readSettingsAssistantContext(request, () => ({ ready: true, settings: {}, goals: [], ...emptyActivitySetupState() })) });
 
 describe('activity skill in the settings agent', () => {
+  it('returns the model summary only after preparing the plan, without listing the full system', async () => {
+    const summary = '已准备新增“阅读”活动，请在下方核对。';
+    const step: SettingsAssistantStep = { ...proposal, reply: summary };
+    const onProposal = vi.fn(async () => undefined);
+    const requestModel = vi.fn().mockResolvedValueOnce(respond(readStep)).mockResolvedValueOnce(respond(step));
+    expect(await runSettingsAssistantTurn({ ...options(), requestModel, onProposal })).toBe(summary);
+    expect(onProposal).toHaveBeenCalledOnce();
+    const failedModel = vi.fn().mockResolvedValueOnce(respond(readStep)).mockResolvedValueOnce(respond(step));
+    await expect(runSettingsAssistantTurn({ ...options(), requestModel: failedModel,
+      onProposal: async () => { throw new Error('方案保存失败'); } })).rejects.toThrow('方案保存失败');
+    for (const reply of ['', 'x'.repeat(4001), {}, 1]) {
+      expect(() => parseSettingsAssistantStep({ ...proposal, reply })).toThrow();
+    }
+  });
   it('accepts only the available skill and read-only icon catalog shape', () => {
     expect(parseSettingsAssistantStep(readStep)).toEqual(readStep);
     for (const requests of [[{ tool: 'read_skill', id: 'unknown_skill' }], [{ tool: 'confirm_plan', id: 'a' }], [{ tool: 'read_context', moduleId: 'icons.catalog', query: 'private' }]]) {

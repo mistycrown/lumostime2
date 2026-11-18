@@ -1,5 +1,6 @@
 /**
  * @file activitySetupPreview.ts
+ * @updated 2026-11-18: Selects changed rows while retaining only necessary hierarchy context.
  * @updated 2026-11-16: Omits invented fallback icons from todo rows while retaining legacy task icons.
  * @updated 2026-11-16: Marks moved activities as updates rather than deletions or new objects.
  * @updated 2026-11-15: Lists removed categories and all removed activities beside the final system.
@@ -16,6 +17,29 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const categoryMetadata = (item: Category | null) => item && { name: item.name, icon: item.icon, uiIcon: item.uiIcon };
 const fallbackIcons: Record<string, string | undefined> = { category: '📁', activity: '⏱️', scope: '🌱', todoCategory: '📁', todo: undefined };
 type Named = { id: string; name?: string; title?: string; icon?: string; uiIcon?: string; isArchived?: boolean };
+
+/** Keeps unchanged ancestors as context, without pulling in unrelated siblings or descendants. */
+export function selectActivitySetupPreviewChanges(preview: ActivitySetupPreview): ActivitySetupPreview {
+  return {
+    ...preview,
+    categories: preview.categories.map((category) => ({ ...category, activities: category.activities.filter((item) => item.change) }))
+      .filter((category) => category.change || category.activities.length),
+    scopes: preview.scopes.filter((scope) => scope.change),
+    todoCategories: preview.todoCategories.map((category) => {
+      const included = new Set<number>();
+      const ancestors: { index: number; depth: number }[] = [];
+      category.todos.forEach((todo, index) => {
+        while (ancestors.length && ancestors[ancestors.length - 1].depth >= todo.depth) ancestors.pop();
+        if (todo.change) { included.add(index); ancestors.forEach((parent) => included.add(parent.index)); }
+        ancestors.push({ index, depth: todo.depth });
+      });
+      return { ...category, todos: category.todos.filter((_todo, index) => included.has(index)) };
+    }).filter((category) => category.change || category.todos.length),
+    links: preview.links.map((link) => ({ ...link,
+      scopes: link.scopes.filter((scope) => scope.change || link.activity.change)
+    })).filter((link) => link.scopes.length)
+  };
+}
 
 export function buildActivitySetupPreview(state: ActivitySetupState, plan: ActivitySetupPlan): ActivitySetupPreview {
   const after = structuredClone(state);

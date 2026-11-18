@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-18: Checks change-first defaults, full-system toggling and concise model replies.
  * @updated 2026-11-18: Captures the explicit-instruction greeting on desktop and mobile.
  * @updated 2026-11-18: Waits for the new migration reminder card before approving its checkbox.
  * @updated 2026-11-16: Verifies iconless task rows and category-owned task-category icons.
@@ -395,6 +396,12 @@ void (async () => {
     tab.click(); await until(() => tab.getAttribute('aria-selected') === 'true', `Section ${name} did not activate`);
   };
   check(lastActivityCard().querySelectorAll('[role="tab"]').length === 4, 'The system sections are not explicit');
+  check(!currentPanel().textContent?.includes('通勤'), 'Unchanged activity leaked into the default changes view');
+  check(currentPanel().textContent?.includes('工具开发'), 'Changed activity is missing from the default view');
+  await capture('settings-assistant-changes-desktop'); await capture('settings-assistant-changes-mobile');
+  const displayToggle = () => [...lastActivityCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '展示全部' || button.textContent === '仅看更改')!;
+  displayToggle().click();
+  await until(() => displayToggle().getAttribute('aria-pressed') === 'true', 'Full-system toggle did not activate');
   check(currentPanel().textContent?.includes('通勤'), 'Unchanged activities are missing');
   check(!currentPanel().querySelector('[data-setup-group="life"] [data-setup-change]'), 'Unchanged category or activities received change markers');
   const studyRow = currentPanel().querySelector<HTMLElement>('[data-setup-group="study"] summary [data-setup-entity]')!;
@@ -428,7 +435,12 @@ void (async () => {
   await repository.set('meta', `assistant-activity-setup:${legacyId}`, legacy);
   const beforeLegacyReload = lastActivityCard(); restore();
   await until(() => lastActivityCard() !== beforeLegacyReload && Boolean(lastActivityCard()?.querySelector('[data-setup-system]')), 'Legacy full-system preview did not restore');
+  check(!currentPanel().textContent?.includes('通勤'), 'Restored legacy preview did not default to changes');
+  displayToggle().click();
+  await until(() => currentPanel().textContent?.includes('通勤'), 'Legacy full-system toggle did not restore unchanged activities');
   check(currentPanel().textContent?.includes('通勤'), 'Legacy preview omitted unchanged activities');
+  displayToggle().click();
+  await until(() => !currentPanel().textContent?.includes('通勤'), 'Toggle did not return to changed rows');
   check(!(await repository.get<any>('meta', `assistant-activity-setup:${legacyId}`)).preview, 'Reading a legacy preview wrote transaction metadata');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Full-system preview overflows mobile viewport');
   passed.push('Complete four-part hierarchy → unchanged objects/precise markers/dual icons → tasks and associations → keyboard navigation → read-only legacy hydration');
@@ -484,7 +496,7 @@ void (async () => {
   await send('测试删除标签');
   const removalCard = () => [...document.querySelectorAll<HTMLElement>('section[aria-label="活动与关联方案"]')].reverse().find((card) => card.querySelector('h3')?.textContent === '删除闲置标签')!;
   await until(() => removalCard()?.querySelector('[data-setup-removed]'), 'Removal preview missing');
-  check(state.messages.at(-1)?.content.includes('拟删除的标签') && state.messages.at(-1)?.content.includes('通勤'), 'Natural-language discussion does not include the full structure and deletion list');
+  check(state.messages.at(-1)?.content.includes('已准备删除“闲置分类”') && !state.messages.at(-1)?.content.includes('通勤'), 'Reply did not preserve the concise model summary');
   check(JSON.stringify(setupState) === JSON.stringify(beforeRemoval), 'Discussion wrote data before confirmation');
   await capture('settings-assistant-delete-discussion-desktop'); await capture('settings-assistant-delete-discussion-mobile');
   restore(); await delay();
@@ -493,11 +505,11 @@ void (async () => {
   await until(() => removalCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'Explicit chat confirmation did not update plan status');
   check(modelCalls.length === beforeConfirmCalls, 'Chat confirmation sent another model request instead of executing the reviewed plan');
   check(!setupState.categories.some((item) => item.id === 'unused-ui-category') && !setupState.autoLinkRules.some((item) => item.id === 'unused-ui-rule'), 'Confirmed unused-label removal did not save');
-  removalCard().querySelector<HTMLButtonElement>('button:not([role="tab"])')!.click();
+  [...removalCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '撤销本方案')!.click();
   await until(() => removalCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'Confirmed deletion did not undo');
   check(JSON.stringify(setupState) === JSON.stringify(beforeRemoval), 'Deletion undo did not restore tags and automatic links');
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(pastLog), 'Deletion changed historical logs');
-  passed.push('Natural-language full draft → explicit removal list → restore → chat confirmation without model execution → live status refresh → undo restores tags/links and preserves history');
+  passed.push('Concise model reply → explicit removal list → restore → chat confirmation → undo preserves history');
   setupState = defaultActivitySetupState(); Object.assign(snapshot, setupState);
   onboardingEnabled = true; onboardingLogs = structuredClone(INITIAL_LOGS);
   snapshot.goals = structuredClone(INITIAL_GOALS); snapshot.majorGoals = [];
@@ -519,7 +531,9 @@ void (async () => {
   clickText('保留示例并继续'); await keepPending;
   check(await repository.get('meta', SETTINGS_ASSISTANT_ONBOARDING_KEY) === 'keep', 'Keep choice was not persisted');
   const onboardingCard = () => document.querySelector<HTMLElement>('section[aria-label="活动与关联方案"]')!;
-  await until(() => onboardingCard()?.textContent?.includes('完整体系 · 4 个部分'), 'Retained full-system preview missing');
+  await until(() => onboardingCard()?.textContent?.includes('仅看更改 · 4 个部分'), 'Retained changes preview missing');
+  [...onboardingCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '展示全部')!.click();
+  await until(() => onboardingCard()?.textContent?.includes('完整体系 · 4 个部分'), 'Retained full-system toggle failed');
   check(modelCalls.slice(newUserCalls).some((call) => /博士课题|完成毕业论文第三章|Q1 广韵文献攻坚/.test(call)), 'Retained default system was omitted from model context');
   const retainedStructure = modelCalls.slice(newUserCalls).map((call) => JSON.parse(call)).flatMap((call) => call.results).find((item) => item.result.source === 'setup.structure')?.result;
   check(retainedStructure?.setupProfile?.isNewUser === true && retainedStructure?.items.some((item: { name?: string }) => item.name === '博士课题'), 'Retained structure was not available to the model');
@@ -535,7 +549,7 @@ void (async () => {
   check(JSON.stringify(await repository.get('data', REPOSITORY_KEYS.LOGS)) === JSON.stringify(INITIAL_LOGS), 'New-user setup deleted or migrated demo logs');
   const latestOnboardingCard = () => [...document.querySelectorAll<HTMLElement>('section[aria-label="活动与关联方案"]')].at(-1)!;
   await until(() => latestOnboardingCard()?.querySelector('[role="status"]')?.textContent === '设置完成', 'New-user result did not refresh');
-  latestOnboardingCard().querySelector<HTMLButtonElement>('button:not([role="tab"])')!.click();
+  [...latestOnboardingCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '撤销本方案')!.click();
   await until(() => latestOnboardingCard()?.querySelector('[role="status"]')?.textContent === '已撤销', 'New-user setup did not undo');
   check(JSON.stringify(setupState) === JSON.stringify(originalNewUserState), 'New-user undo did not preserve original seed state');
   passed.push('Keep defaults + initial logs → complete default model context → full-system draft → local default-name reuse → explicit confirmation → preserved initial logs → undo');

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-18: Uses concise model replies and change-first previews for activity proposals.
  * @updated 2026-11-18: Requires explicit configuration instructions across all skills.
  * @updated 2026-11-16: Keeps concrete todos iconless while requiring icons for todo categories.
  * @updated 2026-11-16: Explains cross-category moves, merges and mandatory manual migration review.
@@ -51,11 +52,12 @@ export const ACTIVITY_SYSTEM_SKILL = {
     '只删除用户明确指定的活动或分类，不自行判断哪些标签不用。deletions只支持{kind:"category"或"activity",id:"真实ID"}；已移动的子活动保留，未迁移的剩余活动随分类删除并须说明范围。已有引用的活动必须由用户指定移动或合并目标，缺失时先询问，程序拦截无替代目标的直接删除。',
     'deletionAvailability.canDelete=false表示不能无迁移直接删除，不等于禁止调整。可以在方案中明确移动或合并目标，再删除已清空的来源分类；名称筛选引用也会纳入迁移预览。不再因分类被筛选引用而一律拒绝。没有替代目标的已引用活动不能直接丢弃。',
     '移动、合并或名称变化可能影响历史分组和统计，应用会展示记录/待办/计时/规则/场景等影响数量及名称筛选改写。方案先正常讨论，用户在预览中手动勾选确认迁移后应用；普通“确认执行”不会跳过迁移提醒。不得声称尚未确认的历史引用已迁移。',
-    '需求不明确时用clarify补齐；明确后只为指定变更返回kind=proposal作为只读草案，不能编造客户项目、交期或任务。应用完整列出四部分（含未变更项）、删除清单和迁移影响。普通方案可按钮或明确回复确认执行；迁移方案必须手动勾选确认。完整预览不意味着可擅自修改未指定项。',
+    '需求不明确时用clarify补齐；明确后只为指定变更返回kind=proposal作为只读草案，并在同级reply字段简洁回答本次调整，不重复列出未更改的体系。应用默认仅显示更改部分，可切换展示全部，删除清单和迁移影响始终保留。普通方案可按钮或明确回复确认执行；迁移方案必须手动勾选确认。不能声称已经保存。',
     '本技能可新增/修改对象、移动或合并活动及删除已清理引用的分类/活动。不删除领域或待办，不改变现有任务完成状态或日期；目标/场景/成就只迁移相关引用和筛选，不擅自改其他设置。未列入deletions或merges的旧对象保留，删除必须明确列出。'
   ],
   schema: {
     kind: 'proposal',
+    reply: '已准备好本次调整，请核对下方更改，确认后保存。',
     proposal: {
       title: '方案标题',
       categories: [{ ref: 'cat1', id: '可选，现有分类真实ID', name: '学习', icon: '🎓', uiIcon: 'ui:study', activities: [{ ref: 'act1', name: '阅读', icon: '📖', uiIcon: 'ui:book' }] }],

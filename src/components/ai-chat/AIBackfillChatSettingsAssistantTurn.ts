@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-18: Leaves proposal wording to the model instead of enumerating the entire system.
  * @updated 2026-11-16: Gates requests on the local first-use choice before preparing messages or calling AI.
  * @updated 2026-11-16: Prevents chat-only migration approval and withholds private transaction snapshots.
  * @updated 2026-11-15: Supplies new-user evidence and avoids replaying generated seed-system messages.
@@ -21,7 +22,6 @@ import type { SettingsAssistantContextResult, SettingsAssistantRequest } from '.
 import type { AIChatDebugSection, AIChatSession } from './AIBackfillChatShared';
 import { prepareForegroundTurn } from './AIBackfillChatForegroundTurn';
 import type { ActivitySetupExecution, ActivitySetupPlan, ActivitySetupProposal } from '../../types/activitySetup';
-import { formatActivitySetupDiscussion } from '../../services/activitySetupDiscussion';
 import type { getActivitySetupProfile } from '../../services/activitySetupProfile';
 import type { SceneSetupPlan, SceneSetupProposal } from '../../types/sceneSetup';
 import type { GoalSetupPlan, GoalSetupProposal } from '../../types/goalSetup';
@@ -175,7 +175,6 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
       ...(options.prepareProposal ? { onProposal: async (proposal) => {
         const plan = await options.prepareProposal!(proposal);
         activitySetupPlanId = plan.id;
-        return formatActivitySetupDiscussion(plan);
       } } : {}),
       ...(options.prepareSceneProposal ? { onSceneProposal: async (proposal) => { sceneSetupPlanId = (await options.prepareSceneProposal!(proposal)).id; } } : {}),
       ...(options.prepareGoalProposal ? { onGoalProposal: async (proposal) => { goalSetupPlanId = (await options.prepareGoalProposal!(proposal)).id; } } : {}),

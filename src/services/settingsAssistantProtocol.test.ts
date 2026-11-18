@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantProtocol.test.ts
+ * @updated 2026-11-18: Repairs non-string proposal replies while allowing concise valid text.
  * @updated 2026-11-15: Covers id-only existing updates and indexed activity-field repair feedback.
  * @input Successful context reads followed by malformed model replies and transport failures
  * @output Bounded schema repair, retained diagnostics and unchanged execution permissions
@@ -93,7 +94,7 @@ describe('strict settings reply repair', () => {
   });
 
   it('repairs an invalid proposal format before invoking the preview callback', async () => {
-    const invalid = { kind: 'proposal', proposal: activitySetupExample(), reply: '请确认' };
+    const invalid = { kind: 'proposal', proposal: activitySetupExample(), reply: { text: '请确认' } };
     const requestModel = modelFor([reads, invalid, { kind: 'proposal', proposal: activitySetupExample() }]);
     const onProposal = vi.fn();
     await runSettingsAssistantTurn({ ...options(), requestModel, onProposal,

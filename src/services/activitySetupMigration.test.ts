@@ -1,5 +1,6 @@
 /**
  * @file activitySetupMigration.test.ts
+ * @updated 2026-11-18: Verifies public migration privacy independently of removed full-system narration.
  * @input Referenced running activities, name filters, moves/merges and storage interruptions
  * @output Real command checks for explicit approval, migration integrity, recovery and undo
  * @pos Test (Settings Assistant Migration)
@@ -11,7 +12,6 @@ import { createActivitySetupCommands, type ActivitySetupPersistence } from './ac
 import type { ActivitySetupMigrationEntry, ActivitySetupState } from '../types/activitySetup';
 import { matchesFilter, parseFilterExpression } from '../utils/filterUtils';
 import type { Log } from '../types';
-import { formatActivitySetupDiscussion } from './activitySetupDiscussion';
 
 const initial = (): ActivitySetupState => ({
   categories: [
@@ -76,8 +76,7 @@ describe('confirmed historical activity migration', () => {
     const plan = await h.commands.prepare(move());
     expect(h.state).toEqual(before); expect(JSON.stringify([...h.records].filter(([key]) => key.startsWith('data:')))).toBe(stored);
     expect(plan.migrationReview?.impacts).toContainEqual({ label: '历史记录', count: 1 });
-    expect(formatActivitySetupDiscussion(plan)).toContain('历史迁移提醒');
-    expect(formatActivitySetupDiscussion(plan)).not.toMatch(/PRIVATE_HISTORY_NOTE|PRIVATE_TASK_NOTE|3600100/);
+    expect(JSON.stringify(plan.migrationReview)).not.toMatch(/PRIVATE_HISTORY_NOTE|PRIVATE_TASK_NOTE|3600100/);
     expect(plan.preview?.removed?.some((item) => item.id === 'run')).toBe(false);
     expect(plan.preview?.categories.find((item) => item.id === 'sport')?.activities.find((item) => item.id === 'run')?.change).toBe('update');
     await expect(h.commands.confirm(plan.id)).rejects.toThrow('勾选确认');
