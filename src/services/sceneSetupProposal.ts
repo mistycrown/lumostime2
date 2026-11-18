@@ -1,5 +1,6 @@
 /**
  * @file sceneSetupProposal.ts
+ * @updated 2026-11-18: Applies partial edits to existing groups and slots before validating the resulting schedule.
  * @input Strict scene proposal and current activity/scene snapshots
  * @output Stable scene changes, actionable references and time/auto-rule validation
  * @pos Service (Settings Assistant Skills)
@@ -7,7 +8,7 @@
  */
 import type { SceneCardData, SceneGroup, SceneGroupAutoSwitchConfig, SceneGroupState } from '../types';
 import type { SceneSetupPlan, SceneSetupProposal, SceneSetupSnapshot } from '../types/sceneSetup';
-import { validateActivitySetupIcons } from './activitySetupIcons';
+import { isActivitySetupEmoji, isActivitySetupUIIcon, validateActivitySetupIcons } from './activitySetupIcons';
 import { activitySetupRevision } from './activitySetupProposal';
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -53,18 +54,29 @@ export function parseSceneSetupProposal(raw: unknown): SceneSetupProposal {
   if (!text(data.title) || (data.switchMode !== undefined && !['auto', 'manual'].includes(String(data.switchMode))) || (data.activeGroupRef !== undefined && !text(data.activeGroupRef, 150))) return fail();
   const refs = new Set<string>(); const ids = new Set<string>();
   const entity = (value: Record<string, unknown>, parent: string) => {
-    const idKey = `${parent}/${value.id}`;
-    if (!text(value.ref, 100) || !/^[a-zA-Z0-9_-]+$/.test(value.ref) || (value.id !== undefined && !text(value.id, 150)) || refs.has(value.ref) || (value.id && ids.has(idKey))) return fail('对象引用或 ID 重复/无效。');
-    refs.add(value.ref); if (value.id) ids.add(idKey);
-    return { ref: value.ref, ...(value.id ? { id: value.id as string } : {}) };
+    const { id } = value;
+    if (id !== undefined && !text(id, 150)) return fail('对象 ID 无效。');
+    const ref = value.ref === undefined ? id : value.ref;
+    const idKey = `${parent}/${id}`;
+    if (!text(ref, 100) || !/^[a-zA-Z0-9_-]+$/.test(ref) || refs.has(ref) || (id && ids.has(idKey))) return fail('对象引用或 ID 重复/无效。新增对象需要唯一 ref；已有 ID 无法直接用作 ref 或有冲突时，请提供唯一 ref。');
+    refs.add(ref); if (id) ids.add(idKey);
+    return { ref, ...(typeof id === 'string' ? { id } : {}) };
   };
   const groups = list(data.groups ?? [], 8).map((rawGroup) => {
     const g = exact(rawGroup, ['ref', 'id', 'name', 'autoSwitch', 'timeSlots']); const identity = entity(g, 'groups');
-    if (!text(g.name)) return fail();
+    const groupName = g.name;
+    if ((!identity.id || groupName !== undefined) && !text(groupName)) return fail('新增分组必须提供有效名称。');
     const timeSlots = list(g.timeSlots ?? [], 24).map((rawSlot) => {
       const s = exact(rawSlot, ['ref', 'id', 'name', 'icon', 'uiIcon', 'startTime', 'endTime', 'disableAutoSwitch', 'cards']); const slotIdentity = entity(s, `group:${g.id || g.ref}`);
-      if (!text(s.name)) return fail(); validateActivitySetupIcons(s.icon, s.uiIcon); optionalBoolean(s.disableAutoSwitch);
-      if (parseSceneSetupClock(s.startTime) === parseSceneSetupClock(s.endTime)) return fail('起止时间相同的时间块无法自动切换，请拆分。');
+      const { name, icon, uiIcon, startTime, endTime } = s;
+      const isNew = !slotIdentity.id;
+      if ((isNew || name !== undefined) && !text(name)) return fail('新增时段必须提供有效名称。');
+      if ((isNew || icon !== undefined) && !isActivitySetupEmoji(icon)) return fail('时段 icon 必须是有效的 emoji。');
+      if ((isNew || uiIcon !== undefined) && !isActivitySetupUIIcon(uiIcon)) return fail('时段 uiIcon 必须来自图标目录。');
+      optionalBoolean(s.disableAutoSwitch);
+      const start = isNew || startTime !== undefined ? parseSceneSetupClock(startTime) : undefined;
+      const end = isNew || endTime !== undefined ? parseSceneSetupClock(endTime) : undefined;
+      if (start !== undefined && start === end) return fail('起止时间相同的时间块无法自动切换，请拆分。');
       const cards = list(s.cards ?? [], 16).map((rawCard) => {
         const c = exact(rawCard, ['ref', 'id', 'title', 'type', 'icon', 'uiIcon', 'activityId', 'todoId', 'frontText', 'backText', 'autoEnterFocus']); const cardIdentity = entity(c, `group:${g.id || g.ref}/slot:${s.id || s.ref}`);
         if (!text(c.title) || !['timer', 'todo', 'principle'].includes(String(c.type))) return fail(); validateActivitySetupIcons(c.icon, c.uiIcon); optionalBoolean(c.autoEnterFocus);
@@ -73,10 +85,13 @@ export function parseSceneSetupProposal(raw: unknown): SceneSetupProposal {
         return { ...cardIdentity, type: c.type, title: c.title.trim(), icon: c.icon, uiIcon: c.uiIcon,
           ...Object.fromEntries(['activityId', 'todoId', 'frontText', 'backText', 'autoEnterFocus'].filter((k) => c[k] !== undefined).map((k) => [k, c[k]])) } as SceneSetupProposal['groups'][number]['timeSlots'][number]['cards'][number];
       });
-      return { ...slotIdentity, name: s.name.trim(), icon: s.icon as string, uiIcon: s.uiIcon as string, startTime: s.startTime as string, endTime: s.endTime as string,
-        ...(s.disableAutoSwitch !== undefined ? { disableAutoSwitch: s.disableAutoSwitch as boolean } : {}), cards };
+      return { ...slotIdentity, ...(typeof name === 'string' ? { name: name.trim() } : {}),
+        ...(typeof icon === 'string' ? { icon } : {}), ...(typeof uiIcon === 'string' ? { uiIcon } : {}),
+        ...(typeof startTime === 'string' ? { startTime } : {}), ...(typeof endTime === 'string' ? { endTime } : {}),
+        ...(typeof s.disableAutoSwitch === 'boolean' ? { disableAutoSwitch: s.disableAutoSwitch } : {}), cards };
     });
-    return { ...identity, name: g.name.trim(), ...(g.autoSwitch !== undefined ? { autoSwitch: autoRule(g.autoSwitch) } : {}), timeSlots };
+    return { ...identity, ...(typeof groupName === 'string' ? { name: groupName.trim() } : {}),
+      ...(g.autoSwitch !== undefined ? { autoSwitch: autoRule(g.autoSwitch) } : {}), timeSlots };
   });
   if (refs.size > 100 || (!groups.length && data.switchMode === undefined && data.activeGroupRef === undefined)) return fail();
   return { title: data.title.trim(), groups, ...(data.switchMode ? { switchMode: data.switchMode as 'auto' | 'manual' } : {}), ...(data.activeGroupRef ? { activeGroupRef: data.activeGroupRef as string } : {}) };
@@ -124,20 +139,33 @@ export async function buildSceneSetupPlan(snapshot: SceneSetupSnapshot, raw: unk
   const groupRefs = new Map<string, string>();
   const sameName = (items: { id: string; name?: string; title?: string }[], item: { id?: string; name?: string; title?: string }) => {
     if (item.id && !items.some((x) => x.id === item.id)) fail('要修改的场景对象不存在或不属于此父对象。');
-    if (items.some((x) => x.id !== item.id && (x.name || x.title) === (item.name || item.title))) fail('已有同名场景对象，请指定真实 ID 或改名。');
+    const name = item.name ?? item.title;
+    if (name !== undefined && items.some((x) => x.id !== item.id && (x.name || x.title) === name)) fail('已有同名场景对象，请指定真实 ID 或改名。');
   };
   const upsert = <T extends { id: string }>(items: T[], value: T) => { const index = items.findIndex((x) => x.id === value.id); if (index < 0) items.push(value); else items[index] = value; };
   for (const g of p.groups) {
     if (next.groups.some((item) => item.id === g.ref && g.id !== g.ref)) fail('临时引用与现有分组 ID 冲突。');
     sameName(next.groups, g); const id = g.id || `scene-setup-${crypto.randomUUID()}`; groupRefs.set(g.ref, id);
     const oldGroup = next.groups.find((x) => x.id === id);
-    const group: SceneGroup = { ...(oldGroup || { timeSlots: [], autoSwitch: { mode: 'disabled' } }), id, name: g.name, ...(g.autoSwitch ? { autoSwitch: g.autoSwitch } : {}) };
-    summary.push({ label: `场景组：${g.name}`, detail: `${g.id ? '修改' : '新增'}；${sceneRuleLabel(group.autoSwitch)}` });
+    const group: SceneGroup = { ...(oldGroup || { timeSlots: [], autoSwitch: { mode: 'disabled' } }), id,
+      name: g.name ?? oldGroup?.name ?? fail('新增分组必须提供名称。'), ...(g.autoSwitch ? { autoSwitch: g.autoSwitch } : {}) };
+    if (!oldGroup || group.name !== oldGroup.name || !sceneSetupSame(group.autoSwitch, oldGroup.autoSwitch)) {
+      summary.push({ label: `场景组：${group.name}`, detail: `${g.id ? '修改' : '新增'}；${sceneRuleLabel(group.autoSwitch)}` });
+    }
     for (const s of g.timeSlots) {
       sameName(group.timeSlots, s); const slotId = s.id || `scene-slot-${crypto.randomUUID()}`; const oldSlot = group.timeSlots.find((x) => x.id === slotId);
-      const clock = (v: string) => `${v.slice(0, 2)}:${v.slice(2)}`;
-      const slot = { ...(oldSlot || { cards: [] }), id: slotId, name: s.name, icon: s.icon, uiIcon: s.uiIcon, startTime: clock(s.startTime), endTime: clock(s.endTime), ...(s.disableAutoSwitch !== undefined ? { disableAutoSwitch: s.disableAutoSwitch } : {}) };
-      summary.push({ label: `${g.name} / ${s.name}`, icon: s.icon, uiIcon: s.uiIcon, detail: `${slot.startTime}—${slot.endTime}${s.endTime < s.startTime ? '（次日）' : ''}；${slot.disableAutoSwitch ? '手动选择' : '按时自动切换'}` });
+      const clock = (value?: string, original?: string) => value === undefined
+        ? original ?? fail('新增时段必须提供起止时间。') : `${value.slice(0, 2)}:${value.slice(2)}`;
+      const slot = { ...(oldSlot || { cards: [] }), id: slotId,
+        name: s.name ?? oldSlot?.name ?? fail('新增时段必须提供名称。'),
+        icon: s.icon ?? oldSlot?.icon ?? fail('新增时段必须提供 emoji。'),
+        ...(s.uiIcon !== undefined ? { uiIcon: s.uiIcon } : {}),
+        startTime: clock(s.startTime, oldSlot?.startTime), endTime: clock(s.endTime, oldSlot?.endTime),
+        ...(s.disableAutoSwitch !== undefined ? { disableAutoSwitch: s.disableAutoSwitch } : {}) };
+      if (!sceneSetupSame(oldSlot, slot)) {
+        summary.push({ label: `${group.name} / ${slot.name}`, icon: slot.icon, uiIcon: slot.uiIcon,
+          detail: `${slot.startTime}—${slot.endTime}${slot.endTime < slot.startTime ? '（次日）' : ''}；${slot.disableAutoSwitch ? '手动选择' : '按时自动切换'}` });
+      }
       for (const c of s.cards) {
         sameName(slot.cards, c); const cardId = c.id || `scene-card-${crypto.randomUUID()}`; const old = slot.cards.find((x) => x.id === cardId);
         if (old && old.type !== c.type) fail('修改卡片类型请使用场景编辑器，本技能保留既有卡片类型。');
@@ -167,7 +195,7 @@ export async function buildSceneSetupPlan(snapshot: SceneSetupSnapshot, raw: unk
           ...(c.frontText !== undefined ? { frontText: c.frontText } : {}), ...(c.backText !== undefined ? { backText: c.backText } : {}),
           ...(c.autoEnterFocus !== undefined ? { autoEnterFocus: c.autoEnterFocus } : {}), ...(c.type === 'principle' ? { principleSource: 'manual' } : {}) };
         const notes = [c.frontText !== undefined ? `正面：${c.frontText || '留空'}` : '', c.backText !== undefined ? `背面：${c.backText || '留空'}` : ''].filter(Boolean).join('；');
-        upsert(slot.cards, value); summary.push({ label: `卡片：${c.title}`, icon: c.icon, uiIcon: c.uiIcon, detail: `${g.name} / ${s.name}；${detail}${value.autoEnterFocus ? '；点击后进入专注' : ''}${value.action.launchApp ? `；沿用已有应用启动：${value.action.appName || '关联应用'}` : ''}${notes ? `；${notes}` : ''}` });
+        upsert(slot.cards, value); summary.push({ label: `卡片：${c.title}`, icon: c.icon, uiIcon: c.uiIcon, detail: `${group.name} / ${slot.name}；${detail}${value.autoEnterFocus ? '；点击后进入专注' : ''}${value.action.launchApp ? `；沿用已有应用启动：${value.action.appName || '关联应用'}` : ''}${notes ? `；${notes}` : ''}` });
       }
       upsert(group.timeSlots, slot);
     }

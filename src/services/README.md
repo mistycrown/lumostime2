@@ -1,5 +1,7 @@
 # Services Architecture
 
+Update 2026-11-18: Scene proposals accept an optional concise model reply and partial updates to existing groups and time slots. Existing IDs can supply the reference when unique and valid. The plan preserves omitted names, times, icons and cards, validates the resulting schedule, and saves only on confirmation.
+
 Update 2026-11-18: Foreground todo and quick-add tools preserve execution-label selections. Task updates replace or clear only the task association, resolve current library identities, reject unavailable labels before saving, and retain rollback snapshots. Assistant dictionaries include unused library labels and categories; library entries remain unchanged.
 
 Update 2026-11-18: `selectActivitySetupPreviewChanges` derives a change-only view without mutating the complete stored snapshot, retaining needed category/task ancestors and hiding unrelated siblings. Activity proposal replies now come from the model's bounded optional `reply` after successful plan preparation, with a concise fallback. The former full-system formatter was removed; deletions and migration warnings remain in the plan card. The model cache scope is now v10.

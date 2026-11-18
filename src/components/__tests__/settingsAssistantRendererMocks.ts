@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererMocks.ts
+ * @updated 2026-11-18: Returns an existing-slot time change with a scene proposal reply.
  * @updated 2026-11-18: Supplies a concise model reply alongside deletion proposals.
  * @updated 2026-11-16: Proposes the referenced running-activity migration without accessing raw history.
  * @updated 2026-11-15: Supplies explicit unused-label deletion drafts for confirmed chat execution.
@@ -62,6 +63,18 @@ export const aiService = {
         if (result.truncated || result.retrievedCount !== 85 || !result.items.some((item: any) => item.id === 'todo-1')) throw new Error('Activity paging did not complete');
         output = { kind: 'reply', reply: `完整读取：${result.countsByKind.category} 个分类、${result.countsByKind.activity} 项活动、${result.countsByKind.scope} 个领域、${result.countsByKind.todoCategory} 个待办分类和 ${result.countsByKind.todo} 项待办，续读 ${result.readPages} 页。` };
       }
+    } else if (input.message === '把早晨和上午的分界改到0800') {
+      if (!input.results.length) output = { kind: 'read', requests: [
+        { tool: 'read_skill', id: 'time_blocks' }, { tool: 'read_context', moduleId: 'scenes.structure' },
+        { tool: 'read_context', moduleId: 'setup.structure' }
+      ] };
+      else if (!input.results.some((entry: any) => entry.result.source === 'icons.catalog')) output = {
+        kind: 'read', requests: [{ tool: 'read_context', moduleId: 'icons.catalog' }]
+      };
+      else output = { kind: 'scene_proposal', reply: '已准备把早晨和上午的分界调整到 08:00，请核对预览。', proposal: {
+        title: '调整早晨和上午的分界', groups: [{ id: 'scene-group-default',
+          timeSlots: [{ id: 'morning', endTime: '0800' }, { id: 'forenoon', startTime: '0800' }] }]
+      } };
     } else if (input.message.includes('设置时间块')) {
       if (!input.results.length) output = { kind: 'read', requests: [
         { tool: 'read_skill', id: 'time_blocks' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'scenes.structure' }

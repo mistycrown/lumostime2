@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantService.ts
+ * @updated 2026-11-18: Accepts concise replies for scene proposals after successful preparation.
  * @updated 2026-11-18: Accepts a concise model-written proposal reply after successful preparation.
  * @updated 2026-11-18: Applies explicit-instruction policy even in existing planning conversations.
  * @updated 2026-11-16: Advertises tag moves/merges and includes only public migration review in model context.
@@ -64,6 +65,11 @@ const parseProposal = <T,>(parse: (value: unknown) => T, value: unknown, path: s
   try { return parse(value); }
   catch (error) { return fail(path, error instanceof Error ? error.message : '请按已加载技能的 schema 返回方案。'); }
 };
+const parseProposalReply = (reply: unknown): { reply?: string } => {
+  if (reply === undefined) return {};
+  if (!text(reply, 4000)) return fail('reply', '方案说明必须是非空字符串，最多 4000 字符');
+  return { reply: reply.trim() };
+};
 
 export function parseSettingsAssistantStep(raw: unknown): SettingsAssistantStep {
   if (!isRecord(raw)) return fail();
@@ -72,8 +78,8 @@ export function parseSettingsAssistantStep(raw: unknown): SettingsAssistantStep 
     return { kind: 'achievement_proposal', proposal: parseProposal(parseAchievementSetupProposal, raw.proposal, 'proposal') };
   }
   if (raw.kind === 'scene_proposal') {
-    if (!allowedKeys(raw, ['kind', 'proposal'])) return fail('$', 'scene_proposal 仅允许 kind 和 proposal；说明文字请另用 reply 回答');
-    return { kind: 'scene_proposal', proposal: parseProposal(parseSceneSetupProposal, raw.proposal, 'proposal') };
+    if (!allowedKeys(raw, ['kind', 'proposal', 'reply'])) return fail('$', 'scene_proposal 仅允许 kind、proposal 和可选 reply');
+    return { kind: 'scene_proposal', proposal: parseProposal(parseSceneSetupProposal, raw.proposal, 'proposal'), ...parseProposalReply(raw.reply) };
   }
   if (raw.kind === 'goal_proposal') {
     if (!allowedKeys(raw, ['kind', 'proposal'])) return fail('$', 'goal_proposal 仅允许 kind 和 proposal；说明文字请另用 reply 回答');
@@ -81,9 +87,7 @@ export function parseSettingsAssistantStep(raw: unknown): SettingsAssistantStep 
   }
   if (raw.kind === 'proposal') {
     if (!allowedKeys(raw, ['kind', 'proposal', 'reply'])) return fail('$', 'proposal 仅允许 kind、proposal 和可选 reply');
-    if (raw.reply !== undefined && !text(raw.reply, 4000)) return fail('reply', '方案说明必须是非空字符串，最多 4000 字符');
-    return { kind: 'proposal', proposal: parseProposal(parseActivitySetupProposal, raw.proposal, 'proposal'),
-      ...(typeof raw.reply === 'string' ? { reply: raw.reply.trim() } : {}) };
+    return { kind: 'proposal', proposal: parseProposal(parseActivitySetupProposal, raw.proposal, 'proposal'), ...parseProposalReply(raw.reply) };
   }
   if (raw.kind === 'reply' || raw.kind === 'clarify') {
     if (!allowedKeys(raw, ['kind', 'reply', 'pageIds'])) return fail('$', 'reply/clarify 仅允许 kind、reply、可选 pageIds；提问和数量统计均写入 reply 字符串');
@@ -153,7 +157,7 @@ const SYSTEM_PROMPT = [
   '{"kind":"read","requests":[{"tool":"search_help","query":"目标"}]}',
   '{"kind":"reply","reply":"回答正文","pageIds":["goals"]}；需要追问时 kind 为 clarify。',
   '{"kind":"clarify","reply":"请明确要新增或修改的对象、名称和具体内容。"}；clarify 的问题必须写在 reply 字符串内，不能使用 questions/question/content 等字段。',
-  'read 仅允许 kind/requests；reply 和 clarify 仅允许 kind/reply/可选pageIds；proposal 允许 kind/proposal/可选reply；其余三种方案仅允许 kind/proposal。活动方案请在reply中简洁说明本次更改及必要提醒，不逐项复述未修改的标签体系，不声称已执行；详情由可切换的变更/全部预览展示。每次只选一种形态，不混入warnings、工具调用或其他顶层字段。',
+  'read 仅允许 kind/requests；reply 和 clarify 仅允许 kind/reply/可选pageIds；proposal 和 scene_proposal 允许 kind/proposal/可选reply；目标与成就方案仅允许 kind/proposal。活动或场景方案的reply简洁说明本次调整，与proposal字段一致，不复述未修改的配置，不声称已执行。每次只选一种形态，不混入warnings、工具调用或其他顶层字段。',
   '收到 outputValidation 时，上一回复未通过校验且没有执行其中请求；根据 path/expected 重新生成合法 JSON，沿用已有 results，不要要求用户重试或重复读取已获得的上下文。',
   '读取请求也可以是 {"tool":"get_help_topic","id":"goals"}，或 {"tool":"read_context","moduleId":"settings.preferences","keys":["autocompleteEnabled"]}。',
   '加载技能使用 {"tool":"read_skill","id":"activity_system"}。提交 proposal 前必须已读取该技能、setup.structure 和 icons.catalog。',
@@ -222,7 +226,7 @@ export async function runSettingsAssistantTurn({
         const response = await requestModel({
           systemPrompt: SYSTEM_PROMPT,
           userPrompt: JSON.stringify({ ...base, readBudgetRemaining: SETTINGS_ASSISTANT_PROFILE.maxReadRounds - round, results, ...(outputValidation ? { outputValidation } : {}) }),
-          cacheHint: { scope: 'settings-assistant-v10', keySeed: SYSTEM_PROMPT },
+          cacheHint: { scope: `settings-assistant-v${SETTINGS_ASSISTANT_PROFILE.version}`, keySeed: SYSTEM_PROMPT },
           normalizeResult: parseSettingsAssistantStep
         }, { signal });
         checkCancelled(signal);
@@ -294,7 +298,7 @@ export async function runSettingsAssistantTurn({
         continue;
       }
       checkCancelled(signal);
-      return '时间块场景方案已准备好，请查看下方预览。确认后才会保存。';
+      return step.reply || '时间块场景方案已准备好，请查看下方预览。确认后才会保存。';
     }
     if (step.kind === 'proposal') {
       if (!hasSkill('activity_system') || !hasRead('setup.structure') || !hasRead('icons.catalog')) {

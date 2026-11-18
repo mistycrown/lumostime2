@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSkills.ts
+ * @updated 2026-11-18: Shows sparse scene boundary changes using existing IDs.
  * @updated 2026-11-18: Uses concise model replies and change-first previews for activity proposals.
  * @updated 2026-11-18: Requires explicit configuration instructions across all skills.
  * @updated 2026-11-16: Keeps concrete todos iconless while requiring icons for todo categories.
@@ -82,11 +83,16 @@ export const TIME_BLOCKS_SKILL = {
     '自动时间段不得重叠，可相接；确实需要并列的可选时段须明确 disableAutoSwitch=true，并告诉用户需手动选择。未覆盖的时间按现有应用逻辑显示，不声称留白会自动变为休息场景。',
     '分组 autoSwitch 支持 disabled、weekday、weekend、dateRange（startDate/endDate）、customWeekdays（weekdays=0至6，0为周日）；自动规则不能冲突。',
     'switchMode 和 activeGroupRef 仅在用户明确讨论过需要修改时提供；省略则保持。自动分组模式与时间段自动切换是两件事，不擅自改为永久手动模式。',
-    'timer卡片提供真实activityId；todo卡片提供真实todoId，任务必须未结束且自身/父任务已关联可用活动；principle为无动作手写提示/休息说明。所有时间段和卡片均同时提供emoji和合法uiIcon。',
+    'timer卡片提供真实activityId；todo卡片提供真实todoId，任务必须未结束且自身/父任务已关联可用活动；principle为无动作手写提示/休息说明。新增时段与卡片需提供emoji和合法uiIcon；编辑已有时段时仅在用户要求换图标时提交图标字段。',
     '领域沿用已有活动到领域的自动关联和待办默认领域；场景卡片没有独立scope字段，不能伪造字段。不要创建无法操作的虚构日课/任务、应用启动、跳转或日志动作。',
-    '现有组/时间段/卡片更新需真实id，不提供id则新增。数组为增量新增/修改，不删除未列出的既有对象；不改变既有卡片类型。如要全新日程，可新增一个命名清楚的分组。',
-    '准备好后返回kind=scene_proposal。应用展示逐项时间、卡片入口和切换设置，只有用户点击确认才保存；你不启动卡片、计时、勾选、专注或补记。'
+    '更新用已读到的真实id。已有分组可以只提交id和timeSlots；已有时段可以只提交id和要改的字段。省略的名称、起止时间、图标和卡片沿用现值。新增对象必须提供唯一ref；已有对象在id不能直接用作ref或ref有冲突时才需要另给唯一ref。数组是增量，不删除未列出的对象，不改变已有卡片类型。',
+    '调整相邻时段的分界时，只提交前一段的endTime和后一段的startTime，由应用检查合并后的时段是否重叠。',
+    '准备好后返回kind=scene_proposal，可附同级reply简述本次调整，确保时间与方案一致。应用展示时间、卡片入口与切换设置，用户点击确认后保存。'
   ],
+  editExample: { kind: 'scene_proposal', reply: '已准备把两个时段的分界调整到 08:00，请核对预览。', proposal: {
+    title: '调整早晨和上午的分界', groups: [{ id: 'scene-group-default',
+      timeSlots: [{ id: 'morning', endTime: '0800' }, { id: 'forenoon', startTime: '0800' }] }]
+  } },
   schema: { kind: 'scene_proposal', proposal: {
     title: '工作日时间块', switchMode: 'auto', activeGroupRef: 'day',
     groups: [{ ref: 'day', name: '工作日', autoSwitch: { mode: 'weekday' }, timeSlots: [

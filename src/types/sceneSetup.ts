@@ -1,5 +1,6 @@
 /**
  * @file sceneSetup.ts
+ * @updated 2026-11-18: Existing groups and time slots accept only the fields being changed.
  * @input Discussed daily routines and existing scene/domain records
  * @output Typed scene proposals, durable operation intents and preview summaries
  * @pos Type Definitions (Settings Assistant Skills)
@@ -8,8 +9,8 @@
 import type { SceneGroup, SceneGroupAutoSwitchConfig, SceneGroupState } from '../types';
 import type { ActivitySetupState } from './activitySetup';
 
-interface SceneEntity { ref: string; id?: string; name: string }
-export interface SceneSetupCard extends Omit<SceneEntity, 'name'> {
+interface SceneEntity { ref: string; id?: string }
+export interface SceneSetupCard extends SceneEntity {
   title: string;
   type: 'timer' | 'todo' | 'principle';
   icon: string;
@@ -21,16 +22,17 @@ export interface SceneSetupCard extends Omit<SceneEntity, 'name'> {
   autoEnterFocus?: boolean;
 }
 export interface SceneSetupSlot extends SceneEntity {
-  icon: string;
-  uiIcon: string;
-  startTime: string;
-  endTime: string;
+  name?: string;
+  icon?: string;
+  uiIcon?: string;
+  startTime?: string;
+  endTime?: string;
   disableAutoSwitch?: boolean;
   cards: SceneSetupCard[];
 }
 export interface SceneSetupProposal {
   title: string;
-  groups: (SceneEntity & { autoSwitch?: SceneGroupAutoSwitchConfig; timeSlots: SceneSetupSlot[] })[];
+  groups: (SceneEntity & { name?: string; autoSwitch?: SceneGroupAutoSwitchConfig; timeSlots: SceneSetupSlot[] })[];
   switchMode?: 'auto' | 'manual';
   activeGroupRef?: string;
 }

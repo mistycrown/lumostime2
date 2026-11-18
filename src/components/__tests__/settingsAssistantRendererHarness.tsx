@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-18: Verifies default scene boundary edits through preview, save and undo.
  * @updated 2026-11-18: Checks change-first defaults, full-system toggling and concise model replies.
  * @updated 2026-11-18: Captures the explicit-instruction greeting on desktop and mobile.
  * @updated 2026-11-18: Waits for the new migration reminder card before approving its checkbox.
@@ -375,6 +376,28 @@ void (async () => {
   await until(() => document.body.textContent?.includes('已取消，场景未改变'), 'Scene cancellation missing');
   check(readSceneSetupState().groups.length === 1, 'Cancelled scene proposal modified configuration');
   passed.push('Scene cancellation leaves scene configuration unchanged');
+  const defaultScenes = readSceneSetupState({ getItem: () => null });
+  localStorage.setItem('sceneGroupState', JSON.stringify(defaultScenes));
+  await send('把早晨和上午的分界改到0800');
+  const boundaryCard = () => [...document.querySelectorAll('section[aria-label="时间块场景方案"]')]
+    .find((card) => card.querySelector('h3')?.textContent === '调整早晨和上午的分界');
+  await until(() => boundaryCard()?.textContent?.includes('08:00—12:00'), 'Default scene boundary preview missing');
+  check(boundaryCard()?.textContent?.includes('06:00—08:00'), 'Earlier slot preview is incorrect');
+  check(state.messages.at(-1)?.content.includes('分界调整到 08:00'), 'Scene reply was dropped');
+  check(localStorage.getItem('sceneGroupState') === JSON.stringify(defaultScenes), 'Boundary edit saved before confirmation');
+  await capture('settings-assistant-scene-boundary-mobile');
+  clickText('确认场景设置');
+  await until(() => boundaryCard()?.querySelector('[role="status"]')?.textContent === '场景设置完成', 'Default scene edit did not save');
+  const defaultGroup = defaultScenes.groups[0];
+  const [morning, forenoon, ...rest] = defaultGroup.timeSlots;
+  check(JSON.stringify(readSceneSetupState()) === JSON.stringify({ ...defaultScenes, groups: [{ ...defaultGroup, timeSlots: [
+    { ...morning, endTime: '08:00' }, { ...forenoon, startTime: '08:00' }, ...rest
+  ] }] }), 'Boundary edit changed fields other than the two requested times');
+  clickText('撤销场景方案');
+  await until(() => boundaryCard()?.querySelector('[role="status"]')?.textContent === '场景已撤销', 'Default scene edit did not undo');
+  check(JSON.stringify(readSceneSetupState()) === JSON.stringify(defaultScenes), 'Default scene undo did not restore the schedule');
+  localStorage.setItem('sceneGroupState', originalScenes!);
+  passed.push('Default morning boundary → model reply → exact two-slot preview → save → undo');
   setupState = defaultActivitySetupState(); Object.assign(snapshot, setupState);
   setupState.todos.push({ id: 'preview-child', title: '拆分实验步骤', categoryId: setupState.todos[0].categoryId,
     parentTodoId: setupState.todos[0].id, icon: '📑', isCompleted: false });

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantSceneSetup.test.ts
+ * @updated 2026-11-18: Reproduces boundary edits on the shipped default group using model output.
  * @input Scripted scene skill reads and proposal output
  * @output Exact skill gating, scene structure privacy and preparation-only coverage
  * @pos Test (Settings Assistant Skills)
@@ -13,7 +14,8 @@ import { readSettingsAssistantContext, settingsAssistantResult } from './setting
 import { sceneSetupExample, sceneSetupState, sceneSetupStructure } from './__tests__/sceneSetupFixtures';
 import type { AIDebugExchange } from './aiService';
 import type { SettingsAssistantStep } from '../types/settingsAssistant';
-import { SceneSetupProposalError } from './sceneSetupProposal';
+import { buildSceneSetupPlan, SceneSetupProposalError } from './sceneSetupProposal';
+import { readSceneSetupState } from './sceneSetupCommands';
 const respond = (result: SettingsAssistantStep) => ({ result, debug: {} as AIDebugExchange });
 const first: SettingsAssistantStep = { kind: 'read', requests: [{ tool: 'read_skill', id: 'time_blocks' }, { tool: 'read_context', moduleId: 'setup.structure' }, { tool: 'read_context', moduleId: 'scenes.structure' }] };
 const second: SettingsAssistantStep = { kind: 'read', requests: [{ tool: 'read_context', moduleId: 'icons.catalog' }] };
@@ -24,6 +26,43 @@ const options = () => ({ message: '设置工作日时间块', history: [], platf
     : readSettingsAssistantContext(request, () => ({ ready: true, goals: [], settings: {}, ...sceneSetupStructure() }), { getItem: (key) => key === 'sceneGroupState' ? JSON.stringify(sceneSetupState()) : null }) });
 
 describe('scene skill runtime', () => {
+  it.each(['with-reply', 'without-reply', 'only-changed-times'])('prepares the default morning boundary edit: %s', async (variant) => {
+    const storage = { getItem: () => null };
+    const scenes = readSceneSetupState(storage);
+    const structure = sceneSetupStructure();
+    const reply = '已准备调整早晨与上午的分界，请核对预览。';
+    const morning = { id: 'morning', name: '早晨', icon: '🌅', startTime: '0600', endTime: '0800' };
+    const forenoon = { id: 'forenoon', name: '上午', icon: '☀️', startTime: '0800', endTime: '1200' };
+    const timeSlots = variant === 'only-changed-times'
+      ? [{ id: 'morning', endTime: '0800' }, { id: 'forenoon', startTime: '0800' }]
+      : variant === 'without-reply'
+        ? [{ ...morning, uiIcon: 'ui:home' }, { ...forenoon, uiIcon: 'ui:study' }]
+        : [morning, forenoon];
+    const modelOutput = { kind: 'scene_proposal', ...(variant === 'with-reply' ? { reply } : {}), proposal: {
+      title: '调整早晨与上午的时间段', groups: [{ id: 'scene-group-default',
+        ...(variant === 'only-changed-times' ? {} : { name: '默认分组' }), timeSlots }]
+    } };
+    const requestModel = vi.fn().mockResolvedValueOnce(respond(first)).mockResolvedValueOnce(respond(second))
+      .mockResolvedValue({ result: modelOutput });
+    const prepare = vi.fn((raw: unknown) => buildSceneSetupPlan({ scenes, structure }, raw));
+    const result = await runSettingsAssistantTurn({ ...options(), requestModel, onSceneProposal: async (raw) => { await prepare(raw); },
+      readContext: (request) => request.tool === 'read_context' && request.moduleId === 'icons.catalog'
+        ? settingsAssistantResult('icons.catalog', [{ entries: [] }])
+        : readSettingsAssistantContext(request, () => ({ ready: true, goals: [], settings: {}, ...structure }), storage) });
+    expect(result).toBe(variant === 'with-reply' ? reply : '时间块场景方案已准备好，请查看下方预览。确认后才会保存。');
+    expect(requestModel).toHaveBeenCalledTimes(3);
+    expect(prepare).toHaveBeenCalledOnce();
+    const [plan] = await Promise.all(prepare.mock.results.map((call) => call.value));
+    const slotUpdates = variant === 'without-reply' ? [{ uiIcon: 'ui:home' }, { uiIcon: 'ui:study' }] : [{}, {}];
+    const original = scenes.groups[0];
+    expect(plan.changes[0].after).toEqual({ ...original, timeSlots: [
+      { ...original.timeSlots[0], ...slotUpdates[0], endTime: '08:00' },
+      { ...original.timeSlots[1], ...slotUpdates[1], startTime: '08:00' },
+      ...original.timeSlots.slice(2)
+    ] });
+    expect(plan.switching.after).toEqual(plan.switching.before);
+  });
+
   it('feeds proposal validation failures back to the model for correction without executing', async () => {
     const requestModel = vi.fn().mockResolvedValueOnce(respond(first)).mockResolvedValueOnce(respond(second)).mockResolvedValue(respond(proposal));
     const onSceneProposal = vi.fn().mockRejectedValueOnce(new SceneSetupProposalError('上午与睡眠时间重叠')).mockResolvedValueOnce(undefined);
