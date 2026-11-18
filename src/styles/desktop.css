@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-18: Restores visible vertical spacing between scope cards in desktop columns.
  * @updated 2026-11-12: Preserves a narrow reopen strip for collapsed month rails and highlights cross-day drop destinations.
  * @updated 2026-11-12: Balances daily-check details with grouped progress, a nearby trend and a bounded monthly calendar.
  * @updated 2026-11-12: Aligns all Todo planner headers at 44px with shared full-width toolbar geometry.
@@ -464,6 +465,9 @@
     margin-top: 0;
     break-inside: avoid;
   }
+  .app-workspace .desktop-scope-grid>* {
+    margin-bottom: 20px;
+  }
   .app-workspace .desktop-index-grid>* {
     border-bottom: 1px solid var(--desktop-rule);
     padding-bottom: 12px;
@@ -837,6 +841,9 @@
   .app-workspace .desktop-index-grid > :not([hidden]) ~ :not([hidden]),
   .app-workspace .desktop-scope-grid > :not([hidden]) ~ :not([hidden]) {
     margin-top: 0;
+  }
+  .app-workspace .desktop-scope-grid > :not([hidden]) ~ :not([hidden]) {
+    margin-bottom: 20px;
   }
   .app-workspace .desktop-settings-groups>:last-child {
     column-span: all;

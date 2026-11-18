@@ -1,0 +1,380 @@
+/**
+ * @file photoShareCard.css
+ * @input Single-photo editorial, cinematic and gallery card markup plus theme variables
+ * @output Scoped print-style layouts for the reference single-photo templates
+ * @pos Style (ShareCard)
+ * @updated 2026-11-18: Adds magazine, film-frame and gallery-plaque single-photo layouts.
+ */
+@font-face {
+  font-family: 'Share Photo Serif';
+  src: url('/fonts/LXGWNeoZhiSong.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Share Photo Sans';
+  src: url('/fonts/NotoSansSC-500.woff') format('woff');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.photo-share-print {
+  --photo-serif: 'Share Photo Serif', 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  --photo-sans: 'Share Photo Sans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --photo-mono: 'Courier New', var(--photo-sans), monospace;
+  width: 100%;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.photo-share-print * { box-sizing: border-box; }
+.photo-share-print img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Editorial magazine: masthead, full-bleed image, meta ribbon, serif reading column. */
+.photo-editorial {
+  position: relative;
+  padding: 26px 24px 26px;
+  color: var(--photo-ink);
+  background-color: var(--photo-paper);
+  border: 1px solid var(--photo-rule-soft);
+  font-family: var(--photo-sans);
+}
+.photo-editorial-masthead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--photo-ink);
+}
+.photo-editorial-date {
+  font-family: var(--photo-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.photo-editorial-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--photo-muted);
+  font-family: var(--photo-mono);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.photo-editorial-duration {
+  background: var(--photo-ink);
+  color: var(--photo-paper);
+  padding: 1px 6px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+.photo-editorial-subrule { height: 1px; margin-bottom: 14px; background: var(--photo-ink); opacity: 0.28; }
+.photo-editorial-image {
+  aspect-ratio: 4 / 5;
+  margin-bottom: 14px;
+  overflow: hidden;
+  background: var(--photo-image-bg);
+}
+.photo-editorial-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 9px 0;
+  border-top: 1px solid var(--photo-rule);
+  border-bottom: 1px solid var(--photo-rule);
+}
+.photo-editorial-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--photo-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+}
+.photo-editorial-dot { width: 6px; height: 6px; flex-shrink: 0; background: var(--photo-accent); }
+.photo-editorial-sep { color: var(--photo-muted); font-weight: 400; margin: 0 1px; }
+.photo-editorial-sub { color: var(--photo-muted); font-weight: 500; }
+.photo-editorial-domain {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-left: 2px solid var(--photo-accent);
+  background: var(--photo-domain-bg);
+  font-family: var(--photo-serif);
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+}
+.photo-editorial-title {
+  margin: 0 0 10px;
+  font-family: var(--photo-serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: 0.03em;
+}
+.photo-editorial-body {
+  font-family: var(--photo-serif);
+  font-size: 15px;
+  line-height: 1.9;
+  letter-spacing: 0.03em;
+  text-align: justify;
+  text-justify: inter-character;
+  white-space: pre-wrap;
+}
+.photo-editorial-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 11px;
+  border-top: 1px solid var(--photo-rule-soft);
+  color: var(--photo-muted);
+  font-family: Georgia, var(--photo-serif);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Cinema frame: charcoal viewport, timecode overlays and amber pills. */
+.photo-cinema {
+  padding: 22px 20px 24px;
+  color: #E5E5E0;
+  border: 1px solid #262830;
+  border-radius: 4px;
+  font-family: var(--photo-sans);
+}
+.photo-cinema-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #F59E0B;
+  font-family: var(--photo-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+.photo-cinema-viewport {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 16px;
+  overflow: hidden;
+  border: 1px solid #2A2D35;
+  background: #090A0C;
+}
+.photo-cinema-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, transparent 52%, rgba(9, 10, 12, 0.68) 100%),
+    linear-gradient(to top, rgba(9, 10, 12, 0.85) 0%, transparent 42%);
+  pointer-events: none;
+}
+.photo-cinema-hud-top,
+.photo-cinema-hud-bottom {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--photo-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.photo-cinema-hud-top { top: 10px; color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
+.photo-cinema-hud-bottom { bottom: 10px; align-items: flex-end; color: #FBBF24; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+.photo-cinema-hud-top > span,
+.photo-cinema-hud-bottom > span { white-space: nowrap; }
+.photo-cinema-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  background: rgba(15, 17, 21, 0.72);
+  white-space: nowrap;
+}
+.photo-cinema-rec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #EF4444;
+  box-shadow: 0 0 6px #EF4444;
+}
+.photo-cinema-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.photo-cinema-pill,
+.photo-cinema-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.photo-cinema-pill {
+  color: #F59E0B;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font-weight: 500;
+}
+.photo-cinema-pill-sub { color: #FDE68A; }
+.photo-cinema-domain {
+  color: #D4D4D8;
+  background: #1F2229;
+  border: 1px solid #323642;
+  letter-spacing: 0.03em;
+}
+.photo-cinema-domain::before {
+  content: 'SCENE · ';
+  color: #9CA3AF;
+  font-family: var(--photo-mono);
+  font-size: 9.5px;
+}
+.photo-cinema-note { padding: 4px 2px 8px 14px; border-left: 2px solid #F59E0B; }
+.photo-cinema-title {
+  margin: 0 0 6px;
+  color: #F9FAFB;
+  font-family: var(--photo-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+}
+.photo-cinema-body {
+  color: #F3F4F6;
+  font-family: var(--photo-serif);
+  font-size: 14.5px;
+  line-height: 1.9;
+  letter-spacing: 0.04em;
+  text-align: justify;
+  text-justify: inter-character;
+  white-space: pre-wrap;
+}
+.photo-cinema-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid #20232A;
+  color: #6B7280;
+  font-family: var(--photo-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.15em;
+}
+
+/* Gallery plaque: matted artwork, museum label and curatorial note. */
+.photo-gallery {
+  padding: 34px 28px 30px;
+  color: var(--photo-ink);
+  background-color: var(--photo-paper);
+  border: 1px solid var(--photo-rule-soft);
+  font-family: var(--photo-sans);
+}
+.photo-gallery-stage {
+  margin-bottom: 20px;
+  padding: 13px;
+  background: var(--photo-matte);
+  border: 1px solid var(--photo-rule-soft);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.03);
+}
+.photo-gallery-image {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--photo-image-bg);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.18);
+}
+.photo-gallery-plaque {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 11px 14px;
+  border-left: 2.5px solid var(--photo-ink);
+  background: var(--photo-plaque);
+}
+.photo-gallery-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.photo-gallery-title {
+  font-family: var(--photo-serif);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+}
+.photo-gallery-index {
+  color: var(--photo-muted);
+  font-family: var(--photo-mono);
+  font-size: 9px;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.photo-gallery-taxonomy {
+  color: var(--photo-muted);
+  font-family: var(--photo-serif);
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 0.03em;
+}
+.photo-gallery-sep { margin: 0 5px; font-weight: 400; }
+.photo-gallery-domain { color: var(--photo-muted); font-size: 11px; line-height: 1.7; letter-spacing: 0.02em; }
+.photo-gallery-domain-label { color: var(--photo-muted); opacity: 0.72; font-weight: 400; }
+.photo-gallery-datetime {
+  padding-top: 2px;
+  color: var(--photo-muted);
+  font-family: var(--photo-mono);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.photo-gallery-note {
+  color: var(--photo-ink);
+  font-family: var(--photo-serif);
+  font-size: 14px;
+  line-height: 1.95;
+  letter-spacing: 0.04em;
+  text-align: justify;
+  text-justify: inter-character;
+  white-space: pre-wrap;
+}
+.photo-gallery-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 24px;
+  color: var(--photo-muted);
+  font-family: var(--photo-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+

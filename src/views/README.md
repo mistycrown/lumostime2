@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-18: `ScopeView` keeps a 20px vertical gap between domain cards in the desktop column layout.
+
 Update 2026-11-18: `ScopeView` shows current-period goal cards and retains expired cards while their success/failure alerts are visible. Expired cards hide after their alerts are dismissed; future goals stay hidden. All goals remain manageable in scope details.
 
 Update 2026-11-18: `TimelineView` offers separate daily timeline text/image exports. `TimelineShareView` previews Swiss-grid, editorial-index, dark terminal and minimal spine templates with actual daily records, bundled Chinese fonts, theme-aware PNG backgrounds and Escape/Android-back navigation. Image and text exports share the existing within-day boundaries and exclude planned blocks.

@@ -3,6 +3,9 @@
  * @input Actual ShareView, production CSS, synthetic PNG/JPEG/WebP Blob images and isolated storage adapters
  * @output Renderer assertions and Chinese-font-verified preview/export PNGs in a disposable directory
  * @pos Test Runner
+ * @updated 2026-11-18: Verifies the editorial, cinema and gallery single-photo reference layouts.
+ * @updated 2026-11-18: Verifies themed Song-page spines/shadows, archive components and justified horizontal bodies.
+ * @updated 2026-11-18: Checks all five print references, single-line headers and removed Song-page captions.
  * @updated 2026-11-18: Checks vertical poetry overflow, paragraph/node order and final-glyph PNG pixels at phone and desktop widths.
  * @updated 2026-10-12: Isolates sponsorship verification for existing locked-share export regressions.
  * @updated 2026-10-12: Verifies the editorial text film-story title, metadata hierarchy and complete node text.
@@ -35,20 +38,25 @@ import { toPng } from 'html-to-image';
 import { ShareView } from './src/views/ShareView';
 import { TemplateRenderer } from './src/components/ShareCard/TemplateRenderer';
 import { SHARE_THEMES } from './src/components/ShareCard/constants';
+import { deepenThemeColor, mixThemeColors, themeColorAlpha } from './src/components/ShareCard/shareCardTheme';
 import { getShareCardPlainText } from './src/components/ShareCard/ShareCardText';
 const root = createRoot(document.getElementById('root'));
 const wait = (ms = 60) => new Promise(resolve => setTimeout(resolve, ms));
 const check = (value, message) => { if (!value) throw new Error(message); };
 const until = async (condition, message) => { for(let i = 0; i < 200; i++) { if(condition()) return; await wait(); } throw new Error(message); };
+const colorToRgb = color => {
+  const hex = color.replace('#', '');
+  return 'rgb(' + [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16)).join(', ') + ')';
+};
 let photos = [];
-const log = { id: 'synthetic-share', categoryId: 'reading', activityId: 'books', note: '#周末散步#和[[朋友丨小林]]在［［杭州］］散步。\\n把沿途的风景留下来。', startTime: new Date(2026,9,12,9).getTime(), endTime: new Date(2026,9,12,10).getTime(), duration: 3600 };
+const log = { id: 'synthetic-share', categoryId: 'reading', activityId: 'books', scopeIds: ['syntax'], note: '#周末散步#和[[朋友丨小林]]在［［杭州］］散步。\\n把沿途的风景留下来。', startTime: new Date(2026,9,12,9).getTime(), endTime: new Date(2026,9,12,10).getTime(), duration: 3600 };
 const button = text => [...document.querySelectorAll('button')].find(button => button.textContent === text);
 const passed = [];
 let toast;
 let downloaded;
 HTMLAnchorElement.prototype.click = function() { downloaded = this.href; };
-const mount = async (images, key, decodeImages = true, note = log.note) => {
-  root.render(<ShareView key={key} log={{ ...log, images, note }} onBack={() => {}} onToast={(type, message) => { toast = { type, message }; }}/>);
+const mount = async (images, key, decodeImages = true, note = log.note, scopes = []) => {
+  root.render(<ShareView key={key} log={{ ...log, images, note }} scopes={scopes} onBack={() => {}} onToast={(type, message) => { toast = { type, message }; }}/>);
   await wait();
   await until(() => document.querySelector('button[title="保存"]') && !document.querySelector('button[title="保存"]').disabled, 'Share preview never loaded');
   if (decodeImages) await Promise.all([...document.images].map(image => image.decode()));
@@ -80,14 +88,15 @@ async function run() {
     }
     for (const [index, note] of poetryNotes.entries()) {
       await mount([], 'poetry-' + width + '-' + index, true, note);
-      button('古韵').click(); await wait();
+      button('宋刻书页').click(); await wait();
       const body = document.querySelector('[data-share-poetry-body]');
       const frame = body.parentElement.getBoundingClientRect();
       const card = document.querySelector('[data-share-template="vertical-poetry"]');
       const bounds = card.getBoundingClientRect();
       check(body.textContent === getShareCardPlainText(note), 'Poetry dropped or reordered text/paragraphs');
       check(body.scrollWidth <= body.clientWidth + 1 && card.scrollWidth <= card.clientWidth + 1, 'Poetry overflows horizontally at ' + width);
-      check(frame.bottom <= bounds.bottom - 20, 'Poetry overlaps its footer');
+      check(frame.bottom <= bounds.bottom - 18, 'Poetry overlaps its footer');
+      check(!/朱[批披]眉录|藏书闲章|卷一|手泽存真|守则存真/.test(card.textContent), 'Song page retains removed decorative captions');
       const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
       let lastText;
       while (walker.nextNode()) {
@@ -120,12 +129,75 @@ async function run() {
         window.__poetryExport = downloaded;
       }
     }
+    await mount([], 'print-metadata-' + width, true, '#学术摘录#和[[朋友丨小林]]在杭州读书。\\n留住文字，也留住思考。', [{ id: 'syntax', name: '汉语句法研究' }]);
+    for (const label of ['古典活字', '宋刻书页', '瑞士网格', '田野归档', '玄墨碑帖']) {
+      button(label).click(); await wait();
+      const card = document.querySelector('.text-share-print');
+      check(card.scrollWidth <= card.clientWidth + 1, label + ' overflows at ' + width);
+      check(card.textContent.includes('汉语句法研究') && card.textContent.includes('文献阅读') && card.textContent.includes('阅读'), label + ' lost real classification/domain metadata');
+      check(card.textContent.includes('2026.10.12') && card.textContent.includes('09:00') && card.textContent.includes('10:00') && card.textContent.includes('1h'), label + ' lost record date/time/duration');
+      check(card.querySelector('h2').textContent === '学术摘录' && card.querySelectorAll('span.underline').length === 1, label + ' lost title or linked text');
+      if (label !== '宋刻书页') {
+        check(getComputedStyle(card.querySelector('[data-print-body]')).textAlign === 'justify', label + ' horizontal body is not justified');
+      }
+      if (label === '古典活字') {
+        const header = card.querySelector('[data-print-running-header]');
+        check(header.scrollWidth <= header.clientWidth + 1 && getComputedStyle(header).whiteSpace === 'nowrap', 'Movable-type running header does not fit on one line');
+        for (const span of header.children) {
+          const range = document.createRange(); range.selectNodeContents(span);
+          check(range.getClientRects().length === 1, 'Movable-type header text wrapped');
+        }
+      }
+    }
   }
   await resize(390);
+  await mount([], 'print-themes', true, '#学术摘录#和[[朋友丨小林]]在杭州读书。\\n留住文字，也留住思考。', [{ id: 'syntax', name: '汉语句法研究' }]);
+  const printThemeButtons = [...document.querySelector('section').querySelectorAll('button')];
+  const songkeSpines = new Set();
+  const songkeBackgrounds = new Set();
+  const indexHoles = new Set();
+  const indexPapers = new Set();
+  for (const [index, themeButton] of printThemeButtons.entries()) {
+    const theme = SHARE_THEMES[index];
+    themeButton.click(); await wait();
+    button('宋刻书页').click(); await wait();
+    const songke = document.querySelector('[data-share-template="vertical-poetry"]');
+    const spine = songke.querySelector('.print-songke-spine');
+    const songkeStyle = getComputedStyle(songke);
+    songkeSpines.add(getComputedStyle(spine).backgroundColor);
+    songkeBackgrounds.add(songkeStyle.backgroundImage);
+    if (theme.id === 'ink-black') {
+      check(getComputedStyle(spine).backgroundColor === 'rgba(239, 231, 212, 0.6)', 'Default Song page spine lost its reference paper tone');
+    } else {
+      check(songkeStyle.backgroundColor === colorToRgb(theme.backgroundColor), 'Song page paper does not use the selected background');
+      check(getComputedStyle(spine).backgroundColor === colorToRgb(mixThemeColors(theme.backgroundColor, theme.primaryColor, 0.12)), 'Song page spine does not follow the selected theme');
+      check(songkeStyle.backgroundImage.includes(themeColorAlpha(theme.primaryColor, 0.1)) && songkeStyle.backgroundImage.includes(themeColorAlpha(theme.primaryColor, 0.16)), 'Song page edge shadows do not follow the selected theme');
+    }
+    if (theme.id === 'indigo-blue') await capture('songke-indigo');
+    button('田野归档').click(); await wait();
+    const indexCard = document.querySelector('[data-share-template="modern-split"]');
+    const indexStyle = getComputedStyle(indexCard);
+    const holeStyle = getComputedStyle(indexCard.querySelector('.print-index-hole'));
+    indexHoles.add(holeStyle.backgroundColor);
+    indexPapers.add(indexStyle.backgroundColor);
+    if (theme.id === 'ink-black') {
+      check(indexStyle.backgroundColor === 'rgb(243, 234, 216)' && holeStyle.backgroundColor === 'rgb(223, 213, 195)', 'Default archive card lost its reference paper tones');
+    } else {
+      check(indexStyle.backgroundColor === colorToRgb(theme.backgroundColor), 'Archive card paper does not use the selected background');
+      check(holeStyle.backgroundColor === colorToRgb(mixThemeColors(theme.backgroundColor, theme.primaryColor, 0.1)), 'Archive card punched hole does not follow the selected theme');
+      check(getComputedStyle(indexCard.querySelector('.print-index-grid .print-meta-label')).color === colorToRgb(deepenThemeColor(theme.primaryColor)), 'Archive card metadata labels do not follow the selected theme');
+      check(getComputedStyle(indexCard.querySelector('.print-index-double-rule')).borderBottomColor === colorToRgb(deepenThemeColor(theme.primaryColor)), 'Archive card secondary rule does not follow the selected theme');
+      check(getComputedStyle(indexCard.querySelector('[data-print-body]')).backgroundImage.includes(themeColorAlpha(theme.primaryColor, 0.14)), 'Archive card writing lines do not follow the selected theme');
+    }
+    if (theme.id === 'indigo-blue') await capture('index-indigo');
+  }
+  check(songkeSpines.size === 9 && songkeBackgrounds.size === 9, 'Song page spine or side shadows stay fixed across themes');
+  check(indexHoles.size === 9 && indexPapers.size === 9, 'Archive card components stay fixed across themes');
+  passed.push('Song page spine/shadows and archive-card paper, holes, labels and rules all follow the selected theme');
   passed.push('Vertical poetry keeps short/long paragraphs, nodes and unbroken English inside the card at 320/390/1000px; saved PNGs include the final glyph');
   await mount([], 'empty'); check(!button('无缝长图') && !button('边框长图'), 'Long-image mode appears without photos');
   check(button('纯文字').getAttribute('aria-selected') === 'true' && button('图文').disabled, 'Empty record does not enter text mode');
-  check(button('经典') && !button('摄影日记'), 'Text mode contains photo templates');
+  check(button('古典活字') && !button('摄影日记'), 'Text mode contains photo templates');
   check(!button('圆影书页'), 'Single-photo template appears without photos');
   check(button('方格手帐'), 'Text mode lacks the graph-paper journal');
   button('方格手帐').click(); await wait();
@@ -143,7 +215,7 @@ async function run() {
   check(Math.max(...intensities) - Math.min(...intensities) > 8, 'Graph paper grid disappeared from the PNG');
   window.__gridJournalExport = downloaded;
   passed.push('Graph-paper journal keeps its title/node text, hides photos and exports the paper grid');
-  button('变迁').click(); await wait();
+  button('玄墨碑帖').click(); await wait();
   const themeButtons = [...document.querySelector('section').querySelectorAll('button')];
   const filmColors = new Set();
   for (const [index, themeButton] of themeButtons.entries()) {
@@ -153,7 +225,8 @@ async function run() {
     const channels = color.match(/\\d+/g).slice(0, 3).map(Number);
     const base = [1, 3, 5].map(offset => parseInt(SHARE_THEMES[index].primaryColor.slice(offset, offset + 2), 16));
     check(channels.every((value, channel) => value <= base[channel]) && channels.some((value, channel) => value < base[channel]), 'Film card does not deepen the selected theme');
-    check(channels.reduce((a, b) => a + b) > base.reduce((a, b) => a + b) * 0.65, 'Film card loses the base color');
+    if (index === 0) check(channels.every(value => value <= 22), 'Rubbing does not use the reference ink-black ground');
+    else check(channels.reduce((a, b) => a + b) > base.reduce((a, b) => a + b) * 0.65, 'Film card loses the base color');
     check(!document.querySelector('img'), 'No-image film card has a photo background');
     check(card.getBoundingClientRect().width === card.parentElement.getBoundingClientRect().width, 'No-image film card still has background gutters');
     filmColors.add(color);
@@ -163,14 +236,15 @@ async function run() {
   const textFilm = document.querySelector('[data-share-template="text-film-story"]');
   check(textFilm.querySelector('h2').textContent === '周末散步' && textFilm.querySelector('p').textContent.includes('和朋友在杭州散步。'), 'Editorial film card lost its title or body');
   check(textFilm.querySelectorAll('span.underline').length === 2, 'Editorial film card lost node styling');
-  check(textFilm.firstElementChild.getBoundingClientRect().bottom < textFilm.querySelector('h2').getBoundingClientRect().top, 'Date and title hierarchy collapsed');
+  check(!textFilm.textContent.includes('金石拓本'), 'Rubbing retains its removed fixed caption');
+  check(textFilm.querySelector('.print-rubbing-stamp').getBoundingClientRect().top > textFilm.querySelector('p').getBoundingClientRect().bottom, 'Rubbing date stamp overlaps its body');
   await capture('film-story-no-image-mobile'); toast = null; downloaded = null;
   document.querySelector('button[title="保存"]').click();
   await until(() => { if(toast?.type === 'error') throw new Error('No-image film export failed'); return downloaded && toast?.type === 'success'; }, 'No-image film export failed');
   window.__filmTextExport = downloaded;
 
   await mount(photos.slice(0,1), 'single'); check(!button('无缝长图') && !button('边框长图'), 'Long-image mode appears with one photo');
-  check(button('图文').getAttribute('aria-selected') === 'true' && button('摄影日记') && !button('经典'), 'Photo record does not enter photography mode');
+  check(button('图文').getAttribute('aria-selected') === 'true' && button('摄影日记') && !button('古典活字'), 'Photo record does not enter photography mode');
   check(!button('方格手帐'), 'Graph-paper journal appears in photo mode');
   const diaryImage = document.querySelector('img[alt="照片 1"]');
   const diaryCard = diaryImage.parentElement.parentElement;
@@ -181,12 +255,12 @@ async function run() {
   await until(() => { if(toast?.type === 'error') throw new Error('Diary export failed: ' + toast.message); return downloaded && toast?.type === 'success'; }, 'Diary export failed');
   window.__diaryExport = downloaded;
   button('纯文字').click(); await wait();
-  check(!document.querySelector('img') && button('经典') && !button('摄影日记'), 'Text entrance retains photos or photo templates');
-  button('古韵').click(); await wait();
+  check(!document.querySelector('img') && button('古典活字') && !button('摄影日记'), 'Text entrance retains photos or photo templates');
+  button('宋刻书页').click(); await wait();
   button('图文').click(); await wait();
   check(button('摄影日记').getAttribute('aria-pressed') === 'true', 'Photo template choice was not preserved');
   button('纯文字').click(); await wait();
-  check(button('古韵').getAttribute('aria-pressed') === 'true', 'Text template choice was not preserved');
+  check(button('宋刻书页').getAttribute('aria-pressed') === 'true', 'Text template choice was not preserved');
   button('图文').click(); await wait();
   passed.push('Text and photo entrances isolate their templates/photos and preserve independent selections');
   check(button('圆影书页'), 'Single photo does not offer the circular book page');
@@ -214,10 +288,32 @@ async function run() {
   const maskedPixel = circleContext.getImageData(Math.round((circleBounds.left - bookBounds.left + 1) * 2), Math.round((circleBounds.top - bookBounds.top + 1) * 2), 1, 1).data;
   check([245,245,240].every((value, channel) => Math.abs(maskedPixel[channel] - value) < 5), 'Circular clipping was lost in the PNG');
   window.__circleNoteExport = downloaded;
+  check(button('现代杂志') && button('暗调胶片') && button('画廊展签'), 'Single photo lacks the reference layouts');
+  const singleReferenceNote = '#思考与心智模型#和[[朋友丨小林]]在［［杭州］］散步。\\n把沿途的风景留下来，也把细小的感受写进这一页。';
+  await mount([photos[0]], 'single-reference', true, singleReferenceNote, [{ id: 'syntax', name: '汉语句法研究' }]);
+  window.__singlePhotoReferenceExports = {};
+  for (const [label, template, ratio] of [['现代杂志', 'editorial-magazine', 4 / 5], ['暗调胶片', 'cinema-frame', 16 / 10], ['画廊展签', 'gallery-plaque', 4 / 5]]) {
+    button(label).click(); await wait();
+    const card = document.querySelector('[data-share-template="' + template + '"]');
+    check(card, label + ' did not render');
+    check(card.querySelectorAll('img[alt="照片 1"]').length === 1, label + ' does not show exactly one photo');
+    check(card.textContent.includes('思考与心智模型') && card.textContent.includes('汉语句法研究') && card.textContent.includes('文献阅读'), label + ' lost its title or metadata');
+    check(card.textContent.includes('2026.10.12') && card.textContent.includes('09:00') && card.textContent.includes('1h'), label + ' lost its date, time or duration');
+    check(card.scrollWidth <= card.clientWidth + 1, label + ' overflows at phone width');
+    const photo = card.querySelector('img[alt="照片 1"]').getBoundingClientRect();
+    check(Math.abs(photo.width / photo.height - ratio) < 0.02, label + ' does not keep its reference frame ratio');
+    await capture('reference-' + template + '-mobile');
+    toast = null; downloaded = null;
+    document.querySelector('button[title="保存"]').click();
+    await until(() => { if(toast?.type === 'error') throw new Error(label + ': ' + toast.message); return downloaded && toast?.type === 'success'; }, label + ' export failed');
+    const exported = new Image(); exported.src = downloaded; await exported.decode();
+    check(exported.naturalWidth > 0 && exported.naturalHeight > 0, label + ' exported an invalid PNG');
+    window.__singlePhotoReferenceExports[template] = downloaded;
+  }
   await mount(photos, 'single');
-  check(!button('圆影书页') && button('摄影日记').getAttribute('aria-pressed') === 'true', 'Adding photos keeps a single-image layout selected');
+  check(!button('圆影书页') && !button('现代杂志') && !button('暗调胶片') && !button('画廊展签') && button('摄影日记').getAttribute('aria-pressed') === 'true', 'Adding photos keeps a single-image layout selected');
   await mount(photos.slice(0,1), 'single');
-  passed.push('Single-photo book page renders its title/node text, exports a circular crop and falls back when more photos are added');
+  passed.push('Single-photo book page and reference layouts render, export and fall back when more photos are added');
   button('变迁').click(); await wait();
   await Promise.all([...document.images].map(image => image.decode()));
   const filmBackground = document.querySelector('img[aria-hidden="true"]');
@@ -336,7 +432,7 @@ async function run() {
   check(stripPhotos.length === 3 && stripCard.textContent.includes('LUMOS · 400'), 'Film frames or markings missing');
   check(stripCard.querySelectorAll('figure').length === 3 && stripCard.querySelector('p').getBoundingClientRect().top > stripPhotos.at(-1).getBoundingClientRect().bottom, 'Film story geometry is incorrect');
   await capture('film-strip-desktop');
-  for (const [mode, layouts] of [['纯文字', ['经典', '古韵', '现代', '分割', '变迁', '玻璃', '方格手帐']], ['图文', ['摄影日记', '变迁', '无缝长图', '边框长图', '胶片长图', '胶片长图']]]) {
+  for (const [mode, layouts] of [['纯文字', ['古典活字', '宋刻书页', '瑞士网格', '田野归档', '玄墨碑帖', '玻璃', '方格手帐']], ['图文', ['摄影日记', '变迁', '无缝长图', '边框长图', '胶片长图', '胶片长图']]]) {
     button(mode).click(); await wait();
     for (const layout of layouts) {
       button(layout).click(); await wait(); toast = null; downloaded = null;
@@ -349,7 +445,7 @@ async function run() {
     }
   }
   passed.push('All seven text and multi-photo layouts export, including repeated PNG/JPEG/WebP exports');
-  button('纯文字').click(); await wait(); button('经典').click(); await wait(); check(!document.querySelector('img'), 'Cannot switch back to classic');
+  button('纯文字').click(); await wait(); button('古典活字').click(); await wait(); check(!document.querySelector('img'), 'Cannot switch back to classic');
   button('图文').click(); await wait();
   button('无缝长图').click(); await wait(); check(document.querySelectorAll('img[alt^="照片"]').length === 3, 'Cannot return to long-image mode');
   button('边框长图').click(); await wait();
@@ -416,12 +512,12 @@ async function run() {
 }
 run().catch(error => { window.__longImageResult = { passed, error: error.stack || String(error) }; });
 ` },
-  bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
+  bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'), external: ['/fonts/*'],
   define: { 'process.env.NODE_ENV': '"development"' },
   plugins: [{ name: 'isolated-share-adapters', setup(builder) {
     builder.onResolve({ filter: /\/(CategoryScopeContext|imageService|redemptionService)$/ }, args => ({ path: args.path, namespace: 'share-smoke' }));
     builder.onLoad({ filter: /.*/, namespace: 'share-smoke' }, args => ({ contents: args.path.endsWith('CategoryScopeContext')
-      ? "export const useCategoryScope = () => ({ categories: [{ id: 'reading', activities: [{ id: 'books', name: '阅读' }] }] });"
+      ? "export const useCategoryScope = () => ({ categories: [{ id: 'reading', name: '文献阅读', activities: [{ id: 'books', name: '阅读' }] }] });"
       : args.path.endsWith('redemptionService')
         ? "export const SPONSORSHIP_STATUS_UPDATED_EVENT = 'share-smoke-unlocked'; export class RedemptionService { async isVerified() { return { isVerified: false }; } }"
         : "export const imageService = { getImageUrl: async reference => reference === 'missing' ? null : reference };", loader: 'js' }));
@@ -429,7 +525,8 @@ run().catch(error => { window.__longImageResult = { passed, error: error.stack |
 });
 const css = (await readdir(path.join(root, 'dist/assets'))).filter(file => file.endsWith('.css'));
 if (!css.length) throw new Error('Run npm run build before renderer verification');
-await writeFile(path.join(directory, 'test.css'), (await Promise.all(css.map(file => readFile(path.join(root, 'dist/assets', file), 'utf8')))).join('\n'), 'utf8');
+const bundledCSS = await readFile(path.join(directory, 'test.css'), 'utf8');
+await writeFile(path.join(directory, 'test.css'), (await Promise.all(css.map(file => readFile(path.join(root, 'dist/assets', file), 'utf8')))).join('\n') + '\n' + bundledCSS, 'utf8');
 await writeFile(path.join(directory, 'index.html'), `<!doctype html><html><meta charset="utf-8"><link rel="stylesheet" href="test.css"><style>@font-face{font-family:VerifiedChinese;src:local('Microsoft YaHei')}body,*{font-family:VerifiedChinese!important}</style><body><div id="root"></div><script src="test.js"></script></body></html>`, 'utf8');
 await writeFile(path.join(directory, 'main.cjs'), `
 const { app, BrowserWindow } = require('electron');
@@ -466,6 +563,10 @@ app.whenReady().then(async () => {
   for (const [key, name] of [['__poetryExport', 'poetry-long-export'], ['__filmTextExport', 'film-story-no-image-export'], ['__filmPhotoExport', 'film-story-photo-export'], ['__diaryExport', 'photo-diary-export'], ['__filmStripExport', 'film-strip-export'], ['__circleNoteExport', 'circle-note-export'], ['__gridJournalExport', 'grid-journal-export']]) {
     const exported = await window.webContents.executeJavaScript('window.' + key);
     if(exported) await fs.writeFile(path.join(__dirname, name + '.png'), Buffer.from(exported.split(',')[1], 'base64'));
+  }
+  const referenceExports = await window.webContents.executeJavaScript('window.__singlePhotoReferenceExports');
+  for (const [name, url] of Object.entries(referenceExports || {})) {
+    await fs.writeFile(path.join(__dirname, 'reference-' + name + '-export.png'), Buffer.from(url.split(',')[1], 'base64'));
   }
   console.log(JSON.stringify({ ...result, directory: __dirname }, null, 2));
   app.exit(result && !result.error ? 0 : 1);

@@ -1,6 +1,8 @@
 /**
  * @file ShareView.tsx
  * @description Share card generation view for exporting time records as beautiful images
+ * @updated 2026-11-18: Supplies linked scopes to single-photo magazine, cinema and gallery templates.
+ * @updated 2026-11-18: Supplies actual print-template classification, scope, date and time metadata.
  * @updated 2026-10-12: Adds unlocked share-only builtin/uploaded font capsules and embeds selected fonts in exports.
  * @updated 2026-10-12: Offers the circular book-page template only for one usable photo and passes through record titles.
  * @updated 2026-10-12: Adds independent text/photo entrances, template selections and photo-first defaults.
@@ -36,7 +38,7 @@ interface ShareViewProps {
   onToast?: (type: ToastType, message: string) => void;
 }
 
-export const ShareView: React.FC<ShareViewProps> = ({ log, onBack, onToast }) => {
+export const ShareView: React.FC<ShareViewProps> = ({ log, scopes = [], onBack, onToast }) => {
   const { categories } = useCategoryScope();
   const [activeThemeId, setActiveThemeId] = useState<string>(SHARE_THEMES[0].id);
   const [layoutMode, setLayoutMode] = useState<ShareLayoutMode>(log.images?.length ? 'photo' : 'text');
@@ -145,6 +147,15 @@ export const ShareView: React.FC<ShareViewProps> = ({ log, onBack, onToast }) =>
       month: 'long', 
       day: 'numeric' 
     });
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const dateLabel = `${startDate.getFullYear()}.${pad(startDate.getMonth() + 1)}.${pad(startDate.getDate())}`;
+    const clock = (timestamp: number) => {
+      const date = new Date(timestamp);
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    };
+    const minutes = Math.floor(Math.max(0, log.duration) / 60);
+    const hours = Math.floor(minutes / 60);
+    const durationLabel = hours ? `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
     
     // Get body text from note
     let bodyText = log.note || '';
@@ -162,8 +173,12 @@ export const ShareView: React.FC<ShareViewProps> = ({ log, onBack, onToast }) =>
       body: bodyText,
       images: layoutMode === 'photo' ? imageUrls : [],
       date: dateStr,
+      dateLabel,
+      timeRange: `${clock(log.startTime)} – ${clock(log.endTime)}`,
+      durationLabel,
+      category: cat?.name || '',
       activity: activityText,
-      domain: '' // Remove domain to keep UI clean
+      domain: scopes.filter(scope => log.scopeIds?.includes(scope.id)).map(scope => scope.name).join(' · ')
     };
   };
 

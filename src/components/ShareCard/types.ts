@@ -1,6 +1,7 @@
 /**
  * @file types.ts
  * @description Type definitions for ShareCard component
+ * @updated 2026-11-18: Supplies real category, compact date, time range and duration to the print layouts.
  * @updated 2026-10-12: Supports optional card titles and single-image template limits.
  * @updated 2026-10-12: Defines separate text/photo layout modes and shared renderer props.
  */
@@ -10,6 +11,10 @@ export interface ShareCardContent {
   body: string;
   images: string[];
   date: string;
+  dateLabel?: string;
+  timeRange?: string;
+  durationLabel?: string;
+  category?: string;
   activity: string;
   domain: string;
 }

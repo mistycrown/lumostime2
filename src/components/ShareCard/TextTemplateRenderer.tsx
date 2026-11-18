@@ -1,88 +1,23 @@
 /**
  * @file TextTemplateRenderer.tsx
  * @input Text-only share content, theme and selected text layout
- * @output Magazine, poetry, note, split, deepened-card, glass and graph-paper journal typography
+ * @output Five reference print layouts, glass and graph-paper journal typography
  * @pos Component (ShareCard)
+ * @updated 2026-11-18: Delegates the five reference print layouts while retaining glass and graph-paper templates.
  * @updated 2026-11-18: Flows vertical poetry into bounded rows and reserves their full height for previews and exports.
  * @updated 2026-10-12: Refines text-only film-story into an editorial page with balanced whitespace and distinct title/date typography.
  * @updated 2026-10-12: Adds theme-tinted graph paper with a notebook margin, record title and diary typography.
  * @updated 2026-10-12: Extracts text layouts and removes all photo-grid rendering.
  */
-import React, { useLayoutEffect, useRef } from 'react';
-import { Hash, Calendar, Quote, Feather } from 'lucide-react';
+import React from 'react';
 import { ShareTemplateRendererProps } from './types';
-import { deepenThemeColor } from './shareCardTheme';
+import { PrintTextTemplateRenderer } from './PrintTextTemplateRenderer';
 import { ShareCardText } from './ShareCardText';
 
-const VerticalPoetryBody: React.FC<{ text: string; color: string }> = ({ text, color }) => {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const wrapper = wrapperRef.current;
-    const body = textRef.current;
-    if (!wrapper || !body) return;
-
-    // Vertical CSS columns continue in rows below the first frame. Reserve that
-    // overflow in normal flow so the preview and its cloned export include it.
-    const updateHeight = () => { wrapper.style.height = `${body.scrollHeight}px`; };
-    updateHeight();
-    const observer = new ResizeObserver(updateHeight);
-    observer.observe(body);
-    document.fonts.addEventListener('loadingdone', updateHeight);
-    return () => {
-      observer.disconnect();
-      document.fonts.removeEventListener('loadingdone', updateHeight);
-    };
-  });
-
-  return (
-    <div ref={wrapperRef} className="w-full min-w-0">
-      <div ref={textRef} data-share-poetry-body className="w-full text-base md:text-lg font-serif leading-loose"
-        style={{
-          color,
-          height: '360px',
-          writingMode: 'vertical-rl',
-          textOrientation: 'mixed',
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          columnWidth: '360px',
-          columnGap: '32px',
-          columnFill: 'auto'
-        }}>
-        <ShareCardText text={text} />
-      </div>
-    </div>
-  );
-};
-
-// Improved TagPill component to prevent layout shifts during export
-const TagPill: React.FC<{ text: string; icon: React.ReactNode; color: string; bg?: string; borderColor?: string }> = ({ text, icon, color, bg, borderColor }) => (
-  <div
-    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-solid"
-    style={{
-      borderColor: borderColor || color,
-      color: color,
-      backgroundColor: bg || 'transparent',
-      // Explicit line-height is crucial for html-to-image vertical alignment
-      lineHeight: 1
-    }}
-  >
-    {/* Icon wrapper ensures SVGs don't collapse or shift */}
-    <div className="flex items-center justify-center shrink-0 w-3 h-3">
-        {icon}
-    </div>
-    {/* Text with leading-none to match the container center */}
-    <span className="text-[10px] uppercase tracking-wider font-medium leading-none pt-[1px] whitespace-nowrap">
-        {text}
-    </span>
-  </div>
-);
-
 export const TextTemplateRenderer: React.FC<ShareTemplateRendererProps> = ({ content, theme, templateId }) => {
-  const primaryStyle = { color: theme.primaryColor };
-  const bgStyle = { backgroundColor: theme.primaryColor };
-  const cardColor = deepenThemeColor(theme.primaryColor);
+  if (['magazine-classic', 'vertical-poetry', 'minimal-note', 'modern-split', 'film-story'].includes(templateId)) {
+    return <PrintTextTemplateRenderer content={content} theme={theme} templateId={templateId} />;
+  }
 
   if (templateId === 'grid-journal') {
     return (
@@ -107,167 +42,6 @@ export const TextTemplateRenderer: React.FC<ShareTemplateRendererProps> = ({ con
           <ShareCardText text={content.body} />
         </p>
         <div className="mt-auto pt-12 text-right text-[9px] font-mono leading-6 tracking-widest opacity-40">LumosTime</div>
-      </div>
-    );
-  }
-
-  // --- Template: Vertical Poetry (New Chinese Style) - Pure Text ---
-  if (templateId === 'vertical-poetry') {
-    return (
-      <div data-share-template="vertical-poetry" className="w-full p-6 md:p-8 relative min-h-[500px]">
-        {/* Background Element */}
-        <div className="absolute top-0 right-0 w-32 h-32 opacity-5 rounded-bl-full pointer-events-none" style={bgStyle}></div>
-
-        {/* Date - Absolute positioned at top right */}
-        <div className="absolute top-6 right-6 md:top-8 md:right-8 z-10">
-          <div className="text-xs tracking-widest opacity-60 font-serif" style={{...primaryStyle, writingMode: 'vertical-rl', textOrientation: 'mixed'}}>
-            {content.date}
-          </div>
-        </div>
-
-        {/* Vertical text reads right to left, continuing in rows down the card. */}
-        <div className="py-8 pr-16">
-          <VerticalPoetryBody text={content.body} color={theme.primaryColor} />
-        </div>
-
-        {/* LumosTime Watermark */}
-        <div className="absolute bottom-3 right-3 text-[9px] font-sans tracking-wider opacity-30" style={primaryStyle}>
-          LumosTime
-        </div>
-      </div>
-    );
-  }
-
-  // --- Template: Minimal Note ---
-  if (templateId === 'minimal-note') {
-    return (
-      <div className="w-full p-6 flex flex-col relative">
-        <div className="flex justify-between items-start flex-shrink-0 mb-6">
-           <Quote size={20} className="opacity-30" style={primaryStyle} />
-           <div className="flex flex-col items-end">
-                <div className="text-xs font-mono opacity-50" style={primaryStyle}>{content.date}</div>
-           </div>
-        </div>
-
-        <div className="flex flex-col items-center py-4">
-
-           <p className="text-base leading-relaxed text-center font-serif opacity-90 px-2" style={{
-             ...primaryStyle,
-             whiteSpace: 'pre-wrap'
-           }}>
-               <ShareCardText text={content.body} />
-           </p>
-        </div>
-
-        <div className="flex justify-between items-end border-t pt-4 mt-6 flex-shrink-0" style={{ borderColor: theme.primaryColor + '20' }}>
-             <div className="flex gap-2">
-                {content.activity && <span className="text-[10px] font-bold opacity-60 uppercase tracking-widest" style={primaryStyle}>#{content.activity}</span>}
-             </div>
-             {/* LumosTime Watermark - moved to bottom right, same line as activity tag */}
-             <div className="text-[9px] font-sans tracking-wider opacity-30" style={primaryStyle}>
-               LumosTime
-             </div>
-        </div>
-      </div>
-    );
-  }
-
-  // A quiet editorial page with deepened theme ink and balanced vertical whitespace.
-  if (templateId === 'film-story') {
-    return (
-      <div data-share-template="text-film-story" className="w-full flex flex-col px-8 py-8 min-h-[420px]"
-        style={{ backgroundColor: cardColor, color: '#F2EEE5' }}>
-        <div className="border-b pb-4 text-[10px] font-mono tracking-widest" style={{ borderColor: '#F2EEE520' }}>
-          <span className="opacity-50">{content.date}</span>
-        </div>
-        <div className="flex-1 flex flex-col justify-center py-10">
-          {content.title && (
-            <h2 className="mb-5 font-serif text-[22px] font-normal leading-relaxed tracking-wide break-words">
-              <ShareCardText text={content.title} />
-            </h2>
-          )}
-          <p className="font-serif text-sm leading-[2.1] tracking-[0.04em] whitespace-pre-wrap break-words opacity-80">
-            <ShareCardText text={content.body} />
-          </p>
-        </div>
-        <div className="flex items-end justify-between gap-4 border-t pt-4" style={{ borderColor: '#F2EEE520' }}>
-          {content.activity && <span className="text-[10px] leading-relaxed break-words opacity-50">#{content.activity}</span>}
-          <span className="ml-auto shrink-0 text-[8px] font-mono tracking-[0.2em] opacity-35">LumosTime</span>
-        </div>
-      </div>
-    );
-  }
-
-  // --- Template: Magazine Classic ---
-  if (templateId === 'magazine-classic') {
-    return (
-      <div className="w-full flex flex-col p-8 md:p-10 relative">
-        {/* Top Meta Bar */}
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-opacity-20 flex-shrink-0" style={{ borderColor: theme.primaryColor }}>
-          <div className="flex gap-2">
-             {content.activity && <TagPill text={content.activity} icon={<Hash size={10}/>} color={theme.primaryColor} borderColor={theme.primaryColor+'60'} />}
-          </div>
-          <div className="text-xs font-serif opacity-60" style={primaryStyle}>{content.date}</div>
-        </div>
-
-
-        <div className="font-serif max-w-none text-justify leading-loose opacity-90" style={{ color: theme.primaryColor }}>
-          {/* Drop cap for the first letter - reduced size to fit exactly 2 lines */}
-          <ShareCardText text={content.body} dropCap />
-        </div>
-
-        <div className="mt-8 pt-6 flex flex-col items-center justify-center gap-3 opacity-80 flex-shrink-0">
-            <div className="flex items-center gap-2 text-xs font-sans tracking-widest uppercase" style={primaryStyle}>
-                <Feather size={12} />
-            </div>
-            <div className="w-8 h-0.5" style={bgStyle}></div>
-            {/* LumosTime Watermark */}
-            <div className="text-[9px] font-sans tracking-wider opacity-30 mt-1" style={primaryStyle}>
-              LumosTime
-            </div>
-        </div>
-      </div>
-    );
-  }
-
-  // --- Template: Modern Split ---
-  if (templateId === 'modern-split') {
-    return (
-      <div className="w-full flex flex-col p-6 md:p-8 relative">
-        <div className="flex flex-col gap-4">
-            {/* Header Area */}
-            <div className="flex-shrink-0 flex items-center justify-between border-b pb-4 mb-2" style={{ borderColor: theme.primaryColor + '20'}}>
-                {/* Three dots: two filled, one hollow */}
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full" style={bgStyle}></div>
-                  <div className="w-2 h-2 rounded-full" style={bgStyle}></div>
-                  <div className="w-2 h-2 rounded-full border-2" style={{ borderColor: theme.primaryColor }}></div>
-                </div>
-                <div className="flex items-center gap-4 text-xs opacity-60" style={primaryStyle}>
-                    <span className="flex items-center gap-1"><Calendar size={12}/> {content.date}</span>
-                </div>
-            </div>
-
-            <div className="flex flex-col md:flex-row gap-6">
-                <div className="flex-1 flex flex-col">
-                    <p className="text-base font-serif leading-loose text-justify mb-4" style={{
-                      ...primaryStyle,
-                      whiteSpace: 'pre-wrap'
-                    }}>
-                        <ShareCardText text={content.body} />
-                    </p>
-                    {content.activity && (
-                      <div className="flex justify-between items-center pt-4 border-t border-dashed flex-shrink-0" style={{ borderColor: theme.primaryColor + '20' }}>
-                          <TagPill text={content.activity} icon={<Hash size={10}/>} color={theme.primaryColor} />
-                          {/* LumosTime Watermark - moved to same line as tag */}
-                          <div className="text-[9px] font-sans tracking-wider opacity-30" style={primaryStyle}>
-                            LumosTime
-                          </div>
-                      </div>
-                    )}
-                </div>
-            </div>
-        </div>
       </div>
     );
   }

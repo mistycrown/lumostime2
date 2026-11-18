@@ -1,6 +1,9 @@
 /**
  * @file constants.ts
  * @description Constants for ShareCard themes and templates
+ * @updated 2026-11-18: Adds editorial, cinematic and gallery single-photo layouts.
+ * @updated 2026-11-18: Shortens every template name to four characters or fewer.
+ * @updated 2026-11-18: Names the five text-only reference print layouts independently of photo templates.
  * @updated 2026-10-12: Describes the refined text-only film-story as an editorial page.
  * @updated 2026-10-12: Registers a text-only graph-paper journal template.
  * @updated 2026-10-12: Registers the single-photo circular portrait and centered book-page layout.
@@ -81,28 +84,28 @@ export const SHARE_THEMES: ShareTheme[] = [
 export const TEXT_SHARE_TEMPLATES: ShareTemplate[] = [
   {
     id: 'magazine-classic',
-    name: '经典',
-    description: '优雅的居中排版',
+    name: '古典活字',
+    description: '旧纸活字、首字下沉与学术索引',
   },
   {
     id: 'vertical-poetry',
-    name: '古韵',
-    description: '传统竖排文字',
+    name: '宋刻书页',
+    description: '朱砂文武边栏、鱼尾版心与竖排书页',
   },
   {
     id: 'minimal-note',
-    name: '现代',
-    description: '极简风格',
+    name: '瑞士网格',
+    description: '精密表头网格与现代主义排版',
   },
   {
     id: 'modern-split',
-    name: '分割',
-    description: '分割线与正文排版',
+    name: '田野归档',
+    description: '红蓝横线、分类索引与横格档案纸',
   },
   {
     id: 'film-story',
-    name: '变迁',
-    description: '深色书页与轻文字排版',
+    name: '玄墨碑帖',
+    description: '玄墨拓片、细金边栏与朱砂落款',
   },
   {
     id: 'glass-morphism',
@@ -131,6 +134,27 @@ export const PHOTO_SHARE_TEMPLATES: ShareTemplate[] = [
     id: 'circle-note',
     name: '圆影书页',
     description: '圆形照片与居中的书页文字',
+    minImages: 1,
+    maxImages: 1,
+  },
+  {
+    id: 'editorial-magazine',
+    name: '现代杂志',
+    description: '刊头、衬线正文与横向信息带',
+    minImages: 1,
+    maxImages: 1,
+  },
+  {
+    id: 'cinema-frame',
+    name: '暗调胶片',
+    description: '炭黑画幅、时间码叠层与琥珀标签',
+    minImages: 1,
+    maxImages: 1,
+  },
+  {
+    id: 'gallery-plaque',
+    name: '画廊展签',
+    description: '装裱留白、博物馆展签与策展备注',
     minImages: 1,
     maxImages: 1,
   },

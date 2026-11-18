@@ -10,6 +10,7 @@
  * @updated 2026-09-26: Removes the extra transparent-title-bar background mask from the scope index.
  * @updated 2026-11-03: Match scope-detail goal progress by inheriting series rules and providing the full filter context to cards.
  * @updated 2026-11-18: Show current-period cards and expired cards with undismissed alerts; hide future goals.
+ * @updated 2026-11-18: Separate goal-state alerts from the scope title and description.
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
@@ -159,8 +160,10 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
             .filter(({ statusInfo }) => statusInfo.isFailed)
             .filter(({ goal }) => !dismissedAlerts.has(goal.id));
 
+        if (completedGoals.length === 0 && failedGoals.length === 0) return null;
+
         return (
-            <>
+            <div className="scope-goal-alert-stack mt-4">
                 {/* 显示所有完成的目标提示 */}
                 {completedGoals.map(({ goal, statusInfo }) => (
                     <GoalStatusAlert
@@ -190,7 +193,7 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
                         onDismiss={() => handleDismissAlert(goal.id)}
                     />
                 ))}
-            </>
+            </div>
         );
     };
 

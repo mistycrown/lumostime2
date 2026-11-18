@@ -1,0 +1,212 @@
+/**
+ * @file textShareCard.css
+ * @input Scoped print-card markup, bundled Chinese fonts and optional theme accents
+ * @output Reference paper, letterpress, grid, archive and rubbing typography
+ * @updated 2026-11-18: Drops the fixed rubbing caption and keeps side labels metadata-only.
+ * @updated 2026-11-18: Themes Song-page spines/shadows and archive-card rules while justifying horizontal bodies.
+ * @updated 2026-11-18: Adapts the supplied print templates to narrow previews and complete PNG exports.
+ */
+@font-face {
+  font-family: 'Share Print Serif';
+  src: url('/fonts/LXGWNeoZhiSong.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Share Print Sans';
+  src: url('/fonts/NotoSansSC-500.woff') format('woff');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.text-share-print {
+  --print-serif: 'Share Print Serif', 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  --print-sans: 'Share Print Sans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --print-mono: 'Courier New', var(--print-sans), monospace;
+  width: 100%;
+  box-sizing: border-box;
+  container-type: inline-size;
+  font-family: var(--print-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.text-share-print * { box-sizing: border-box; }
+.text-share-print .print-body { margin: 0; white-space: pre-wrap; }
+.text-share-print .print-gutenberg-body,
+.text-share-print .print-swiss-body,
+.text-share-print .print-index-body,
+.text-share-print .print-rubbing-body { text-align: justify; text-justify: inter-character; }
+.text-share-print .print-record-title { margin: 0 0 18px; font-size: 19px; line-height: 1.6; font-weight: 600; }
+.text-share-print .print-taxonomy-separator { margin: 0 6px; opacity: 0.55; }
+.text-share-print .print-brand { font-family: var(--print-sans); font-size: 9px; letter-spacing: 0.08em; opacity: 0.5; }
+.text-share-print .print-vertical-label { writing-mode: vertical-rl; text-orientation: mixed; letter-spacing: 0.16em; }
+.text-share-print .print-meta-label { display: block; font-family: var(--print-mono); font-size: 9px; line-height: 1.6; letter-spacing: 0.06em; opacity: 0.6; margin-bottom: 3px; }
+.text-share-print .print-meta-cell { min-width: 0; padding: 9px 10px; font-size: 11px; line-height: 1.65; }
+.text-share-print .print-meta-cell:first-child { padding-left: 0; }
+.text-share-print .print-meta-cell:last-child { padding-right: 0; }
+.text-share-print .print-grid-single { grid-template-columns: minmax(0, 1fr); }
+
+/* Movable type: the running header stays on one line, including narrow phones. */
+.print-gutenberg {
+  --print-accent: #2C2620;
+  --print-gutenberg-glow: #ffffff66;
+  --print-gutenberg-wash: #D7CAB247;
+  --print-gutenberg-border: #D8CEBE;
+  --print-gutenberg-rule: #BFB39F;
+  background-color: #F7F3E8;
+  background-image: radial-gradient(circle at 50% 35%, var(--print-gutenberg-glow) 0%, var(--print-gutenberg-wash) 100%);
+  color: #1F1C18;
+  padding: 24px;
+  border: 1px solid var(--print-gutenberg-border);
+}
+.print-gutenberg-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 2px solid var(--print-accent);
+  border-bottom: 1px solid var(--print-accent);
+  padding: 7px 0;
+  font-family: Georgia, var(--print-serif);
+  font-size: clamp(7px, 2.65cqw, 10px);
+  font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+.print-gutenberg-header > * { flex-shrink: 0; }
+.print-gutenberg-header i { font-weight: 400; opacity: 0.7; }
+.print-gutenberg-fleuron { text-align: center; margin: 16px 0; font-size: 20px; color: var(--print-accent); }
+.print-gutenberg-body { display: flow-root; font-size: 15.5px; line-height: 1.95; letter-spacing: 0.04em; text-align: justify; }
+.print-gutenberg-body > span { float: left; font-size: 49px; line-height: 0.9; padding: 4px 9px 2px 0; font-weight: 700; }
+.print-gutenberg-body > div { font-size: inherit; line-height: inherit; }
+.print-gutenberg-footer { position: relative; border-top: 1px solid var(--print-gutenberg-rule); padding-top: 14px; margin-top: 26px; }
+.print-gutenberg-footer::before { content: ''; position: absolute; width: 48px; height: 2px; left: 0; top: -2px; background: var(--print-accent); }
+.print-gutenberg-index { display: flex; align-items: baseline; gap: 8px; font-size: 11px; line-height: 1.8; margin-bottom: 5px; }
+.print-gutenberg-index > span { font-family: var(--print-mono); opacity: 0.55; flex-shrink: 0; }
+.print-gutenberg-index i { font-family: Georgia, var(--print-serif); opacity: 0.65; }
+.print-gutenberg-folio { margin-top: 14px; text-align: center; font: italic 11px Georgia, serif; opacity: 0.55; }
+
+/* Thread-bound Song page: double vermilion rules, writing columns and fish tails. */
+.print-songke {
+  --print-accent: #9E2A22;
+  --print-songke-spine: #EFE7D499;
+  --print-songke-edge-left: #D4C5A940;
+  --print-songke-edge-right: #D4C5A94D;
+  --print-songke-texture: #8B5A2B0A;
+  --print-songke-rule: #9E2A2229;
+  --print-songke-footer-rule: #9E2A2240;
+  --print-songke-date: #3B281E;
+  --print-songke-seal-ink: #F5EFE0;
+  padding: 16px;
+  color: #231D18;
+  background-color: #F5EFE0;
+  background-image: radial-gradient(var(--print-songke-texture) 1px, transparent 0), linear-gradient(to right, var(--print-songke-edge-left), transparent 8%, transparent 92%, var(--print-songke-edge-right));
+  background-size: 12px 12px, 100% 100%;
+}
+.print-songke-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 2px 10px; color: var(--print-accent); }
+.print-songke-taxonomy { min-width: 0; border-left: 3px solid var(--print-accent); padding-left: 7px; font-size: 11px; line-height: 1.8; letter-spacing: 0.08em; }
+.print-songke-header .print-brand { flex-shrink: 0; }
+.print-songke-outer { border: 3px solid var(--print-accent); padding: 3px; }
+.print-songke-inner { border: 1px solid var(--print-accent); display: flex; }
+.print-songke-main { flex: 1; min-width: 0; padding: 18px 12px; }
+.print-songke-main .print-record-title { font-size: 15px; margin-bottom: 14px; }
+.print-songke-text-frame {
+  width: 100%;
+  min-width: 0;
+  background-image: repeating-linear-gradient(to left, transparent 0, transparent 36.6px, var(--print-songke-rule) 36.6px, var(--print-songke-rule) 37.6px);
+}
+.print-songke-body {
+  width: 100%;
+  height: 360px;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 2.35;
+  letter-spacing: 0.12em;
+  column-width: 360px;
+  column-gap: 32px;
+  column-fill: auto;
+}
+.print-songke-footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--print-songke-footer-rule); }
+.print-songke-seal { display: inline-block; padding: 5px 8px; background: var(--print-accent); color: var(--print-songke-seal-ink); border: 1px solid var(--print-accent); box-shadow: inset 0 0 0 1px var(--print-songke-seal-ink); font-size: 11px; line-height: 1.7; letter-spacing: 0.12em; }
+.print-songke-spine { flex-shrink: 0; width: 35px; border-left: 1px solid var(--print-accent); background: var(--print-songke-spine); color: var(--print-accent); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 3px; font-size: 10px; }
+.print-songke-fishtail { width: 100%; display: flex; justify-content: center; border-top: 1px solid var(--print-accent); border-bottom: 1px solid var(--print-accent); padding: 2px 0; }
+.print-songke-date { flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 12px; color: var(--print-songke-date); font-size: 11px; }
+
+/* Swiss daily: hard grid rules and compact metadata above a generous text field. */
+.print-swiss { --print-accent: #111111; --print-swiss-border: #D6D3D1; padding: 22px; background-color: #FAFAFA; color: #111111; font-family: var(--print-sans); border: 1px solid var(--print-swiss-border); }
+.print-swiss-header { border-top: 3px solid var(--print-accent); }
+.print-swiss-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); border-bottom: 1px solid var(--print-accent); }
+.print-swiss-grid > :not(:last-child) { border-right: 1px solid var(--print-accent); }
+.print-swiss-grid .print-meta-cell { font-family: var(--print-mono); }
+.print-swiss-taxonomy { font-family: var(--print-sans); font-weight: 600; }
+.print-swiss-taxonomy .print-taxonomy-separator { background: var(--print-accent); color: #fff; padding: 0 3px; opacity: 1; }
+.print-swiss-content { padding: 32px 0; }
+.print-swiss-kicker { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; font-family: var(--print-mono); font-size: 9px; letter-spacing: 0.08em; opacity: 0.5; }
+.print-swiss-kicker > span { width: 7px; height: 7px; background: var(--print-accent); }
+.print-swiss-body { font-family: var(--print-serif); font-size: 16.5px; line-height: 1.85; }
+.print-swiss-footer { border-top: 1px solid var(--print-accent); padding-top: 12px; display: flex; justify-content: space-between; gap: 8px; font-family: var(--print-mono); font-size: 9px; opacity: 0.65; }
+
+/* Library index: punched stock, a red/blue double rule and 32px writing lines. */
+.print-index {
+  --print-accent: #C84B31;
+  --print-index-secondary: #2D5A7B;
+  --print-index-texture: #6E55320D;
+  --print-index-border: #D5C7AD;
+  --print-index-hole: #DFD5C3;
+  --print-index-hole-border: #B8A98E;
+  --print-index-hole-shadow: #00000012;
+  --print-index-ref: #EFE5D1;
+  --print-index-ref-border: #8C7A62;
+  --print-index-grid: #2D5A7B4D;
+  --print-index-meta: #2D5A7B;
+  --print-index-date-rule: #2D5A7B66;
+  --print-index-rule: #2D5A7B38;
+  --print-index-footer-rule: #B8A98E;
+  --print-index-date-ink: #4A4238;
+  padding: 20px;
+  color: #26221E;
+  background-color: #F3EAD8;
+  background-image: radial-gradient(var(--print-index-texture) 1px, transparent 0);
+  background-size: 10px 10px;
+  border: 1px solid var(--print-index-border);
+  border-radius: 4px;
+}
+.print-index-header { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-family: var(--print-mono); font-size: 8px; line-height: 1.5; margin-bottom: 10px; }
+.print-index-header > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.print-index-hole { display: block; width: 13px; height: 13px; border-radius: 50%; background: var(--print-index-hole); border: 1px solid var(--print-index-hole-border); box-shadow: inset 0 1px 2px var(--print-index-hole-shadow); flex-shrink: 0; }
+.print-index-ref { flex-shrink: 0; border: 1px solid var(--print-index-ref-border); padding: 2px 4px; background: var(--print-index-ref); white-space: nowrap; }
+.print-index-double-rule { height: 5px; border-top: 2px solid var(--print-accent); border-bottom: 1px solid var(--print-index-secondary); }
+.print-index-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); border-bottom: 1px solid var(--print-index-grid); }
+.print-index-grid > :not(:last-child) { border-right: 1px solid var(--print-index-grid); }
+.print-index-grid .print-meta-label { color: var(--print-index-meta); opacity: 1; }
+.print-index-taxonomy { font-size: 13px; font-weight: 600; }
+.print-index-taxonomy .print-taxonomy-separator, .print-index-domain { color: var(--print-accent); }
+.print-index-date { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--print-index-date-rule); color: var(--print-index-meta); font-family: var(--print-mono); font-size: 9px; line-height: 1.7; }
+.print-index-date strong { color: var(--print-index-date-ink); }
+.print-index .print-record-title { margin: 18px 0 8px; }
+.print-index-body { margin-top: 8px !important; font-size: 15.5px; line-height: 32px; letter-spacing: 0.04em; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--print-index-rule) 31px, var(--print-index-rule) 32px); }
+.print-index-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 18px; padding-top: 9px; border-top: 1px solid var(--print-index-footer-rule); font-family: var(--print-mono); font-size: 8px; opacity: 0.65; }
+
+/* Ink rubbing: warm paper-white type, a gold spine and a vermilion date stamp. */
+.print-rubbing { padding: 24px; min-height: 420px; display: flex; gap: 19px; color: #EAE5DC; background-color: #161615; background-image: radial-gradient(#FFFFFF08 1px, transparent 0), radial-gradient(circle at 80% 20%, #C5A0590D, transparent 60%); background-size: 14px 14px, 100% 100%; border: 1px solid #33302B; }
+.print-rubbing-sidebar { width: 31px; flex-shrink: 0; padding-right: 15px; border-right: 1px solid #C5A05959; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 24px; }
+.print-rubbing-tags { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+.print-rubbing-diamond { display: block; width: 8px; height: 8px; border: 1px solid #C5A059; transform: rotate(45deg); }
+.print-rubbing-taxonomy { color: #DFBE7F; font-size: 12px; inline-size: max-content; }
+.print-rubbing-taxonomy .print-taxonomy-separator { color: #B83B2A; margin: 8px 0; }
+.print-rubbing-domain { color: #A89F91; font-size: 11px; inline-size: max-content; border: 1px solid #C5A0594D; padding: 8px 3px; }
+.print-rubbing-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.print-rubbing-body { font-size: 16px; line-height: 2.05; letter-spacing: 0.06em; }
+.print-rubbing-footer { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; margin-top: 32px; }
+.print-rubbing-stamp { max-width: 100%; border: 1px solid #B83B2A; background: #B83B2A1A; padding: 8px 10px; font-family: var(--print-mono); font-size: 10px; line-height: 1.8; text-align: right; color: #C7BFB3; }
+.print-rubbing-stamp > div { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11px; color: #DF6B57; font-weight: 600; }
+.print-rubbing-stamp > div > span { width: 5px; height: 5px; background: #B83B2A; flex-shrink: 0; }
+
+@container (max-width: 240px) {
+  .print-gutenberg-header { gap: 4px; font-size: 7px; }
+  .print-index-header { font-size: 7px; }
+}

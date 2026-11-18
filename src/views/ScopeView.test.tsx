@@ -4,7 +4,7 @@
  * @output Regression coverage for matching index/detail progress and inherited goal alerts
  * @pos View test
  * @updated 2026-11-03: Verify compact cards use detail-card filter context and current series inheritance.
- * @updated 2026-11-18: Cover current-period cards, local boundaries and expired cards with pending alerts.
+ * @updated 2026-11-18: Cover current-period cards, expired alerts and spacing above goal-state prompts.
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -62,6 +62,7 @@ describe('scope index current-period goals', () => {
     expect(html).toContain('Past goal');
     expect(html).not.toContain('Archived goal');
     expect(alerts.items.map(({ goal }) => goal.id)).toEqual(['past']);
+    expect(html).toContain('scope-goal-alert-stack mt-4');
   });
 
   test('retains both successful and failed expired goal cards while their alerts are visible', () => {
@@ -89,6 +90,7 @@ describe('scope index current-period goals', () => {
     expect(html).toContain('学习');
     expect(html).not.toContain('写作目标');
     expect(html).not.toContain('border-t border-stone-100 my-3');
+    expect(html).not.toContain('scope-goal-alert-stack');
     expect(alerts.items).toHaveLength(0);
   });
 

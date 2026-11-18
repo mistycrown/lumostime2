@@ -2,6 +2,8 @@
  * @file test-share-font-renderer.mjs
  * @input Actual ShareView, redemption hook, font storage/service and production CSS
  * @output Native Chromium checks and Chinese-font-verified font selector/export screenshots
+ * @updated 2026-11-18: Covers the three new single-photo reference layouts.
+ * @updated 2026-11-18: Covers the five print layouts with bundled fonts and their actual saved images.
  * @updated 2026-10-12: Checks unlock gating, scrollable/truncated font capsules and builtin/uploaded PNG parity.
  */
 import { createRequire } from 'node:module';
@@ -36,8 +38,8 @@ const matchesFont = (card, family) => [...card.querySelectorAll('h2,p,span')].ev
 let toast, downloaded;
 HTMLAnchorElement.prototype.click = function () { downloaded = this.href; };
 const log = { id: 'font-share', categoryId: 'reading', activityId: 'books', title: '夏日书页', note: '在[[杭州]]读一本旧书。\\n把字句和风景一起留下。', images: [], startTime: new Date(2026, 9, 12, 9).getTime(), endTime: new Date(2026, 9, 12, 10).getTime(), duration: 3600 };
-const mount = async images => {
-  root.render(<ShareView key={images.length} log={{ ...log, images }} onBack={() => {}} onToast={(type, message) => { toast = { type, message }; }} />);
+const mount = async (images, note = log.note) => {
+  root.render(<ShareView key={images.length} log={{ ...log, images, note }} onBack={() => {}} onToast={(type, message) => { toast = { type, message }; }} />);
   await wait();
   await until(() => save() && !save().disabled, 'Share view failed to load');
 };
@@ -66,6 +68,36 @@ async function run() {
   await mount([]); await wait();
   check(!fonts(), 'Locked share view exposes premium font controls');
   passed.push('Unredeemed records keep the existing share controls');
+  window.__printExports = {};
+  for (const [label, name] of [['古典活字', 'gutenberg'], ['宋刻书页', 'songke'], ['瑞士网格', 'swiss'], ['田野归档', 'index'], ['玄墨碑帖', 'rubbing']]) {
+    await choose(button(label));
+    await document.fonts.ready;
+    check(document.fonts.check('16px "Share Print Serif"', '分享卡片夏日书页杭州'), 'Bundled Chinese serif is unavailable');
+    const card = document.querySelector('.text-share-print');
+    check(card.scrollWidth <= card.clientWidth + 1, label + ' overflows with its actual bundled font');
+    if (name === 'gutenberg') {
+      const header = card.querySelector('[data-print-running-header]');
+      check(header.scrollWidth <= header.clientWidth + 1, 'Actual font wraps the running header');
+    }
+    await capture('print-' + name + '-mobile');
+    const saved = await exportCard();
+    if (name === 'gutenberg') {
+      const cap = card.querySelector('[data-print-body] > span').getBoundingClientRect();
+      const frame = card.getBoundingClientRect();
+      let inkRows = 0;
+      for (let y = Math.ceil((cap.top - frame.top) * 2); y < Math.floor((cap.bottom - frame.top) * 2); y++) {
+        let ink = false;
+        for (let x = Math.ceil((cap.left - frame.left) * 2); x < Math.floor((cap.right - frame.left) * 2); x++) {
+          const offset = (y * saved.width + x) * 4;
+          if (saved.pixels[offset] < 150 && saved.pixels[offset + 3] > 200) { ink = true; break; }
+        }
+        if (ink) inkRows++;
+      }
+      check(inkRows > 45, 'Movable-type PNG lost its large dropped initial');
+    }
+    window.__printExports[name] = saved.url;
+  }
+  passed.push('All five reference print layouts render bundled Chinese glyphs and save complete PNGs');
   window.__shareUnlocked = true; window.dispatchEvent(new Event('share-font-status'));
   await until(() => fonts()?.querySelectorAll('button').length === 7, 'Unlock did not load builtin and uploaded fonts');
   const custom = fonts().querySelector('button[title="我的手帐导入字体"]');
@@ -76,7 +108,7 @@ async function run() {
   scroller.scrollLeft = scroller.scrollWidth; check(scroller.scrollLeft > 0, 'Font row cannot reach imported fonts');
   check(getComputedStyle(custom).whiteSpace === 'nowrap', 'Font capsule labels wrap');
   passed.push('Redemption updates expose six builtins plus stored uploads in a horizontally scrolling capsule row');
-  await choose(button('现代'));
+  await choose(button('瑞士网格'));
   await choose(fonts().querySelector('button[title="霞鹜文楷"]'));
   const builtin = await exportCard();
   await choose(custom);
@@ -88,15 +120,35 @@ async function run() {
   const uploaded = await exportCard(); compare(builtin, uploaded);
   window.__shareFontExport = uploaded.url;
   passed.push('Builtin and imported copies of the same font save matching Chinese glyphs while preserving the global font');
-  for (const label of ['经典', '古韵', '分割', '变迁', '玻璃', '方格手帐']) {
+  for (const label of ['古典活字', '宋刻书页', '田野归档', '玄墨碑帖', '玻璃', '方格手帐']) {
     await choose(button(label));
     const card = document.querySelector('.share-card-selected-font');
     check(matchesFont(card, family), label + ' overrides the selected font');
   }
+  await mount([], '长文换字体后仍要保留完整书页，不能覆盖落款或截断末尾。'.repeat(24));
+  await choose(button('宋刻书页'));
+  for (const label of ['默认', '霞鹜文楷', '我的手帐导入字体']) {
+    await choose(fonts().querySelector('button[title="' + label + '"]'));
+    const body = document.querySelector('[data-share-poetry-body]');
+    check(Math.abs(body.parentElement.getBoundingClientRect().height - body.scrollHeight) < 1, 'Song page height is stale after switching to ' + label);
+    const card = document.querySelector('[data-share-template="vertical-poetry"]');
+    const saved = await exportCard();
+    check(Math.abs(saved.height - card.getBoundingClientRect().height * 2) < 3, 'Song page export cropped a font change');
+  }
+  await mount([]);
+  passed.push('Long Song pages recalculate and export their complete height after default, builtin and uploaded font changes');
   await choose(button('默认')); check(!document.querySelector('.share-card-selected-font'), 'Default does not restore template typography');
   await choose(custom);
   const canvas = document.createElement('canvas'); canvas.width = 300; canvas.height = 200;
   const context = canvas.getContext('2d'); context.fillStyle = '#c6baa4'; context.fillRect(0, 0, 300, 200);
+  await mount([canvas.toDataURL()]);
+  await until(() => fonts()?.querySelectorAll('button').length === 7, 'Single-photo font catalog failed to load');
+  await choose(fonts().querySelector('button[title="我的手帐导入字体"]'));
+  for (const label of ['现代杂志', '暗调胶片', '画廊展签']) {
+    await choose(button(label));
+    const card = document.querySelector('.share-card-selected-font');
+    check(matchesFont(card, family), label + ' overrides the selected font');
+  }
   await mount([canvas.toDataURL(), canvas.toDataURL()]);
   await until(() => fonts()?.querySelectorAll('button').length === 7, 'Photo font catalog failed to load');
   const photoCustom = fonts().querySelector('button[title="我的手帐导入字体"]');
@@ -122,7 +174,7 @@ async function run() {
 }
 run().catch(error => { window.__fontResult = { passed, error: error.stack || String(error) }; });
 ` },
-  bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),
+  bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'), external: ['/fonts/*'],
   define: { 'process.env.NODE_ENV': '"development"' },
   plugins: [{ name: 'share-font-adapters', setup(builder) {
     builder.onResolve({ filter: /\/(CategoryScopeContext|imageService|redemptionService)$/ }, args => ({ path: args.path, namespace: 'share-font' }));
@@ -135,8 +187,9 @@ run().catch(error => { window.__fontResult = { passed, error: error.stack || Str
 });
 const css = (await readdir(path.join(workspace, 'dist/assets'))).filter(file => file.endsWith('.css'));
 if (!css.length) throw new Error('Run npm run build before font verification');
-await writeFile(path.join(directory, 'test.css'), (await Promise.all(css.map(file => readFile(path.join(workspace, 'dist/assets', file), 'utf8')))).join('\n'), 'utf8');
-await writeFile(path.join(directory, 'index.html'), `<!doctype html><html><meta charset="utf-8"><link rel="stylesheet" href="test.css"><link rel="stylesheet" href="/fonts/fonts.css"><style>@font-face{font-family:VerifiedChinese;src:local('Microsoft YaHei')}body,*{font-family:VerifiedChinese!important}</style><body><div id="root"></div><script src="test.js"></script></body></html>`, 'utf8');
+const bundledCSS = await readFile(path.join(directory, 'test.css'), 'utf8');
+await writeFile(path.join(directory, 'test.css'), (await Promise.all(css.map(file => readFile(path.join(workspace, 'dist/assets', file), 'utf8')))).join('\n') + '\n' + bundledCSS, 'utf8');
+await writeFile(path.join(directory, 'index.html'), `<!doctype html><html><meta charset="utf-8"><link rel="stylesheet" href="test.css"><link rel="stylesheet" href="/fonts/fonts.css"><style>@font-face{font-family:VerifiedChinese;src:local('Microsoft YaHei')}body{font-family:VerifiedChinese}</style><body><div id="root"></div><script src="test.js"></script></body></html>`, 'utf8');
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
@@ -175,6 +228,8 @@ app.whenReady().then(async () => {
   }
   const exported = await window.webContents.executeJavaScript('window.__shareFontExport');
   if (exported) await fs.writeFile(path.join(__dirname, 'uploaded-font-export.png'), Buffer.from(exported.split(',')[1], 'base64'));
+  const printed = await window.webContents.executeJavaScript('window.__printExports');
+  for (const [name, url] of Object.entries(printed || {})) await fs.writeFile(path.join(__dirname, 'print-' + name + '-export.png'), Buffer.from(url.split(',')[1], 'base64'));
   console.log(JSON.stringify({ ...result, directory: __dirname }, null, 2));
   app.exit(result && !result.error ? 0 : 1);
 }).catch(error => { console.error(error); app.exit(1); });
