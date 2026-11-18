@@ -1,5 +1,6 @@
 /**
  * @file FloatingQuickMenu.java
+ * @updated 2026-11-18: Uses a fixed action radius and inset button faces with separate circular touch areas.
  * @updated 2026-11-18: Places icons and radially outward labels independently so the fan stays centered and compact.
  * @updated 2026-11-04: Renders configurable Lucide/theme icons, disabled idle state and one-to-four actions.
  * @input Bubble anchor and one to four labeled actions
@@ -13,10 +14,12 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -25,6 +28,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public final class FloatingQuickMenu {
+    private static final int ACTION_RADIUS_DP = 100;
+    private static final int ACTION_TOUCH_SIZE_DP = 48;
+    private static final int ACTION_FACE_INSET_DP = 3;
+
     public static final class Action {
         final String label;
         final String iconKey;
@@ -113,15 +120,12 @@ public final class FloatingQuickMenu {
                 int size = anchor.getWidth();
                 int anchorX = Math.max(0, Math.min(menuRoot.getWidth() - size, anchorLocation[0] - rootLocation[0]));
                 int anchorY = Math.max(0, Math.min(menuRoot.getHeight() - size, anchorLocation[1] - rootLocation[1]));
-                int itemWidth = dp(72);
-                int itemHeight = dp(80);
-                int iconSize = dp(48);
                 int labelHeight = dp(25);
-                int[] labelWidths = measureLabelWidths(actions, itemWidth, labelHeight);
+                int[] labelWidths = measureLabelWidths(actions, dp(72), labelHeight);
                 FloatingQuickMenuLayout.Placement[] placements = FloatingQuickMenuLayout.place(
                         menuRoot.getWidth(), menuRoot.getHeight(),
-                        anchorX, anchorY, size, itemWidth, itemHeight, dp(6), actions.length,
-                        iconSize, labelWidths, labelHeight);
+                        anchorX, anchorY, size, dp(ACTION_RADIUS_DP), dp(ACTION_TOUCH_SIZE_DP),
+                        dp(6), labelWidths, labelHeight);
                 if (placements.length != actions.length) {
                     dismiss();
                     Toast.makeText(context, "屏幕空间不足，请调整悬浮球位置后重试", Toast.LENGTH_SHORT).show();
@@ -142,10 +146,7 @@ public final class FloatingQuickMenu {
                     closeIcon.setImageResource(R.drawable.floating_menu_icon_close);
                     anchorControl.addView(closeIcon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
                 }
-                FrameLayout.LayoutParams anchorParams = new FrameLayout.LayoutParams(size, size);
-                anchorParams.leftMargin = anchorX;
-                anchorParams.topMargin = anchorY;
-                menuRoot.addView(anchorControl, anchorParams);
+                menuRoot.addView(anchorControl, params(new int[]{anchorX, anchorY, size, size}));
                 for (int index = 0; index < actions.length; index++) {
                     addAction(menuRoot, actions[index], placements[index], index);
                 }
@@ -159,21 +160,34 @@ public final class FloatingQuickMenu {
 
     private void addAction(FrameLayout menuRoot, Action action,
                            FloatingQuickMenuLayout.Placement placement, int index) {
-        ImageView icon = new ImageView(context);
+        ImageView icon = new ImageView(context) {
+            @Override
+            public boolean onTouchEvent(MotionEvent event) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    // Adjacent view bounds can intersect even when their touch circles are disjoint.
+                    float radius = getWidth() / 2f;
+                    float x = event.getX() - radius;
+                    float y = event.getY() - radius;
+                    if (x * x + y * y > radius * radius) return false;
+                }
+                return super.onTouchEvent(event);
+            }
+        };
         android.graphics.Bitmap themed = FloatingQuickMenuIcons.themedBitmap(action.iconData);
         if (themed != null) icon.setImageBitmap(themed);
         else icon.setImageResource(FloatingQuickMenuIcons.vectorResource(action.iconKey));
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        GradientDrawable iconBackground = circle("#FFFDF8");
+        icon.setBackground(new InsetDrawable(iconBackground, dp(ACTION_FACE_INSET_DP)));
         int iconPadding = dp(themed == null ? 12 : 7);
         icon.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
-        icon.setBackground(circle("#FFFDF8"));
         icon.setElevation(dp(2));
         icon.setContentDescription(action.label);
         icon.setFocusable(action.enabled);
         icon.setEnabled(action.enabled);
         icon.setOnClickListener(view -> invoke(action));
         icon.setOnFocusChangeListener((view, focused) ->
-                icon.setBackground(circle(focused ? "#E7E5E4" : "#FFFDF8")));
+                iconBackground.setColor(Color.parseColor(focused ? "#E7E5E4" : "#FFFDF8")));
         TextView label = text(action.label, 12);
         label.setPadding(dp(4), 0, dp(4), 0);
         GradientDrawable labelBackground = new GradientDrawable();
@@ -220,7 +234,8 @@ public final class FloatingQuickMenu {
     }
 
     private FrameLayout.LayoutParams params(int[] bounds) {
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(bounds[2], bounds[3]);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                bounds[2], bounds[3], Gravity.TOP | Gravity.LEFT);
         params.leftMargin = bounds[0];
         params.topMargin = bounds[1];
         return params;
@@ -228,8 +243,7 @@ public final class FloatingQuickMenu {
 
     private void animateIn(View view, boolean enabled, int index) {
         view.setAlpha(0f);
-        view.setTranslationY(dp(6));
-        view.animate().alpha(enabled ? 1f : 0.45f).translationY(0f)
+        view.animate().alpha(enabled ? 1f : 0.45f)
                 .setStartDelay(index * 20L).setDuration(150).start();
     }
 

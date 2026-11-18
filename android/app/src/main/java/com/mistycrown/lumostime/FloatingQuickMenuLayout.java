@@ -1,8 +1,9 @@
 /**
  * @file FloatingQuickMenuLayout.java
+ * @updated 2026-11-18: Keeps the action radius fixed while choosing the sweep and direction that fit the viewport.
  * @updated 2026-11-18: Keeps the fan centered on the bubble, aligns half-circle endpoints on one axis and places labels radially outward so corner fans stay close.
- * @input Usable viewport, anchor bounds, action dimensions and icon/label visual metrics
- * @output Icon and label bounds arranged on the largest fan that fits, without moving the fan center
+ * @input Usable viewport, anchor bounds, action radius and icon/label dimensions
+ * @output Icon and label bounds on a fan centered on the floating ball
  * @pos Native floating menu geometry (Android-independent)
  * @updated 2026-11-04: Supports one to four visible customized menu buttons.
  * @updated 2026-11-03: Adds edge-aware radial placement.
@@ -10,8 +11,9 @@
 package com.mistycrown.lumostime;
 
 public final class FloatingQuickMenuLayout {
-    private static final int[] SWEEP_CANDIDATES = {180, 90, 75, 60, 45};
-    private static final double[] DIRECTION_OFFSETS = {0, 10, -10, 20, -20, 30, -30, 40, -40};
+    // Slightly narrower arcs keep the end touch targets inside when the ball is flush to an edge.
+    private static final int[] SWEEP_CANDIDATES = {180, 176, 90, 88, 75, 60, 45};
+    private static final int MAX_LABEL_GAP_STEPS = 4;
 
     public static final class Placement {
         public final int[] icon;
@@ -26,39 +28,14 @@ public final class FloatingQuickMenuLayout {
     private FloatingQuickMenuLayout() {}
 
     public static Placement[] place(int width, int height, int anchorX, int anchorY,
-                                    int anchorSize, int itemWidth, int itemHeight, int gap) {
-        return place(width, height, anchorX, anchorY, anchorSize, itemWidth, itemHeight, gap, 4);
-    }
-
-    public static Placement[] place(int width, int height, int anchorX, int anchorY,
-                                    int anchorSize, int itemWidth, int itemHeight, int gap,
-                                    int count) {
-        return place(width, height, anchorX, anchorY, anchorSize, itemWidth, itemHeight, gap,
-                count,
-                Math.max(1, Math.round(itemWidth * 2f / 3f)),
-                Math.max(1, Math.round(itemWidth * 7f / 9f)),
-                Math.max(1, Math.round(itemHeight * 5f / 16f)));
-    }
-
-    public static Placement[] place(int width, int height, int anchorX, int anchorY,
-                                    int anchorSize, int itemWidth, int itemHeight, int gap,
-                                    int count, int iconSize, int labelWidth, int labelHeight) {
-        int[] labelWidths = new int[Math.max(0, count)];
-        for (int index = 0; index < labelWidths.length; index++) labelWidths[index] = labelWidth;
-        return place(width, height, anchorX, anchorY, anchorSize, itemWidth, itemHeight, gap,
-                count, iconSize, labelWidths, labelHeight);
-    }
-
-    public static Placement[] place(int width, int height, int anchorX, int anchorY,
-                                    int anchorSize, int itemWidth, int itemHeight, int gap,
-                                    int count, int iconSize, int[] labelWidths, int labelHeight) {
-        if (count < 1 || count > 4 || width <= 0 || height <= 0
-                || labelWidths == null || labelWidths.length < count) {
+                                    int anchorSize, int radius, int iconSize, int gap,
+                                    int[] labelWidths, int labelHeight) {
+        int count = labelWidths.length;
+        if (count < 1 || count > 4 || radius <= 0 || iconSize <= 0
+                || width < iconSize || height < iconSize) {
             return new Placement[0];
         }
-        iconSize = Math.max(1, iconSize);
         labelHeight = Math.max(1, labelHeight);
-        if (width < iconSize || height < iconSize) return new Placement[0];
 
         int size = Math.max(1, Math.min(anchorSize, Math.min(width, height)));
         int[] anchor = {
@@ -69,24 +46,19 @@ public final class FloatingQuickMenuLayout {
         double inward = Math.toDegrees(Math.atan2(height / 2.0 - centerY, width / 2.0 - centerX));
 
         int maxSweep = count == 1 ? 0 : count == 2 ? 90 : 180;
-        int minRadius = (int) Math.ceil(size / 2.0 + iconSize / 2.0 + gap);
-        int maxRadius = Math.max(itemWidth, itemHeight) * 4;
-        int edgeSlack = (int) Math.ceil(Math.max(0, iconSize - size) / 2.0);
         for (int sweep : sweepsFor(maxSweep)) {
             Placement[] best = null;
-            double bestScore = Double.MAX_VALUE;
-            for (double direction : directionsFor(sweep, inward)) {
-                for (int radius = minRadius; radius <= maxRadius; radius++) {
-                    Placement[] placements = buildFan(centerX, centerY, radius, direction, sweep,
-                            count, iconSize, labelWidths, labelHeight, gap, width, height);
-                    if (!fits(placements, width, height, anchor, gap, edgeSlack)) continue;
-                    double score = radius + angularDistance(direction, inward) * 0.35;
-                    if (score < bestScore) {
-                        bestScore = score;
-                        best = placements;
-                    }
-                    break;
-                }
+            double bestAngle = Double.MAX_VALUE;
+            int directionStep = sweep > 90 ? 90 : 5;
+            for (int direction = 0; direction < 360; direction += directionStep) {
+                double angle = angularDistance(direction, inward);
+                if (angle >= bestAngle) continue;
+                Placement[] placements = buildFan(centerX, centerY, radius, direction, sweep,
+                        iconSize, labelWidths, labelHeight);
+                if (!iconsFit(placements, width, height, anchor, gap)
+                        || !placeLabels(placements, 0, width, height, anchor, gap)) continue;
+                bestAngle = angle;
+                best = placements;
             }
             if (best != null) return best;
         }
@@ -105,89 +77,92 @@ public final class FloatingQuickMenuLayout {
         return result;
     }
 
-    private static double[] directionsFor(int sweep, double inward) {
-        if (sweep == 180) {
-            double nearestAxis = Math.round(inward / 90.0) * 90.0;
-            return new double[]{nearestAxis, nearestAxis + 90, nearestAxis - 90,
-                    nearestAxis + 180};
-        }
-        double base = Math.round(inward / 45.0) * 45.0;
-        double[] directions = new double[DIRECTION_OFFSETS.length];
-        for (int index = 0; index < DIRECTION_OFFSETS.length; index++) {
-            directions[index] = base + DIRECTION_OFFSETS[index];
-        }
-        return directions;
-    }
-
     private static Placement[] buildFan(double centerX, double centerY, int radius,
-                                        double direction, int sweep, int count,
-                                        int iconSize, int[] labelWidths, int labelHeight, int gap,
-                                        int width, int height) {
+                                        double direction, int sweep,
+                                        int iconSize, int[] labelWidths, int labelHeight) {
+        int count = labelWidths.length;
         Placement[] placements = new Placement[count];
-        int labelGap = Math.max(1, Math.round(gap / 2f));
         for (int index = 0; index < count; index++) {
-            int labelWidth = Math.max(1, labelWidths[index]);
             double angle = count == 1
                     ? direction
                     : direction - sweep / 2.0 + sweep * index / (count - 1.0);
             double radians = Math.toRadians(angle);
-            double cosine = Math.cos(radians);
-            double sine = Math.sin(radians);
             int[] icon = {
-                    (int) Math.round(centerX + cosine * radius - iconSize / 2.0),
-                    (int) Math.round(centerY + sine * radius - iconSize / 2.0),
+                    (int) Math.round(centerX + Math.cos(radians) * radius - iconSize / 2.0),
+                    (int) Math.round(centerY + Math.sin(radians) * radius - iconSize / 2.0),
                     iconSize, iconSize};
-            int[] label;
-            boolean horizontalLabel = Math.abs(cosine) >= Math.abs(sine)
-                    || (sweep == 90 && Math.abs(cosine) >= 0.5 - 1e-9);
-            if (horizontalLabel) {
-                int labelX = cosine >= 0
-                        ? icon[0] + iconSize + labelGap
-                        : icon[0] - labelWidth - labelGap;
-                int labelY = icon[1] + (iconSize - labelHeight) / 2;
-                label = new int[]{labelX, labelY, labelWidth, labelHeight};
-            } else {
-                int labelX = icon[0] + (iconSize - labelWidth) / 2;
-                int labelY = sine >= 0
-                        ? icon[1] + iconSize + labelGap
-                        : icon[1] - labelHeight - labelGap;
-                label = new int[]{labelX, labelY, labelWidth, labelHeight};
-            }
-            label[0] = clamp(label[0], 0, Math.max(0, width - labelWidth));
-            label[1] = clamp(label[1], 0, Math.max(0, height - labelHeight));
-            placements[index] = new Placement(icon, label);
+            placements[index] = new Placement(icon,
+                    new int[]{0, 0, Math.max(1, labelWidths[index]), labelHeight});
         }
         return placements;
     }
 
-    private static boolean fits(Placement[] placements, int width, int height, int[] anchor,
-                                int gap, int edgeSlack) {
-        int visualGap = Math.max(1, gap / 3);
+    private static boolean iconsFit(Placement[] placements, int width, int height, int[] anchor, int gap) {
+        int touchGap = Math.max(1, gap / 6);
         for (int index = 0; index < placements.length; index++) {
             int[] icon = placements[index].icon;
-            int[] label = placements[index].label;
-            if (!inside(icon, -edgeSlack, width + edgeSlack, -edgeSlack, height + edgeSlack)
-                    || !inside(label, 0, width, 0, height)) {
-                return false;
-            }
-            if (iconOverlapsRect(icon, label, visualGap)) return false;
-            if (iconsOverlap(icon, anchor, gap) || overlaps(label, anchor, gap)) return false;
+            if (!inside(icon, width, height) || iconsOverlap(icon, anchor, gap)) return false;
             for (int previous = 0; previous < index; previous++) {
-                Placement other = placements[previous];
-                if (iconsOverlap(icon, other.icon, visualGap)
-                        || iconOverlapsRect(icon, other.label, visualGap)
-                        || iconOverlapsRect(other.icon, label, visualGap)
-                        || overlaps(label, other.label, visualGap)) {
-                    return false;
-                }
+                if (iconsOverlap(icon, placements[previous].icon, touchGap)) return false;
             }
         }
         return true;
     }
 
-    private static boolean inside(int[] rect, int minX, int maxX, int minY, int maxY) {
-        return rect[0] >= minX && rect[1] >= minY
-                && rect[0] + rect[2] <= maxX && rect[1] + rect[3] <= maxY;
+    private static boolean placeLabels(Placement[] placements, int index, int width, int height,
+                                       int[] anchor, int gap) {
+        if (index == placements.length) return true;
+        int[] icon = placements[index].icon;
+        int[] label = placements[index].label;
+        int labelWidth = label[2];
+        int labelHeight = label[3];
+        if (labelWidth > width || labelHeight > height) return false;
+
+        double iconX = icon[0] + icon[2] / 2.0;
+        double iconY = icon[1] + icon[3] / 2.0;
+        double dx = iconX - (anchor[0] + anchor[2] / 2.0);
+        double dy = iconY - (anchor[1] + anchor[3] / 2.0);
+        double distance = Math.hypot(dx, dy);
+        // Try the radial position first, then the two outward sides of the icon.
+        double[][] directions = {{dx / distance, dy / distance},
+                {Math.signum(dx), 0}, {0, Math.signum(dy)}};
+        int baseGap = Math.max(1, Math.round(gap / 2f));
+        for (int step = 0; step <= MAX_LABEL_GAP_STEPS; step++) {
+            for (double[] direction : directions) {
+                double x = direction[0];
+                double y = direction[1];
+                if (x == 0 && y == 0) continue;
+                // Project the label's half extents onto its ray to clear the icon.
+                double offset = icon[2] / 2.0 + baseGap + step * gap
+                        + (Math.abs(x) * labelWidth + Math.abs(y) * labelHeight) / 2.0;
+                label[0] = clamp((int) Math.round(iconX + x * offset - labelWidth / 2.0),
+                        0, width - labelWidth);
+                label[1] = clamp((int) Math.round(iconY + y * offset - labelHeight / 2.0),
+                        0, height - labelHeight);
+                double labelX = label[0] + labelWidth / 2.0 - iconX;
+                double labelY = label[1] + labelHeight / 2.0 - iconY;
+                if (dx * labelX + dy * labelY <= 0) continue;
+                if (labelFits(placements, index, anchor, gap)
+                        && placeLabels(placements, index + 1, width, height, anchor, gap)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean labelFits(Placement[] placements, int index, int[] anchor, int gap) {
+        int[] label = placements[index].label;
+        int visualGap = Math.max(1, gap / 3);
+        if (overlaps(label, anchor, gap)) return false;
+        for (int other = 0; other < placements.length; other++) {
+            if (iconOverlapsRect(placements[other].icon, label, visualGap)
+                    || (other < index && overlaps(placements[other].label, label, visualGap))) return false;
+        }
+        return true;
+    }
+
+    private static boolean inside(int[] rect, int width, int height) {
+        return rect[0] >= 0 && rect[1] >= 0
+                && rect[0] + rect[2] <= width && rect[1] + rect[3] <= height;
     }
 
     private static boolean overlaps(int[] a, int[] b, int gap) {

@@ -1,5 +1,6 @@
 /**
  * @file FloatingQuickMenuLayoutTest.java
+ * @updated 2026-11-18: Checks fixed reach, uniform angular spacing and separated touch targets across opening directions.
  * @updated 2026-11-18: Verifies bubble-centered semicircles, compact corner quarter-circles and radially outward labels.
  * @input Portrait, landscape, split-screen and scaled display dimensions
  * @output Fan span, centered radius, endpoint alignment, bounds and label direction checks
@@ -13,38 +14,37 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FloatingQuickMenuLayoutTest {
-    private static final int ITEM_WIDTH = 72;
-    private static final int ITEM_HEIGHT = 80;
+    private static final int ACTION_RADIUS = 100;
     private static final int GAP = 6;
     private static final int ICON_SIZE = 48;
     private static final int LABEL_WIDTH = 56;
     private static final int LABEL_HEIGHT = 25;
 
     @Test public void actionsFollowAnAdaptiveFanAtEveryEdgeAndCorner() {
-        int[][] screens = {{320, 480}, {360, 720}, {412, 892}, {720, 360}, {480, 320}};
-        for (int scale : new int[]{1, 2, 3}) {
+        int[][] screens = {{256, 360}, {320, 480}, {360, 720}, {412, 892},
+                {720, 360}, {480, 320}, {360, 256}};
+        for (float scale : new float[]{1f, 1.25f, 1.5f, 2f, 2.625f, 3f}) {
             for (int[] screen : screens) {
-                int width = screen[0] * scale;
-                int height = screen[1] * scale;
-                int size = 45 * scale;
-                int itemWidth = ITEM_WIDTH * scale;
-                int itemHeight = ITEM_HEIGHT * scale;
-                int gap = GAP * scale;
-                int iconSize = ICON_SIZE * scale;
-                int[] labelWidths = new int[4];
-                Arrays.fill(labelWidths, LABEL_WIDTH * scale);
-                int labelHeight = LABEL_HEIGHT * scale;
+                int width = Math.round(screen[0] * scale);
+                int height = Math.round(screen[1] * scale);
+                int size = Math.round(45 * scale);
+                int radius = Math.round(ACTION_RADIUS * scale);
+                int gap = Math.round(GAP * scale);
+                int iconSize = Math.round(ICON_SIZE * scale);
+                int[] labelWidths = {Math.round(72 * scale), Math.round(LABEL_WIDTH * scale),
+                        Math.round(64 * scale), Math.round(72 * scale)};
+                int labelHeight = Math.round(LABEL_HEIGHT * scale);
                 for (int x : new int[]{0, width / 2 - size / 2, width - size}) {
                     for (int y : new int[]{0, height / 2 - size / 2, height - size}) {
                         FloatingQuickMenuLayout.Placement[] placements =
                                 FloatingQuickMenuLayout.place(width, height, x, y,
-                                        size, itemWidth, itemHeight, gap, 4,
-                                        iconSize, labelWidths, labelHeight);
-                        String context = "screen=" + width + "x" + height + " anchor=" + x + "," + y;
+                                        size, radius, iconSize, gap, labelWidths, labelHeight);
+                        String context = "screen=" + width + "x" + height
+                                + " scale=" + scale + " anchor=" + x + "," + y;
                         assertEquals(context, 4, placements.length);
                         assertValid(placements, width, height, new int[]{x, y, size, size},
-                                gap, iconSize, size);
-                        assertCenteredRadius(placements, x, y, size, iconSize, context);
+                                gap);
+                        assertCenteredRadius(placements, x, y, size, radius, context);
                         assertRadialLabels(placements, x, y, size, iconSize, context);
                         double span = fanSpan(placements, x, y, size, iconSize);
                         assertTrue("fan should stay radial at " + context + " span=" + span,
@@ -72,17 +72,31 @@ public class FloatingQuickMenuLayoutTest {
         assertQuarterCircle(width, height, width - size, height - size);
     }
 
-    @Test public void quarterCircleIconsStayNearTheBubbleCenter() {
-        int[][] anchors = {{0, 0}, {347, 0}, {0, 715}, {347, 715}};
+    @Test public void iconReachStaysTheSameAcrossOpeningDirections() {
+        int[][] anchors = {
+                {0, 0}, {174, 0}, {347, 0},
+                {0, 358}, {174, 358}, {347, 358},
+                {0, 715}, {174, 715}, {347, 715}};
         for (int[] anchor : anchors) {
-            FloatingQuickMenuLayout.Placement[] placements =
-                    FloatingQuickMenuLayout.place(392, 760, anchor[0], anchor[1], 45,
-                            ITEM_WIDTH, ITEM_HEIGHT, GAP, 4,
-                            ICON_SIZE, LABEL_WIDTH, LABEL_HEIGHT);
-            assertEquals(4, placements.length);
-            double distance = farthestIconDistance(placements, anchor[0], anchor[1], 45, ICON_SIZE);
-            assertTrue("quarter-circle radius should be compact but was " + distance,
-                    distance <= 115);
+            int size = 45;
+            int x = anchor[0];
+            int y = anchor[1];
+            String context = Arrays.toString(anchor);
+            FloatingQuickMenuLayout.Placement[] placements = place(392, 760, x, y, 4);
+            assertEquals(context, 4, placements.length);
+            assertCenteredRadius(placements, x, y, size, ACTION_RADIUS, context);
+
+            double centerX = x + size / 2.0;
+            double centerY = y + size / 2.0;
+            double[] angles = new double[placements.length];
+            for (int index = 0; index < placements.length; index++) {
+                angles[index] = iconAngle(placements[index], centerX, centerY, ICON_SIZE);
+            }
+            double spacing = angularDistance(angles[0], angles[1]);
+            for (int index = 2; index < angles.length; index++) {
+                assertEquals("angular spacing at " + context,
+                        spacing, angularDistance(angles[index - 1], angles[index]), 1.5);
+            }
         }
     }
 
@@ -94,48 +108,46 @@ public class FloatingQuickMenuLayoutTest {
             int x = random.nextInt(width - 45);
             int y = random.nextInt(height - 45);
             FloatingQuickMenuLayout.Placement[] placements =
-                    FloatingQuickMenuLayout.place(width, height, x, y, 45,
-                            ITEM_WIDTH, ITEM_HEIGHT, GAP, 4,
-                            ICON_SIZE, LABEL_WIDTH, LABEL_HEIGHT);
+                    place(width, height, x, y, 4);
             String context = "screen=" + width + "x" + height + " anchor=" + x + "," + y;
             assertEquals(context, 4, placements.length);
-            assertValid(placements, width, height, new int[]{x, y, 45, 45}, GAP,
-                    ICON_SIZE, 45);
-            assertCenteredRadius(placements, x, y, 45, ICON_SIZE, context);
+            assertValid(placements, width, height, new int[]{x, y, 45, 45}, GAP);
+            assertCenteredRadius(placements, x, y, 45, ACTION_RADIUS, context);
             double span = fanSpan(placements, x, y, 45, ICON_SIZE);
             assertTrue("fan should not collapse into a block at " + context + " span=" + span,
                     span >= 60 && span <= 190);
-            assertTrue("actions should stay near the bubble at " + context,
-                    farthestIconDistance(placements, x, y, 45, ICON_SIZE) <= 170);
         }
     }
 
     @Test public void insufficientSpaceDoesNotExposeOverlappingActions() {
-        assertEquals(0, FloatingQuickMenuLayout.place(120, 150, 0, 0, 45, 72, 80, 6).length);
+        assertEquals(0, place(120, 150, 0, 0, 4).length);
     }
 
     @Test public void customizedMenusFitWithOneToFourVisibleButtons() {
         for (int count = 1; count <= 4; count++) {
             for (int x : new int[]{0, 145, 275}) {
                 for (int y : new int[]{0, 215, 435}) {
-                    FloatingQuickMenuLayout.Placement[] placements =
-                            FloatingQuickMenuLayout.place(320, 480, x, y, 45,
-                                    72, 80, 6, count, ICON_SIZE, LABEL_WIDTH, LABEL_HEIGHT);
-                    assertEquals(count, placements.length);
-                    assertValid(placements, 320, 480, new int[]{x, y, 45, 45}, 6,
-                            ICON_SIZE, 45);
+                    FloatingQuickMenuLayout.Placement[] placements = place(320, 480, x, y, count);
+                    assertEquals("count=" + count + " anchor=" + x + "," + y, count, placements.length);
+                    assertValid(placements, 320, 480, new int[]{x, y, 45, 45}, GAP);
+                    assertCenteredRadius(placements, x, y, 45, ACTION_RADIUS,
+                            "count=" + count + " anchor=" + x + "," + y);
                 }
             }
         }
-        assertEquals(0, FloatingQuickMenuLayout.place(320, 480, 0, 0, 45, 72, 80, 6, 0).length);
-        assertEquals(0, FloatingQuickMenuLayout.place(320, 480, 0, 0, 45, 72, 80, 6, 5).length);
+        assertEquals(0, place(320, 480, 0, 0, 0).length);
+        assertEquals(0, place(320, 480, 0, 0, 5).length);
+    }
+
+    private FloatingQuickMenuLayout.Placement[] place(int width, int height, int x, int y, int count) {
+        int[] labelWidths = new int[count];
+        Arrays.fill(labelWidths, LABEL_WIDTH);
+        return FloatingQuickMenuLayout.place(width, height, x, y, 45, ACTION_RADIUS,
+                ICON_SIZE, GAP, labelWidths, LABEL_HEIGHT);
     }
 
     private void assertAlignedSemicircle(int width, int height, int x, int y) {
-        FloatingQuickMenuLayout.Placement[] placements =
-                FloatingQuickMenuLayout.place(width, height, x, y, 45,
-                        ITEM_WIDTH, ITEM_HEIGHT, GAP, 4,
-                        ICON_SIZE, LABEL_WIDTH, LABEL_HEIGHT);
+        FloatingQuickMenuLayout.Placement[] placements = place(width, height, x, y, 4);
         assertEquals(4, placements.length);
         double span = fanSpan(placements, x, y, 45, ICON_SIZE);
         assertTrue("expected a semicircle but span was " + span, span >= 170 && span <= 190);
@@ -143,24 +155,20 @@ public class FloatingQuickMenuLayoutTest {
     }
 
     private void assertQuarterCircle(int width, int height, int x, int y) {
-        FloatingQuickMenuLayout.Placement[] placements =
-                FloatingQuickMenuLayout.place(width, height, x, y, 45,
-                        ITEM_WIDTH, ITEM_HEIGHT, GAP, 4,
-                        ICON_SIZE, LABEL_WIDTH, LABEL_HEIGHT);
+        FloatingQuickMenuLayout.Placement[] placements = place(width, height, x, y, 4);
         assertEquals(4, placements.length);
         double span = fanSpan(placements, x, y, 45, ICON_SIZE);
         assertTrue("expected a quarter-circle but span was " + span, span >= 80 && span <= 100);
     }
 
     private void assertValid(FloatingQuickMenuLayout.Placement[] placements, int width, int height,
-                             int[] anchor, int gap, int iconSize, int anchorSize) {
-        int edgeSlack = (int) Math.ceil(Math.max(0, iconSize - anchorSize) / 2.0);
+                             int[] anchor, int gap) {
         for (int index = 0; index < placements.length; index++) {
             int[] icon = placements[index].icon;
             int[] label = placements[index].label;
-            assertTrue(icon[0] >= -edgeSlack && icon[1] >= -edgeSlack);
-            assertTrue(icon[0] + icon[2] <= width + edgeSlack);
-            assertTrue(icon[1] + icon[3] <= height + edgeSlack);
+            assertTrue(icon[0] >= 0 && icon[1] >= 0);
+            assertTrue(icon[0] + icon[2] <= width);
+            assertTrue(icon[1] + icon[3] <= height);
             assertTrue(label[0] >= 0 && label[1] >= 0);
             assertTrue(label[0] + label[2] <= width && label[1] + label[3] <= height);
             assertFalse(iconsOverlap(icon, anchor, gap));
@@ -169,7 +177,7 @@ public class FloatingQuickMenuLayoutTest {
                     iconOverlapsRect(icon, label, 1));
             for (int previous = 0; previous < index; previous++) {
                 FloatingQuickMenuLayout.Placement other = placements[previous];
-                assertFalse(iconsOverlap(icon, other.icon, 1));
+                assertFalse(iconsOverlap(icon, other.icon, Math.max(1, gap / 6)));
                 assertFalse(iconOverlapsRect(icon, other.label, 1));
                 assertFalse(iconOverlapsRect(other.icon, label, 1));
                 assertFalse(overlaps(label, other.label, 1));
@@ -178,22 +186,17 @@ public class FloatingQuickMenuLayoutTest {
     }
 
     private void assertCenteredRadius(FloatingQuickMenuLayout.Placement[] placements,
-                                      int anchorX, int anchorY, int anchorSize, int iconSize,
+                                      int anchorX, int anchorY, int anchorSize, int radius,
                                       String context) {
         double centerX = anchorX + anchorSize / 2.0;
         double centerY = anchorY + anchorSize / 2.0;
-        double minimum = Double.MAX_VALUE;
-        double maximum = 0;
         for (FloatingQuickMenuLayout.Placement placement : placements) {
             int[] icon = placement.icon;
             double distance = Math.hypot(
-                    icon[0] + iconSize / 2.0 - centerX,
-                    icon[1] + iconSize / 2.0 - centerY);
-            minimum = Math.min(minimum, distance);
-            maximum = Math.max(maximum, distance);
+                    icon[0] + icon[2] / 2.0 - centerX,
+                    icon[1] + icon[3] / 2.0 - centerY);
+            assertEquals("radius at " + context, radius, distance, 0.75);
         }
-        assertTrue("fan center moved away from the bubble at " + context,
-                maximum - minimum <= 1.5);
     }
 
     private void assertRadialLabels(FloatingQuickMenuLayout.Placement[] placements,
@@ -256,20 +259,6 @@ public class FloatingQuickMenuLayoutTest {
         return Math.toDegrees(Math.atan2(
                 icon[1] + iconSize / 2.0 - centerY,
                 icon[0] + iconSize / 2.0 - centerX));
-    }
-
-    private double farthestIconDistance(FloatingQuickMenuLayout.Placement[] placements,
-                                        int anchorX, int anchorY, int anchorSize, int iconSize) {
-        double centerX = anchorX + anchorSize / 2.0;
-        double centerY = anchorY + anchorSize / 2.0;
-        double farthest = 0;
-        for (FloatingQuickMenuLayout.Placement placement : placements) {
-            int[] icon = placement.icon;
-            farthest = Math.max(farthest, Math.hypot(
-                    icon[0] + iconSize / 2.0 - centerX,
-                    icon[1] + iconSize / 2.0 - centerY));
-        }
-        return farthest;
     }
 
     private double angularDistance(double first, double second) {
