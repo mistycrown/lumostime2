@@ -1,4 +1,4 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Checks live calendar and history refresh after background organization. */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Captures the flat coverage calendar in light and dark themes and checks live background refresh. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
@@ -148,6 +148,8 @@ async function run() {
   check(coverageDay()?.title.includes('已整理 1/1'), 'background organization updates the mounted calendar after checkpoint persistence');
   check(document.body.textContent?.includes('记忆整理记录 · 1'), 'background organization updates mounted run history');
   await capture('memory-calendar-organized-mobile-light');
+  window.__setMemoryDark!(true); await pause(); await capture('memory-calendar-organized-mobile-dark');
+  window.__setMemoryDark!(false); await pause();
   passed.push('automatic catchup / no redundant request');
   await assistantMemoryDreamService.organizeMemory({ reason: 'manual', range: { start: '2026-11-10', end: '2026-11-10' } });
   const actualRun = assistantMemoryDreamService.listRuns()[0];
