@@ -1,5 +1,6 @@
 /**
  * @file FloatingQuickMenu.java
+ * @updated 2026-11-18: Measures wrapped label widths so the radial fan can sit closer to the bubble.
  * @updated 2026-11-04: Renders configurable Lucide/theme icons, disabled idle state and one-to-four actions.
  * @input Bubble anchor and one to four labeled actions
  * @output Focusable native quick-menu overlay with safe dismissal
@@ -113,8 +114,14 @@ public final class FloatingQuickMenu {
                 int size = anchor.getWidth();
                 int anchorX = Math.max(0, Math.min(menuRoot.getWidth() - size, anchorLocation[0] - rootLocation[0]));
                 int anchorY = Math.max(0, Math.min(menuRoot.getHeight() - size, anchorLocation[1] - rootLocation[1]));
+                int itemWidth = dp(72);
+                int itemHeight = dp(80);
+                int iconSize = dp(48);
+                int labelHeight = dp(25);
+                int labelWidth = measureMaxLabelWidth(actions, itemWidth, labelHeight);
                 int[][] positions = FloatingQuickMenuLayout.place(menuRoot.getWidth(), menuRoot.getHeight(),
-                        anchorX, anchorY, size, dp(72), dp(80), dp(6), actions.length);
+                        anchorX, anchorY, size, itemWidth, itemHeight, dp(6), actions.length,
+                        iconSize, labelWidth, labelHeight);
                 if (positions.length != actions.length) {
                     dismiss();
                     Toast.makeText(context, "屏幕空间不足，请调整悬浮球位置后重试", Toast.LENGTH_SHORT).show();
@@ -175,6 +182,8 @@ public final class FloatingQuickMenu {
         item.setOnFocusChangeListener((view, focused) ->
                 icon.setBackground(circle(focused ? "#E7E5E4" : "#FFFDF8")));
         TextView label = text(action.label, 12);
+        label.setPadding(dp(4), 0, dp(4), 0);
+        label.setMaxWidth(dp(72));
         GradientDrawable labelBackground = new GradientDrawable();
         labelBackground.setColor(Color.parseColor("#F2FFFDF8"));
         labelBackground.setCornerRadius(dp(5));
@@ -182,8 +191,9 @@ public final class FloatingQuickMenu {
         label.setMaxLines(1);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(25));
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(25));
         labelParams.topMargin = dp(3);
+        labelParams.gravity = Gravity.CENTER_HORIZONTAL;
         item.addView(label, labelParams);
         FrameLayout.LayoutParams itemParams = new FrameLayout.LayoutParams(bounds[2], bounds[3]);
         itemParams.leftMargin = bounds[0];
@@ -214,6 +224,21 @@ public final class FloatingQuickMenu {
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         view.setGravity(Gravity.CENTER);
         return view;
+    }
+
+    private int measureMaxLabelWidth(Action[] actions, int maxWidth, int labelHeight) {
+        int measured = 0;
+        for (Action action : actions) {
+            TextView probe = text(action.label, 12);
+            probe.setPadding(dp(4), 0, dp(4), 0);
+            probe.setMaxWidth(maxWidth);
+            probe.setMaxLines(1);
+            probe.measure(
+                    View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(labelHeight, View.MeasureSpec.EXACTLY));
+            measured = Math.max(measured, probe.getMeasuredWidth());
+        }
+        return Math.max(1, measured);
     }
 
     private GradientDrawable circle(String color) {

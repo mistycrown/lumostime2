@@ -1,21 +1,17 @@
 /**
  * @file FloatingQuickMenuLayout.java
- * @updated 2026-11-18: Places actions as a compact cluster hugging the bubble so edge and corner anchors no longer scatter them.
- * @input Usable viewport, anchor bounds and action touch-target dimensions
- * @output Non-overlapping action bounds beside the bubble, using a 2x2 block for three or four actions
+ * @updated 2026-11-18: Restores an adaptive radial fan; half-circle in open space and quarter-circle near corners.
+ * @input Usable viewport, anchor bounds, action dimensions and icon/label visual metrics
+ * @output Action bounds arranged on the largest fan that fits, without clamping individual buttons
  * @pos Native floating menu geometry (Android-independent)
  * @updated 2026-11-04: Supports one to four visible customized menu buttons.
- * @updated 2026-11-03: Adds edge-aware fan placement with a compact-screen grid fallback.
+ * @updated 2026-11-03: Adds edge-aware radial placement.
  */
 package com.mistycrown.lumostime;
 
 public final class FloatingQuickMenuLayout {
-    private static final int SIDE_RIGHT = 0;
-    private static final int SIDE_LEFT = 1;
-    private static final int SIDE_BELOW = 2;
-    private static final int SIDE_ABOVE = 3;
-    private static final double COMPACTNESS_WEIGHT = 0.12;
-    private static final double INWARD_SIDE_BONUS = 3;
+    private static final double[] ANGLE_OFFSETS = {0, -10, 10, -20, 20, -30, 30, -40, 40};
+    private static final int[] SWEEP_CANDIDATES = {180, 90, 75, 60, 45};
 
     private FloatingQuickMenuLayout() {}
 
@@ -26,6 +22,16 @@ public final class FloatingQuickMenuLayout {
 
     public static int[][] place(int width, int height, int anchorX, int anchorY,
                                 int anchorSize, int itemWidth, int itemHeight, int gap, int count) {
+        return place(width, height, anchorX, anchorY, anchorSize, itemWidth, itemHeight, gap,
+                count,
+                Math.max(1, Math.round(itemWidth * 2f / 3f)),
+                Math.max(1, Math.round(itemWidth * 7f / 9f)),
+                Math.max(1, Math.round(itemHeight * 5f / 16f)));
+    }
+
+    public static int[][] place(int width, int height, int anchorX, int anchorY,
+                                int anchorSize, int itemWidth, int itemHeight, int gap, int count,
+                                int iconSize, int labelWidth, int labelHeight) {
         if (count < 1 || count > 4) return new int[0][];
         int margin = gap;
         if (width < itemWidth + margin * 2 || height < itemHeight + margin * 2) {
@@ -35,125 +41,128 @@ public final class FloatingQuickMenuLayout {
         int[] anchor = {
                 clamp(anchorX, 0, width - size),
                 clamp(anchorY, 0, height - size), size, size};
+        double centerX = anchor[0] + size / 2.0;
+        double centerY = anchor[1] + size / 2.0;
+        double inward = Math.toDegrees(Math.atan2(height / 2.0 - centerY, width / 2.0 - centerX));
+        double baseDirection = Math.round(inward / 45.0) * 45.0;
 
-        int[][] positions = bestCluster(width, height, anchor, itemWidth, itemHeight, gap,
-                count, shapesFor(count), margin);
-        // Narrow split-screen windows may only have room for a single column or row.
-        if (positions == null && count >= 3) {
-            positions = bestCluster(width, height, anchor, itemWidth, itemHeight, gap,
-                    count, new int[][]{{1, count}}, margin);
-        }
-        if (positions == null) {
-            positions = bestCluster(width, height, anchor, itemWidth, itemHeight, gap,
-                    count, new int[][]{{count, 1}}, margin);
-        }
-        return positions != null ? positions : new int[0][];
-    }
-
-    private static int[][] shapesFor(int count) {
-        if (count == 1) return new int[][]{{1, 1}};
-        if (count == 2) return new int[][]{{1, 2}, {2, 1}};
-        return new int[][]{{2, (count + 1) / 2}};
-    }
-
-    private static int[][] bestCluster(int width, int height, int[] anchor,
-                                       int itemWidth, int itemHeight, int gap, int count,
-                                       int[][] shapes, int margin) {
-        int centerX = anchor[0] + anchor[2] / 2;
-        int centerY = anchor[1] + anchor[3] / 2;
-        int[][] best = null;
-        double bestScore = Double.MAX_VALUE;
-        for (int[] shape : shapes) {
-            int columns = shape[0];
-            int rows = shape[1];
-            int clusterWidth = columns * itemWidth + (columns - 1) * gap;
-            int clusterHeight = rows * itemHeight + (rows - 1) * gap;
-            for (int side = SIDE_RIGHT; side <= SIDE_ABOVE; side++) {
-                int[] origin = clusterOrigin(side, width, height, anchor, clusterWidth,
-                        clusterHeight, gap, margin);
-                if (origin == null) continue;
-                int[][] positions = buildCluster(origin[0], origin[1], columns, count,
-                        itemWidth, itemHeight, gap);
-                if (!fits(positions, anchor, gap)) continue;
-                double centerDistance = Math.hypot(
-                        origin[0] + clusterWidth / 2.0 - centerX,
-                        origin[1] + clusterHeight / 2.0 - centerY);
-                double score = centerDistance
-                        + COMPACTNESS_WEIGHT * (clusterWidth + clusterHeight)
-                        + (isInwardSide(side, centerX, centerY, width, height) ? 0 : INWARD_SIDE_BONUS);
-                if (score < bestScore) {
-                    bestScore = score;
-                    best = positions;
+        int maxSweep = count == 1 ? 0 : count == 2 ? 90 : 180;
+        int minRadius = (int) Math.ceil(size / 2.0 + iconSize / 2.0 + gap);
+        int maxRadius = Math.max(itemWidth, itemHeight) * 4;
+        int maxShift = Math.max(1, Math.round(itemWidth * 2f / 3f));
+        for (int sweep : sweepsFor(maxSweep)) {
+            int[][] best = null;
+            double bestScore = Double.MAX_VALUE;
+            for (double offset : ANGLE_OFFSETS) {
+                double direction = baseDirection + offset;
+                for (int radius = minRadius; radius <= maxRadius; radius++) {
+                    int[][] positions = buildFan(centerX, centerY, radius, direction, sweep,
+                            count, itemWidth, itemHeight, iconSize);
+                    int[] shift = shiftIntoBounds(positions, width, height, margin);
+                    if (shift == null) continue;
+                    int shiftX = shift[0];
+                    int shiftY = shift[1];
+                    if (Math.abs(shiftX) + Math.abs(shiftY) > maxShift) continue;
+                    translate(positions, shiftX, shiftY);
+                    if (!fits(positions, anchor, gap, itemWidth, itemHeight,
+                            iconSize, labelWidth, labelHeight)) continue;
+                    double score = radius + Math.abs(offset) * 2
+                            + (Math.abs(shiftX) + Math.abs(shiftY)) * 0.5;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        best = positions;
+                    }
+                    break;
                 }
             }
+            if (best != null) return best;
         }
-        return best;
+        return new int[0][];
     }
 
-    private static int[] clusterOrigin(int side, int width, int height, int[] anchor,
-                                       int clusterWidth, int clusterHeight, int gap, int margin) {
-        if (clusterWidth > width - margin * 2 || clusterHeight > height - margin * 2) return null;
-        int centeredX = clamp(anchor[0] + anchor[2] / 2 - clusterWidth / 2,
-                margin, width - margin - clusterWidth);
-        int centeredY = clamp(anchor[1] + anchor[3] / 2 - clusterHeight / 2,
-                margin, height - margin - clusterHeight);
-        switch (side) {
-            case SIDE_RIGHT: {
-                int x = anchor[0] + anchor[2] + gap;
-                return x + clusterWidth <= width - margin ? new int[]{x, centeredY} : null;
-            }
-            case SIDE_LEFT: {
-                int x = anchor[0] - gap - clusterWidth;
-                return x >= margin ? new int[]{x, centeredY} : null;
-            }
-            case SIDE_BELOW: {
-                int y = anchor[1] + anchor[3] + gap;
-                return y + clusterHeight <= height - margin ? new int[]{centeredX, y} : null;
-            }
-            case SIDE_ABOVE: {
-                int y = anchor[1] - gap - clusterHeight;
-                return y >= margin ? new int[]{centeredX, y} : null;
-            }
-            default:
-                return null;
+    private static int[] sweepsFor(int maxSweep) {
+        if (maxSweep == 0) return new int[]{0};
+        int[] selected = new int[SWEEP_CANDIDATES.length];
+        int length = 0;
+        for (int sweep : SWEEP_CANDIDATES) {
+            if (sweep <= maxSweep) selected[length++] = sweep;
         }
+        int[] result = new int[length];
+        System.arraycopy(selected, 0, result, 0, length);
+        return result;
     }
 
-    private static boolean isInwardSide(int side, int centerX, int centerY, int width, int height) {
-        switch (side) {
-            case SIDE_RIGHT:
-                return centerX <= width / 2;
-            case SIDE_LEFT:
-                return centerX > width / 2;
-            case SIDE_BELOW:
-                return centerY <= height / 2;
-            case SIDE_ABOVE:
-                return centerY > height / 2;
-            default:
-                return false;
-        }
-    }
-
-    private static int[][] buildCluster(int x, int y, int columns, int count,
-                                        int itemWidth, int itemHeight, int gap) {
+    private static int[][] buildFan(double centerX, double centerY, int radius,
+                                    double direction, int sweep, int count,
+                                    int itemWidth, int itemHeight, int iconSize) {
         int[][] positions = new int[count][];
         for (int index = 0; index < count; index++) {
+            double angle = count == 1
+                    ? direction
+                    : direction - sweep / 2.0 + sweep * index / (count - 1.0);
+            double radians = Math.toRadians(angle);
             positions[index] = new int[]{
-                    x + index % columns * (itemWidth + gap),
-                    y + index / columns * (itemHeight + gap),
+                    (int) Math.round(centerX + Math.cos(radians) * radius - itemWidth / 2.0),
+                    (int) Math.round(centerY + Math.sin(radians) * radius - iconSize / 2.0),
                     itemWidth, itemHeight};
         }
         return positions;
     }
 
-    private static boolean fits(int[][] positions, int[] anchor, int gap) {
+    private static int[] shiftIntoBounds(int[][] positions, int width, int height, int margin) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (int[] rect : positions) {
+            minX = Math.min(minX, rect[0]);
+            minY = Math.min(minY, rect[1]);
+            maxX = Math.max(maxX, rect[0] + rect[2]);
+            maxY = Math.max(maxY, rect[1] + rect[3]);
+        }
+        int lowX = margin - minX;
+        int highX = width - margin - maxX;
+        int lowY = margin - minY;
+        int highY = height - margin - maxY;
+        if (lowX > highX || lowY > highY) return null;
+        return new int[]{clamp(0, lowX, highX), clamp(0, lowY, highY)};
+    }
+
+    private static void translate(int[][] positions, int shiftX, int shiftY) {
+        for (int[] rect : positions) {
+            rect[0] += shiftX;
+            rect[1] += shiftY;
+        }
+    }
+
+    private static boolean fits(int[][] positions, int[] anchor, int gap,
+                                int itemWidth, int itemHeight, int iconSize,
+                                int labelWidth, int labelHeight) {
+        int visualGap = Math.max(1, gap / 3);
         for (int index = 0; index < positions.length; index++) {
             if (overlaps(positions[index], anchor, gap)) return false;
             for (int previous = 0; previous < index; previous++) {
-                if (overlaps(positions[index], positions[previous], gap)) return false;
+                if (visualOverlaps(positions[index], positions[previous], itemWidth, itemHeight,
+                        iconSize, labelWidth, labelHeight, visualGap)) return false;
             }
         }
         return true;
+    }
+
+    private static boolean visualOverlaps(int[] a, int[] b, int itemWidth, int itemHeight,
+                                          int iconSize, int labelWidth, int labelHeight, int gap) {
+        int iconOffset = (itemWidth - iconSize) / 2;
+        int labelOffset = (itemWidth - labelWidth) / 2;
+        int bottomPadding = Math.max(1, Math.round(itemHeight * 0.05f));
+        int labelTop = itemHeight - labelHeight - bottomPadding;
+        int[] aIcon = {a[0] + iconOffset, a[1], iconSize, iconSize};
+        int[] aLabel = {a[0] + labelOffset, a[1] + labelTop, labelWidth, labelHeight};
+        int[] bIcon = {b[0] + iconOffset, b[1], iconSize, iconSize};
+        int[] bLabel = {b[0] + labelOffset, b[1] + labelTop, labelWidth, labelHeight};
+        return overlaps(aIcon, bIcon, gap)
+                || overlaps(aIcon, bLabel, gap)
+                || overlaps(aLabel, bIcon, gap)
+                || overlaps(aLabel, bLabel, gap);
     }
 
     private static boolean overlaps(int[] a, int[] b, int gap) {
