@@ -1,5 +1,6 @@
 /**
  * @file activitySetupProfile.ts
+ * @updated 2026-11-18: Default detection never authorizes inferred redesign or unrequested changes.
  * @updated 2026-11-16: Treats retained defaults as current model context instead of omitting them.
  * @updated 2026-11-16: Directs referenced-tag changes into reviewed migration proposals.
  * @updated 2026-11-15: Recognizes new users with empty or verified initial logs.
@@ -36,9 +37,9 @@ export function getActivitySetupProfile(categories: Category[], usage: ActivityS
       activeTimerCount: usage.activeTimerCount, timeRecordState: usage.timeRecordState },
     basis: '程序核对内置标签结构及日志是否为空或完整初始示例，并检查是否存在进行中的计时。仅匹配日志ID不足以判定初始数据。',
     guidance: isNewUser
-      ? '用户仍保留内置标签、初始日志、领域、待办和目标。这些是用户选择保留的当前应用配置，不是对其职业或生活的推断；结合用户描述调整现有体系，程序会在本地处理默认同名项的复用。'
+      ? '保留的内置配置是当前上下文，不代表用户职业或生活。仅按明确指令调整指定对象，不主动重建；程序在本地处理默认同名项的复用。'
       : isDefaultTagSystem
-      ? '可根据用户需求重新拟定体系，不必保留所有内置标签。先说明保留、新增、修改和删除；有引用的标签可提出明确移动/合并目标，手动确认后由应用迁移。'
-      : '当前标签体系已定制。根据用户要求讨论调整，不能默认重置。'
+      ? '默认体系也仅按用户明确指定的对象和操作调整，不自行拟定或删除。涉及历史引用且未指定迁移目标时先询问，手动确认后由应用迁移。'
+      : '当前标签体系已定制。仅按明确指令调整，缺少必要参数先询问，不能默认重置。'
   };
 }

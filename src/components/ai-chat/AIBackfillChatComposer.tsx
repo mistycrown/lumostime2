@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatComposer.tsx
+ * @updated 2026-11-18: Replaces open-ended planning shortcuts with explicit configuration examples.
  * @updated 2026-11-09: Adds guided daily time-block setup to the settings assistant shortcuts.
  * @updated 2026-11-09: Adds the guided activity-system skill entry to settings template shortcuts.
  * @updated 2026-11-08: Offers read-only context shortcuts in settings-assistant sessions.
@@ -98,8 +99,8 @@ export function AIBackfillChatComposer(props: Record<string, any>) {
                     {activeSession?.templateMeta?.templateType === 'settings_assistant' ? (
                       <>
                         {[
-                          { title: '梳理活动体系', text: '我刚开始使用 LumosTime，请和我一起梳理活动标签、领域、待办和它们的关联，先了解我的生活安排。' },
-                          { title: '规划时间块场景', text: '请和我一起规划每天的时间块和场景，先了解我的作息、固定安排、休息和工作日/周末差异，讨论后再给方案。' },
+                          { title: '调整标签', text: '在“生活”分类下新增活动“跑步”。' },
+                          { title: '调整场景', text: '把“工作日”场景的“上午专注”时段改为 0900—1130。' },
                           { title: '查看当前设置', text: '查看我的交互偏好设置' },
                           { title: '查看目标', text: '查看我的目标配置' },
                           { title: '查看场景', text: '查看我的场景配置' }

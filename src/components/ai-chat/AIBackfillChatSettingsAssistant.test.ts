@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistant.test.ts
+ * @updated 2026-11-18: Checks instruction examples and first-use guidance in the actual session greeting.
  * @updated 2026-11-09: Verifies the greeting introduces confirmed setup proposals.
  * @input Settings-template session creation, persistence and send routing
  * @output Regression coverage for template isolation and refresh restoration
@@ -40,6 +41,10 @@ describe('settings assistant template integration', () => {
     handlers.handleCreateSettingsAssistantSession();
     expect(sessions[0]).toMatchObject({ title: '设置助手', templateMeta: { templateType: 'settings_assistant', stage: 'ready' } });
     expect(sessions[0].messages[0].content).toContain('确认后设置');
+    expect(sessions[0].messages[0].content).toContain('明确说明对象和具体内容');
+    expect(sessions[0].messages[0].content).toContain('不会根据身份或泛泛讨论自动设计体系');
+    expect(sessions[0].messages[0].content).toContain('0900—1130');
+    expect(sessions[0].messages[0].content).toContain('首次发送时');
     expect(activeId).toBe(sessions[0].id);
     const restored = normalizePersistedSessions(JSON.parse(JSON.stringify(sessions)), DEFAULT_AI_PERSONAS, () => '2026-11-08');
     expect(restored[0].templateMeta).toEqual({ templateType: 'settings_assistant', stage: 'ready' });

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.test.ts
+ * @updated 2026-11-18: Ensures every on-demand skill receives the shared explicit-instruction policy.
  * @updated 2026-11-15: Checks default detection and deletion-availability projection without private records.
  * @updated 2026-11-11: Verifies safe goal-series projection and skill discovery.
  * @input Synthetic settings, goals, scene storage and help queries
@@ -12,6 +13,7 @@ import { readSettingsAssistantContext } from './settingsAssistantContext';
 import type { SettingsAssistantSnapshot } from '../types/settingsAssistant';
 import { defaultActivitySetupState } from './__tests__/activitySetupFixtures';
 import { inspectActivitySetupDeletions } from './activitySetupSafety';
+import { SETTINGS_ASSISTANT_INSTRUCTION_POLICY, SETTINGS_ASSISTANT_SKILLS } from '../constants/settingsAssistantSkills';
 
 const snapshot = (): SettingsAssistantSnapshot => ({
   ready: true,
@@ -21,6 +23,17 @@ const snapshot = (): SettingsAssistantSnapshot => ({
 });
 
 describe('settings assistant context', () => {
+  it.each(SETTINGS_ASSISTANT_SKILLS)('loads instruction-driven guidance for $id without configuration writes', ({ id }) => {
+    const state = snapshot();
+    const original = structuredClone({ ...state, settings: {} });
+    const result = readSettingsAssistantContext({ tool: 'read_skill', id }, () => state);
+    expect(result.status).toBe('ok');
+    expect(result.items).toContainEqual(expect.objectContaining({
+      version: 2,
+      workflow: expect.arrayContaining([...SETTINGS_ASSISTANT_INSTRUCTION_POLICY])
+    }));
+    expect({ ...state, settings: {} }).toEqual(original);
+  });
   it('exposes program decisions about defaults and referenced tags without exposing the source records', () => {
     const state = defaultActivitySetupState();
     const dependencies = [{ activityId: 'reading', note: 'PRIVATE_HISTORY_CONTENT' }];

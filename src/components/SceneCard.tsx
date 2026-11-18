@@ -1,5 +1,6 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿/**
  * @file SceneCard.tsx
+ * @updated 2026-11-15: Preserves line breaks in front and back card text.
  * @updated 2026-10-18: Resolves group-scoped daily principles and reacts to library changes.
  * @updated 2026-10-17: Ignores stale timer and app-launch actions on statistics cards.
  * @description 场景卡片组件 - 支持正反面翻转和滑动交互
@@ -511,7 +512,7 @@ const CardFront: React.FC<{
           <div className="flex-shrink-0 flex items-center justify-center mt-[3px]">
             {getFrontIcon()}
           </div>
-          <p className={`${getFontSize(displayData.frontText)} text-stone-600 break-words overflow-wrap-anywhere flex-1 leading-[1.4]`}>
+          <p className={`${getFontSize(displayData.frontText)} text-stone-600 whitespace-pre-wrap break-words overflow-wrap-anywhere flex-1 leading-[1.4]`}>
             {displayData.frontText}
           </p>
           {/* 统计卡片：在文字右侧显示统计值 */}
@@ -668,7 +669,7 @@ const CardBack: React.FC<{
       {/* 第二行：反面文字（如果有） */}
       {displayData.backText && data.type !== 'reference' && (
         <div className="flex items-end gap-2">
-          <p className={`${getFontSize(displayData.backText)} text-stone-600 break-words overflow-wrap-anywhere flex-1 leading-[1.4]`}>
+          <p className={`${getFontSize(displayData.backText)} text-stone-600 whitespace-pre-wrap break-words overflow-wrap-anywhere flex-1 leading-[1.4]`}>
             {displayData.backText}
           </p>
           {/* 统计卡片：在文字右侧显示统计值 */}

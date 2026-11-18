@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatSessionCommandHandlers.ts
+ * @updated 2026-11-18: Explains concrete instructions, required details and preview confirmation in the greeting.
  * @updated 2026-11-09: Includes time-block scenes in the guided setup greeting.
  * @updated 2026-11-09: Introduces guided activity-system setup in the template greeting.
  * @updated 2026-11-08: Adds creation of a persistent settings-assistant template session.
@@ -143,7 +144,7 @@ export const useAIBackfillChatSessionCommandHandlers = ({
         templateMeta: { templateType: 'settings_assistant', stage: 'ready' },
         messages: [{
           id: crypto.randomUUID(), role: 'assistant', createdAt: Date.now(),
-          content: '你好，我是 LumosTime 设置助手。你可以问我功能怎么用，一起梳理活动标签、领域、待办及关联，或用时间块规划每天的场景。我会先和你讨论，再给出方案，确认后设置。也可以查看当前设置、目标和场景。'
+          content: '你好，我是 LumosTime 设置助手。你可以查询当前配置、询问功能用法，或直接告诉我要改什么。\n\n请明确说明对象和具体内容，例如：\n- 在“生活”分类下新增活动“跑步”。\n- 新建领域“健康”，把“跑步”关联到“健康”。\n- 在“生活事务”下新增待办“预约体检”。\n- 把“工作日”场景的“上午专注”改为 0900—1130。\n- 把目标“每周阅读”的目标值改为 5 小时。\n- 把“阅读奖励”改为每 30 分钟获得 2 光点。\n\n标签、领域、待办、场景、目标系列/子目标及成就规则都按你的明确指令调整。我不会根据身份或泛泛讨论自动设计体系、安排日程或拆解目标；缺少必要信息会先询问。图标可自动补齐，具体待办无需图标。方案预览确认后设置；涉及历史迁移时需手动勾选确认。\n\n首次发送时，如果检测到默认标签和初始数据，系统会先询问是否清空示例，选择后再继续。'
         }]
       });
       setSessions((prev) => [session, ...prev]);

@@ -1,5 +1,7 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-11-18: Captures the explicit-instruction greeting on desktop and mobile.
+ * @updated 2026-11-18: Waits for the new migration reminder card before approving its checkbox.
  * @updated 2026-11-16: Verifies iconless task rows and category-owned task-category icons.
  * @updated 2026-11-16: Drives first-use choices before model calls with real IndexedDB cleanup.
  * @updated 2026-11-16: Verifies migration warning/checkbox, actual IndexedDB reference moves and restored undo.
@@ -231,6 +233,9 @@ void (async () => {
   await capture('settings-assistant-template-desktop');
   clickText('模板对话：设置助手');
   await until(() => state.templateMeta?.templateType === 'settings_assistant', 'Template creation failed');
+  check(state.messages[0]?.content.includes('明确说明对象和具体内容'), 'Instruction-driven greeting missing');
+  await capture('settings-assistant-instructions-desktop');
+  await capture('settings-assistant-instructions-mobile');
   passed.push('Create settings template through the actual dialog');
   await send('查看自动补全');
   await until(() => document.body.textContent?.includes('当前自动补全已关闭'), 'Settings reply missing');
@@ -557,8 +562,10 @@ void (async () => {
   check(!migrationCard().querySelector('[data-setup-removed]')?.textContent?.includes('跑步'), 'Moved activity is incorrectly listed as deleted');
   check(modelCalls.slice(callsBeforeMigration).every((call) => !call.includes('PRIVATE_MIGRATION_LOG')), 'Private transaction history leaked into model requests');
   const migrationModelCalls = modelCalls.length;
+  const cardsBeforeMigrationReminder = document.querySelectorAll('section[aria-label="活动与关联方案"]').length;
   await send('确认执行');
   await until(() => state.messages.at(-1)?.content.includes('这份方案涉及历史迁移') && Boolean(migrationCard()?.querySelector('input[type="checkbox"]')), 'Manual-confirmation reply did not render');
+  await until(() => document.querySelectorAll('section[aria-label="活动与关联方案"]').length > cardsBeforeMigrationReminder, 'New migration reminder card did not load');
   check(modelCalls.length === migrationModelCalls && setupState.categories.some((item) => item.id === 'mixed'), 'Chat confirmation bypassed manual migration consent');
   const confirmMigration = () => [...migrationCard().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '确认迁移并设置')!;
   await until(() => Boolean(confirmMigration()), 'Manual migration confirmation button missing');

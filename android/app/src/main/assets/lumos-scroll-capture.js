@@ -1,0 +1,149 @@
+/**
+ * @file lumos-scroll-capture.js
+ * @input Visible WebView DOM and native scroll-capture session commands
+ * @output CSS-pixel scroll bounds, relative scroll delta, and reversible capture state
+ * @pos Android bundled WebView adapter; no native JavaScript interface is exposed
+ * @updated 2026-11-18: Adapts internal overflow containers to Android system scrolling screenshots.
+ */
+(() => {
+  if (window.__lumosScrollCapture) return;
+
+  let selected = null;
+  let session = null;
+
+  const boundsOf = (element) => {
+    const root = element === document.scrollingElement;
+    const rect = element.getBoundingClientRect();
+    const scaleX = root ? 1 : rect.width / element.offsetWidth;
+    const scaleY = root ? 1 : rect.height / element.offsetHeight;
+    // Rotated/scaled scrollers need a different mapping than scrollTop in CSS pixels.
+    if (!Number.isFinite(scaleX) || !Number.isFinite(scaleY)
+      || Math.abs(scaleX - 1) > 0.01 || Math.abs(scaleY - 1) > 0.01) return null;
+    let left = root ? 0 : rect.left + element.clientLeft;
+    let top = root ? 0 : rect.top + element.clientTop;
+    let right = left + (root ? window.innerWidth : element.clientWidth);
+    let bottom = top + (root ? window.innerHeight : element.clientHeight);
+
+    for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      if (Number(style.opacity) === 0 || style.visibility !== 'visible') return null;
+      const clip = ancestor.getBoundingClientRect();
+      if (/hidden|clip|auto|scroll/.test(style.overflowX)) {
+        left = Math.max(left, clip.left + ancestor.clientLeft);
+        right = Math.min(right, clip.left + ancestor.clientLeft + ancestor.clientWidth);
+      }
+      if (/hidden|clip|auto|scroll/.test(style.overflowY)) {
+        top = Math.max(top, clip.top + ancestor.clientTop);
+        bottom = Math.min(bottom, clip.top + ancestor.clientTop + ancestor.clientHeight);
+      }
+    }
+
+    left = Math.max(0, left);
+    top = Math.max(0, top);
+    right = Math.min(window.innerWidth, right);
+    bottom = Math.min(window.innerHeight, bottom);
+    return right - left >= 32 && bottom - top >= 32 ? { left, top, right, bottom } : null;
+  };
+
+  const isScrollable = (element) => {
+    if (!(element instanceof HTMLElement) || element.matches('textarea, input')
+      || element.closest('[data-scroll-capture="exclude"], [inert], [aria-hidden="true"]')
+      || element.scrollHeight <= element.clientHeight + 1) return false;
+    const style = getComputedStyle(element);
+    return style.visibility === 'visible' && style.display !== 'none'
+      && Number(style.opacity) > 0
+      && (/auto|scroll|overlay/.test(style.overflowY)
+        || (element === document.scrollingElement && !/hidden|clip/.test(style.overflowY)));
+  };
+
+  const metrics = (element) => {
+    if (!element?.isConnected) return null;
+    const bounds = boundsOf(element);
+    return bounds && { ...bounds, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight };
+  };
+
+  const search = () => {
+    if (session) return null;
+    const candidates = new Set(Array.from(document.querySelectorAll('*')).filter(isScrollable));
+    let bestScore = 0;
+    selected = null;
+    for (const element of candidates) {
+      const bounds = boundsOf(element);
+      if (!bounds) continue;
+      let hits = 0;
+      for (const x of [0.2, 0.5, 0.8]) {
+        for (const y of [0.2, 0.5, 0.8]) {
+          let hit = document.elementFromPoint(
+            bounds.left + (bounds.right - bounds.left) * x,
+            bounds.top + (bounds.bottom - bounds.top) * y
+          );
+          // Only credit the nearest scrolling ancestor. Fixed overlays cannot belong
+          // to an underlying scroller, even when React mounts them inside that node.
+          while (hit && !candidates.has(hit)) {
+            if (getComputedStyle(hit).position === 'fixed') { hit = null; break; }
+            hit = hit.parentElement;
+          }
+          if (hit === element) hits++;
+        }
+      }
+      const score = (bounds.right - bounds.left) * (bounds.bottom - bounds.top) * hits / 9;
+      if (score > bestScore) { bestScore = score; selected = element; }
+    }
+    return metrics(selected);
+  };
+
+  const end = (id) => {
+    if (!session || session.id !== id) return null;
+    const current = session;
+    session = null;
+    // Keep the instant-scroll override installed until the original position is restored.
+    current.element.scrollTo({ left: current.left, top: current.top, behavior: 'instant' });
+    for (const [element, value, priority] of current.hidden) {
+      if (value) element.style.setProperty('visibility', value, priority);
+      else element.style.removeProperty('visibility');
+    }
+    for (const [property, value, priority] of current.overrides) {
+      if (value) current.element.style.setProperty(property, value, priority);
+      else current.element.style.removeProperty(property);
+    }
+    current.style.remove();
+    selected = null;
+    return { restored: true };
+  };
+
+  const start = (id) => {
+    if (session) return session.id === id ? metrics(session.element) : null;
+    if (!isScrollable(selected) || !metrics(selected)) return null;
+    const element = selected;
+    const top = element.scrollTop;
+    const left = element.scrollLeft;
+    const style = document.createElement('style');
+    style.textContent = '* { scroll-behavior: auto !important; scroll-snap-type: none !important;'
+      + ' overflow-anchor: none !important; animation-play-state: paused !important; transition: none !important; }';
+    document.head.appendChild(style);
+    const overrides = ['scroll-behavior', 'scroll-snap-type', 'overflow-anchor'].map(property =>
+      [property, element.style.getPropertyValue(property), element.style.getPropertyPriority(property)]);
+    element.style.setProperty('scroll-behavior', 'auto', 'important');
+    element.style.setProperty('scroll-snap-type', 'none', 'important');
+    element.style.setProperty('overflow-anchor', 'none', 'important');
+    session = { id, element, top, left, style, hidden: [], overrides };
+    for (const overlay of document.querySelectorAll('*')) {
+      if (!(overlay instanceof HTMLElement) || overlay === element || overlay.contains(element)) continue;
+      const position = getComputedStyle(overlay).position;
+      if (position !== 'fixed' && position !== 'sticky') continue;
+      session.hidden.push([overlay, overlay.style.getPropertyValue('visibility'), overlay.style.getPropertyPriority('visibility')]);
+      overlay.style.setProperty('visibility', 'hidden', 'important');
+    }
+    return metrics(element);
+  };
+
+  const scroll = (id, top) => {
+    if (!session || session.id !== id || !Number.isFinite(top)) return null;
+    const current = metrics(session.element);
+    if (!current) return null;
+    session.element.scrollTo({ top: session.top + top, behavior: 'instant' });
+    return { ...current, delta: session.element.scrollTop - session.top };
+  };
+
+  window.__lumosScrollCapture = { search, start, scroll, end };
+})();

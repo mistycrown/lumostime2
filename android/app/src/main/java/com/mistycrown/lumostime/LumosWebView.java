@@ -4,10 +4,12 @@
  * @output Bridge-ready event delivery with bounded startup retries
  * @pos Android WebView container
  * @updated 2026-11-03: Defers native triggerEvent calls until the JavaScript bridge exists.
+ * @updated 2026-11-18: Installs Android 12+ system scroll capture for internal HTML scrollers.
  */
 package com.mistycrown.lumostime;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
@@ -36,6 +38,7 @@ public class LumosWebView extends CapacitorWebView {
     private final ArrayDeque<PendingEvent> pendingEvents = new ArrayDeque<>();
     private boolean eventInFlight;
     private boolean destroyed;
+    private final Runnable scrollCaptureCleanup;
 
     private static final class PendingEvent {
         final String script;
@@ -49,6 +52,8 @@ public class LumosWebView extends CapacitorWebView {
 
     public LumosWebView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        scrollCaptureCleanup = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ? LumosScrollCapture.install(this) : () -> {};
     }
 
     @Override
@@ -109,6 +114,7 @@ public class LumosWebView extends CapacitorWebView {
 
     @Override
     public void destroy() {
+        scrollCaptureCleanup.run();
         destroyed = true;
         eventHandler.removeCallbacksAndMessages(null);
         pendingEvents.clear();

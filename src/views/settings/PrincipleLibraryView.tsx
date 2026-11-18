@@ -708,12 +708,12 @@ export const PrincipleLibraryView: React.FC<PrincipleLibraryViewProps> = ({ onBa
                                         <p className="text-xs text-stone-400">{groups.find((group) => group.id === principle.groupId)?.name || '未分组'}</p>
                                         <div>
                                             <p className="text-xs text-stone-400 mb-1">正面文字</p>
-                                            <p className="text-sm text-stone-700">{principle.frontText}</p>
+                                            <p className="text-sm text-stone-700 whitespace-pre-wrap break-words">{principle.frontText}</p>
                                         </div>
                                         {principle.backText && (
                                             <div>
                                                 <p className="text-xs text-stone-400 mb-1">反面文字</p>
-                                                <p className="text-sm text-stone-700">{principle.backText}</p>
+                                                <p className="text-sm text-stone-700 whitespace-pre-wrap break-words">{principle.backText}</p>
                                             </div>
                                         )}
                                         {principle.descriptions && principle.descriptions.length > 0 && (

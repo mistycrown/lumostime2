@@ -1,5 +1,7 @@
 # Services Architecture
 
+Update 2026-11-18: The settings assistant sends the shared explicit-instruction policy in every model request, including conversations with older planning greetings. Tags, scopes, todos, scenes, goal series/stages and achievement rules require user-specified business changes; missing details prompt clarification. The model cache scope is v9. New-user profile guidance no longer suggests redesign. First-request cleanup, previews, execution and undo contracts remain unchanged. Tests verify actual prompt delivery, all four on-demand skill policies and session greeting creation; mocked model tests do not establish real-provider compliance.
+
 Update 2026-11-16: Activity-system proposals now separate icon-bearing categories, activities, scopes and todo categories from iconless concrete todos. New tasks preserve no per-task emoji/uiIcon fields, task preview rows omit synthetic fallback icons, summaries inherit the owning todo category's icons, and edits keep legacy optional task icons intact.
 
 Update 2026-11-16: The settings assistant no longer projects a new-user-specific empty context. After the local keep/clear choice, context readers and proposal previews use the current data directly: retained defaults remain visible, while clearing leaves naturally empty collections for the model to read.

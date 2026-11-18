@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantHelp.ts
+ * @updated 2026-11-18: Documents instruction-driven settings and first-request seed cleanup.
  * @updated 2026-11-16: Advertises v8 migration support with manual history acknowledgement.
  * @updated 2026-11-15: Explains omitted seed contexts for program-verified new users.
  * @updated 2026-11-15: Documents default-system detection and explicitly confirmed unused-label removal.
@@ -19,7 +20,7 @@ import type { SettingsAssistantHelpTopic } from '../types/settingsAssistant';
 export const SETTINGS_ASSISTANT_PROFILE = {
   id: 'settings_assistant',
   name: '设置助手',
-  version: 8,
+  version: 9,
   confirmationRequired: true,
   maxReadRounds: 4,
   maxRequestsPerRound: 3,
@@ -72,7 +73,7 @@ export const SETTINGS_ASSISTANT_HELP: SettingsAssistantHelpTopic[] = [
   },
   {
     id: 'assistant', title: '设置助手的当前能力', keywords: ['助手', '修改', '更改', '设置', '删除', '创建'],
-    content: '当前可以回答应用功能并按需查询设置、目标和场景。活动体系、时间块场景、目标拆解和成就规则可讨论并生成方案，确认后保存，支持冲突检查后的撤销。活动支持跨分类移动、合并及迁移后清理旧分类；有历史或名称筛选引用不等于禁止调整。普通方案可按钮或对话确认；涉及历史迁移的方案必须查看影响并在预览中手动勾选确认后应用。修改成就规则会重算当前瓶历史快照。模型不能自行执行修改。偏好和提醒写入尚未开放。', pageIds: ['preferences', 'scene', 'goals']
+    content: '直接说明要新增或修改的对象及具体内容。助手可回答用法、查询当前配置，并按明确指令调整标签、领域、待办及关联、场景、目标系列/子目标和成就规则；缺少必要信息会先询问，不根据身份或生活讨论自行设计体系、日程、目标拆分或奖励规则。方案预览确认后保存，支持冲突检查后的撤销。首次发送时，若系统检测到默认标签与初始/空记录，会先提示保留或清空示例，选择后才调用AI。活动跨分类移动、合并涉及历史引用时必须查看影响并手动勾选确认。修改成就规则会重算当前瓶历史快照。偏好和提醒写入尚未开放。', pageIds: ['preferences', 'scene', 'goals']
   },
   {
     id: 'preferences', title: '交互偏好与自动补全', keywords: ['自动补全', '自动聚焦', '备注', '同时计时', '并行计时', '交互', '开关'],
