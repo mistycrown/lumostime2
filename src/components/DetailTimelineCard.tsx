@@ -1,5 +1,6 @@
 /**
  * @file DetailTimelineCard.tsx
+ * @updated 2026-11-19: Persists manual calendar modes per detail entity and removes image-count switching.
  * @updated 2026-11-09: Places the detail month calendar and summaries left of the record timeline on wide screens.
  * @updated 2026-11-01: Uses white dates on keyword-colored cells while keeping uncolored and sticker dates gray.
  * @updated 2026-11-01: Softens keyword calendar segments and legend swatches with a shared 35% white overlay.
@@ -157,6 +158,18 @@ const getHeatmapTextStyle = (
     return { color: 'var(--icon-button-icon)' };
 };
 
+type CalendarViewMode = 'heatmap' | 'gallery' | 'keywords';
+
+const readCalendarViewMode = (storageKey: string | null): CalendarViewMode | null => {
+    if (!storageKey) return null;
+    try {
+        const mode = window.localStorage.getItem(storageKey);
+        return mode === 'heatmap' || mode === 'gallery' || mode === 'keywords' ? mode : null;
+    } catch {
+        return null;
+    }
+};
+
 interface DetailTimelineCardProps {
     highlightNodeName?: string;
     // 数据
@@ -170,7 +183,7 @@ interface DetailTimelineCardProps {
         id?: string;
         icon?: string;
         name: string;
-        type: 'category' | 'activity' | 'scope' | 'node' | 'other';
+        type: 'category' | 'activity' | 'scope' | 'filter' | 'node' | 'other';
     };
 
     // 回调
@@ -238,7 +251,26 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
     const [reviewsCollapsed, setReviewsCollapsed] = React.useState(false);
     const [visibleReviewCount, setVisibleReviewCount] = React.useState(REVIEW_BATCH_SIZE);
     const reviewListId = React.useId();
-    const [calendarViewMode, setCalendarViewMode] = React.useState<'heatmap' | 'gallery' | 'keywords'>(tagStickerEnabled ? 'keywords' : 'heatmap');
+    const calendarStorageKey = entityInfo.id && entityInfo.type !== 'node' && entityInfo.type !== 'other'
+        ? `lumostime_detail_calendar_mode:${entityInfo.type}:${entityInfo.id}`
+        : null;
+    const [calendarPreference, setCalendarPreference] = React.useState(() => ({
+        storageKey: calendarStorageKey,
+        mode: readCalendarViewMode(calendarStorageKey),
+    }));
+    if (calendarPreference.storageKey !== calendarStorageKey) {
+        setCalendarPreference({ storageKey: calendarStorageKey, mode: readCalendarViewMode(calendarStorageKey) });
+    }
+    const selectCalendarViewMode = (mode: CalendarViewMode) => {
+        setCalendarPreference({ storageKey: calendarStorageKey, mode });
+        if (calendarStorageKey) {
+            try {
+                window.localStorage.setItem(calendarStorageKey, mode);
+            } catch {
+                // The selection still applies to the open calendar.
+            }
+        }
+    };
     const timelineKeywordRecords = useMemo(
         () => keywordRecords || getDetailTimelineKeywordRecords(keywords),
         [keywordRecords, keywords]
@@ -246,13 +278,14 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
     const tagStickerSets = useMemo(() => entityInfo.type === 'activity' && entityInfo.id ? getTagStickerSets(entityInfo.id, customStickerSets, customStickers) : [], [entityInfo.type, entityInfo.id, customStickerSets, customStickers]);
     const useTagStickers = tagStickerEnabled && tagStickerSets.length > 0;
     const keywordStickerMap = useMemo(() => getKeywordStickerMap(timelineKeywordRecords, tagStickerSets), [timelineKeywordRecords, tagStickerSets]);
-    React.useEffect(() => {
-        if (useTagStickers) setCalendarViewMode('keywords');
-    }, [useTagStickers]);
     const timelineKeywords = useMemo(
         () => keywordRecords ? keywordRecords.map((keyword) => keyword.label) : getDetailTimelineKeywords(keywords, keywordAttribute),
         [keywordAttribute, keywordRecords, keywords]
     );
+    const preferredCalendarMode = calendarPreference.mode ?? (tagStickerEnabled ? 'keywords' : 'heatmap');
+    const calendarViewMode = preferredCalendarMode === 'keywords' && timelineKeywords.length === 0
+        ? 'heatmap'
+        : preferredCalendarMode;
     
     // 用于存储日期对应的 DOM 元素引用
     const dateRefs = React.useRef<Map<number, HTMLDivElement>>(new Map());
@@ -367,34 +400,6 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
         const d = new Date(log.startTime);
         return d.getMonth() === displayMonth && d.getFullYear() === displayYear;
     }), [countableLogs, displayMonth, displayYear]);
-
-    // 智能判断初始视图：检测当月是否有足够的图片
-    React.useEffect(() => {
-        // 如果有关键字，不自动切换视图
-        if (timelineKeywords.length > 0) return;
-        
-        let imageCount = 0;
-        
-        countableMonthLogs.forEach(log => {
-            // 统计记录本身的图片
-            if (log.images && log.images.length > 0) {
-                imageCount += log.images.length;
-            } else if (log.linkedTodoId && todos && todos.length > 0) {
-                // 统计关联待办的 Cover Image
-                const linkedTodo = todos.find(t => t.id === log.linkedTodoId);
-                if (linkedTodo?.coverImage) {
-                    imageCount += 1;
-                }
-            }
-        });
-
-        // 如果图片总数大于 3，优先显示画廊视图
-        if (imageCount > 3) {
-            setCalendarViewMode('gallery');
-        } else {
-            setCalendarViewMode('heatmap');
-        }
-    }, [monthLogs, todos, displayMonth, displayYear, timelineKeywords.length]); // 当月份变化时重新判断
 
     // 显示日志：根据模式选择
     const logsToDisplay = viewMode === 'month' ? monthLogs : filteredLogs;
@@ -596,6 +601,7 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => handleMonthChange(-1)}
+                                aria-label="上个月"
                                 className="p-1.5 hover:bg-stone-100/50 rounded-lg transition-colors"
                             >
                                 <ChevronLeft size={18} className="text-stone-600" />
@@ -605,6 +611,7 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                             </span>
                             <button
                                 onClick={() => handleMonthChange(1)}
+                                aria-label="下个月"
                                 className="p-1.5 hover:bg-stone-100/50 rounded-lg transition-colors"
                             >
                                 <ChevronRight size={18} className="text-stone-600" />
@@ -624,7 +631,8 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                           )}
                           <div className="flex bg-stone-100/50 p-0.5 rounded-lg">
                             <button
-                                onClick={() => setCalendarViewMode('heatmap')}
+                                onClick={() => selectCalendarViewMode('heatmap')}
+                                aria-pressed={calendarViewMode === 'heatmap'}
                                 className={`p-1.5 rounded-md transition-all ${
                                     calendarViewMode === 'heatmap'
                                         ? 'bg-white text-stone-900 shadow-sm'
@@ -635,7 +643,8 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                                 <Grid size={14} />
                             </button>
                             <button
-                                onClick={() => setCalendarViewMode('gallery')}
+                                onClick={() => selectCalendarViewMode('gallery')}
+                                aria-pressed={calendarViewMode === 'gallery'}
                                 className={`p-1.5 rounded-md transition-all ${
                                     calendarViewMode === 'gallery'
                                         ? 'bg-white text-stone-900 shadow-sm'
@@ -647,7 +656,8 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                             </button>
                             {timelineKeywords.length > 0 && (
                                 <button
-                                    onClick={() => setCalendarViewMode('keywords')}
+                                    onClick={() => selectCalendarViewMode('keywords')}
+                                    aria-pressed={calendarViewMode === 'keywords'}
                                     className={`p-1.5 rounded-md transition-all ${
                                         calendarViewMode === 'keywords'
                                             ? 'bg-white text-stone-900 shadow-sm'

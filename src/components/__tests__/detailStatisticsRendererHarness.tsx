@@ -1,5 +1,6 @@
 /**
  * @file detailStatisticsRendererHarness.tsx
+ * @updated 2026-11-19: Exercises calendar mode persistence in all four detail views and across month changes.
  * @updated 2026-11-09: Checks stable month/day widths across both year-calendar display toggles.
  * @updated 2026-10-26: Exercises calendar preferences through real tag/category detail pages and immediate reentry.
  * @updated 2026-10-09: Exercises independent word rules, ordered selection, persistence, notes, and conditional clouds.
@@ -93,7 +94,7 @@ const TagProbe = () => {
       savedTag = next; localStorage.setItem('detail-calendar-tag', JSON.stringify(next)); setActivity(next);
     }} />;
 };
-const openFilter = async () => { const heading = document.querySelector('h4')!; check(heading, 'Missing saved filter'); heading.click(); await delay(); await click('统计'); };
+const openFilter = async (tab = '统计') => { const heading = document.querySelector('h4')!; check(heading, 'Missing saved filter'); heading.click(); await delay(); await click(tab); };
 const editFirst = async () => { await click('管理'); await click('编辑记录时长 · 数值概览', dialog('管理统计卡片')); };
 
 let savedWordActivity: Activity = {
@@ -171,6 +172,69 @@ async function checkWordClouds() {
   await capture('word-cloud-results-mobile');
   passed.push('Word clouds support ordered merge selection, manual and selected stop words, removal, independent settings, remount persistence, notes, and conditional sources');
   await render(null);
+}
+
+async function checkTimelineCalendars() {
+  const expectMode = (mode: string) => check(button(mode)?.getAttribute('aria-pressed') === 'true', `Expected timeline calendar mode: ${mode}`);
+  savedTag = { ...savedTag, keywords: [{ label: '阅读', source: 'manual', color: '#123456' }] };
+  await render(null);
+  await render(<TagProbe />);
+  await click('关键字');
+  await click('统计');
+  await click('时间线');
+  expectMode('关键字');
+  check(host.textContent?.includes('Unmatched'), 'The restored keyword calendar did not render its legend');
+
+  savedScope = { ...savedScope, keywords: ['阅读'] };
+  await render(null);
+  await render(<ScopeProbe />);
+  expectMode('热力图');
+  await click('关键字');
+  await render(null);
+  await render(<ScopeProbe />);
+  expectMode('关键字');
+
+  const originalCategory = savedCategory;
+  const today = new Date();
+  const imageStart = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12).getTime();
+  const imageLog = record('image-rich', imageStart, imageStart + 60000, 60, {
+    images: ['one.png', 'two.png', 'three.png', 'four.png']
+  });
+  const renderCategory = (category: Category) => render(
+    <CategoryDetailView categoryId={category.id} categories={[category]} logs={[imageLog]} todos={[]} scopes={[]} onUpdateCategory={() => undefined} />
+  );
+  await render(null);
+  await renderCategory(originalCategory);
+  expectMode('热力图');
+  await click('画廊');
+  check(host.querySelectorAll('[data-test-image="one.png"]').length === 2, 'Gallery did not show the calendar image');
+  await click('下个月');
+  check(!host.querySelector('[data-test-image="one.png"]'), 'The next month still showed the previous month image');
+  expectMode('画廊');
+  await renderCategory({ ...originalCategory, id: 'other-category' });
+  expectMode('热力图');
+  await renderCategory(originalCategory);
+  expectMode('画廊');
+  await render(null);
+  await renderCategory(originalCategory);
+  expectMode('画廊');
+
+  await render(null);
+  await render(<FiltersProbe />);
+  await openFilter('时间线');
+  await click(`${today.getMonth() + 1}月`);
+  expectMode('热力图');
+  await click('画廊');
+  await render(null);
+  await render(<FiltersProbe />);
+  await openFilter('时间线');
+  await click(`${today.getMonth() + 1}月`);
+  expectMode('画廊');
+
+  await render(null);
+  await render(<TagProbe />);
+  expectMode('关键字');
+  passed.push('Timeline calendars restore per-item selections in tag, scope, category and filter details; month changes and image counts keep the selected mode');
 }
 
 async function run() {
@@ -286,6 +350,7 @@ async function run() {
     check(host.querySelector('[aria-label="切换日历数值显示"]')?.getAttribute('aria-pressed') === String(showValues), 'Category did not restore calendar preference');
   }
   passed.push('Real category details restore both calendar display modes after leaving and reopening');
+  await checkTimelineCalendars();
   window.__detailStatisticsResult = { passed };
 }
 run().catch((error) => { window.__detailStatisticsResult = { passed, error: error.stack || String(error) }; });

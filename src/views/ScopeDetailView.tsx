@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Save scope drafts on exit/backgrounding instead of on each keystroke.
  * @file ScopeDetailView.tsx
+ * @updated 2026-11-19: Identifies the scope for its saved timeline calendar mode.
  * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Adds independently persisted record-duration/note statistic cards.
  * @updated 2026-08-06: Added archive and restore control for domains.
@@ -545,6 +546,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
                         displayDate={displayDate}
                         onDateChange={setDisplayDate}
                         entityInfo={{
+                            id: scope.id,
                             icon: scope.icon || '📍',
                             name: scope.name,
                             type: 'scope'

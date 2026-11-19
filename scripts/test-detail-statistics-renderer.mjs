@@ -1,5 +1,6 @@
 /**
  * @file test-detail-statistics-renderer.mjs
+ * @updated 2026-11-19: Runs the real timeline calendars with offline data and image adapters.
  * @updated 2026-10-26: Selects the main production stylesheet explicitly for faithful detail-page smoke captures.
  * @updated 2026-10-26: Supplies isolated build variables for real tag-detail calendar save/reentry regressions.
  * @updated 2026-10-09: Restores desktop dimensions between mobile screenshot checkpoints.
@@ -20,7 +21,7 @@ const root = process.cwd();
 const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-detail-statistics-'));
 await access('C:/Windows/Fonts/msyh.ttc');
 const mocks = path.join(root, 'src/components/__tests__/detailStatisticsRendererMocks.tsx');
-const adapters = ['SettingsContext', 'NavigationContext', 'useSponsorshipUnlocked', 'useChartPaletteSequences', 'useCustomColors', 'useGoalStatus', 'DetailTimelineCard', 'IconRenderer', 'UIIconSelector', 'GoalCard', 'MajorGoalCard', 'GoalBatchManageView', 'NoteTemplateManager', 'AssociatedTodoList', 'ConfirmModal'];
+const adapters = ['SettingsContext', 'NavigationContext', 'DataContext', 'PrivacyContext', 'useSponsorshipUnlocked', 'useChartPaletteSequences', 'useCustomColors', 'useGoalStatus', 'TimelineImage', 'IconRenderer', 'UIIconSelector', 'GoalCard', 'MajorGoalCard', 'GoalBatchManageView', 'NoteTemplateManager', 'AssociatedTodoList', 'ConfirmModal'];
 await build({
   entryPoints: [path.join(root, 'src/components/__tests__/detailStatisticsRendererHarness.tsx')],
   bundle: true, platform: 'browser', format: 'iife', outfile: path.join(directory, 'test.js'),

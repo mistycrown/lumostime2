@@ -1,5 +1,6 @@
 /**
  * @file FilterDetailView.tsx
+ * @updated 2026-11-19: Identifies the filter for its saved timeline calendar mode.
  * @updated 2026-10-06: Adds persisted record-duration/note statistic cards beside the timeline.
  * @updated 2026-11-10: Marks filter details for the persistent wide-screen navigation rail.
  * @input Filter, Logs, Categories, Scopes, Todos
@@ -398,9 +399,10 @@ export const FilterDetailView: React.FC<FilterDetailViewProps> = ({
                         displayDate={displayDate}
                         onDateChange={setDisplayDate}
                         entityInfo={{
+                            id: filter.id,
                             icon: '🔍',
                             name: filter.name,
-                            type: 'other' // Filter treats as generic container
+                            type: 'filter'
                         }}
                         onEditLog={onEditLog}
                         categories={categories}

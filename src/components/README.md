@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-19: `DetailTimelineCard` saves the selected calendar mode locally for each tag, scope, category, and filter. Image counts no longer drive the calendar mode.
+
 Update 2026-11-18: `AddLogModal` keeps its scrim unblurred and disables record-opening entrance animations on desktop, preventing a sharpness snap or panel motion over gallery and multi-day views; the mobile bottom sheet animation remains enabled.
 
 Update 2026-11-15: The global stylesheet hides the entire `BottomNavigation`, including custom backgrounds and decorations, while a Memoir input has focus. It restores automatically on blur or when the comment form is removed.

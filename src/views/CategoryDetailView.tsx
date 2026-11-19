@@ -1,5 +1,6 @@
 /**
  * @file CategoryDetailView.tsx
+ * @updated 2026-11-19: Identifies the category for its saved timeline calendar mode.
  * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Distinguishes unset statistic cards from intentionally empty saved lists.
  * @input Category ID, Logs, Associated Todos/Scopes
@@ -419,6 +420,7 @@ export const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({ category
                                 : undefined
                         }
                         entityInfo={{
+                            id: categoryId,
                             icon: category.icon,
                             name: category.name,
                             type: 'category'
