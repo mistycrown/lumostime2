@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatInitialization.ts
+ * @updated 2026-11-19: Logs when normalizing saved sessions drops messages or conversations.
  * @updated 2026-11-11: Restores local goal and achievement setup plan references.
  * @updated 2026-11-09: Restores only validated local scene plan ids, never model execution flags.
  * @updated 2026-11-08: Restores activity-system plan references without trusting serialized execution state.
@@ -23,6 +24,7 @@ import type { AppliedChatAction } from '../../services/assistantActionExecutor';
 import { monthlyReviewTemplateService } from '../../services/monthlyReviewTemplateService';
 import { weeklyReviewTemplateService } from '../../services/weeklyReviewTemplateService';
 import { normalizeAssistantDisplayParts } from '../../utils/assistantMessageParts';
+import { logAIChatReduction } from '../../utils/aiChatDiagnostics';
 import { normalizeAssistantReasoningSummary } from '../../utils/assistantReasoning';
 import { normalizeDreamRetryYearMonth } from './AIBackfillChatDreamFlow';
 import {
@@ -904,15 +906,17 @@ export const normalizePersistedSessions = (
   value: unknown,
   personas: AIChatPersona[],
   getLocalDateStr: (date: Date) => string
-): AIChatSession[] => (
-  normalizeChatSessions(
+): AIChatSession[] => {
+  const sessions = normalizeChatSessions(
     value,
     personas,
     (messagesValue) => normalizeMessages(messagesValue, getLocalDateStr),
     normalizeTemplateMeta,
     personas[0]?.id || DEFAULT_AI_PERSONAS[0].id
-  )
-);
+  );
+  logAIChatReduction('session_normalization', value, sessions);
+  return sessions;
+};
 
 export const loadInitialChatState = (getLocalDateStr: (date: Date) => string): InitialChatState => (
   loadInitialChatStateFromStorage({

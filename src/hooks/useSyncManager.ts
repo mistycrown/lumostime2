@@ -1,5 +1,6 @@
 /**
  * @file useSyncManager.ts
+ * @updated 2026-11-19: Passes the restore source through AI chat diagnostics.
  * @updated 2026-11-16: Backs up and restores self-belief groups with the self-belief library.
  * @updated 2026-11-15: Preflights AI data before changing application state and distinguishes confirmed replacements from automatic restores.
  * @updated 2026-11-04: Recovers and flushes chat persistence before snapshot transfer and local sync checkpoints.
@@ -209,9 +210,13 @@ export const useSyncManager = () => {
 
         try {
             const hasField = (key: string) => Object.prototype.hasOwnProperty.call(data, key);
+            const aiRestoreOptions = {
+                mode: aiRestoreMode,
+                source: isCloudRestore ? 'cloud_restore' as const : 'backup_restore' as const
+            };
             if (hasField('aiData')) {
                 await aiChatStorageService.flush();
-                assistantBackupService.assertCanApplyBackupPayload(data.aiData, { mode: aiRestoreMode });
+                assistantBackupService.assertCanApplyBackupPayload(data.aiData, aiRestoreOptions);
             }
             console.log('[Sync] handleSyncDataUpdate incoming summary:', {
                 incomingTimestamp: data?.timestamp,
@@ -316,7 +321,7 @@ export const useSyncManager = () => {
             }
 
             if (hasField('aiData')) {
-                await assistantBackupService.applyBackupPayload(data.aiData, { mode: aiRestoreMode });
+                await assistantBackupService.applyBackupPayload(data.aiData, aiRestoreOptions);
             }
 
             if (hasField('widgetTemplates')) {

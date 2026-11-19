@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-19: Reloads other windows' committed chat sessions without echoing them back to storage.
  * @updated 2026-11-18: Provides the current achievement attribute catalog to rule setup.
  * @updated 2026-11-18: Supplies live check and review template targets for scene-card changes.
  * @updated 2026-11-16: Requires a local keep/clear seed-data choice before first-use settings AI calls.
@@ -171,6 +172,7 @@ import { assistantTurnService } from '../services/assistantTurnService';
 import { assistantContextBuilder } from '../services/assistantContextBuilder';
 import {
   AI_CHAT_STORAGE_READY_EVENT,
+  AI_CHAT_STORAGE_REFRESHED_EVENT,
   AI_CHAT_STORAGE_SIGNAL_KEY,
   aiChatStorageService
 } from '../services/aiChatStorageService';
@@ -418,6 +420,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     userProfile, setUserProfile,
     chatSyncEnabled, setChatSyncEnabled
   } = useAIBackfillChatSessionState();
+  const externallyLoadedSessionsRef = useRef<AIChatSession[] | null>(null);
   const {
     mutateSession,
     replaceMessage,
@@ -870,6 +873,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
       return;
     }
 
+    if (sessions === externallyLoadedSessionsRef.current) return;
+    externallyLoadedSessionsRef.current = null;
     const serialized = JSON.stringify(sessions);
     if (JSON.stringify(aiChatStorageService.getSessions()) !== serialized) {
       aiChatStorageService.setSessions(sessions);
@@ -935,28 +940,6 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
       setActiveSessionId((desktopWidgetPreferredSession || sortedSessions[0]).id);
     }
   }, [activeSessionId, desktopWidgetPreferredSession, isChatStorageReady, personas, sessions, sortedSessions]);
-
-  useEffect(() => {
-    if (!isDesktopWidgetMode || typeof window === 'undefined') {
-      return;
-    }
-
-    const handleStorageChange = (event: StorageEvent) => {
-      if (
-        event.storageArea !== localStorage
-        || (event.key !== CHAT_SESSIONS_KEY && event.key !== AI_CHAT_STORAGE_SIGNAL_KEY)
-      ) {
-        return;
-      }
-
-      reloadPersistedChatSessions();
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, [isDesktopWidgetMode, personas]);
 
   useEffect(() => {
     if (isOpen) {
@@ -1041,15 +1024,31 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     conversationHistoryCache
   } = useAIBackfillChatConversationHistory({ sessions, personas, personaMap });
 
-  const reloadPersistedChatSessions = useCallback(() => {
+  const reloadPersistedChatSessions = useCallback((persistNormalization = true) => {
     const nextSessions = normalizePersistedSessions(
       aiChatStorageService.getSessions(),
       personas,
       getLocalDateStr
     );
+    if (!persistNormalization) externallyLoadedSessionsRef.current = nextSessions;
     setSessions(nextSessions);
     return nextSessions;
   }, [personas]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.storageArea !== localStorage
+        || (event.key !== CHAT_SESSIONS_KEY && event.key !== AI_CHAT_STORAGE_SIGNAL_KEY)) return;
+      void aiChatStorageService.refreshSessions();
+    };
+    const handleSessionsRefreshed = () => reloadPersistedChatSessions(false);
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener(AI_CHAT_STORAGE_REFRESHED_EVENT, handleSessionsRefreshed);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener(AI_CHAT_STORAGE_REFRESHED_EVENT, handleSessionsRefreshed);
+    };
+  }, [reloadPersistedChatSessions]);
 
   useEffect(() => {
     let cancelled = false;

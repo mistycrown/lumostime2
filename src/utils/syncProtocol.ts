@@ -1,5 +1,6 @@
 /**
  * @file syncProtocol.ts
+ * @updated 2026-11-19: Logs rejected and confirmed AI chat reset risks in either sync direction.
  * @updated 2026-11-15: Stops malformed AI transfers and turns empty/default chat overwrites into conflicts in both directions.
  * @input Current local snapshots, remote snapshots, destination checkpoints, and transfer callbacks
  * @output Content-based sync decisions and acknowledgements for exactly the transferred snapshot
@@ -7,7 +8,8 @@
  * @description Implements sequential-device handoff without comparing clocks or JSON sizes.
  */
 
-import { AIChatRestoreError, getAIChatRestoreIssue } from './aiChatRestoreSafety';
+import { AIChatRestoreError, getAIChatRestoreIssue, getBackupChatCounts } from './aiChatRestoreSafety';
+import { logAIChatDiagnostic } from './aiChatDiagnostics';
 
 export type SyncPayload = Record<string, any>;
 export type SyncDirection = 'equal' | 'upload' | 'restore' | 'conflict';
@@ -141,11 +143,21 @@ export const runSyncCycle = async (
   });
   if (direction === 'conflict') return result(direction);
   if (direction === 'upload' || direction === 'restore') {
-    const issue = direction === 'upload'
-      ? getAIChatRestoreIssue(remote?.aiData, local.aiData)
-      : getAIChatRestoreIssue(local.aiData, remote?.aiData);
-    if (issue === 'invalid_chat') throw new AIChatRestoreError(issue);
-    if (issue && !options.allowAIChatReset) return result('conflict');
+    const before = direction === 'upload' ? remote?.aiData : local.aiData;
+    const after = direction === 'upload' ? local.aiData : remote?.aiData;
+    const issue = getAIChatRestoreIssue(before, after);
+    if (issue) {
+      const blocked = issue === 'invalid_chat' || !options.allowAIChatReset;
+      logAIChatDiagnostic({
+        source: direction === 'upload' ? 'cloud_upload' : 'cloud_restore',
+        reason: issue,
+        outcome: blocked ? 'blocked' : 'confirmed',
+        before: getBackupChatCounts(before),
+        after: getBackupChatCounts(after)
+      });
+      if (issue === 'invalid_chat') throw new AIChatRestoreError(issue);
+      if (blocked) return result('conflict');
+    }
   }
   if (direction === 'upload') {
     if (options.force && remote) await dependencies.backupRemote(remote);

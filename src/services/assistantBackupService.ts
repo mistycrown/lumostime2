@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.ts
+ * @updated 2026-11-19: Includes source and message counts when backup validation blocks an AI chat reset.
  * @updated 2026-11-15: Validates chat restores before any mutation and requires explicit replacement for empty/default resets.
  * @updated 2026-11-11: Exports only canonical memory and imports old memory/Dream payloads only when no canonical library exists in the backup.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
@@ -40,7 +41,8 @@ import { assistantReminderQueueService } from './assistantReminderQueueService';
 import { assistantScheduledTaskService } from './assistantScheduledTaskService';
 import { dreamService } from './dreamService';
 import { aiChatStorageService } from './aiChatStorageService';
-import { AIChatRestoreError, getAIChatRestoreIssue } from '../utils/aiChatRestoreSafety';
+import { AIChatRestoreError, getAIChatRestoreIssue, getBackupChatCounts } from '../utils/aiChatRestoreSafety';
+import { logAIChatDiagnostic } from '../utils/aiChatDiagnostics';
 
 const AI_CONFIG_KEY = 'lumostime_ai_config';
 const AI_PRESETS_KEY = 'lumostime_ai_presets';
@@ -48,6 +50,7 @@ const AI_CURRENT_PRESET_KEY = 'lumostime_ai_current_preset';
 const CHAT_SYNC_ENABLED_STORAGE_KEY = 'lumostime_ai_chat_sync_enabled_v1';
 
 type SanitizedAIConfig = Omit<AIConfig, 'apiKey'>;
+type AIBackupRestoreOptions = { mode?: 'merge' | 'replace'; source?: 'backup_restore' | 'cloud_restore' };
 
 interface SanitizedAIPreset {
   id: string;
@@ -243,15 +246,26 @@ const dispatchAssistantChatRestored = (detail: AssistantChatRestoredDetail): voi
 };
 
 export const assistantBackupService = {
-  assertCanApplyBackupPayload(value: unknown, options: { mode?: 'merge' | 'replace' } = {}): void {
-    const issue = getAIChatRestoreIssue({
+  assertCanApplyBackupPayload(
+    value: unknown,
+    options: AIBackupRestoreOptions = {}
+  ): void {
+    const local = {
       chat: {
         chatSyncEnabled: isChatSyncEnabled(),
         sessions: aiChatStorageService.getSessions(),
         personas: safeParseJson<unknown>(localStorage.getItem(CHAT_PERSONAS_KEY), [])
       }
-    }, value);
+    };
+    const issue = getAIChatRestoreIssue(local, value);
     if (issue && (issue === 'invalid_chat' || options.mode !== 'replace')) {
+      logAIChatDiagnostic({
+        source: options.source ?? 'backup_restore',
+        reason: issue,
+        outcome: 'blocked',
+        before: getBackupChatCounts(local),
+        after: getBackupChatCounts(value)
+      });
       throw new AIChatRestoreError(issue);
     }
   },
@@ -290,7 +304,10 @@ export const assistantBackupService = {
     };
   },
 
-  async applyBackupPayload(value: unknown, options: { mode?: 'merge' | 'replace' } = {}): Promise<void> {
+  async applyBackupPayload(
+    value: unknown,
+    options: AIBackupRestoreOptions = {}
+  ): Promise<void> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return;
     }
@@ -317,7 +334,7 @@ export const assistantBackupService = {
       const localChatSyncEnabled = isChatSyncEnabled();
       shouldRestoreChatHistory = incomingChatSyncEnabled && localChatSyncEnabled;
       if (hasOwn(chat, 'sessions') && shouldRestoreChatHistory) {
-        aiChatStorageService.setSessions(Array.isArray(chat.sessions) ? chat.sessions : []);
+        aiChatStorageService.setSessions(Array.isArray(chat.sessions) ? chat.sessions : [], options.source ?? 'backup_restore');
       }
       if (hasOwn(chat, 'activeSessionId') && shouldRestoreChatHistory) {
         const activeSessionId = typeof chat.activeSessionId === 'string' ? chat.activeSessionId.trim() : '';

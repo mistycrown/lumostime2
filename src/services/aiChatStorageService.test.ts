@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.test.ts
+ * @updated 2026-11-19: Checks cross-window refresh, malformed fallback recovery and persisted reset evidence.
  * @updated 2026-11-12: Covers one-shot recovery from transient IndexedDB transaction timeouts.
  * @updated 2026-11-09: Covers migrated-cache loss after backend failures and unread startup databases.
  * @updated 2026-11-08: Covers emergency-copy budgets and compaction with zero localStorage headroom.
@@ -10,6 +11,7 @@
  * @updated 2026-11-04: Reproduces empty-store migration fallback and failed localStorage notifications.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+const CHAT_DIAGNOSTIC_KEY = 'lumostime_diagnostics_ai_chat';
 
 const createDatabase = () => {
   const stores = new Map<string, unknown>([['chat_sessions', []], ['background_history', []]]);
@@ -79,10 +81,14 @@ const createDatabase = () => {
 
 describe('AI chat storage recovery', () => {
   let values: Map<string, string>;
+  let storedSignalKey: string;
+  const legacyCopyCount = () => [...values.keys()].filter((key) => (
+    key !== storedSignalKey && key !== CHAT_DIAGNOSTIC_KEY
+  )).length;
   const legacySessions = [{ id: 'old-session', messages: [{ id: 'old-message' }] }];
   const legacyHistory = [{ id: 'old-history' }];
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
     values = new Map();
     vi.stubGlobal('localStorage', {
@@ -93,6 +99,7 @@ describe('AI chat storage recovery', () => {
     vi.stubGlobal('window', { dispatchEvent: vi.fn() });
     vi.stubGlobal('indexedDB', undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    ({ AI_CHAT_STORAGE_SIGNAL_KEY: storedSignalKey } = await import('./aiChatStorageService'));
   });
 
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -124,7 +131,7 @@ describe('AI chat storage recovery', () => {
     vi.stubGlobal('indexedDB', database.indexedDB);
     await service.flush();
     expect(database.stores.get('chat_sessions')).toEqual(sessions);
-    expect(values.size).toBe(0);
+    expect(legacyCopyCount()).toBe(0);
   });
 
   it('compacts existing legacy diagnostics without allocating a marker in a completely full localStorage', async () => {
@@ -155,7 +162,7 @@ describe('AI chat storage recovery', () => {
     expect(service.getBackgroundHistory()).toEqual(legacyHistory);
     expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
     expect(database.stores.get('background_history')).toEqual(legacyHistory);
-    expect(values.size).toBe(0);
+    expect(legacyCopyCount()).toBe(0);
   });
 
   it('retains legacy data if the migration transaction fails', async () => {
@@ -176,7 +183,7 @@ describe('AI chat storage recovery', () => {
     await service.initialize();
     expect(database.stores.get('chat_sessions')).toEqual(latest);
     expect(service.getSessions()).toEqual(latest);
-    expect(values.size).toBe(0);
+    expect(legacyCopyCount()).toBe(0);
   });
 
   it('preserves explicit writes made while opening a database with older records', async () => {
@@ -192,16 +199,18 @@ describe('AI chat storage recovery', () => {
   it('keeps IndexedDB active when only the localStorage change notification exceeds quota', async () => {
     const { service, database, signalKey } = await restartWithLegacy();
     await service.initialize();
+    const previousSignal = values.get(signalKey);
     vi.mocked(localStorage.setItem).mockImplementation((key, value) => {
       if (key === signalKey) throw new DOMException('full', 'QuotaExceededError');
       values.set(key, value);
     });
-    const latest = [{ id: 'saved-session' }];
+    const latest = [...legacySessions, { id: 'saved-session' }];
     service.setSessions(latest);
     await vi.waitFor(() => expect(database.stores.get('chat_sessions')).toEqual(latest));
     await Promise.resolve();
     expect(service.isIndexedDbReady()).toBe(true);
-    expect(values.size).toBe(0);
+    expect(legacyCopyCount()).toBe(0);
+    expect(values.get(signalKey)).toBe(previousSignal);
   });
 
   it('retries a transient IndexedDB transaction timeout before using the fallback', async () => {
@@ -221,7 +230,7 @@ describe('AI chat storage recovery', () => {
     await service.flush();
     expect(service.isIndexedDbReady()).toBe(true);
     expect(database.stores.get('chat_sessions')).toEqual(legacySessions);
-    expect(values.size).toBe(0);
+    expect(legacyCopyCount()).toBe(0);
   });
 
   it('recovers the newest cached replacement instead of stale IndexedDB data after failed writes', async () => {
@@ -260,7 +269,8 @@ describe('AI chat storage recovery', () => {
     database.failWrites();
     service.setSessions([]);
     service.setBackgroundHistory([{ id: 'newest-background' }]);
-    await vi.waitFor(() => expect(values.size).toBe(3));
+    await vi.waitFor(() => expect(values.get('lumostime_ai_chat_sessions_v1')).toBe('[]'));
+    await vi.waitFor(() => expect([...values.values()].some((value) => value.includes('newest-background'))).toBe(true));
     database.allowWrites();
     vi.resetModules();
     const { aiChatStorageService: restarted } = await import('./aiChatStorageService');
@@ -268,7 +278,65 @@ describe('AI chat storage recovery', () => {
     expect(restarted.getSessions()).toEqual([]);
     expect(restarted.getBackgroundHistory()).toEqual([{ id: 'newest-background' }]);
     expect(database.stores.get('chat_sessions')).toEqual([]);
-    expect(values.size).toBe(0);
+    expect(legacyCopyCount()).toBe(0);
+    expect(values.get(CHAT_DIAGNOSTIC_KEY)).toContain('"reason":"history_reset"');
+  });
+
+  it('refreshes another window’s snapshot without echoing it back or discarding pending local changes', async () => {
+    const { service, database, signalKey } = await restartWithLegacy();
+    await service.initialize();
+    const previousSignal = values.get(signalKey);
+    const peer = [...legacySessions, { id: 'peer', messages: [{ id: 'peer-message' }] }];
+    database.stores.set('chat_sessions', peer);
+    expect(service.getSessions()).toEqual(legacySessions);
+    await expect(service.refreshSessions()).resolves.toBe(true);
+    expect(service.getSessions()).toEqual(peer);
+    expect(values.get(signalKey)).toBe(previousSignal);
+    await expect(service.refreshSessions()).resolves.toBe(false);
+    const updated = [...peer, { id: 'local' }];
+    const refresh = service.refreshSessions();
+    service.setSessions(updated);
+    await expect(refresh).resolves.toBe(false);
+    await service.flush();
+    expect(database.stores.get('chat_sessions')).toEqual(updated);
+    database.stores.set('chat_sessions', peer);
+    values.set(signalKey, 'peer-commit');
+    await service.flush();
+    expect(service.getSessions()).toEqual(peer);
+  });
+
+  it('uses the IndexedDB archive when the marked emergency copy is malformed', async () => {
+    const { service, database } = await restartWithLegacy();
+    database.stores.set('chat_sessions', legacySessions);
+    values.set('lumostime_ai_chat_sessions_v1', '{"malformed":"private sample"}');
+    await service.flush();
+    expect(service.getSessions()).toEqual(legacySessions);
+    expect(values.get(CHAT_DIAGNOSTIC_KEY)).toContain('"reason":"invalid_local_snapshot"');
+    expect(values.get(CHAT_DIAGNOSTIC_KEY)).not.toContain('private sample');
+  });
+
+  it('keeps an unreadable legacy archive in place when there is no valid recovery copy', async () => {
+    const { service, database } = await restartWithLegacy();
+    values.set('lumostime_ai_chat_sessions_v1', '{"malformed":');
+    await expect(service.flush()).rejects.toThrow('聊天记录尚未读取');
+    expect(values.get('lumostime_ai_chat_sessions_v1')).toBe('{"malformed":');
+    expect(database.stores.get('chat_sessions')).toEqual([]);
+  });
+
+  it('records missing IndexedDB messages after restart using the last durable write counts', async () => {
+    const { service, database } = await restartWithLegacy();
+    await service.initialize();
+    service.setSessions(legacySessions);
+    await service.flush();
+    database.stores.delete('chat_sessions');
+    vi.resetModules();
+    const { aiChatStorageService: restarted } = await import('./aiChatStorageService');
+    await restarted.initialize();
+    expect(console.warn).toHaveBeenCalledWith('[AIChatHistory]', expect.any(String), expect.objectContaining({
+      source: 'indexed_db', reason: 'missing_saved_history',
+      before: { sessions: 1, messages: 1 }, after: { sessions: 0, messages: 0 }
+    }));
+    expect(values.get(CHAT_DIAGNOSTIC_KEY)).toContain('"reason":"missing_saved_history"');
   });
 
   it('does not mistake its own migrated-copy cleanup for deletion when the other store fails', async () => {

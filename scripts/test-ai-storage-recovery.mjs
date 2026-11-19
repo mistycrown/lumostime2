@@ -1,5 +1,6 @@
 /**
  * @file test-ai-storage-recovery.mjs
+ * @updated 2026-11-19: Verifies retained reset reasons and cross-window refresh against real IndexedDB.
  * @updated 2026-11-15: Verifies rejected AI resets preserve real IndexedDB records across reload and explicit replacements remain durable.
  * @updated 2026-11-09: Checks migrated-cache failures and unread startup protection across a real page reload.
  * @updated 2026-11-08: Seeds a bounded emergency copy before testing recovery of a larger unsaved conversation.
@@ -22,12 +23,24 @@ await build({
   stdin: {
     sourcefile: 'ai-storage-smoke.ts', loader: 'ts', resolveDir: process.cwd(),
     contents: `
-import { aiChatStorageService, AI_CHAT_STORAGE_READY_EVENT } from './src/services/aiChatStorageService';
+import { aiChatStorageService, AI_CHAT_STORAGE_READY_EVENT, AI_CHAT_STORAGE_SIGNAL_KEY } from './src/services/aiChatStorageService';
 import { assistantBackupService } from './src/services/assistantBackupService';
 import { CHAT_PERSONAS_KEY } from './src/components/ai-chat/AIBackfillChatInitialization';
 import { runSyncCycle } from './src/utils/syncProtocol';
+import { getLatestAIChatDiagnostic } from './src/utils/aiChatDiagnostics';
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
 const run = async () => {
+  if (new URLSearchParams(location.search).has('peer')) {
+    await aiChatStorageService.flush();
+    const publishCount = () => { (window as any).__peerSessions = aiChatStorageService.getSessions().length; };
+    window.addEventListener('storage', async (event) => {
+      if (event.key !== AI_CHAT_STORAGE_SIGNAL_KEY) return;
+      await aiChatStorageService.refreshSessions();
+      publishCount();
+    });
+    publishCount();
+    return { passed: [] };
+  }
   const browserDatabase = window.indexedDB;
   let failFirstOpen = true;
   Object.defineProperty(window, 'indexedDB', { configurable: true, value: {
@@ -47,8 +60,14 @@ const run = async () => {
     assert(sessions[0]?.id === 'legacy-session', 'Restart must recover the original conversation');
     assert(sessions[0].messages[0].content === 'A'.repeat(128 * 1024) + 'tail'.repeat(128 * 1024), 'Restart lost message text');
     if (sessionStorage.getItem('ai-chat-restore-checked') === 'true') {
+      const blocked = getLatestAIChatDiagnostic();
+      assert(blocked?.source === 'cloud_restore' && blocked.reason === 'history_reset' && blocked.outcome === 'blocked',
+        'The blocked reset reason must survive a renderer reload');
       assert(localStorage.getItem(CHAT_PERSONAS_KEY)?.includes('custom-persona'), 'Rejected restore lost the custom persona after reload');
       await assistantBackupService.applyBackupPayload({ chat: { sessions: [], personas: [] } }, { mode: 'replace' });
+      const confirmed = getLatestAIChatDiagnostic();
+      assert(confirmed?.source === 'backup_restore' && confirmed.outcome === 'confirmed'
+        && confirmed.before?.messages === 1 && confirmed.after?.messages === 0, 'Missing confirmed reset message counts');
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = browserDatabase.open('lumostime_ai_storage_v1');
         request.onsuccess = () => resolve(request.result);
@@ -62,6 +81,7 @@ const run = async () => {
       database.close();
       assert(JSON.stringify(stored) === '[]', 'Explicit replacement did not commit to IndexedDB');
       return { passed: ['Blocked AI reset preserves the full conversation and custom persona after reload',
+        'Reset reason survives reload and a confirmed replacement records before/after message counts',
         'Explicit empty restore commits to the real database before reporting completion'] };
     }
 
@@ -193,6 +213,7 @@ app.setPath('userData', path.join(__dirname, 'profile'));
 setTimeout(() => { console.error('Storage smoke exceeded 45 seconds'); app.exit(1); }, 45000);
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, backgroundThrottling: false } });
+  let peer;
   await window.loadURL(${JSON.stringify(testUrl)});
   let result;
   const passed = [];
@@ -205,7 +226,24 @@ app.whenReady().then(async () => {
     }
     passed.push(...(result?.passed || []));
     if (!result?.reload || result.error) break;
+    if (phase === 1) {
+      peer = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, backgroundThrottling: false } });
+      await peer.loadURL(${JSON.stringify(testUrl + '?peer')});
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        if (await peer.webContents.executeJavaScript('window.__peerSessions === 1')) break;
+        if (attempt === 99) throw new Error('Peer renderer did not load the existing conversation');
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    }
     await window.loadURL(${JSON.stringify(testUrl)});
+  }
+  if (peer && result && !result.error) {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (await peer.webContents.executeJavaScript('window.__peerSessions === 0')) break;
+      if (attempt === 99) throw new Error('Peer renderer kept the old conversation after a committed replacement');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    passed.push('A separate renderer reloads committed sessions from the same IndexedDB profile');
   }
   console.log(JSON.stringify(result ? { ...result, passed } : { error: 'Renderer timeout' }, null, 2));
   app.exit(result && !result.error ? 0 : 1);

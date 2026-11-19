@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.ts
+ * @updated 2026-11-19: Includes retained chat reset diagnostics and keeps manual reports available when optional diagnostics fail.
  * @updated 2026-11-09: Allows manual reports without console errors and includes content-free AI storage health.
  * @updated 2026-11-08: Includes privacy-safe capacity totals in manual receipts to diagnose storage pressure before a quota exception.
  * @updated 2026-11-04: Attaches aggregate storage-capacity evidence to quota events without exposing stored keys or values.
@@ -15,6 +16,7 @@ import * as Sentry from '@sentry/react';
 import { getDiagnosticIdentity } from './diagnosticIdentityService';
 import { RedemptionService } from './redemptionService';
 import { getLocalStorageCapacitySummary } from '../utils/localStorageCapacity';
+import { getLatestAIChatDiagnostic } from '../utils/aiChatDiagnostics';
 
 type DiagnosticContext = Record<string, unknown>;
 type DiagnosticLevel = 'fatal' | 'error' | 'warning' | 'log' | 'info' | 'debug';
@@ -300,7 +302,7 @@ export const retryErrorReport = async (eventId: string): Promise<RecentConsoleRe
   const record = errorReports.get(eventId);
   if (!record) return reportRecentConsoleErrors();
   try {
-    await new RedemptionService().isVerified();
+    await new RedemptionService().isVerified().catch(() => {});
     return await waitForErrorReport(record.retry());
   } catch {
     return { status: 'failed' };
@@ -340,14 +342,17 @@ export const getRecentConsoleEntries = (): RecentConsoleEntry[] => recentConsole
 export const reportRecentConsoleErrors = async (): Promise<RecentConsoleReportResult> => {
   if (!reportingEnabled) return { status: 'disabled' };
   try {
-    await new RedemptionService().isVerified();
+    await new RedemptionService().isVerified().catch(() => {});
     // Resolve lazily: AI storage itself reports failures through this module.
     // A silent overwrite or a restart may leave no console errors to submit.
-    const { aiChatStorageService } = await import('./aiChatStorageService');
+    const storageHealth = await import('./aiChatStorageService')
+      .then(({ aiChatStorageService }) => aiChatStorageService.getDiagnostics())
+      .catch(() => undefined);
     const hasErrors = recentConsoleEntries.length > 0;
     const eventId = captureReport(() => Sentry.captureMessage('User submitted diagnostics'), {
       operation: 'manual_diagnostics',
-      ai_storage: aiChatStorageService.getDiagnostics()
+      ai_storage: storageHealth,
+      ai_chat_history: getLatestAIChatDiagnostic()
     }, hasErrors ? 'error' : 'info');
     return await waitForErrorReport(eventId);
   } catch {

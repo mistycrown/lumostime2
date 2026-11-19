@@ -1,5 +1,6 @@
 /**
  * @file SettingsView.tsx
+ * @updated 2026-11-19: Labels the always-available manual diagnostics action as an error report.
  * @updated 2026-11-10: Keeps visible vertical spacing between wide-screen settings groups.
  * @updated 2026-11-09: Sends manual storage diagnostics even when this launch has no console errors.
  * @updated 2026-11-08: Adds a desktop two-column settings directory and a shared subpage host.
@@ -318,7 +319,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
             } else if (result.status === 'disabled') {
                 onToast('info', '诊断服务未启用');
             } else {
-                onToast('error', '错误日志发送失败，请稍后重试');
+                onToast('error', '错误报告发送失败，请稍后重试');
             }
         } finally {
             sendingErrorLogsRef.current = false;
@@ -1512,7 +1513,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
                         />
                         <MenuItem
                             icon={<Send size={18} className="text-rose-500" />}
-                            label={isSendingErrorLogs ? '发送中...' : '发送错误日志'}
+                            label={isSendingErrorLogs ? '发送中...' : '发送错误报告'}
                             onClick={handleSendErrorLogs}
                         />
                         <MenuItem

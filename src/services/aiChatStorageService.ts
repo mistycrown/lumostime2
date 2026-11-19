@@ -1,5 +1,6 @@
 /**
  * @file aiChatStorageService.ts
+ * @updated 2026-11-19: Diagnoses chat history reductions and refreshes cross-window snapshots from IndexedDB.
  * @updated 2026-11-12: Retries transient IndexedDB transaction timeouts once before falling back, reducing lost writes when a renderer is briefly throttled.
  * @updated 2026-11-09: Keeps migrated-cache provenance current and distinguishes failed initialization from successful hydration.
  * @updated 2026-11-08: Bounds emergency localStorage growth, compacts existing debug copies without extra keys and retries failed initialization on later writes.
@@ -14,9 +15,12 @@
  */
 
 import { boundAIStorageDebugData } from '../utils/aiStorageDebugBudget';
+import { asChatRecord, getChatCounts, logAIChatDiagnostic, logAIChatReduction } from '../utils/aiChatDiagnostics';
+import { AI_BACKUP_CHANGED_EVENT } from '../utils/aiBackupChange';
 import { reportAIStorageFailure } from './aiErrorReporting';
 
 export const AI_CHAT_STORAGE_READY_EVENT = 'lumostime:ai-chat-storage-ready';
+export const AI_CHAT_STORAGE_REFRESHED_EVENT = 'lumostime:ai-chat-storage-refreshed';
 export const AI_CHAT_STORAGE_SIGNAL_KEY = 'lumostime_ai_chat_storage_signal_v1';
 // Emergency copies must not consume the settings quota with entire chat archives.
 export const AI_CHAT_FALLBACK_BUDGET_BYTES = 512 * 1024;
@@ -44,9 +48,12 @@ let cacheStorageRef: unknown;
 let pendingWrites: Promise<void> = Promise.resolve();
 let recoveryPromise: Promise<void> | undefined;
 let lastRecoveryAt = -Infinity;
+let sessionsRefresh = 0;
+let lastSessionSignal: string | null = null;
 const dirtyStores = new Set<string>();
 const unsavedStores = new Set<string>();
 const legacySnapshots = new Map<string, string | null>();
+const invalidLegacyKeys = new Set<string>();
 
 const refreshCacheStorageReference = (): void => {
   const currentStorage = typeof localStorage === 'undefined' ? undefined : localStorage;
@@ -66,30 +73,43 @@ const refreshCacheStorageReference = (): void => {
   pendingWrites = Promise.resolve();
   recoveryPromise = undefined;
   lastRecoveryAt = -Infinity;
+  sessionsRefresh += 1;
+  lastSessionSignal = null;
   dirtyStores.clear();
   unsavedStores.clear();
   legacySnapshots.clear();
+  invalidLegacyKeys.clear();
 };
 
-const parseLegacy = (key: string): StorageRecord => {
+const parseLegacy = (key: string): StorageRecord | undefined => {
   const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
   legacySnapshots.set(key, raw);
-  if (!raw) {
-    return [];
-  }
+  invalidLegacyKeys.delete(key);
+  if (raw === null) return [];
 
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {}
+  invalidLegacyKeys.add(key);
+  if (key === SESSIONS_KEY) {
+    logAIChatDiagnostic({ source: 'local_storage', reason: 'invalid_local_snapshot', outcome: 'observed' });
   }
+  return undefined;
 };
 
 const notifyReady = (): void => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(AI_CHAT_STORAGE_READY_EVENT));
   }
+};
+
+const notifySessionsRefreshed = (): true => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(AI_CHAT_STORAGE_REFRESHED_EVENT));
+    window.dispatchEvent(new Event(AI_BACKUP_CHANGED_EVENT));
+  }
+  return true;
 };
 
 const canUseIndexedDb = (): boolean => (
@@ -127,8 +147,15 @@ const readStore = (database: IDBDatabase, storeName: string): Promise<StorageRec
   const transaction = database.transaction(storeName, 'readonly');
   const request = transaction.objectStore(storeName).get('current');
   request.onsuccess = () => {
-    const value = request.result;
-    resolve(Array.isArray(value) ? value : undefined);
+    const value: unknown = request.result;
+    if (Array.isArray(value)) {
+      resolve(value);
+    } else if (value !== undefined && storeName === SESSIONS_STORE) {
+      logAIChatDiagnostic({ source: 'indexed_db', reason: 'invalid_local_snapshot', outcome: 'blocked' });
+      reject(new Error(`Invalid ${storeName} snapshot`));
+    } else {
+      resolve(undefined);
+    }
   };
   request.onerror = () => reject(request.error || new Error(`Failed to read ${storeName}`));
 });
@@ -166,6 +193,20 @@ const removeLegacyCopy = (key: string): void => {
   // A later backend failure must not interpret our own cleanup as an external
   // deletion and replace the hydrated cache with an empty legacy snapshot.
   legacySnapshots.set(key, null);
+  invalidLegacyKeys.delete(key);
+};
+
+const notifySessionsCommitted = (value: StorageRecord): void => {
+  try {
+    const signal = JSON.stringify({
+      revision: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
+      ...getChatCounts(value)
+    });
+    localStorage.setItem(AI_CHAT_STORAGE_SIGNAL_KEY, signal);
+    lastSessionSignal = signal;
+  } catch (error) {
+    console.warn('[aiChatStorageService] Saved to IndexedDB but could not notify other windows', error);
+  }
 };
 
 const persistLegacy = (storeName: string, value: StorageRecord): void => {
@@ -182,6 +223,7 @@ const persistLegacy = (storeName: string, value: StorageRecord): void => {
     if (!stores.includes(storeName)) localStorage.setItem(FALLBACK_STORES_KEY, JSON.stringify([...stores, storeName]));
     localStorage.setItem(key, serialized);
     legacySnapshots.set(key, serialized);
+    invalidLegacyKeys.delete(key);
     unsavedStores.delete(storeName);
   } catch (error) {
     unsavedStores.add(storeName);
@@ -234,11 +276,7 @@ const persistIndexedDb = (storeName: string, value: StorageRecord): void => {
         reportAIStorageFailure(error, 'cleanup_chat_legacy');
       }
     }
-    try {
-      localStorage.setItem(AI_CHAT_STORAGE_SIGNAL_KEY, String(Date.now()));
-    } catch (error) {
-      console.warn('[aiChatStorageService] Saved to IndexedDB but could not notify other windows', error);
-    }
+    if (storeName === SESSIONS_STORE) notifySessionsCommitted(value);
   }).catch((error) => {
     indexedDbReady = false;
     const latest = storeName === SESSIONS_STORE ? sessionsCache : historyCache;
@@ -255,10 +293,15 @@ const initialize = async (): Promise<void> => {
 
   refreshCacheStorageReference();
   initializationStarted = true;
-  sessionsCache = sessionsCache || parseLegacy(SESSIONS_KEY);
-  historyCache = historyCache || parseLegacy(HISTORY_KEY);
+  sessionsCache ??= parseLegacy(SESSIONS_KEY) ?? [];
+  historyCache ??= parseLegacy(HISTORY_KEY) ?? [];
 
   if (!canUseIndexedDb()) {
+    if (invalidLegacyKeys.has(SESSIONS_KEY)) {
+      storageHydrated = false;
+      initializationCompleted = true;
+      return;
+    }
     compactLegacyDebugData();
     initializationCompleted = true;
     storageHydrated = true;
@@ -269,27 +312,47 @@ const initialize = async (): Promise<void> => {
   try {
     const initialSessions = sessionsCache;
     const initialHistory = historyCache;
+    lastSessionSignal = localStorage.getItem(AI_CHAT_STORAGE_SIGNAL_KEY);
+    let previous: Record<string, unknown> | undefined;
+    try {
+      previous = lastSessionSignal ? asChatRecord(JSON.parse(lastSessionSignal)) : undefined;
+    } catch {}
     const database = await openDatabase();
     const storedSessions = await readStore(database, SESSIONS_STORE);
     const storedHistory = await readStore(database, HISTORY_STORE);
     const fallbackStores = getFallbackStores();
-    const hasFallbackSessions = fallbackStores.includes(SESSIONS_STORE) && localStorage.getItem(SESSIONS_KEY) !== null;
-    const hasFallbackHistory = fallbackStores.includes(HISTORY_STORE) && localStorage.getItem(HISTORY_KEY) !== null;
+    const hasFallbackSessions = fallbackStores.includes(SESSIONS_STORE)
+      && !invalidLegacyKeys.has(SESSIONS_KEY) && localStorage.getItem(SESSIONS_KEY) !== null;
+    const hasFallbackHistory = fallbackStores.includes(HISTORY_STORE)
+      && !invalidLegacyKeys.has(HISTORY_KEY) && localStorage.getItem(HISTORY_KEY) !== null;
+    if (invalidLegacyKeys.has(SESSIONS_KEY) && !storedSessions?.length && !sessionsCache.length) {
+      throw new Error('The legacy chat snapshot is invalid and no IndexedDB copy was found');
+    }
     if (sessionsCache === initialSessions && !dirtyStores.has(SESSIONS_STORE) && !hasFallbackSessions) {
       sessionsCache = storedSessions?.length ? storedSessions : sessionsCache?.length ? sessionsCache : storedSessions ?? [];
     }
     if (historyCache === initialHistory && !dirtyStores.has(HISTORY_STORE) && !hasFallbackHistory) {
       historyCache = storedHistory?.length ? storedHistory : historyCache?.length ? historyCache : storedHistory ?? [];
     }
+    const loadedCounts = getChatCounts(sessionsCache);
+    if (!hasFallbackSessions && !dirtyStores.has(SESSIONS_STORE) && loadedCounts.messages === 0
+      && typeof previous?.messages === 'number' && previous.messages > 0
+      && typeof previous.sessions === 'number') {
+      logAIChatDiagnostic({
+        source: 'indexed_db', reason: 'missing_saved_history', outcome: 'observed',
+        before: { sessions: previous.sessions, messages: previous.messages }, after: loadedCounts
+      });
+    }
     // Reading both stores is the readiness boundary. A failed open/read cannot
     // prove that the archive is empty; consumers must not save placeholder chats.
     storageHydrated = true;
 
-    let persistedSessions: StorageRecord;
-    let persistedHistory: StorageRecord;
+    let persistedSessions = storedSessions;
+    let persistedHistory = storedHistory;
     do {
       sessionsCache = boundAIStorageDebugData(sessionsCache ?? [], 'sessions');
       historyCache = boundAIStorageDebugData(historyCache ?? [], 'history');
+      if (persistedSessions === sessionsCache && persistedHistory === historyCache) break;
       persistedSessions = sessionsCache;
       persistedHistory = historyCache;
       await writeStores(database, persistedSessions, persistedHistory);
@@ -303,6 +366,11 @@ const initialize = async (): Promise<void> => {
       localStorage.removeItem(FALLBACK_STORES_KEY);
     } catch (error) {
       reportAIStorageFailure(error, 'cleanup_chat_legacy');
+    }
+    if (persistedSessions && ((persistedSessions !== storedSessions && (previous || persistedSessions.length > 0))
+      || (previous === undefined && loadedCounts.messages > 0))
+      && localStorage.getItem(AI_CHAT_STORAGE_SIGNAL_KEY) === lastSessionSignal) {
+      notifySessionsCommitted(persistedSessions);
     }
   } catch (error) {
     compactLegacyDebugData();
@@ -320,6 +388,7 @@ const initialize = async (): Promise<void> => {
 
 const compactLegacyDebugData = (): void => {
   const compactExisting = (key: string, value: StorageRecord): void => {
+    if (invalidLegacyKeys.has(key)) return;
     const original = localStorage.getItem(key);
     if (original === null) return;
     const serialized = JSON.stringify(value);
@@ -373,6 +442,9 @@ export const aiChatStorageService = {
     }
     await recoveryPromise;
     await pendingWrites;
+    if (indexedDbReady && localStorage.getItem(AI_CHAT_STORAGE_SIGNAL_KEY) !== lastSessionSignal) {
+      await this.refreshSessions();
+    }
     if (!storageHydrated || unsavedStores.size > 0) {
       const error = new Error(!storageHydrated
         ? '聊天记录尚未读取，本地数据库暂时不可用。请稍后重试。'
@@ -386,17 +458,54 @@ export const aiChatStorageService = {
     refreshCacheStorageReference();
     if (!indexedDbReady && initializationCompleted && !unsavedStores.has(SESSIONS_STORE)
       && localStorage.getItem(SESSIONS_KEY) !== legacySnapshots.get(SESSIONS_KEY)) {
-      sessionsCache = parseLegacy(SESSIONS_KEY);
-      dirtyStores.add(SESSIONS_STORE);
+      const next = parseLegacy(SESSIONS_KEY);
+      if (next) {
+        logAIChatReduction('local_storage', sessionsCache, next);
+        sessionsCache = next;
+        dirtyStores.add(SESSIONS_STORE);
+      }
     }
     if (!sessionsCache) {
-      sessionsCache = parseLegacy(SESSIONS_KEY);
+      sessionsCache = parseLegacy(SESSIONS_KEY) ?? [];
     }
     return sessionsCache;
   },
 
-  setSessions(value: StorageRecord): void {
+  async refreshSessions(): Promise<boolean> {
+    const refresh = ++sessionsRefresh;
+    await pendingWrites;
+    try {
+      const current = sessionsCache;
+      if (!indexedDbReady) {
+        return this.getSessions() !== current && storageHydrated ? notifySessionsRefreshed() : false;
+      }
+      if (dirtyStores.has(SESSIONS_STORE)) return false;
+      const signal = localStorage.getItem(AI_CHAT_STORAGE_SIGNAL_KEY);
+      const database = await openDatabase();
+      const fallback = getFallbackStores().includes(SESSIONS_STORE) && localStorage.getItem(SESSIONS_KEY) !== null
+        ? parseLegacy(SESSIONS_KEY) : undefined;
+      const next = fallback ?? await readStore(database, SESSIONS_STORE);
+      if (refresh !== sessionsRefresh || current !== sessionsCache || dirtyStores.has(SESSIONS_STORE)) return false;
+      lastSessionSignal = signal;
+      if (next) {
+        if (JSON.stringify(current) === JSON.stringify(next)) return false;
+        sessionsCache = next;
+        return notifySessionsRefreshed();
+      } else if (getChatCounts(current).messages > 0) {
+        logAIChatDiagnostic({
+          source: 'storage_refresh', reason: 'missing_saved_history', outcome: 'observed',
+          before: getChatCounts(current), after: getChatCounts(next)
+        });
+      }
+    } catch (error) {
+      reportAIStorageFailure(error, 'refresh_chat_database');
+    }
+    return false;
+  },
+
+  setSessions(value: StorageRecord, source: 'backup_restore' | 'cloud_restore' | 'chat_write' = 'chat_write'): void {
     refreshCacheStorageReference();
+    logAIChatReduction(source, this.getSessions(), value, source === 'chat_write' ? 'observed' : 'confirmed');
     sessionsCache = boundAIStorageDebugData(value, 'sessions');
     dirtyStores.add(SESSIONS_STORE);
     if (indexedDbReady) {
@@ -411,11 +520,14 @@ export const aiChatStorageService = {
     refreshCacheStorageReference();
     if (!indexedDbReady && initializationCompleted && !unsavedStores.has(HISTORY_STORE)
       && localStorage.getItem(HISTORY_KEY) !== legacySnapshots.get(HISTORY_KEY)) {
-      historyCache = parseLegacy(HISTORY_KEY);
-      dirtyStores.add(HISTORY_STORE);
+      const next = parseLegacy(HISTORY_KEY);
+      if (next) {
+        historyCache = next;
+        dirtyStores.add(HISTORY_STORE);
+      }
     }
     if (!historyCache) {
-      historyCache = parseLegacy(HISTORY_KEY);
+      historyCache = parseLegacy(HISTORY_KEY) ?? [];
     }
     return historyCache;
   },
@@ -448,6 +560,7 @@ export const aiChatStorageService = {
       dirty_store_count: dirtyStores.size,
       unsaved_store_count: unsavedStores.size,
       cached_session_count: sessionsCache?.length ?? 0,
+      cached_message_count: getChatCounts(sessionsCache).messages,
       cached_background_history_count: historyCache?.length ?? 0
     };
   }

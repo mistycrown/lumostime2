@@ -4,15 +4,12 @@
  * @output Malformed-data errors and chat-reset risks shared by sync and backup restore
  * @pos Utility (AI Backup Safety)
  * @updated 2026-11-15: Distinguishes invalid snapshots, ordinary edits and resets requiring an explicit replacement.
+ * @updated 2026-11-19: Shares content-free snapshot counts for restore diagnostics.
  */
 
+import { asChatRecord as record, getChatCounts } from './aiChatDiagnostics';
+
 type ChatRestoreIssue = 'invalid_chat' | 'history_reset' | 'persona_reset';
-
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-);
-
-const record = (value: unknown): Record<string, unknown> | undefined => isRecord(value) ? value : undefined;
 
 const hasId = (value: unknown): boolean => {
   const item = record(value);
@@ -35,12 +32,7 @@ const isPersona = (value: unknown): boolean => {
     && (persona.isBuiltIn === undefined || typeof persona.isBuiltIn === 'boolean');
 };
 
-const hasMessages = (value: unknown): boolean => (
-  Array.isArray(value) && value.some((value) => {
-    const session = record(value);
-    return Array.isArray(session?.messages) && session.messages.length > 0;
-  })
-);
+export const getBackupChatCounts = (value: unknown) => getChatCounts(record(record(value)?.chat)?.sessions);
 
 const hasCustomPersonas = (value: unknown): boolean => (
   Array.isArray(value) && value.some((value) => {
@@ -63,7 +55,8 @@ export const getAIChatRestoreIssue = (local: unknown, incoming: unknown): ChatRe
 
   const previous = record(record(local)?.chat);
   if (previous?.chatSyncEnabled !== false && chat.chatSyncEnabled !== false
-    && Array.isArray(chat.sessions) && hasMessages(previous?.sessions) && !hasMessages(chat.sessions)) {
+    && Array.isArray(chat.sessions) && getChatCounts(previous?.sessions).messages > 0
+    && getChatCounts(chat.sessions).messages === 0) {
     return 'history_reset';
   }
   if (Array.isArray(chat.personas) && hasCustomPersonas(previous?.personas) && !hasCustomPersonas(chat.personas)) {

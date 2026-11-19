@@ -1,5 +1,6 @@
 /**
  * @file errorReporting.integration.test.ts
+ * @updated 2026-11-19: Covers reset diagnostics after restart even when the console and optional sponsorship lookup fail.
  * @updated 2026-11-09: Covers manual receipts with an empty console buffer and content-free AI storage state.
  * @updated 2026-11-08: Verifies capacity diagnostics in manually submitted console reports.
  * @updated 2026-11-04: Verifies aggregate quota evidence remains free of storage contents and custom keys.
@@ -14,6 +15,7 @@ import * as Sentry from '@sentry/react';
 import { DIAGNOSTICS_KEYS } from '../constants/storageKeys';
 
 const transport = vi.hoisted(() => ({ statusCode: 200, offline: false, events: [] as Sentry.ErrorEvent[], attachments: [] as Uint8Array[] }));
+const sponsorshipLookup = vi.hoisted(() => vi.fn(async () => false));
 
 vi.mock('@sentry/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sentry/react')>();
@@ -37,7 +39,7 @@ vi.mock('@sentry/react', async (importOriginal) => {
   };
 });
 
-vi.mock('./redemptionService', () => ({ RedemptionService: class { async isVerified() { return false; } } }));
+vi.mock('./redemptionService', () => ({ RedemptionService: class { isVerified = sponsorshipLookup; } }));
 
 import { getRecentConsoleEntries, initializeErrorReporting, reportDiagnostic, reportException, reportRecentConsoleErrors, retryErrorReport, waitForErrorReport } from './errorReporting';
 
@@ -73,7 +75,16 @@ describe('real Sentry error report delivery', () => {
 
   it('sends a storage diagnostic receipt even when no console error was captured', async () => {
     expect(getRecentConsoleEntries()).toEqual([]);
+    const diagnostic = {
+      reason: 'history_reset', outcome: 'blocked', source: 'cloud_restore',
+      before: { sessions: 2, messages: 21 }, after: { sessions: 1, messages: 0 },
+      timestamp: '2026-11-19T00:00:00.000Z'
+    };
+    const key = 'lumostime_diagnostics_ai_chat';
+    localStorage.setItem(key, JSON.stringify({ ...diagnostic, conversation: 'private chat canary' }));
+    sponsorshipLookup.mockRejectedValueOnce(new Error('Sponsorship lookup unavailable'));
     const result = await reportRecentConsoleErrors();
+    localStorage.removeItem(key);
     expect(result).toMatchObject({ status: 'sent', userId: '1234567890123456' });
     expect(transport.events).toHaveLength(1);
     expect(transport.events[0].level).toBe('info');
@@ -82,6 +93,8 @@ describe('real Sentry error report delivery', () => {
     expect(transport.events[0].contexts?.diagnostic?.ai_storage).toMatchObject({
       cached_session_count: 0, cached_background_history_count: 0, indexed_db_ready: false
     });
+    expect(transport.events[0].contexts?.diagnostic?.ai_chat_history).toEqual(diagnostic);
+    expect(JSON.stringify(transport.events[0])).not.toContain('private chat canary');
   });
 
   it('delivers both repeated import IDs with user identity and console context', async () => {
