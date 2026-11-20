@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayPanels.tsx
+ * @updated 2026-11-20: Uses current completion for agenda titles and dated completion for occurrence controls.
  * @updated 2026-11-20: Masks task names in accessible completion labels.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Suppresses native edge stretching in independently scrollable agenda columns.
@@ -14,7 +15,7 @@ import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import { BookOpen, Check, Flag, Repeat2 } from 'lucide-react';
 import { Category, TodoItem } from '../types';
 import { canCompleteTodoOccurrence } from '../utils/todoOccurrenceUtils';
-import { formatTodoOccurrenceTitle, TodoDateEntry } from '../utils/todoScheduleUtils';
+import { formatTodoOccurrenceTitle, getTodayDateKey, isTodoCompletedOnDate, TodoDateEntry } from '../utils/todoScheduleUtils';
 import type { TimelineReviewKind } from '../utils/timelineMultiDayLayout';
 import { TimelineDraggableTodo, TimelineTodoDragActions } from './TimelineDraggableTodo';
 
@@ -35,11 +36,13 @@ const REVIEW_LABELS = { daily: '日回顾', weekly: '周回顾', monthly: '月�
 
 export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ dateKey, entries, todos, categories, reviewKinds, reviews, onOpenReview, onSelectTodo, onToggleTodoCompletion, readOnly = false, ...dragActions }) => {
   const { protectText } = usePrivacyText();
+  const todayDateKey = getTodayDateKey();
   return (
   <div data-overview-todos={dateKey} className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-y-none border-l border-stone-200/70 px-1.5 py-1 [scrollbar-width:none] dark:border-stone-700/80 md:px-2">
     {entries.map(({ todo, badges, occurrenceDateKey }) => {
       const actionDateKey = occurrenceDateKey || dateKey;
       const completed = todo.isCompleted || badges.completed;
+      const isCompletedToday = isTodoCompletedOnDate(todo, todayDateKey);
       const locked = Boolean(todo.recurrenceRule && !canCompleteTodoOccurrence(todo, actionDateKey));
       const parent = todo.parentTodoId ? todos.find((item) => item.id === todo.parentTodoId) : undefined;
       const title = `${formatTodoOccurrenceTitle(todo, occurrenceDateKey)}${parent ? ` @${parent.title}` : ''}`;
@@ -50,7 +53,7 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
           {locked ? <Repeat2 size={10} /> : <span className="flex h-[11px] w-[11px] items-center justify-center rounded-[3px] border border-current" style={completed ? { color } : undefined}>{completed && <Check size={8} />}</span>}
         </button>
         <TimelineDraggableTodo {...dragActions} readOnly={readOnly} todo={todo} kind={todo.recurrenceRule ? null : 'scheduled'} title={title} agenda disabled={completed} onSelect={() => onSelectTodo?.(todo, actionDateKey)}
-          className={`min-w-0 flex-1 truncate text-left text-[10px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 ${completed ? 'text-stone-400 line-through' : 'text-stone-700 dark:text-stone-200'}`} />
+          className={`min-w-0 flex-1 truncate text-left text-[10px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 ${isCompletedToday ? 'text-stone-400 line-through' : 'text-stone-700 dark:text-stone-200'}`} />
         {badges.deadline && <Flag size={9} className="shrink-0 text-stone-400" aria-label="截止" />}
       </div>;
     })}

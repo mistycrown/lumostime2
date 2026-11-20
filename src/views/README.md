@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-20: Todo week titles show a strikethrough based on current task completion, using today's occurrence status for recurring tasks.
+
 Update 2026-11-20: Privacy mode replaces todo/daily-check names and groups across their lists, overview, details, selectors, timeline rows and check statistics. Masked editor values remain read-only until privacy mode is disabled; status, dates and progress continue to use the original records.
 
 Update 2026-11-19: Category, scope, and filter details pass their IDs to the timeline calendar so each item can restore its saved display mode.

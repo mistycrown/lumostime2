@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-20: Todo schedule titles in Bento, month cells, day details, and multi-day agendas use current task completion for strikethrough. Trace bars and linked time-block task names show the same status.
+
 Update 2026-11-20: Android system long screenshots prioritize the standalone Bento time axis over the adjacent Todo and quick-color panels when both can scroll.
 
 Update 2026-11-20: `PrivacyText` renders equal-length examples for todo titles, notes, daily checks and their groups. `PrivacyInput` and `PrivacyTextarea` mask editor values and stay read-only in privacy mode, leaving source drafts intact. Todo/daily-check lists, associated rows, calendars, drag previews, scene cards and daily-check SVG sharing use this presentation layer.

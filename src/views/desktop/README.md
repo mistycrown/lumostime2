@@ -1,5 +1,7 @@
 # Desktop Widget Views
 
+Update 2026-11-20: `DesktopMonthCalendar` strikes through currently completed task titles in schedule cells and trace bars across dates.
+
 Update 2026-11-09: `DesktopMonthCalendar` is also embedded by the main app's desktop month planner. Optional day-selection/day-open callbacks make date numbers, overflow counts and blank-day double clicks interactive in the main app while widget defaults stay unchanged. The main app uses the widget's week-paged grid and one-week wheel paging, with its own persisted color/filter controls; trace visibility can be disabled through a calendar prop.
 
 Update 2026-10-16: Today and month widget actions carry occurrence dates into the main app or quick-editor window. The editor uses display-only completion projections and saves dated completion against the original task; invalid dates open the shared date picker.

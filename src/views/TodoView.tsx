@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-20: Strikes through week schedule titles using the task's current completion state.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-16: Aligns the schedule header AI and add actions with the execution header layout.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
@@ -1007,24 +1008,24 @@ const WeekTodoLineItem: React.FC<{
 }> = ({ entry, isDragging, isScheduleLocked, onDragStart, onDragEnd, onTouchDragStart, onBadgeClick }) => {
   const { protectText } = usePrivacyText();
   const { todo, badges, parentTitle } = entry;
+  const todayDateKey = getTodayDateKey();
+  const isCompleted = isTodoCompletedOnDate(todo, todayDateKey);
   const isHistoricalOnly = !badges.scheduled && !badges.deadline && !badges.recurring && !badges.maybe && !badges.planned && (badges.completed || badges.inProgress);
   const iconClassName = isHistoricalOnly ? 'text-stone-300' : 'text-stone-400';
-  const titleClassName = isHistoricalOnly ? 'text-stone-400' : 'text-stone-700';
+  const titleClassName = isCompleted ? 'text-stone-400 line-through' : isHistoricalOnly ? 'text-stone-400' : 'text-stone-700';
   const parentTitleClassName = isHistoricalOnly ? 'text-stone-300' : 'text-stone-400';
   const fullTitle = formatWeekTodoLineTitle(entry);
-  const todayDateKey = getTodayDateKey();
-  const completedDateKey = todo.completedAt ? formatDateKey(new Date(todo.completedAt)) : null;
   const isScheduledOverdue = Boolean(
     badges.scheduled &&
     todo.scheduledDate &&
     todo.scheduledDate < todayDateKey &&
-    !completedDateKey
+    !isCompleted
   );
   const isDeadlineOverdue = Boolean(
     badges.deadline &&
     todo.deadlineDate &&
     todo.deadlineDate < todayDateKey &&
-    !completedDateKey
+    !isCompleted
   );
 
   const leadingIcon = badges.completed

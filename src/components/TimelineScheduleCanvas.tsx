@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-20: Strikes through linked task names using current completion.
  * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @updated 2026-11-12: Supports view-only content, cancelling active edits and rejecting pointer, keyboard and imperative drop mutations.
  * @updated 2026-11-12: Uses one pointer-anchored floating preview and hides the stationary source during cross-day dragging.
@@ -53,6 +54,7 @@ import { isRoutineChecklistMarkdown } from '../utils/routineChecklist';
 import { TimelinePlanTimeEditor } from './TimelinePlanTimeEditor';
 import { NodeText } from './NodeText';
 import { buildRescheduledTimelinePlan, formatTimelinePlanTime } from '../utils/timelinePlanTimeUtils';
+import { formatDateKey, isTodoCompletedOnDate } from '../utils/todoScheduleUtils';
 
 const TimelinePlanTodoEditor = React.lazy(() => import('./TimelinePlanTodoEditor').then((module) => ({ default: module.TimelinePlanTodoEditor })));
 
@@ -412,6 +414,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   const dayEnd = useMemo(() => dayStart.getTime() + 24 * 60 * 60 * 1000, [dayStart]);
   const canvasHeight = TIMELINE_TOP_PADDING + 24 * hourHeight;
   const isToday = dateKey === `${currentTime.getFullYear()}-${currentTime.getMonth()}-${currentTime.getDate()}`;
+  const todayDateKey = formatDateKey(currentTime);
   const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes() + currentTime.getSeconds() / 60;
   const surfaceClassName = isDarkMode ? 'border-stone-700 bg-stone-950/95' : 'border-stone-200/80 bg-[#fdfbf7]/72';
   const hourLineClassName = isDarkMode ? 'border-stone-700' : 'border-stone-200/80';
@@ -463,10 +466,11 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         activityLabel: plannedActivity?.name,
         activity: plannedActivity,
         linkedTodoLabel: linkedTodo ? protectText(linkedTodo.title) : undefined,
+        isLinkedTodoCompleted: linkedTodo ? isTodoCompletedOnDate(linkedTodo, todayDateKey) : false,
         linkedScopeNames,
         isPlanned: Boolean(log.isPlanned)
       };
-    })), [logs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText]);
+    })), [logs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText, todayDateKey]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setCurrentTime(new Date()), 30000);
@@ -1316,7 +1320,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                 </span>
               </div>
             )}
-            {scheduledLogs.map(({ log, top, height, color, background, startLabel, endLabel, activityLabel, activity, linkedTodoLabel, linkedScopeNames, isPlanned, column, columnCount }) => {
+            {scheduledLogs.map(({ log, top, height, color, background, startLabel, endLabel, activityLabel, activity, linkedTodoLabel, isLinkedTodoCompleted, linkedScopeNames, isPlanned, column, columnCount }) => {
               const isTimeEditingLocked = isLogTimeEditingLocked(log);
               const isEditing = editingLogId === log.id && !isTimeEditingLocked;
               const isNewlyCreated = createdPlanLogId === log.id;
@@ -1376,7 +1380,9 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                   <span className={`block truncate font-bold tabular-nums text-stone-600 dark:text-stone-300 ${isCompact ? 'text-[9px] leading-3' : 'text-[11px]'}`}>{startLabel} - {endLabel}</span>
                   {showMetadata && (activityLabel || linkedTodoLabel || linkedScopeNames.length > 0) && (
                     <span className="mt-0.5 block truncate text-[11px] font-medium text-stone-700 dark:text-stone-200">
-                      {activityLabel && `#${activityLabel}`}{linkedTodoLabel && `${activityLabel ? ' ' : ''}@${linkedTodoLabel}`}{linkedScopeNames.map((scopeName) => ` %${scopeName}`).join('')}
+                      {activityLabel && `#${activityLabel}`}
+                      {linkedTodoLabel && <span className={isLinkedTodoCompleted ? 'line-through' : undefined}>{`${activityLabel ? ' ' : ''}@${linkedTodoLabel}`}</span>}
+                      {linkedScopeNames.map((scopeName) => ` %${scopeName}`).join('')}
                     </span>
                   )}
                   {!isEditing && showNote && noteText && (hasChecklist ? (

@@ -1,5 +1,6 @@
 /**
  * @file desktopMonthWorkspaceRendererHarness.tsx
+ * @updated 2026-11-20: Verifies completed and pending title decoration in both month calendars and day details.
  * @input Real responsive month workspace and disposable schedule fixtures
  * @output Browser regression results for month jumps, filters, dragging and mobile isolation
  * @pos Test harness
@@ -27,6 +28,13 @@ const click = async (selector: string) => {
   check(button, `Missing control: ${selector}`);
   button!.click(); await wait();
 };
+const checkTitleDecoration = (scope: ParentNode, title: string, expected: 'line-through' | 'none') => {
+  const titles = [...scope.querySelectorAll('span')].filter((element) => (
+    element.childElementCount === 0 && element.textContent === title
+  ));
+  check(titles.length > 0 && titles.every((element) => getComputedStyle(element).textDecorationLine === expected),
+    `Expected ${expected} on the visible task title: ${title}`);
+};
 const clickText = async (label: string) => {
   const button = [...document.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.trim() === label);
   check(button, `Missing button: ${label}`);
@@ -48,10 +56,10 @@ const todayIsVisible = () => {
 };
 let currentTodos: TodoItem[] = [];
 let lastMove: { entry: TodoDateEntry; target: string } | null = null;
-let mobilePickerOpens = 0;
 const categories = [{ id: 'work', name: '工作', icon: '📓', color: '#2563eb' }];
 const initialTodos: TodoItem[] = [
   { id: 'arrange', categoryId: 'work', title: '准备研究资料', note: '保留', isCompleted: false, scheduledDate: dayKey },
+  { id: 'finished', categoryId: 'work', title: '提交项目报告', note: '保留', isCompleted: true, deadlineDate: dayKey },
   { id: 'hidden', categoryId: 'work', title: '隐藏事项', note: '隐藏', isCompleted: false, scheduledDate: dayKey },
   { id: 'unscheduled', categoryId: 'work', title: '待安排任务', note: '保留', isCompleted: false }
 ];
@@ -63,7 +71,7 @@ const Fixture = () => {
   return <div className="app-workspace" style={{ display: 'flex', height: '100vh' }}>
     <ResponsiveTodoMonthView todos={todos} todoCategories={categories} activityCategories={[]} scopes={[]} logs={[]}
       referenceDate={today} entryJumpSignal={1} viewMenuNode={null} isScheduleLocked={locked}
-      onToggleScheduleLock={() => setLocked(value => !value)} onOpenDatePicker={() => { mobilePickerOpens++; }}
+      onToggleScheduleLock={() => setLocked(value => !value)} onOpenTodo={() => {}}
       onMoveScheduleEntry={(entry, target) => {
         lastMove = { entry, target };
         setTodos(previous => previous.map(todo => todo.id === entry.todo.id ? { ...todo,
@@ -85,32 +93,35 @@ async function run() {
   await until(todayIsVisible, 'Current desktop page settles into view');
   await wait(800);
   check(document.querySelector('.desktop-month-sidebar-tabs')?.textContent === 'maybearrangedue', 'Desktop planning labels');
+  checkTitleDecoration(document.querySelector(`[data-month-drop-date="${dayKey}"]`)!, '提交项目报告', 'line-through');
   await click(`[data-month-drop-date="${dayKey}"]`);
   await until(() => document.querySelector('.desktop-month-day-entry'), 'Desktop day details');
   check(document.querySelector('.desktop-month-sidebar')?.textContent?.includes('准备研究资料'), 'Day details contain the actual task');
+  const desktopDayDetails = document.querySelector('.desktop-month-sidebar')!;
+  checkTitleDecoration(desktopDayDetails, '提交项目报告', 'line-through');
+  checkTitleDecoration(desktopDayDetails, '准备研究资料', 'none');
   await click('[aria-label="返回待排期列表"]');
   await capture('desktop-month');
   passed.push('Desktop planning/day-detail sidebars share the week-paged calendar');
 
-  await click('.desktop-month-page-label');
-  check(document.body.textContent?.includes('Select Month'), 'Existing month-only picker opened');
+  await click('[data-schedule-calendar-trigger]');
+  await click('button[title="快速切换月份"]');
   await click('button[title="下一年"]');
   await click('button[title="下一年"]');
   await clickText('7月');
   const targetYear = today.getFullYear() + 2;
-  await until(() => document.querySelector('.desktop-month-page-label')?.textContent?.includes(`${targetYear}.7`), 'Far month jump');
-  const targetCell = document.querySelector<HTMLElement>(`[data-month-drop-date="${targetYear}-07-01"]`)!;
+  const targetDateKey = `${targetYear}-07-15`;
+  await click(`[data-overview-calendar-date="${targetDateKey}"]`);
+  await until(() => document.querySelector('[data-schedule-calendar-trigger]')?.textContent?.includes(`${targetYear}.7`), 'Far month jump');
+  const targetCell = document.querySelector<HTMLElement>(`[data-month-drop-date="${targetDateKey}"]`)!;
   check(targetCell && targetCell.getBoundingClientRect().top > 0 && targetCell.getBoundingClientRect().top < innerHeight, 'Requested month is actually visible');
-  check(mobilePickerOpens === 0, 'Desktop uses the existing month picker independently');
-  const pageBeforeWheel = document.querySelector('.desktop-month-page-label')!.textContent;
   const firstDateBeforeWheel = document.querySelector<HTMLElement>('[data-month-drop-date]')!.dataset.monthDropDate!;
   document.querySelector<HTMLElement>('.desktop-month-grid .overflow-hidden')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
   await wait(250);
-  check(document.querySelector('.desktop-month-page-label')!.textContent !== pageBeforeWheel, 'Wheel advances the desktop calendar by one week page');
   const firstDateAfterWheel = document.querySelector<HTMLElement>('[data-month-drop-date]')!.dataset.monthDropDate!;
   check((new Date(firstDateAfterWheel).getTime() - new Date(firstDateBeforeWheel).getTime()) === 7 * 86400000, 'Wheel shifts exactly one week');
-  await clickText('本页');
-  passed.push('Month-only picker jumps to the selected month and wheel navigation advances one week');
+  await click('[data-schedule-date-today]');
+  passed.push('Shared date picker jumps to the selected date and wheel navigation advances one week');
 
   const row = document.querySelector<HTMLElement>('[data-todo-id="unscheduled"]')!;
   check(row, 'Unscheduled task is present in Arrange');
@@ -159,11 +170,25 @@ async function run() {
 
   await resize(390);
   await until(() => !document.querySelector('.desktop-month-workspace'), 'Original mobile calendar mounted');
-  await until(todayIsVisible, 'Phone current month settles into view');
+  const phoneDay = `[data-month-drop-date="${dayKey}"]`;
+  await until(() => document.querySelector(phoneDay), 'Phone current month renders');
   await wait(800);
   check(!document.querySelector('.desktop-month-sidebar'), 'Desktop sidebar is absent on phones');
-  await click('.month-view-header button[title="跳到某一天"]');
-  check(mobilePickerOpens === 1, 'Original mobile date-picker callback is preserved');
+  const phoneDayCell = document.querySelector(phoneDay)!;
+  phoneDayCell.scrollIntoView({ block: 'center' });
+  await until(todayIsVisible, 'Phone task entries scroll into view');
+  checkTitleDecoration(phoneDayCell, '提交项目报告', 'line-through');
+  await click(phoneDay);
+  check([...document.querySelectorAll('span')].filter((element) => (
+    element.childElementCount === 0 && element.textContent === '提交项目报告'
+  )).length >= 2, 'Phone expanded-day title is shown');
+  checkTitleDecoration(document, '提交项目报告', 'line-through');
+  checkTitleDecoration(document, '准备研究资料', 'none');
+  passed.push('Completed deadlines are struck through in desktop and phone month cells and day details');
+  await click(phoneDay);
+  await click('[data-schedule-calendar-trigger]');
+  check(document.querySelector('[data-schedule-calendar] [role="dialog"]'), 'Phone opens the shared date picker');
+  await click('[aria-label="关闭日期选择"]');
   await capture('mobile-month');
   passed.push('Below 1200px, mobile keeps its original calendar and date-picker behavior');
   state.__desktopMonthResult = { passed };

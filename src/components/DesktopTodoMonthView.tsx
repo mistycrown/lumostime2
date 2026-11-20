@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoMonthView.tsx
+ * @updated 2026-11-20: Strikes through completed task titles in the selected-day sidebar.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Places collapse controls inside both sidebar states and uses category-colored task guides.
@@ -13,7 +14,6 @@
  */
 import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import { PrivacyText } from './PrivacyText';
-import { formatTodoOccurrenceTitle } from '../utils/todoScheduleUtils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTodoScheduleRail } from '../hooks/useTodoScheduleRail';
 import { TodoScheduleRailDivider } from './TodoScheduleRailDivider';
@@ -22,7 +22,7 @@ import { ChevronDown, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHori
 import { TodoCategoryMarker } from './TodoCategoryMarker';
 import { DesktopMonthCalendar } from '../views/desktop/DesktopMonthCalendar';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
-import { parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
+import { formatTodoOccurrenceTitle, getTodayDateKey, isTodoCompletedOnDate, parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
 import { TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
 import { TodoScheduleToolbar, TodoScheduleLockButton, TODO_SCHEDULE_TOOL_CLASS } from './TodoScheduleToolbar';
 import { TodoMonthViewProps } from './TodoMonthView';
@@ -46,6 +46,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
   const workspaceRef = useRef<HTMLElement>(null);
   const rail = useTodoScheduleRail(workspaceRef);
   const { todos, logs, todoCategories, activityCategories, scopes, referenceDate, entryJumpSignal, onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false } = props;
+  const todayDateKey = getTodayDateKey();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('todoDesktopMonthSidebarCollapsed') === 'true');
   const [activeTab, setActiveTab] = useState<DesktopMonthSidebarTab>('scheduled');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -222,7 +223,18 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
           {selectedDay ? <>
             <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button><button type="button" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div>
             <div className="desktop-month-sidebar-scroll">
-              {dayEntries.length ? dayEntries.map(entry => <button type="button" key={`${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`} className="desktop-month-day-entry" onClick={() => onOpenTodo?.(entry.todo, entry.occurrenceDateKey || selectedDay || undefined)}><span className="flex min-w-0 items-center gap-1.5"><TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} /><span className="truncate"><PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span></span><small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small></button>) : <p className="desktop-month-empty">当天暂无排期</p>}
+              {dayEntries.length ? dayEntries.map((entry) => (
+                <button type="button" key={`${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`} className="desktop-month-day-entry"
+                  onClick={() => onOpenTodo?.(entry.todo, entry.occurrenceDateKey || selectedDay || undefined)}>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} />
+                    <span className={`truncate ${isTodoCompletedOnDate(entry.todo, todayDateKey) ? 'line-through' : ''}`}>
+                      <PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText>
+                    </span>
+                  </span>
+                  <small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small>
+                </button>
+              )) : <p className="desktop-month-empty">当天暂无排期</p>}
             </div>
             <button type="button" className="desktop-month-add-day" onClick={() => onOpenDay?.(selectedDay)}><Plus size={15} />添加排期</button>
           </> : <>

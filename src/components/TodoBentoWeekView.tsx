@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-20: Strikes through schedule titles using the task's current completion state.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Shares the compact planner toolbar while keeping the original Todo date-picker style.
@@ -45,6 +46,8 @@ import {
   formatDateKey,
   formatWeekTodoLineTitle,
   getPrimaryTodoScheduleEntryKind,
+  getTodayDateKey,
+  isTodoCompletedOnDate,
   TodoDateEntry,
   WeekTodoEntry
 } from '../utils/todoScheduleUtils';
@@ -218,7 +221,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
   const today = useMemo(() => new Date(), []);
-  const todayDateKey = useMemo(() => formatDateKey(today), [today]);
+  const todayDateKey = getTodayDateKey();
   const touchDragActivatedRef = useRef(false);
   const touchDraggingEntryRef = useRef<BentoDraggableEntry | null>(null);
   const touchDragTargetDateRef = useRef<string | null>(null);
@@ -846,18 +849,18 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
                         const markerColor = getEntryMarkerColor(entry);
                             const draggable = !isScheduleLocked && Boolean(entry.badges.deadline || entry.badges.scheduled || entry.badges.maybe);
                             const fullTitle = formatWeekTodoLineTitle(entry);
-                            const completedDateKey = entry.todo.completedAt ? formatDateKey(new Date(entry.todo.completedAt)) : null;
+                            const isCompleted = isTodoCompletedOnDate(entry.todo, todayDateKey);
                             const isScheduledOverdue = Boolean(
                               entry.badges.scheduled &&
                               entry.todo.scheduledDate &&
                               entry.todo.scheduledDate < todayDateKey &&
-                              !completedDateKey
+                              !isCompleted
                             );
                             const isDeadlineOverdue = Boolean(
                               entry.badges.deadline &&
                               entry.todo.deadlineDate &&
                               entry.todo.deadlineDate < todayDateKey &&
-                              !completedDateKey
+                              !isCompleted
                             );
                             const orderedBadges = [
                               entry.badges.deadline ? { key: 'deadline', label: 'Due', color: '#8f6f6b', overdue: isDeadlineOverdue } : null,
@@ -889,7 +892,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
                                   onTouchStart={(event) => draggable && handleTouchDragStart(entry, event)}
                                   className={`min-w-0 flex-1 text-left ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                                 >
-                                  <div className="truncate text-[0.78rem] font-medium uppercase leading-5 text-stone-900 md:text-[0.82rem]" title={protectText(fullTitle, 'todo')}>
+                                  <div className={`truncate text-[0.78rem] font-medium uppercase leading-5 md:text-[0.82rem] ${isCompleted ? 'text-stone-400 line-through' : 'text-stone-900'}`} title={protectText(fullTitle, 'todo')}>
                                     <span><PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                     {entry.parentTitle && (
                                       <span className="text-stone-400">{' @'}<PrivacyText>{entry.parentTitle}</PrivacyText></span>

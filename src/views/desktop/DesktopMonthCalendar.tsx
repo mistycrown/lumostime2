@@ -1,5 +1,6 @@
 /**
  * @file DesktopMonthCalendar.tsx
+ * @updated 2026-11-20: Uses current task completion for month cells and trace bars.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Marks the weekday heading for 28px alignment with the main planner scheduling rail.
@@ -32,6 +33,8 @@ import {
   buildTodoDateEntryMap,
   buildTodoMonthWeekLayout,
   formatDateKey,
+  getTodayDateKey,
+  isTodoCompletedOnDate,
   TodoDateEntry,
   TodoMonthWeekLayout,
   TodoWeekTraceSegment
@@ -141,8 +144,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
   const { protectText } = usePrivacyText();
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
-  const today = useMemo(() => new Date(), []);
-  const todayDateKey = useMemo(() => formatDateKey(today), [today]);
+  const todayDateKey = getTodayDateKey();
   const calendarBodyRef = useRef<HTMLDivElement | null>(null);
   const wheelLockRef = useRef(false);
   const [draggingEntry, setDraggingEntry] = useState<TodoDateEntry | null>(null);
@@ -410,7 +412,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                       });
                     } : undefined}
                   >
-                    <span className="truncate whitespace-nowrap"><PrivacyText>{segment.entry.todo.title}</PrivacyText></span>
+                    <span className={`truncate whitespace-nowrap ${isTodoCompletedOnDate(segment.entry.todo, todayDateKey) ? 'line-through' : ''}`}><PrivacyText>{segment.entry.todo.title}</PrivacyText></span>
                   </div>
                 ))}
               </div>
@@ -522,16 +524,14 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                           }
 
                           const draggable = isEntryDraggable(entry, isScheduleLocked);
-                          const isCompleted = entry.primaryKind === 'completed';
-                          const isTrace = entry.primaryKind === 'inProgress';
+                          const isCompleted = isTodoCompletedOnDate(entry.todo, todayDateKey);
                           const isDue = entry.primaryKind === 'deadline';
                           const isRecurring = entry.primaryKind === 'recurring';
 
                           const textClassName = isCompleted
-                            ? (isDark ? 'line-through text-stone-500/90' : 'line-through text-stone-400/90')
-                            : (isTrace
-                              ? (isDark ? 'text-stone-500' : 'text-stone-400')
-                              : (isDark ? 'text-stone-200' : 'text-stone-800'));
+                            ? (isDark ? 'text-stone-500/90' : 'text-stone-400/90')
+                            : (isDark ? 'text-stone-200' : 'text-stone-800');
+                          const titleClassName = `truncate flex-1 ${isCompleted ? 'line-through' : ''}`;
 
                           const shapeClassName = entry.primaryKind === 'maybe'
                             ? 'rounded-[2px] px-[3px]'
@@ -572,7 +572,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                                   }}
                                   className="flex w-full items-center justify-between gap-0.5 text-left"
                                 >
-                                  <span className="truncate flex-1"><PrivacyText kind="todo">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
+                                  <span className={titleClassName}><PrivacyText kind="todo">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                   {isDue && (
                                     <Flag size={10} style={{ color: markerColor, fill: markerColor, paddingRight: '2px' }} className="shrink-0 ml-0.5" />
                                   )}
@@ -582,7 +582,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                                 </button>
                               ) : (
                                 <div className="flex w-full items-center justify-between gap-0.5">
-                                  <span className="truncate flex-1"><PrivacyText kind="todo">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
+                                  <span className={titleClassName}><PrivacyText kind="todo">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                   {isDue && (
                                     <Flag size={10} style={{ color: markerColor, fill: markerColor, paddingRight: '2px' }} className="shrink-0 ml-0.5" />
                                   )}
