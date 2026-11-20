@@ -4,6 +4,7 @@
  * @output CSS-pixel scroll bounds, relative scroll delta, and reversible capture state
  * @pos Android bundled WebView adapter; no native JavaScript interface is exposed
  * @updated 2026-11-18: Adapts internal overflow containers to Android system scrolling screenshots.
+ * @updated 2026-11-20: Honors visible primary scrollers in split views such as the Bento timeline.
  */
 (() => {
   if (window.__lumosScrollCapture) return;
@@ -66,6 +67,7 @@
     if (session) return null;
     const candidates = new Set(Array.from(document.querySelectorAll('*')).filter(isScrollable));
     let bestScore = 0;
+    let bestPriority = 0;
     selected = null;
     for (const element of candidates) {
       const bounds = boundsOf(element);
@@ -86,8 +88,14 @@
           if (hit === element) hits++;
         }
       }
+      if (!hits) continue;
+      const priority = element.matches('[data-scroll-capture="primary"]') ? 1 : 0;
       const score = (bounds.right - bounds.left) * (bounds.bottom - bounds.top) * hits / 9;
-      if (score > bestScore) { bestScore = score; selected = element; }
+      if (priority > bestPriority || (priority === bestPriority && score > bestScore)) {
+        bestPriority = priority;
+        bestScore = score;
+        selected = element;
+      }
     }
     return metrics(selected);
   };

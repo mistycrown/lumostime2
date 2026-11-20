@@ -4,6 +4,7 @@
  * @output Assertions for target selection, tile scrolling, clipping, and session restoration
  * @pos Offline system scroll capture verification; Android callback rendering needs a device
  * @updated 2026-11-18: Exercises nested scroll capture without mocked DOM geometry.
+ * @updated 2026-11-20: Verifies the real mobile Bento layout when a preview URL is supplied.
  */
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,8 +13,36 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const preview = process.argv[2];
+if (preview && !/^http:\/\/(127\.0\.0\.1|localhost):\d+\/$/.test(preview)) {
+  throw new Error('Expected a local preview origin');
+}
 const directory = await mkdtemp(path.join(tmpdir(), 'lumostime-scroll-capture-'));
 const adapter = await readFile('android/app/src/main/assets/lumos-scroll-capture.js', 'utf8');
+const seedBento = async () => {
+  const date = new Date();
+  const today = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  localStorage.setItem('lumos_default_view', 'TIMELINE');
+  localStorage.setItem('lumostime_timeline_layout', 'timeline-todo');
+  localStorage.setItem('lumostime_timeline_todo_sidebar_collapsed', 'false');
+  localStorage.setItem('lumostime_timeline_todo_sidebar_ratio', '0.7');
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('lumostime_app_storage');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction('app_data', 'readwrite');
+    const todos = Array.from({ length: 30 }, (_, index) => ({
+      id: 'capture-' + index, categoryId: 'capture', title: 'Capture task ' + index,
+      scheduledDate: today, isCompleted: false
+    }));
+    transaction.objectStore('app_data').put({ key: 'todos', value: todos });
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+  db.close();
+};
 await writeFile(path.join(directory, 'adapter.js'), adapter, 'utf8');
 await writeFile(path.join(directory, 'main.cjs'), `
 const { app, BrowserWindow } = require('electron');
@@ -23,7 +52,7 @@ const path = require('node:path');
 app.setPath('userData', path.join(__dirname, 'profile'));
 const watchdog = setTimeout(() => { console.error('Scroll capture verification timed out'); app.exit(1); }, 45000);
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ show: false, width: 390, height: 844,
+  const win = new BrowserWindow({ show: false, width: 390, height: 844, useContentSize: true,
     webPreferences: { contextIsolation: true, backgroundThrottling: false, offscreen: true } });
   const adapter = await fs.readFile(path.join(__dirname, 'adapter.js'), 'utf8');
   const run = script => win.webContents.executeJavaScript(script);
@@ -60,13 +89,13 @@ app.whenReady().then(async () => {
   assert.equal(await run('document.querySelectorAll("style").length'), 1);
   passed.push('Nested timeline: bounds exclude header/navigation, signed deltas clamp at both ends, position restores');
 
-  await fixture('<main id="main" class="scroller"><div class="content"></div></main><aside style="position:fixed;inset:0;background:#fff"><section id="modal" class="scroller" style="left:20px;right:20px;top:130px;bottom:150px"><div class="content"></div></section></aside>');
+  await fixture('<main id="main" class="scroller" data-scroll-capture="primary"><div class="content"></div></main><aside style="position:fixed;inset:0;background:#fff"><section id="modal" class="scroller" style="left:20px;right:20px;top:130px;bottom:150px"><div class="content"></div></section></aside>');
   near((await api('search()')).top, 130);
   await api('start(2)'); await api('scroll(2, 100)');
   near(await run('document.querySelector("#modal").scrollTop'), 100);
   assert.equal(await run('document.querySelector("#main").scrollTop'), 0);
   await api('end(2)');
-  passed.push('Visible modal is captured without scrolling the covered page');
+  passed.push('Visible modal is captured even when it covers the primary page scroller');
 
   await fixture('<main class="scroller"><div class="content"></div><aside style="position:fixed;inset:0;background:white">Blocking overlay</aside></main>');
   assert.equal(await api('search()'), null, 'fixed child overlay must not expose its underlying scrolling ancestor');
@@ -139,6 +168,48 @@ app.whenReady().then(async () => {
   near(landscape.right, await run('document.querySelector(".scroller").clientWidth'));
   await api('start(7)'); near((await api('scroll(7, 123.5)')).delta, 123.5); await api('end(7)');
   passed.push('Landscape layout uses the current viewport');
+
+  const preview = ${JSON.stringify(preview ?? '')};
+  if (preview) {
+    win.setContentSize(390, 844);
+    const waitFor = async selector => {
+      for (let i = 0; i < 100; i++) {
+        if (await run('Boolean(document.querySelector(' + JSON.stringify(selector) + '))')) return;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      throw new Error('Missing ' + selector);
+    };
+    await win.loadURL(preview);
+    await waitFor('.app-workspace');
+    await run(${JSON.stringify('(' + seedBento.toString() + ')()')});
+    await win.loadURL(preview);
+    await waitFor('section[aria-label="全天时间轴"] > div');
+    await waitFor('aside[aria-label="待办与日课"] > .overflow-y-auto');
+    await run(adapter);
+    const state = () => run(\`(() => {
+      const canvas = document.querySelector('section[aria-label="全天时间轴"] > div');
+      const sidebar = document.querySelector('aside[aria-label="待办与日课"] > .overflow-y-auto');
+      return { canvas: canvas.getBoundingClientRect().toJSON(), canvasTop: canvas.scrollTop,
+        canvasRange: canvas.scrollHeight - canvas.clientHeight, sidebar: sidebar.getBoundingClientRect().toJSON(),
+        sidebarTop: sidebar.scrollTop, sidebarRange: sidebar.scrollHeight - sidebar.clientHeight };
+    })()\`);
+    await run(\`document.querySelector('section[aria-label="全天时间轴"] > div').scrollTop = 320\`);
+    const bento = await state();
+    assert.ok(bento.sidebarRange > 0 && bento.sidebar.width > bento.canvas.width, 'The wider Bento sidebar really scrolls: ' + JSON.stringify(bento));
+    assert.ok(bento.canvasRange > bento.canvas.height, 'The timeline spans more than two viewports');
+    const target = await api('search()');
+    assert.ok(target && Math.abs(target.left - bento.canvas.left) < 1 && Math.abs(target.right - bento.canvas.right) < 1,
+      'Bento capture must select the timeline: ' + JSON.stringify({ target, bento }));
+    assert.deepEqual(await api('start(9)'), target);
+    near((await api('scroll(9, 500)')).delta, 500);
+    near((await state()).canvasTop, bento.canvasTop + 500);
+    assert.equal((await state()).sidebarTop, bento.sidebarTop);
+    near((await api('scroll(9, 10000)')).delta, bento.canvasRange - bento.canvasTop);
+    near((await api('scroll(9, -10000)')).delta, -bento.canvasTop);
+    await api('end(9)');
+    near((await state()).canvasTop, bento.canvasTop);
+    passed.push('Mobile Bento captures the full timeline beyond one screen, even with a wider scrollable sidebar, and restores position');
+  }
   console.log(JSON.stringify({ passed, directory: __dirname }, null, 2));
   clearTimeout(watchdog);
   app.exit(0);
