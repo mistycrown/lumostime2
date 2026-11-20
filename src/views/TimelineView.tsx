@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @updated 2026-11-18: Adds daily timeline image sharing with two paper templates beside the text export.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Passes todo categories to the plan replacement picker.
@@ -52,6 +53,7 @@
  * @updated 2026-08-25: Rendered the More menu through a page-level portal so split-pane dividers cannot cover it.
  * @updated 2026-08-25: Rendered custom activity attributes below notes in the main timeline.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { lazy, Suspense, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -2015,7 +2017,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                                         {/* Time Marker - Category Title */}
                                         <div className="absolute -left-[60px] top-0.5 w-[45px] text-right flex flex-col items-end">
                                             <span className="text-xs font-bold text-stone-500 leading-tight">
-                                                {category}
+                                                <PrivacyText kind="group">{category}</PrivacyText>
                                             </span>
                                         </div>
 
@@ -2059,7 +2061,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                                                             ? 'text-stone-400 line-through'
                                                             : 'text-stone-600'
                                                     }`}>
-                                                        {item.content}
+                                                        <PrivacyText kind="check">{item.content}</PrivacyText>
                                                         {item.type !== 'auto' && item.manualMode === 'count' && (
                                                             <span className="ml-1 text-xs">
                                                                 (
@@ -2567,7 +2569,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                 </div>
             )}
 
-            {isSidebarTodoListPickerOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-stone-950/20 px-4 py-[max(1rem,var(--app-safe-area-top))] pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onMouseDown={() => setIsSidebarTodoListPickerOpen(false)}><div role="dialog" aria-modal="true" aria-label="切换待办列表" className="my-auto flex max-h-[min(82vh,42rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-stone-200 bg-[#fdfbf7] shadow-xl dark:border-stone-700 dark:bg-stone-900" onMouseDown={(event) => event.stopPropagation()}><div className="flex shrink-0 items-center justify-between border-b border-stone-200 px-4 py-3 dark:border-stone-700"><h2 className="text-sm font-bold text-stone-800 dark:text-stone-100">切换待办列表</h2><button type="button" onClick={() => setIsSidebarTodoListPickerOpen(false)} className="flex h-8 w-8 items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label="关闭"><X size={18} /></button></div><div className="min-h-0 flex-1 overflow-y-auto p-2"><button type="button" onClick={() => { setSidebarTodoCategoryId(null); setIsSidebarTodoListPickerOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors ${!sidebarTodoCategoryId ? 'bg-stone-200/70 font-bold text-stone-900 dark:bg-stone-800 dark:text-stone-50' : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'}`}><ListTodo size={17} />今日</button>{sidebarTodoListOptions.map((category) => <button key={category.id} type="button" onClick={() => { setSidebarTodoCategoryId(category.id); setIsSidebarTodoListPickerOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors ${sidebarTodoCategoryId === category.id ? 'bg-stone-200/70 font-bold text-stone-900 dark:bg-stone-800 dark:text-stone-50' : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'}`}><IconRenderer icon={category.icon} uiIcon={category.uiIcon} size={17} /><span className="truncate">{category.name}</span></button>)}</div></div></div>}
+            {isSidebarTodoListPickerOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-stone-950/20 px-4 py-[max(1rem,var(--app-safe-area-top))] pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onMouseDown={() => setIsSidebarTodoListPickerOpen(false)}><div role="dialog" aria-modal="true" aria-label="切换待办列表" className="my-auto flex max-h-[min(82vh,42rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-stone-200 bg-[#fdfbf7] shadow-xl dark:border-stone-700 dark:bg-stone-900" onMouseDown={(event) => event.stopPropagation()}><div className="flex shrink-0 items-center justify-between border-b border-stone-200 px-4 py-3 dark:border-stone-700"><h2 className="text-sm font-bold text-stone-800 dark:text-stone-100">切换待办列表</h2><button type="button" onClick={() => setIsSidebarTodoListPickerOpen(false)} className="flex h-8 w-8 items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label="关闭"><X size={18} /></button></div><div className="min-h-0 flex-1 overflow-y-auto p-2"><button type="button" onClick={() => { setSidebarTodoCategoryId(null); setIsSidebarTodoListPickerOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors ${!sidebarTodoCategoryId ? 'bg-stone-200/70 font-bold text-stone-900 dark:bg-stone-800 dark:text-stone-50' : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'}`}><ListTodo size={17} />今日</button>{sidebarTodoListOptions.map((category) => <button key={category.id} type="button" onClick={() => { setSidebarTodoCategoryId(category.id); setIsSidebarTodoListPickerOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors ${sidebarTodoCategoryId === category.id ? 'bg-stone-200/70 font-bold text-stone-900 dark:bg-stone-800 dark:text-stone-50' : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'}`}><IconRenderer icon={category.icon} uiIcon={category.uiIcon} size={17} /><span className="truncate"><PrivacyText kind="group">{category.name}</PrivacyText></span></button>)}</div></div></div>}
 
             {/* Floating AI Button (Above Add) */}
             <FloatingButton

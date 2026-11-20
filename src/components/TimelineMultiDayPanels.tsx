@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayPanels.tsx
+ * @updated 2026-11-20: Masks task names in accessible completion labels.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Suppresses native edge stretching in independently scrollable agenda columns.
  * @updated 2026-11-12: Keeps agenda content readable while disabling todos, completion and reviews when locked.
@@ -9,6 +10,7 @@
  * @updated 2026-11-12: Adds compact draggable task titles for creating planned time blocks.
  */
 import React from 'react';
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import { BookOpen, Check, Flag, Repeat2 } from 'lucide-react';
 import { Category, TodoItem } from '../types';
 import { canCompleteTodoOccurrence } from '../utils/todoOccurrenceUtils';
@@ -31,7 +33,9 @@ interface AgendaColumnProps extends TimelineTodoDragActions {
 
 const REVIEW_LABELS = { daily: '日回顾', weekly: '周回顾', monthly: '月回顾' };
 
-export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ dateKey, entries, todos, categories, reviewKinds, reviews, onOpenReview, onSelectTodo, onToggleTodoCompletion, readOnly = false, ...dragActions }) => (
+export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ dateKey, entries, todos, categories, reviewKinds, reviews, onOpenReview, onSelectTodo, onToggleTodoCompletion, readOnly = false, ...dragActions }) => {
+  const { protectText } = usePrivacyText();
+  return (
   <div data-overview-todos={dateKey} className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-y-none border-l border-stone-200/70 px-1.5 py-1 [scrollbar-width:none] dark:border-stone-700/80 md:px-2">
     {entries.map(({ todo, badges, occurrenceDateKey }) => {
       const actionDateKey = occurrenceDateKey || dateKey;
@@ -41,7 +45,7 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
       const title = `${formatTodoOccurrenceTitle(todo, occurrenceDateKey)}${parent ? ` @${parent.title}` : ''}`;
       const color = categories.find((category) => category.id === todo.linkedCategoryId)?.themeColor || '#78716c';
       return <div key={`${todo.id}-${actionDateKey}`} data-overview-todo-row className="flex h-5 min-w-0 items-center gap-1">
-        <button type="button" disabled={readOnly || locked || !onToggleTodoCompletion} aria-label={`${completed ? '标记为未完成' : '标记为已完成'}：${todo.title}`}
+        <button type="button" disabled={readOnly || locked || !onToggleTodoCompletion} aria-label={`${completed ? '标记为未完成' : '标记为已完成'}：${protectText(todo.title)}`}
           onClick={() => onToggleTodoCompletion?.(todo, actionDateKey)} className="flex h-5 w-4 shrink-0 items-center justify-center text-stone-400 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 disabled:cursor-default">
           {locked ? <Repeat2 size={10} /> : <span className="flex h-[11px] w-[11px] items-center justify-center rounded-[3px] border border-current" style={completed ? { color } : undefined}>{completed && <Check size={8} />}</span>}
         </button>
@@ -63,4 +67,5 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
       })}
     </div>
   </div>
-);
+  );
+};

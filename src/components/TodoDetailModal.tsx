@@ -1,5 +1,6 @@
 /**
  * @file TodoDetailModal.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-16: Unifies selected detail controls on the active theme accent color.
  * @updated 2026-11-15: Preserves weekly skip dates, historical exceptions and single-occurrence moves during autosave.
  * @updated 2026-11-09: Preserves and displays dual icons created by the activity setup assistant.
@@ -52,6 +53,7 @@
  *
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText, PrivacyInput, PrivacyTextarea } from './PrivacyText';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { TodoItem, TodoCategory, Log, Category, Scope, TodoProgressTrackingMode, TodoRecurrenceFrequency, TodoRecurrenceRule, TodoRecurringPlanConfig, TodoReminderField, TodoReminders, TodoExecutionTag } from '../types';
 import { ScopeAssociation } from './ScopeAssociation';
@@ -1208,7 +1210,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-stone-500 text-sm font-medium bg-stone-100 px-3 py-1 rounded-full flex items-center gap-2">
               <IconRenderer icon={selectedCategory.icon} uiIcon={selectedCategory.uiIcon} className="text-sm" />
-              <span>{selectedCategory.name}</span>
+              <span><PrivacyText kind="group">{selectedCategory.name}</PrivacyText></span>
             </span>
             {isQuickReminder && (
               <span className="text-stone-500 text-sm font-medium bg-stone-100 px-3 py-1 rounded-full">小事</span>
@@ -1294,7 +1296,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-stone-600">继承信息</label>
                   <div className="space-y-2 text-sm leading-6 text-stone-500">
-                    <div>分类：{selectedCategory.name}</div>
+                    <div>分类：<PrivacyText kind="group">{selectedCategory.name}</PrivacyText></div>
                     <div>关联活动：{linkedActivityLabel}</div>
                     <div>关联领域：{inheritedScopeLabel}</div>
                     {parentTodo && (
@@ -1304,7 +1306,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                         className="block text-left transition-colors hover:text-stone-800"
                       >
                         <span className="underline decoration-dashed underline-offset-4">
-                          主任务：{parentTodo.title}
+                          主任务：<PrivacyText>{parentTodo.title}</PrivacyText>
                         </span>
                       </button>
                     )}
@@ -1315,6 +1317,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                   <label className="mb-2 block text-sm font-semibold text-stone-600">分类</label>
                   <AssociationOptionGrid
                     items={realTodoCategories}
+                    privacyKind="group"
                     isSelected={(cat) => selectedCategoryId === cat.id}
                     onSelect={(cat) => setSelectedCategoryId(cat.id)}
                     selectedClassName="bg-[var(--accent-color)] text-white border-transparent"
@@ -1325,7 +1328,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
               )}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-stone-600">待办名称</label>
-                <input
+                <PrivacyInput privacyKind="todo"
                   ref={taskNameInputRef}
                   type="text"
                   value={inputTitle}
@@ -1341,7 +1344,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
               </div>
               <div>
                 <label className="mb-2 block text-sm font-semibold text-stone-600">备注</label>
-                <textarea
+                <PrivacyTextarea
                   value={note}
                   onChange={e => setNote(e.target.value)}
                   className="min-h-[100px] w-full resize-none rounded-lg border border-stone-200 bg-stone-50 px-3.5 py-3 text-[13px] text-stone-700 outline-none transition-colors focus:border-stone-400"
@@ -2031,7 +2034,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                   className="group flex w-full items-start justify-between gap-4 py-2 text-left transition-colors hover:text-stone-900"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-stone-700 transition-colors group-hover:text-stone-900">{parentTodo.title}</div>
+                    <div className="truncate text-base font-semibold text-stone-700 transition-colors group-hover:text-stone-900"><PrivacyText>{parentTodo.title}</PrivacyText></div>
                     <div className="mt-1 text-[11px] tracking-[0.12em] text-stone-400">
                       {parentTodo.scheduledDate ? `安排 ${formatDateFieldValue(parentTodo.scheduledDate)}` : '主任务未设置安排日期'}
                     </div>
@@ -2111,7 +2114,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
                       >
                         <div className="min-w-0">
                           <div className={`truncate text-base font-semibold transition-colors ${childTodo.isCompleted || childTodo.abandonedAt ? 'text-stone-400 line-through' : 'text-stone-700 group-hover:text-stone-900'}`}>
-                            {childTodo.title}
+                            <PrivacyText>{childTodo.title}</PrivacyText>
                           </div>
                           {childTodo.abandonedAt ? (
                             <div className="mt-1 flex items-center gap-1 text-[11px] text-stone-400" aria-label="放弃日期">
@@ -2213,7 +2216,7 @@ export const TodoDetailModal: React.FC<TodoDetailModalProps> = ({
 
                   {isDirectChildLog && linkedTodo?.title && (
                     <span className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded bg-stone-50/30">
-                      @{linkedTodo.title}
+                      @<PrivacyText>{linkedTodo.title}</PrivacyText>
                     </span>
                   )}
 

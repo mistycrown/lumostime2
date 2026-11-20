@@ -1,5 +1,6 @@
 /**
  * @file AssociatedTodoList.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Paginates associated todos in groups of ten roots while keeping subtasks with their parent.
  * @updated 2026-10-18: Shows abandoned associations with an icon and date without a text status label.
  * @input Filtered associated todos, logs, and todo edit/toggle callbacks
@@ -17,6 +18,7 @@
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
 
+import { PrivacyText } from './PrivacyText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Ban, Check, ChevronRight } from 'lucide-react';
 import { Log, TodoItem } from '../types';
@@ -171,7 +173,7 @@ export const AssociatedTodoList: React.FC<AssociatedTodoListProps> = ({
                   </div>
                 </button>
                 <span className={`flex-1 text-sm font-medium truncate min-w-0 ${todo.isCompleted || todo.abandonedAt ? 'line-through text-stone-300' : 'text-stone-700'}`}>
-                  {todo.title}
+                  <PrivacyText>{todo.title}</PrivacyText>
                 </span>
 
                 {(todo.isCompleted || todo.abandonedAt || todoDuration > 0) && (

@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @updated 2026-11-12: Supports view-only content, cancelling active edits and rejecting pointer, keyboard and imperative drop mutations.
  * @updated 2026-11-12: Uses one pointer-anchored floating preview and hides the stationary source during cross-day dragging.
  * @updated 2026-11-12: Adds whole-block cross-day previews/commits and cancelled-drop recovery for multi-day editing.
@@ -36,6 +37,7 @@
  * @updated 2026-08-26: Applies privacy-mode blurring to notes in split-layout time blocks.
  * @updated 2026-08-26: Renders Routine Markdown checklist notes as visual checkbox rows.
  */
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TimelineBlockDragPreview, TimelineBlockDragGeometry, TimelineBlockDragPreviewHandle } from './TimelineBlockDragPreview';
@@ -354,6 +356,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   resolveMoveDay,
   onLogMovePreview
 }, ref) => {
+  const { protectText } = usePrivacyText();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pinchRef = useRef<{ distance: number; hourHeight: number } | null>(null);
   const pinchBlockTapSuppressionUntilRef = useRef<number>(0);
@@ -458,11 +461,11 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         endLabel: formatTime(new Date(endTime)),
         activityLabel: plannedActivity?.name,
         activity: plannedActivity,
-        linkedTodoLabel: linkedTodo?.title,
+        linkedTodoLabel: linkedTodo ? protectText(linkedTodo.title) : undefined,
         linkedScopeNames,
         isPlanned: Boolean(log.isPlanned)
       };
-    })), [logs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides]);
+    })), [logs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setCurrentTime(new Date()), 30000);
@@ -1434,7 +1437,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
             }} /></React.Suspense>
         ) : isPlanTimeEditing && !isActivePlanDeleteLocked ? (
           <TimelinePlanTimeEditor key={`${activePlanLog.id}-${activePlanLog.startTime}-${activePlanLog.endTime}`}
-            log={activePlanLog} title={activePlanTodo?.title || activePlanLog.title || '计划'} isDarkMode={isDarkMode}
+            log={activePlanLog} title={protectText(activePlanTodo?.title || activePlanLog.title || '计划', 'todo')} isDarkMode={isDarkMode}
             onBack={() => setIsPlanTimeEditing(false)} onSave={(range) => {
               const liveLog = logs.find((log) => log.id === activePlanLog.id) || null;
               const updated = buildRescheduledTimelinePlan(liveLog, todos, range);
@@ -1466,7 +1469,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
           >
             <div className="relative border-b border-stone-200 px-5 py-4 pr-14 dark:border-stone-700">
               <div className="text-[11px] uppercase tracking-[0.22em] text-stone-400">Plan</div>
-              <div className="mt-1 min-w-0 truncate text-lg font-medium text-stone-800 dark:text-stone-100">{activePlanTodo?.title || activePlanLog.title || '计划'}</div>
+              <div className="mt-1 min-w-0 truncate text-lg font-medium text-stone-800 dark:text-stone-100">{protectText(activePlanTodo?.title || activePlanLog.title || '计划')}</div>
               {activePlanAssociations && <div className="mt-1 break-words text-xs leading-relaxed text-stone-500 dark:text-stone-400">{activePlanAssociations}</div>}
               <div className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">{formatTimelinePlanTime(activePlanLog)}</div>
               <button type="button" onClick={withPlanActionInteractionGuard(closePlanActions)} className="absolute right-4 top-4 rounded-full p-2 text-stone-400 transition-colors hover:bg-white hover:text-stone-600 dark:hover:bg-stone-800 dark:hover:text-stone-200" aria-label="关闭计划操作">

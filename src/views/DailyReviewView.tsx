@@ -1,5 +1,6 @@
 /**
  * @file DailyReviewView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-10-17: Enables daily log detail dialogs on category/activity statistics rows.
  * @updated 2026-10-16: Commits edits after a short pause and on field blur, with exit/background saving as a fallback.
  * @updated 2026-10-11: Enables note-style autocomplete in guide answers using full log history.
@@ -16,6 +17,7 @@
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useState, useMemo, useEffect } from 'react';
 import { ChevronLeft, Trash2, Sparkles, Edit3, RefreshCw, Calendar } from 'lucide-react';
 import { DailyReview, ReviewTemplate, ReviewAnswer, Category, Log, TodoCategory, TodoItem, Scope, ReviewQuestion, NarrativeTemplate, CheckTemplate, CheckItem } from '../types';
@@ -804,7 +806,7 @@ export const DailyReviewView: React.FC<DailyReviewViewProps> = ({
                                                                 className="inline-block align-middle mr-1"
                                                             />
                                                         )}
-                                                        <span className="align-middle">{category}</span>
+                                                        <span className="align-middle"><PrivacyText kind="group">{category}</PrivacyText></span>
                                                     </h3>
                                                     {/* syncToTimeline toggle */}
                                                     <button
@@ -874,7 +876,7 @@ export const DailyReviewView: React.FC<DailyReviewViewProps> = ({
                                                                             className="inline-block align-middle mr-1"
                                                                         />
                                                                     )}
-                                                                    <span className="align-middle">{item.content}</span>
+                                                                    <span className="align-middle"><PrivacyText kind="check">{item.content}</PrivacyText></span>
                                                                     {isCountMode && countMetrics && (
                                                                         <button
                                                                             className="ml-2 text-xs text-stone-500 hover:text-stone-700 hover:underline align-middle transition-colors cursor-pointer"

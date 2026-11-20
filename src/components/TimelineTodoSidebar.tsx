@@ -1,5 +1,6 @@
 /**
  * @file TimelineTodoSidebar.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-10-18: Excludes abandoned tasks from active pinned and category shortcuts.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -15,6 +16,7 @@
  * @updated 2026-07-30: Tightens the todo list gutter and uses the shared 26%-70% split ratio bounds.
  * @updated 2026-07-30: Shares the row pointer-drag lifecycle with the quick-color sidebar through a common hook.
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronRight, ClipboardCheck, ListTodo, Repeat2 } from 'lucide-react';
@@ -219,7 +221,7 @@ const TodoRow: React.FC<{
       className="flex min-w-0 flex-1 touch-pan-y items-center gap-2 py-2.5 pr-1 text-left transition-colors hover:bg-stone-50 dark:hover:bg-stone-800/70"
     >
       <span className={`min-w-0 flex-1 truncate text-sm font-bold leading-5 transition-colors ${isCompleted ? 'text-stone-400 line-through dark:text-stone-500' : 'text-stone-700 group-hover:text-stone-950 dark:text-stone-200 dark:group-hover:text-white'}`}>
-        {formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}
+        <PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText>
       </span>
     </button>
     {dragFeedback && typeof document !== 'undefined' && createPortal(
@@ -228,7 +230,7 @@ const TodoRow: React.FC<{
         style={{ left: `${dragFeedback.x + 16}px`, top: `${dragFeedback.y - 12}px` }}
       >
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dragFeedback.isTarget ? 'var(--accent-color, #1c1917)' : '#a8a29e' }} />
-        <span className="truncate">{entry.todo.title}</span>
+        <span className="truncate"><PrivacyText>{entry.todo.title}</PrivacyText></span>
       </div>,
       document.body
     )}
@@ -257,13 +259,13 @@ const CheckRow: React.FC<{ item: CheckItem; onClick: () => void }> = ({ item, on
       >
         {markerLabel !== null ? markerLabel : (isCompleted && <Check size={11} strokeWidth={2.5} />)}
       </span>
-      <span className={`min-w-0 flex-1 truncate text-sm font-bold leading-5 ${isCompleted ? 'text-stone-400 line-through dark:text-stone-500' : 'text-stone-700 dark:text-stone-200'}`}>{item.content}</span>
+      <span className={`min-w-0 flex-1 truncate text-sm font-bold leading-5 ${isCompleted ? 'text-stone-400 line-through dark:text-stone-500' : 'text-stone-700 dark:text-stone-200'}`}><PrivacyText kind="check">{item.content}</PrivacyText></span>
       {isCount && <span className="shrink-0 text-[10px] font-medium text-stone-400">/{target}</span>}
     </button>
   );
 };
 
-const GroupHeader: React.FC<{ icon: React.ReactNode; title: string; count: number }> = ({ icon, title, count }) => (
+const GroupHeader: React.FC<{ icon: React.ReactNode; title: React.ReactNode; count: number }> = ({ icon, title, count }) => (
   <div className="flex items-center justify-between px-2 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-stone-400 dark:text-stone-500">
     <span className="flex items-center gap-1.5">{icon}{title}</span>
     <span>{count}</span>
@@ -305,7 +307,7 @@ const TodoGroups: React.FC<{
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-64 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <section className="border-b border-stone-100 pb-3 dark:border-stone-800">
-        <GroupHeader icon={<ListTodo size={12} />} title={selectedListLabel || '待办'} count={displayedTodoCount} />
+        <GroupHeader icon={<ListTodo size={12} />} title={selectedListLabel ? <PrivacyText kind="group">{selectedListLabel}</PrivacyText> : '待办'} count={displayedTodoCount} />
         {visibleTodos.length > 0 ? (
           <div className="overflow-hidden rounded-lg">
             {todoTreeGroups.map((group) => {

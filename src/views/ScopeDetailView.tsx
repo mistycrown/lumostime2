@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Save scope drafts on exit/backgrounding instead of on each keystroke.
  * @file ScopeDetailView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-19: Identifies the scope for its saved timeline calendar mode.
  * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Adds independently persisted record-duration/note statistic cards.
@@ -15,6 +16,7 @@
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import { useBufferedRecord } from '../hooks/useBufferedRecord';
 import React, { useMemo, useState } from 'react';
 import { Scope, Log, Category, TodoItem, TodoCategory, Goal, MajorGoal } from '../types';
@@ -568,7 +570,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
                                     {linkedTodo && (
                                         <span className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded flex items-center gap-1 bg-stone-50/30">
                                             <span className="text-stone-400 font-bold">@</span>
-                                            <span className="line-clamp-1">{linkedTodo.title}</span>
+                                            <span className="line-clamp-1"><PrivacyText>{linkedTodo.title}</PrivacyText></span>
                                         </span>
                                     )}
 

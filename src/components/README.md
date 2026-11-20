@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-20: `PrivacyText` renders equal-length examples for todo titles, notes, daily checks and their groups. `PrivacyInput` and `PrivacyTextarea` mask editor values and stay read-only in privacy mode, leaving source drafts intact. Todo/daily-check lists, associated rows, calendars, drag previews, scene cards and daily-check SVG sharing use this presentation layer.
+
 Update 2026-11-19: `DetailTimelineCard` saves the selected calendar mode locally for each tag, scope, category, and filter. Image counts no longer drive the calendar mode.
 
 Update 2026-11-18: `AddLogModal` keeps its scrim unblurred and disables record-opening entrance animations on desktop, preventing a sharpness snap or panel motion over gallery and multi-day views; the mobile bottom sheet animation remains enabled.

@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Shares the compact planner toolbar while keeping the original Todo date-picker style.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -20,6 +21,8 @@
  
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
+import { PrivacyText } from './PrivacyText';
 import { formatTodoOccurrenceTitle } from '../utils/todoScheduleUtils';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -211,6 +214,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
   useReducedEffects = false,
   viewMenuNode
 }) => {
+  const { protectText } = usePrivacyText();
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
   const today = useMemo(() => new Date(), []);
@@ -885,10 +889,10 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
                                   onTouchStart={(event) => draggable && handleTouchDragStart(entry, event)}
                                   className={`min-w-0 flex-1 text-left ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                                 >
-                                  <div className="truncate text-[0.78rem] font-medium uppercase leading-5 text-stone-900 md:text-[0.82rem]" title={fullTitle}>
-                                    <span>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
+                                  <div className="truncate text-[0.78rem] font-medium uppercase leading-5 text-stone-900 md:text-[0.82rem]" title={protectText(fullTitle, 'todo')}>
+                                    <span><PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                     {entry.parentTitle && (
-                                      <span className="text-stone-400">{` @${entry.parentTitle}`}</span>
+                                      <span className="text-stone-400">{' @'}<PrivacyText>{entry.parentTitle}</PrivacyText></span>
                                     )}
                                   </div>
                                 </div>

@@ -1,5 +1,6 @@
 /**
  * @file TodoDuplicateModal.tsx
+ * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @input open state, source todo, duplicate cleanup options, confirm/close callbacks
  * @output Lightweight quick-edit modal for creating a copied todo
  * @pos Component (Modal)
@@ -9,6 +10,7 @@
  *
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyInput } from './PrivacyText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, CalendarDays, Tag, Layers3, X } from 'lucide-react';
 import { TodoDuplicateOptions, TodoItem } from '../types';
@@ -96,7 +98,7 @@ export const TodoDuplicateModal: React.FC<TodoDuplicateModalProps> = ({
             <label htmlFor="todo-duplicate-title" className="mb-2 block text-sm font-medium text-stone-700">
               副本标题
             </label>
-            <input
+            <PrivacyInput privacyKind="todo"
               id="todo-duplicate-title"
               ref={titleInputRef}
               type="text"

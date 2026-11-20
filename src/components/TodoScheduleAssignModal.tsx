@@ -1,5 +1,6 @@
 /**
  * @file TodoScheduleAssignModal.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input selected date, todo pool, todo/activity categories, assignment type, callbacks
  * @output Lightweight modal for assigning or quickly creating todos for a specific week-view day
  * @pos Component (Modal)
@@ -15,6 +16,7 @@
  *
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, CalendarDays, ChevronDown, ChevronRight, Flag, Search } from 'lucide-react';
 import { Category, TodoCategory, TodoItem } from '../types';
@@ -398,7 +400,7 @@ export const TodoScheduleAssignModal: React.FC<TodoScheduleAssignModalProps> = (
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <div className="truncate text-sm font-medium text-stone-700">{todo.title}</div>
+                            <div className="truncate text-sm font-medium text-stone-700"><PrivacyText>{todo.title}</PrivacyText></div>
                             {row.level === 0 && row.hasChildren && (
                               <span className="shrink-0 rounded-full border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-medium text-stone-400">
                                 {row.childCount}

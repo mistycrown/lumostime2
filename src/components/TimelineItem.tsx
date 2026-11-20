@@ -1,5 +1,6 @@
 /**
  * @file TimelineItem.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-09: Marks background review surfaces for taller desktop containers.
  * @input DiaryEntry data, timeline callbacks, shared timeline style settings
  * @output Memoir/timeline entry cards with text, media, reactions, and comments
@@ -9,6 +10,7 @@
  * @updated 2026-09-12: Renders Routine Markdown checklists as visual rows in Memoir entries.
  * @updated 2026-09-29: Makes review nodes inherit the active custom timeline icon and color while preserving default summary colors.
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useState, useEffect } from 'react';
 import { DiaryEntry } from '../views/journalTypes';
 import { AudioLines, Send } from 'lucide-react';
@@ -359,7 +361,7 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
                         {entry.relatedTodos?.map((todo, i) => (
                             <span key={`todo-${i}`} className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded flex items-center gap-1 bg-stone-50/30">
                                 <span className="text-stone-400 font-bold">@</span>
-                                <span className="line-clamp-1">{todo.title}</span>
+                                <span className="line-clamp-1"><PrivacyText>{todo.title}</PrivacyText></span>
                                 {todo.isProgress && todo.progressIncrement && todo.progressIncrement > 0 && (
                                     <span className="font-mono text-stone-400 ml-0.5">+{todo.progressIncrement}</span>
                                 )}

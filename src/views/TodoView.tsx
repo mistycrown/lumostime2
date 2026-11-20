@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-16: Aligns the schedule header AI and add actions with the execution header layout.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-13: Applies reduced effects to every todo row and avoids idle/background compositor layers on mobile WebViews.
@@ -48,6 +49,8 @@
  * @updated 2026-10-01: Displays completion dates in compact and loose todo rows when completedAt is available.
  * @updated 2026-10-01: Hides scheduled and deadline labels when the completion date is present.
  */
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Scope, TodoItem, TodoCategory, Category, AutoLinkRule, Log, TodoDuplicateOptions } from '../types';
 import { Ban, PlayCircle, Check, CheckCircle2, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, Diff, LayoutList, Rows, LayoutGrid, CalendarRange, Sparkles, SlidersHorizontal, CalendarDays, Flag, Repeat2, TrendingUp, ListTodo, CircleAlert, PanelRightOpen, Pin, ArrowLeftRight } from 'lucide-react';
@@ -454,7 +457,7 @@ const SwipeableTodoItem: React.FC<{
       )}
       {parentTitle && (
         <span className={hierarchyBadgeClass}>
-          <span>@{truncateHierarchyLabel(parentTitle)}</span>
+          <span>@<PrivacyText>{truncateHierarchyLabel(parentTitle)}</PrivacyText></span>
         </span>
       )}
     </>
@@ -520,7 +523,7 @@ const SwipeableTodoItem: React.FC<{
               {viewMode === 'compact' ? (
                 <span className="flex min-w-0 items-baseline">
                   <span className={`min-w-0 flex-1 truncate ${isTodoClosed(todo) ? 'text-stone-400 line-through' : 'text-stone-800'}`}>
-                    {todo.title}
+                    <PrivacyText>{todo.title}</PrivacyText>
                   </span>
                   {compactScheduleSummary && (
                     <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium leading-none text-stone-400" aria-label={todo.abandonedAt ? `放弃日期 ${compactScheduleSummary}` : undefined}>
@@ -531,7 +534,7 @@ const SwipeableTodoItem: React.FC<{
                 </span>
               ) : (
                 <span className={isTodoClosed(todo) ? 'text-stone-400 line-through' : 'text-stone-800'}>
-                  {todo.title}
+                  <PrivacyText>{todo.title}</PrivacyText>
                 </span>
               )}
             </div>
@@ -570,7 +573,7 @@ const SwipeableTodoItem: React.FC<{
 
           {/* Note - Hide in Compact Mode */}
           {viewMode === 'loose' && todo.note && (
-            <div className={`text-xs text-stone-400 mt-1 line-clamp-1 ${isPrivacyMode ? 'blur-sm select-none transition-all duration-500' : 'transition-all duration-500'}`}>{todo.note}</div>
+            <div className={`text-xs text-stone-400 mt-1 line-clamp-1 ${isPrivacyMode ? 'blur-sm select-none transition-all duration-500' : 'transition-all duration-500'}`}><PrivacyText kind="note">{todo.note}</PrivacyText></div>
           )}
 
           {viewMode === 'compact' && hierarchyBadges && (
@@ -1002,6 +1005,7 @@ const WeekTodoLineItem: React.FC<{
   onTouchDragStart: (entry: WeekTodoEntry, event: React.TouchEvent<HTMLDivElement>) => void;
   onBadgeClick: (entry: WeekTodoEntry, badgeKey: WeekQuickActionBadgeKey) => void;
 }> = ({ entry, isDragging, isScheduleLocked, onDragStart, onDragEnd, onTouchDragStart, onBadgeClick }) => {
+  const { protectText } = usePrivacyText();
   const { todo, badges, parentTitle } = entry;
   const isHistoricalOnly = !badges.scheduled && !badges.deadline && !badges.recurring && !badges.maybe && !badges.planned && (badges.completed || badges.inProgress);
   const iconClassName = isHistoricalOnly ? 'text-stone-300' : 'text-stone-400';
@@ -1072,10 +1076,10 @@ const WeekTodoLineItem: React.FC<{
         onTouchStart={(event) => dragBadgeKey && onTouchDragStart(entry, event)}
         className={`min-w-0 flex-1 ${dragBadgeKey ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >
-        <div className={`truncate text-[14px] font-medium leading-5 ${titleClassName}`} title={fullTitle}>
-          <span>{todo.title}</span>
+        <div className={`truncate text-[14px] font-medium leading-5 ${titleClassName}`} title={protectText(fullTitle, 'todo')}>
+          <span><PrivacyText>{todo.title}</PrivacyText></span>
           {parentTitle && (
-            <span className={parentTitleClassName}>{` @${parentTitle}`}</span>
+            <span className={parentTitleClassName}>{' @'}<PrivacyText>{parentTitle}</PrivacyText></span>
           )}
         </div>
       </div>
@@ -1106,6 +1110,7 @@ const WeekTodoLineItem: React.FC<{
 };
 
 export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [], multiDayActions }) => {
+  const { protectText } = usePrivacyText();
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
   const normalizedTodoCategories = useMemo(() => ensureQuickTodoCategory(categories), [categories]);
@@ -2312,8 +2317,8 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
 
     onSaveTodo(nextTodo);
     addToast('success', assignModalType === 'maybe'
-      ? `《${todo.title}》已添加 Maybe 日期 ${readableDate}`
-      : `《${todo.title}》已添加到 ${readableDate}`);
+      ? `《${protectText(todo.title)}》已添加 Maybe 日期 ${readableDate}`
+      : `《${protectText(todo.title)}》已添加到 ${readableDate}`);
   };
 
   const handleCreateTodoForDate = (draft: Partial<TodoItem>) => {
@@ -2339,7 +2344,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
     };
 
     onSaveTodo(newTodo);
-    addToast('success', `《${newTodo.title}》已添加到 ${readableDate}`);
+    addToast('success', `《${protectText(newTodo.title)}》已添加到 ${readableDate}`);
   };
 
   const toggleCompactDisplaySetting = (key: keyof TodoCompactDisplaySettings) => {
@@ -2794,7 +2799,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                   }
                   ${!isSidebarOpen ? 'justify-center w-12 h-12 md:w-14 md:h-14' : 'w-full h-12 md:h-14 px-4'}
                 `}
-                title={!isSidebarOpen ? category.name : undefined}
+                title={!isSidebarOpen ? protectText(category.name, 'group') : undefined}
               >
                 {isSelected && (
                   <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full" style={{ backgroundColor: 'var(--accent-color)' }}></div>
@@ -2807,7 +2812,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                 />
                 {isSidebarOpen && (
                   <span className={`desktop-category-label text-sm whitespace-nowrap transition-all ${isSelected ? 'font-bold' : 'font-medium'}`}>
-                    {category.name}
+                    <PrivacyText kind="group">{category.name}</PrivacyText>
                   </span>
                 )}
               </button>
@@ -2912,7 +2917,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
         <div className="mb-6 mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:mt-0">
           <div className="contents">
             <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex flex-wrap items-center gap-x-3 gap-y-2">
-              {selectedCategoryName}
+              {isVirtualCategory ? selectedCategoryName : <PrivacyText kind="group">{selectedCategoryName}</PrivacyText>}
               <span className="text-stone-300 text-lg font-normal">Tasks</span>
               {isScheduleCategory && <button type="button"
                 aria-label={isVirtualExecutionCategory ? '切换到排期' : '切换到执行'}

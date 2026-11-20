@@ -1,7 +1,9 @@
 /**
  * @file CountInputModal.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @description Modal for inputting custom count value for check items
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 
@@ -57,7 +59,7 @@ export const CountInputModal: React.FC<CountInputModalProps> = ({
                 <div className="flex items-start justify-between mb-4">
                     <div className="flex-1">
                         <h3 className="text-lg font-bold text-stone-900 mb-1">设置次数</h3>
-                        <p className="text-sm text-stone-500">{itemContent}</p>
+                        <p className="text-sm text-stone-500"><PrivacyText kind="check">{itemContent}</PrivacyText></p>
                     </div>
                     <button
                         onClick={onClose}

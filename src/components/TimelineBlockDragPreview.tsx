@@ -1,11 +1,13 @@
 /**
  * @file TimelineBlockDragPreview.tsx
+ * @updated 2026-11-20: Masks linked todo names in floating time-block previews.
  * @input A dragged log, its original pointer offset/size and category presentation
  * @output One floating time block positioned directly with compositor transforms
  * @pos Component (Timeline)
  * @updated 2026-11-12: Keeps cross-day movement under the pointer without rerendering every day canvas.
  */
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import { PrivacyText } from './PrivacyText';
 import { createPortal } from 'react-dom';
 import { Category, Log, TodoItem } from '../types';
 import { toCssColor } from '../utils/colorUtils';
@@ -44,7 +46,7 @@ export const TimelineBlockDragPreview = forwardRef<TimelineBlockDragPreviewHandl
     style={{ width: geometry.width, height: geometry.height, transform: `translate3d(${position.current.x-geometry.offsetX}px,${position.current.y-geometry.offsetY}px,0)`, borderColor: color,
       backgroundColor: log.isPlanned ? (dark ? '#292524' : '#faf9f6') : `color-mix(in srgb, ${color} 16%, ${dark ? '#1c1917' : '#faf9f6'})` }}>
     <div ref={time} className="truncate text-[11px] font-bold tabular-nums">{clock(range.current.start)} - {clock(range.current.end)}</div>
-    <div className="mt-0.5 truncate text-[11px]">{todo ? `@${todo.title}` : activity ? `#${activity.name}` : log.title || category?.name}</div>
+    <div className="mt-0.5 truncate text-[11px]">{todo ? <>@<PrivacyText>{todo.title}</PrivacyText></> : activity ? `#${activity.name}` : log.title || category?.name}</div>
     {geometry.height >= 52 && log.note && <div className={`mt-0.5 line-clamp-3 whitespace-pre-wrap text-[10px] opacity-70 ${privacy ? 'blur-sm select-none' : ''}`}>{log.note}</div>}
   </div>, document.body);
 });

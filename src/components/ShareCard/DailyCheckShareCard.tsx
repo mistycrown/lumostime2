@@ -1,11 +1,13 @@
 /**
  * @file DailyCheckShareCard.tsx
+ * @updated 2026-11-20: Protects daily-check and todo presentation in privacy mode.
  * @input Daily-check month snapshots, paper layout and ink settings
  * @output Ten SVG share cards based on the v2/v4 paper habit references
  * @pos Component (ShareCard)
  * @updated 2026-11-15: Adds four v4 metric layouts for count, duration and time daily checks.
  * @updated 2026-11-15: Retains default Song typography and fixed paper grain.
  */
+import { usePrivacyText } from '../../contexts/PrivacyTextContext';
 import React, { useId } from 'react';
 import type { CheckItem } from '../../types';
 import { formatDurationMinutes, getDailyCheckDisplayType, type DailyCheckCalendarPoint } from '../../utils/dailyCheckStatsUtils';
@@ -113,8 +115,10 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
   const completed = days.filter(point => point.isCompleted).length;
   const total = days.length;
   const rate = total ? Math.round(completed / total * 100) : 0;
-  const characters = Array.from(item.content);
-  const title = characters.length > 13 ? `${characters.slice(0, 12).join('')}…` : item.content;
+  const { protectText } = usePrivacyText();
+  const displayContent = protectText(item.content, 'check');
+  const characters = Array.from(displayContent);
+  const title = characters.length > 13 ? `${characters.slice(0, 12).join('')}…` : displayContent;
   const titleSize = characters.length > 9 ? 25 : characters.length > 7 ? 32 : 42;
   const metricType = getDailyCheckDisplayType(item);
   const metricPoints = days.filter(point => point.value !== null);
@@ -149,7 +153,7 @@ export const DailyCheckShareCard: React.FC<DailyCheckShareCardProps> = ({ item, 
   );
 
   return <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 640" width="490" height="640"
-    role="img" aria-label={`${item.content} ${year}.${monthNumber} ${DAILY_CHECK_SHARE_LAYOUTS.find(entry => entry.id === layout)?.name}`}
+    role="img" aria-label={`${displayContent} ${year}.${monthNumber} ${DAILY_CHECK_SHARE_LAYOUTS.find(entry => entry.id === layout)?.name}`}
     style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 13 }}>
     <rect width={490} height={640} rx={17} fill={layout === 'cyan' ? ink : PAPER} />
     {Array.from({ length: 710 }, (_, index) => <circle key={index} cx={12 + rng() * 466} cy={12 + rng() * 616}

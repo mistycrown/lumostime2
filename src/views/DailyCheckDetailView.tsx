@@ -1,5 +1,6 @@
 /**
  * @file DailyCheckDetailView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Shares only the current daily check and the displayed calendar month.
  * @input Daily-check item id, templates, daily reviews, logs, and filter context
  * @output Type-specific daily-check statistics detail page with monthly heatmap
@@ -18,6 +19,7 @@
  * @updated 2026-11-10: Splits wide-screen daily-check details into progress and history columns.
  * @updated 2026-11-12: Groups today's progress and totals above the trend beside a compact, bounded monthly calendar.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, LoaderCircle, RefreshCw, Share2, Target } from 'lucide-react';
 import type { ToastType } from '../components/Toast';
@@ -446,7 +448,7 @@ const DailyCheckDetailContent: React.FC<DailyCheckDetailViewProps> = ({
         >
           <ArrowLeft size={20} />
         </button>
-        <h1 className="max-w-[55%] truncate text-base font-semibold text-stone-900">{item.content}</h1>
+        <h1 className="max-w-[55%] truncate text-base font-semibold text-stone-900"><PrivacyText kind="check">{item.content}</PrivacyText></h1>
         <div className="absolute right-5 flex items-center gap-1 sm:right-8">
           {item.type === 'auto' && (
             <button

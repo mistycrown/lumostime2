@@ -1,5 +1,6 @@
 /**
  * @file StatsLogsModal.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input Selected chart entity, period logs, metadata, date, range and privacy mode
  * @output Expandable period summaries and chronological records with matching totals
  * @pos Component (Statistics)
@@ -9,6 +10,7 @@
  * @updated 2026-10-17: Reuses the hierarchy for todo categories, individual todos and scopes with their own duration rules.
  * @updated 2026-10-17: Adds category/activity log details with portal rendering and scroll locking.
  */
+import { PrivacyText } from '../PrivacyText';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, X } from 'lucide-react';
@@ -209,7 +211,7 @@ const StatsLogRows: React.FC<StatsLogRowsProps> = ({ logs, loadLookup, durationM
               </div>
               <span className="shrink-0 pt-0.5 font-mono text-[10px] text-stone-400">{formatDuration(getStatsLogsDuration([log], durationMetric))}</span>
             </div>
-            {todo && todo.title !== log.title && <p className="mb-1 break-words text-[11px] leading-5 text-stone-400">{todo.title}</p>}
+            {todo && todo.title !== log.title && <p className="mb-1 break-words text-[11px] leading-5 text-stone-400"><PrivacyText>{todo.title}</PrivacyText></p>}
             {(log.title || log.note) && <div className={isPrivacyMode ? 'blur-sm select-none' : ''}>
               {log.title && <p className="mb-1 break-words text-sm font-medium leading-6 text-stone-700">{log.title}</p>}
               {log.note && <p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-stone-500">{log.note}</p>}

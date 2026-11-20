@@ -1,5 +1,6 @@
 ﻿/**
  * @file CheckView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input checkStats, pieRange, rangeStart
  * @output UI (Check View)
  * @pos Component (Statistics - Check)
@@ -14,6 +15,8 @@
  * - 2026-11-10: Adds desktop-only month, year and weekly grouping hooks for dense wide-screen layouts.
  */
 
+import { usePrivacyText } from '../../contexts/PrivacyTextContext';
+import { PrivacyText } from '../PrivacyText';
 import React, { memo, useMemo } from 'react';
 import { CheckCircle2, ListChecks, Target } from 'lucide-react';
 import { getWeekColorStyle, getMonthYearColorStyle } from '../../utils/checkViewUtils';
@@ -53,6 +56,7 @@ export const CheckView = memo(function CheckView({
   pieRange,
   rangeStart
 }: CheckViewProps) {
+  const { protectText } = usePrivacyText();
   const yearWeeks = useMemo(() => {
     if (pieRange !== 'year') return [];
     const weeks: (string | null)[][] = [];
@@ -89,7 +93,7 @@ export const CheckView = memo(function CheckView({
             <div key={cat.name} className="desktop-check-category space-y-3">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-stone-900">
-                  {cat.name === '默认' ? '日常习惯' : cat.name}
+                  <PrivacyText kind="group">{cat.name === '默认' ? '日常习惯' : cat.name}</PrivacyText>
                 </h3>
                 <div className="h-px bg-stone-200 flex-1"></div>
               </div>
@@ -107,8 +111,8 @@ export const CheckView = memo(function CheckView({
                           uiIcon={habit.uiIcon}
                           className="text-base shrink-0"
                         />
-                        <span className="text-sm font-medium text-stone-800 truncate" title={habit.name}>
-                          {habit.name}
+                        <span className="text-sm font-medium text-stone-800 truncate" title={protectText(habit.name, 'check')}>
+                          <PrivacyText kind="check">{habit.name}</PrivacyText>
                         </span>
                       </div>
 
@@ -183,10 +187,10 @@ export const CheckView = memo(function CheckView({
                         className="text-base shrink-0"
                       />
                       <h4 className="font-bold text-stone-800 text-sm">
-                        {habit.name}
+                        <PrivacyText kind="check">{habit.name}</PrivacyText>
                       </h4>
                     </div>
-                    <p className="text-xs text-stone-400">{cat.name === '默认' ? '日常' : cat.name}</p>
+                    <p className="text-xs text-stone-400"><PrivacyText kind="group">{cat.name === '默认' ? '日常' : cat.name}</PrivacyText></p>
                   </div>
                 </div>
 
@@ -281,10 +285,10 @@ export const CheckView = memo(function CheckView({
                     className="text-lg shrink-0"
                   />
                   <span className="font-bold text-sm text-stone-800 shrink-0">
-                    {habit.name}
+                    <PrivacyText kind="check">{habit.name}</PrivacyText>
                   </span>
                   <span className="text-xs text-stone-400 ml-auto shrink-0">
-                    {cat.name} · {completedDisplay}次
+                    <PrivacyText kind="group">{cat.name}</PrivacyText> · {completedDisplay}次
                   </span>
                 </div>
 

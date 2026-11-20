@@ -1,5 +1,6 @@
 /**
  * @file CheckTemplateManageView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input Check templates plus daily review history for optional batch rename/delete operations
  * @output Updated daily check templates and optional historical review mutations
  * @pos Settings > Daily Review > Check Templates
@@ -9,6 +10,7 @@
  * @updated 2026-05-03: Rewrote the view in UTF-8 and added supporter-gated template/item UI icon editing.
  */
 
+import { PrivacyText, PrivacyInput } from '../components/PrivacyText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
@@ -424,7 +426,7 @@ export const CheckTemplateManageView: React.FC<CheckTemplateManageViewProps> = (
                           {(template.icon || template.uiIcon) && (
                             <IconRenderer icon={template.icon || ''} uiIcon={template.uiIcon} className="text-lg" />
                           )}
-                          <h3 className="font-bold text-stone-800 text-base">{template.title}</h3>
+                          <h3 className="font-bold text-stone-800 text-base"><PrivacyText kind="group">{template.title}</PrivacyText></h3>
                           {!template.enabled && (
                             <span className="px-1.5 py-0.5 bg-stone-100 text-stone-400 text-[10px] rounded">已停用</span>
                           )}
@@ -440,7 +442,7 @@ export const CheckTemplateManageView: React.FC<CheckTemplateManageViewProps> = (
                               {(item.icon || item.uiIcon) && (
                                 <IconRenderer icon={item.icon || ''} uiIcon={item.uiIcon} className="text-xs" />
                               )}
-                              <span className="truncate">{item.content}</span>
+                              <span className="truncate"><PrivacyText kind="check">{item.content}</PrivacyText></span>
                               {item.type !== 'auto' && item.manualMode === 'count' && (
                                 <span className="text-[9px] text-stone-400">
                                   ({Math.max(1, Math.floor(Number(item.targetCount) || 1))}次)
@@ -495,7 +497,7 @@ export const CheckTemplateManageView: React.FC<CheckTemplateManageViewProps> = (
               <div>
                 <label className="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider">模板名称</label>
                 <div className="flex min-w-0 items-center gap-2">
-                  <input
+                  <PrivacyInput privacyKind="check"
                     type="text"
                     value={`${templateForm.icon || ''}${templateForm.title}`}
                     onChange={(event) => {
@@ -655,7 +657,7 @@ export const CheckTemplateManageView: React.FC<CheckTemplateManageViewProps> = (
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider">目标日课名称</label>
-                <input
+                <PrivacyInput privacyKind="check"
                   type="text"
                   value={batchTargetContent}
                   onChange={(event) => setBatchTargetContent(event.target.value)}
@@ -668,7 +670,7 @@ export const CheckTemplateManageView: React.FC<CheckTemplateManageViewProps> = (
               {batchTab === 'rename' && (
                 <div>
                   <label className="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider">重命名为</label>
-                  <input
+                  <PrivacyInput privacyKind="check"
                     type="text"
                     value={batchNewContent}
                     onChange={(event) => setBatchNewContent(event.target.value)}

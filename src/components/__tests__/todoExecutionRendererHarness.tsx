@@ -1,5 +1,6 @@
 /**
  * @file todoExecutionRendererHarness.tsx
+ * @updated 2026-11-20: Verifies live privacy masking, editor safety, daily checks and restoration.
  * @updated 2026-10-29: Checks icon switching, single-row scrolling and themed modal dropdowns without search.
  * @updated 2026-10-29: Checks category tabs, nested label sections and category-specific empty states.
  * @input Real todo view and picker with isolated example tasks/browser storage
@@ -11,6 +12,8 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TodoView } from '../../views/TodoView';
+import { DailyCheckOverviewView } from '../../views/DailyCheckOverviewView';
+import { CheckView } from '../stats/CheckView';
 import { TodoExecutionTagPicker } from '../TodoExecutionTagPicker';
 import { PrivacyProvider } from '../../contexts/PrivacyContext';
 import { SettingsProvider } from '../../contexts/SettingsContext';
@@ -203,4 +206,52 @@ const prepare = async (mode = 'view') => {
   }
 };
 
-(window as any).__todoExecutionHarness = { run, prepare };
+const runPrivacy = async () => {
+  await reset();
+  await click('切换到执行');
+  const original = JSON.stringify(currentTodos);
+  window.setPrivacyMode(true); await delay();
+  const assertHidden = (names: string[]) => {
+    const visible = document.body.textContent || '';
+    const attributes = Array.from(document.querySelectorAll('[title], [aria-label], [alt], input, textarea'))
+      .map(element => [element.getAttribute('title'), element.getAttribute('aria-label'), element.getAttribute('alt'),
+        element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element.value : ''].join(' ')).join(' ');
+    names.forEach(name => check(!visible.includes(name) && !attributes.includes(name), `Privacy leak: ${name}`));
+  };
+  assertHidden(examples.map(todo => todo.title));
+  const item = Array.from(document.querySelectorAll<HTMLElement>('.desktop-todo-item *'))
+    .find(element => !element.childElementCount && element.textContent?.includes('待办'));
+  check(item, 'Missing private todo row'); item.click(); await delay(); await delay();
+  assertHidden([...examples.map(todo => todo.title), examples[0].note!]);
+  const heading = Array.from(document.querySelectorAll('div')).find(element => element.textContent === 'Quick Actions')!;
+  check(heading, 'Private quick actions missing');
+  (heading.nextElementSibling as HTMLElement).click(); await delay();
+  const privateInput = document.querySelector<HTMLInputElement>('input[readonly]');
+  check(privateInput && !examples.some(todo => todo.title === privateInput.value), 'Private title editor exposed source or stayed editable');
+  check(JSON.stringify(currentTodos) === original, 'Opening private editors changed saved todos');
+  window.setPrivacyMode(false); await delay();
+  check(document.body.textContent?.includes(examples[0].title), 'Todo names did not restore after toggling');
+  check(!document.querySelector('input[readonly]'), 'Restored title editor stayed read-only');
+  check(JSON.stringify(currentTodos) === original, 'Privacy toggling changed saved todos');
+
+  root.render(null); await delay();
+  localStorage.setItem('lumostime_privacy_mode', 'true');
+  const privateCheck = '机密日课名';
+  const privateGroup = '机密日课分组';
+  root.render(<SettingsProvider><PrivacyProvider>
+    <DailyCheckOverviewView checkTemplates={[{ id: 'private', title: privateGroup, enabled: true, order: 0, isDaily: true,
+      items: [{ id: 'private-check', content: privateCheck, icon: '✓' }] }]} dailyReviews={[]} logs={[]} categories={[]} scopes={[]} todos={[]} todoCategories={[]}
+      currentDate={new Date(2026, 10, 20)} onOpenDetail={() => {}} onBack={() => {}} />
+    <CheckView pieRange="week" rangeStart={new Date(2026, 10, 16)} checkStats={{ allDays: [], dateMap: {},
+      categories: [{ name: privateGroup, items: [{ name: privateCheck, icon: '✓', days: {}, stats: { total: 0, checked: 0 } }] }] }} />
+  </PrivacyProvider></SettingsProvider>); await delay();
+  assertHidden([privateCheck, privateGroup]);
+  check(document.body.textContent?.includes('示例日课一'), 'Daily check examples missing');
+  window.setPrivacyMode(false); await delay();
+  check(document.body.textContent?.includes(privateCheck) && document.body.textContent.includes(privateGroup), 'Daily checks did not restore');
+  window.setPrivacyMode(true); await delay();
+  assertHidden([privateCheck, privateGroup]);
+  return ['Privacy masks todo lists, quick actions, editor values, tooltips, daily-check overview and statistics; toggling restores source without writes'];
+};
+
+(window as any).__todoExecutionHarness = { run, prepare, runPrivacy };

@@ -1,5 +1,6 @@
 /**
  * @file AssociationOptionGrid.tsx
+ * @updated 2026-11-20: Supports privacy placeholders for todo category labels and tooltips.
  * @input Association option items, selected-state resolver, and click handler
  * @output Responsive association option grid
  * @pos Component (Input)
@@ -8,6 +9,8 @@
  * @updated 2026-08-06: Reads the shared association-selector column preference so category, scope, tag, and todo pickers can switch between three and four columns.
  */
 import React from 'react';
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
+import type { PrivacyTextKind } from '../utils/privacyPlaceholder';
 import { useOptionalSettings } from '../contexts/SettingsContext';
 import { DEFAULT_ASSOCIATION_SELECTOR_COLUMNS } from '../services/associationSelectorLayoutService';
 import { IconRenderer } from './IconRenderer';
@@ -28,6 +31,7 @@ interface AssociationOptionGridProps<TItem extends AssociationOptionGridItem> {
   className?: string;
   iconClassName?: string;
   fallbackIcon?: string;
+  privacyKind?: PrivacyTextKind;
   getButtonClassName?: (item: TItem, isSelected: boolean) => string | undefined;
   getButtonStyle?: (item: TItem, isSelected: boolean) => React.CSSProperties | undefined;
 }
@@ -45,10 +49,12 @@ export const AssociationOptionGrid = <TItem extends AssociationOptionGridItem>({
   className,
   iconClassName = 'text-xs',
   fallbackIcon = '',
+  privacyKind,
   getButtonClassName,
   getButtonStyle
 }: AssociationOptionGridProps<TItem>) => {
   const settings = useOptionalSettings();
+  const { protectText } = usePrivacyText();
   const columnCount = settings?.associationSelectorColumns ?? DEFAULT_ASSOCIATION_SELECTOR_COLUMNS;
 
   return (
@@ -65,7 +71,7 @@ export const AssociationOptionGrid = <TItem extends AssociationOptionGridItem>({
               type="button"
               onClick={() => onSelect(item)}
               aria-pressed={selected}
-              title={item.name}
+              title={privacyKind ? protectText(item.name, privacyKind) : item.name}
               className={joinClassNames(
                 'association-option-button',
                 selected ? selectedClassName : unselectedClassName,
@@ -76,7 +82,7 @@ export const AssociationOptionGrid = <TItem extends AssociationOptionGridItem>({
               <span className="association-option-icon">
                 <IconRenderer icon={item.icon || fallbackIcon} uiIcon={item.uiIcon} className={iconClassName} />
               </span>
-              <span className="association-option-label">{item.name}</span>
+              <span className="association-option-label">{privacyKind ? protectText(item.name, privacyKind) : item.name}</span>
             </button>
           );
         })}

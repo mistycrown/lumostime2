@@ -1,5 +1,6 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿/**
  * @file SceneCard.tsx
+ * @updated 2026-11-20: Protects private task and daily-check presentation.
  * @updated 2026-11-15: Preserves line breaks in front and back card text.
  * @updated 2026-10-18: Resolves group-scoped daily principles and reacts to library changes.
  * @updated 2026-10-17: Ignores stale timer and app-launch actions on statistics cards.
@@ -11,6 +12,7 @@
  * @updated 2026-05-05: Added parent-driven flip synchronization so scene timer/todo cards can react to widget-started sessions.
  * @updated 2026-09-26: Added synchronized image backgrounds to scene cards.
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useState, useRef } from 'react';
 import { resolvePrincipleCard, PRINCIPLE_GROUPS_STORAGE_KEY } from '../utils/principleGroupUtils';
 import { useCardBackground } from '../hooks/useCardBackground';
@@ -467,7 +469,7 @@ const CardFront: React.FC<{
       {/* 第一行：名称 */}
       <div className="mb-2">
         <h3 className="font-bold text-stone-800 text-base leading-tight break-words overflow-wrap-anywhere">
-          {displayData.title}
+          {data.type === 'todo' || data.type === 'checklist' ? <PrivacyText kind={data.type === 'checklist' ? 'check' : 'todo'}>{displayData.title}</PrivacyText> : displayData.title}
         </h3>
       </div>
       
@@ -627,7 +629,7 @@ const CardBack: React.FC<{
       {/* 第一行：标题 */}
       <div className={data.type === 'stats' ? 'mb-2' : 'pr-12 mb-2'}>
         <h3 className="font-bold text-stone-800 text-base leading-tight break-words overflow-wrap-anywhere">
-          {displayData.title}
+          {data.type === 'todo' || data.type === 'checklist' ? <PrivacyText kind={data.type === 'checklist' ? 'check' : 'todo'}>{displayData.title}</PrivacyText> : displayData.title}
         </h3>
       </div>
       

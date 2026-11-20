@@ -1,5 +1,6 @@
 /**
  * @file TagDetailView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-26: Saves statistic-card preferences immediately so quick navigation cannot cancel calendar mode changes.
  * @updated 2026-10-03: Requires verified sponsorship for the keyword palette action and modal, including tags with sticker sets.
@@ -24,6 +25,7 @@
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useMemo, useState, useEffect } from 'react';
 import { Log, Category, Activity, ActivityKeyword, TodoItem, ActivityStatisticCard } from '../types';
 import { COLOR_OPTIONS } from '../constants';
@@ -815,7 +817,7 @@ export const TagDetailView: React.FC<TagDetailViewProps> = ({ tagId, logs, todos
                                  return (
                                     <span className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded flex items-center gap-1 bg-stone-50/30">
                                        <span className="text-stone-400 font-bold">@</span>
-                                       <span className="line-clamp-1">{linkedTodo.title}</span>
+                                       <span className="line-clamp-1"><PrivacyText>{linkedTodo.title}</PrivacyText></span>
                                        {log.progressIncrement && log.progressIncrement > 0 && (
                                           <span className="font-mono text-stone-400 ml-0.5">+{log.progressIncrement}</span>
                                        )}

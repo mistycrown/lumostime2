@@ -1,11 +1,13 @@
 /**
  * @file DailyCheckShareView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input One daily check, initial calendar month and existing history data sources
  * @output Paper habit share preview, layout controls and PNG saving
  * @pos View (Daily Check Sharing)
  * @updated 2026-11-15: Adds four metric-only card styles for count, duration and time checks.
  * @updated 2026-11-15: Scopes sharing to the detail item, removes paper controls and uses default Song typography.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Layout, Palette } from 'lucide-react';
 import { getFontEmbedCSS, toPng } from 'html-to-image';
@@ -121,7 +123,7 @@ export const DailyCheckShareView: React.FC<DailyCheckShareViewProps> = ({
     </header>
     <div className="shrink-0 border-b border-stone-100 px-4 py-3">
       <div className="mx-auto flex max-w-[490px] items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-sm">{item.content}</span>
+        <span className="min-w-0 flex-1 truncate text-sm"><PrivacyText kind="check">{item.content}</PrivacyText></span>
         <div className="flex shrink-0 items-center gap-1 text-xs tabular-nums">
           <button type="button" aria-label="上个月" disabled={exporting} onClick={() => setMonthOffset(value => value - 1)} className="p-1"><ChevronLeft size={16} /></button>
           <span>{month.getFullYear()}.{String(month.getMonth() + 1).padStart(2, '0')}</span>

@@ -1,5 +1,6 @@
 /**
  * @file FilterDetailView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-19: Identifies the filter for its saved timeline calendar mode.
  * @updated 2026-10-06: Adds persisted record-duration/note statistic cards beside the timeline.
  * @updated 2026-11-10: Marks filter details for the persistent wide-screen navigation rail.
@@ -11,6 +12,7 @@
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  * @updated 2026-08-09: Planned timeline blocks are excluded from filter detail statistics while remaining visible in the timeline.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Filter, Log, Category, Scope, TodoItem, TodoCategory } from '../types';
 import { getFilteredLogs } from '../utils/filterUtils';
@@ -419,7 +421,7 @@ export const FilterDetailView: React.FC<FilterDetailViewProps> = ({
                                     {linkedTodo && (
                                         <span className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded flex items-center gap-1 bg-stone-50/30">
                                             <span className="text-stone-400 font-bold">@</span>
-                                            <span className="line-clamp-1">{linkedTodo.title}</span>
+                                            <span className="line-clamp-1"><PrivacyText>{linkedTodo.title}</PrivacyText></span>
                                         </span>
                                     )}
 

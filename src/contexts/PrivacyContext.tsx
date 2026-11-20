@@ -1,5 +1,6 @@
 /**
  * @file PrivacyContext.tsx
+ * @updated 2026-11-20: Provides stable presentation-only example text for daily checks and todos.
  * @input User privacy mode preference
  * @output Privacy mode state, Toggle function
  * @pos Context (Privacy Management)
@@ -16,6 +17,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { PrivacyTextProvider } from './PrivacyTextContext';
 import { SETTINGS_KEYS } from '../constants/storageKeys';
 import { PREFERENCES_CHANGED_EVENT, PREFERENCES_RESTORED_EVENT } from '../services/preferencesBackupService';
 
@@ -89,7 +91,7 @@ export const PrivacyProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     return (
         <PrivacyContext.Provider value={{ isPrivacyMode, togglePrivacyMode }}>
-            {children}
+            <PrivacyTextProvider isPrivacyMode={isPrivacyMode}>{children}</PrivacyTextProvider>
         </PrivacyContext.Provider>
     );
 };

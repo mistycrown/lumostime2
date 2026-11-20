@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-16: Shows the next pending target and executes skip, calendar reschedule and completion directly.
  * @updated 2026-11-15: Hides skip/reschedule for completed occurrences and uses numeric single-occurrence rescheduling.
  * @updated 2026-11-04: Adds an independent-main-task shortcut for subtasks.
@@ -48,6 +49,8 @@
  * @updated 2026-04-21: Switched backdrop dismissal to pointer-down handling so opening clicks no longer immediately close the shared sheet on desktop.
  * @updated 2026-04-20: Extracted from TodoView so todo-list taps and week badges can share one quick-actions sheet implementation.
  */
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
+import { PrivacyText, PrivacyTextarea, PrivacyInput } from './PrivacyText';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRightLeft, Ban, CalendarDays, Check, CheckCircle2, Copy, FilePenLine, Flag, Link, ListPlus, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Trash2, Unlink, X } from 'lucide-react';
@@ -137,6 +140,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   onUpdateReminder,
   onSaveTodo
 }) => {
+  const { protectText } = usePrivacyText();
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
   const [isSubtaskPanelOpen, setIsSubtaskPanelOpen] = useState(false);
   const [subtaskTitle, setSubtaskTitle] = useState('');
@@ -351,7 +355,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
             <div className="mt-1 text-base font-medium text-stone-800">修改备注</div>
           </div>
 
-          <textarea
+          <PrivacyTextarea
             ref={noteInputRef}
             value={editedNote}
             onChange={(event) => setEditedNote(event.target.value)}
@@ -407,7 +411,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
             <div className="mt-1 text-base font-medium text-stone-800">修改标题</div>
           </div>
 
-          <input
+          <PrivacyInput privacyKind="todo"
             ref={titleInputRef}
             type="text"
             value={editedTitle}
@@ -589,11 +593,11 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
               setIsEditingTitle(true);
             })}
           >
-            {todo.title}
+            <PrivacyText>{todo.title}</PrivacyText>
           </div>
           {todo.note?.trim() && (
-            <div className="mt-1 min-w-0 truncate text-sm text-stone-500" title={todo.note}>
-              {todo.note}
+            <div className="mt-1 min-w-0 truncate text-sm text-stone-500" title={protectText(todo.note, 'note')}>
+              <PrivacyText kind="note">{todo.note}</PrivacyText>
             </div>
           )}
           {visibleQuickActionDateRows.length > 0 && (
@@ -1059,7 +1063,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <IconRenderer icon={category.icon} uiIcon={category.uiIcon} className="text-sm text-stone-500" />
-                      <span className="truncate text-sm">{category.name}</span>
+                      <span className="truncate text-sm"><PrivacyText kind="group">{category.name}</PrivacyText></span>
                     </span>
                     <span className="shrink-0 text-[11px] uppercase tracking-[0.18em] text-stone-400">
                       {isCurrentCategory ? '当前' : ''}

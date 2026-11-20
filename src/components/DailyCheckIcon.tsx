@@ -1,5 +1,6 @@
 /**
  * @file DailyCheckIcon.tsx
+ * @updated 2026-11-20: Protects daily-check and todo presentation in privacy mode.
  * @input Stored daily-check emoji/UI icon and display type
  * @output Stored icon presentation for daily-check pages
  * @pos Component (Daily Check)
@@ -7,6 +8,7 @@
  * @created 2026-08-09
  * @updated 2026-08-09: Replaced semantic Lucide mapping with stored emoji/UI-icon rendering.
  */
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import React from 'react';
 import { IconRenderer } from './IconRenderer';
 import { DailyCheckDisplayType } from '../utils/dailyCheckStatsUtils';
@@ -26,13 +28,14 @@ export const DailyCheckIcon: React.FC<DailyCheckIconProps> = ({
   size = 20,
   className = ''
 }) => {
+  const { protectText, isPrivacyMode } = usePrivacyText();
   return (
     <IconRenderer
-      icon={icon || content.trim().slice(0, 1) || '✓'}
+      icon={icon || (isPrivacyMode ? '✓' : content.trim().slice(0, 1)) || '✓'}
       uiIcon={uiIcon}
       size={size}
       className={className}
-      alt={content}
+      alt={protectText(content, 'check')}
     />
   );
 };

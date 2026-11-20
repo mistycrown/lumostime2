@@ -1,5 +1,6 @@
 ﻿/**
  * @file RecordView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-09: Reduces desktop category rail labels to match primary navigation text.
  * @updated 2026-11-08: Adds desktop category/grid layout markers and keyboard-accessible activity buttons.
  * @input Categories, Activities
@@ -27,6 +28,7 @@
  *
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useState, useEffect, useMemo, type CSSProperties } from 'react';
 import { ActiveRoutineRun, Category, Activity, Routine, Scope, TodoItem } from '../types';
 import { ChevronLeft, ChevronRight, X, Check, ArrowRight } from 'lucide-react';
@@ -262,7 +264,7 @@ export const RecordView: React.FC<RecordViewProps> = ({
                 </div>
                 {(activeStepTodo || activeStepScopes.length > 0) && (
                   <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-400">
-                    {activeStepTodo && <span className="truncate">@{activeStepTodo.title}</span>}
+                    {activeStepTodo && <span className="truncate">@<PrivacyText>{activeStepTodo.title}</PrivacyText></span>}
                     {activeStepScopes.map(scope => <span key={scope.id} className="truncate">%{scope.name}</span>)}
                   </div>
                 )}

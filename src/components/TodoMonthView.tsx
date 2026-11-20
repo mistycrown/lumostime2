@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Reuses the shared compact planner toolbar and original Todo date picker.
  * @updated 2026-11-09: Supports optional desktop sidebar selection and external schedule dragging while retaining mobile defaults.
@@ -24,6 +25,7 @@
  * @updated 2026-09-12: Added explicit min-size constraints and contained touch scrolling to prevent Android WebView viewport-edge clipping.
  * @updated 2026-09-12: Moved the month filter section above the cell-height settings in the month-view settings popup.
  */
+import { PrivacyText } from './PrivacyText';
 import { getTodoScheduleBadgeLabel, TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
 import { formatTodoOccurrenceTitle } from '../utils/todoScheduleUtils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -1398,7 +1400,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                         className={`absolute flex items-center overflow-hidden font-medium leading-[1.2] text-stone-400 dark:text-stone-500/90 ${monthCellTaskClassName}`}
                         style={getTraceSegmentStyle(segment)}
                       >
-                        <span className="overflow-hidden whitespace-nowrap text-clip">{segment.entry.todo.title}</span>
+                        <span className="overflow-hidden whitespace-nowrap text-clip"><PrivacyText>{segment.entry.todo.title}</PrivacyText></span>
                       </div>
                     ))}
                   </div>
@@ -1535,7 +1537,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                       ...monthCellRowStyle
                                     }}
                                   >
-                                    {formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}
+                                    <PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText>
                                   </div>
                                 );
                               }
@@ -1563,7 +1565,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                     ...monthCellRowStyle
                                   }}
                                 >
-                                  <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
+                                  <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip"><PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                   {isDue && (
                                     <Flag size={10} style={{ color: markerColor, fill: markerColor, paddingRight: '2px' }} className="shrink-0 ml-0.5" />
                                   )}
@@ -1655,9 +1657,9 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                   <div className="flex min-w-0 flex-1 items-start gap-2">
                                     {isMonthEntryDraggable(entry) ? (
                                       <span className={`min-w-0 flex flex-1 items-baseline gap-0 overflow-hidden font-medium uppercase tracking-[0.12em] text-left ${monthDetailTaskClassName} ${draggingTodoId === entry.todo.id ? 'cursor-grabbing opacity-40' : 'cursor-grab active:cursor-grabbing'} ${titleClassName}`}>
-                                        <span className={titleSegmentClassName}>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
+                                        <span className={titleSegmentClassName}><PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                         {parentTitle && (
-                                          <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{` @${parentTitle}`}</span>
+                                          <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{' @'}<PrivacyText>{parentTitle}</PrivacyText></span>
                                         )}
                                       </span>
                                     ) : (
@@ -1666,9 +1668,9 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                         onClick={() => onOpenTodo(entry.todo, entry.occurrenceDateKey || entry.dateKey)}
                                         className={`min-w-0 flex flex-1 items-baseline gap-0 overflow-hidden font-medium uppercase tracking-[0.12em] text-left ${monthDetailTaskClassName} ${titleClassName} ${entry.primaryKind === 'completed' ? 'line-through opacity-70' : ''}`}
                                       >
-                                        <span className={titleSegmentClassName}>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
+                                        <span className={titleSegmentClassName}><PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                         {parentTitle && (
-                                          <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{` @${parentTitle}`}</span>
+                                          <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{' @'}<PrivacyText>{parentTitle}</PrivacyText></span>
                                         )}
                                       </button>
                                     )}
@@ -1715,9 +1717,9 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                 </span>
                                 <div className="flex min-w-0 flex-1 items-start gap-2">
                                   <span className={`min-w-0 flex flex-1 items-baseline gap-0 overflow-hidden font-medium uppercase tracking-[0.12em] ${monthDetailTaskClassName} ${titleClassName} ${entry.primaryKind === 'completed' ? 'line-through opacity-70' : ''}`}>
-                                    <span className={titleSegmentClassName}>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</span>
+                                    <span className={titleSegmentClassName}><PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText></span>
                                     {parentTitle && (
-                                      <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{` @${parentTitle}`}</span>
+                                      <span className={`${parentSegmentClassName} ${parentTitleClassName}`}>{' @'}<PrivacyText>{parentTitle}</PrivacyText></span>
                                     )}
                                   </span>
                                   <div className={`flex shrink-0 self-center translate-y-px flex-wrap items-center justify-end gap-1 whitespace-nowrap text-[9px] leading-none ${activeTagCount > 1 ? 'tracking-[0.08em]' : 'tracking-[0.16em]'}`}>

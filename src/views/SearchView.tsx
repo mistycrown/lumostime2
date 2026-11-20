@@ -1,5 +1,6 @@
 /**
  * @file SearchView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-08: Keeps desktop search inside the persistent workspace with a readable result width.
  * @input All App Data (Logs, Todos, Reviews, etc.)
  * @output Navigation Event (Select Item)
@@ -8,6 +9,7 @@
  *
  * @updated 2026-07-04: Reused the shared search-all utility so manual search and assistant local-query flows follow the same matching rules.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useMemo } from 'react';
 import { Search, X, ChevronLeft, FileText } from 'lucide-react';
 import {
@@ -378,12 +380,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       <span className={`text-sm font-bold ${
                         todo.isCompleted ? 'text-stone-400 line-through' : 'text-stone-800'
                       }`}>
-                        {todo.title}
+                        <PrivacyText>{todo.title}</PrivacyText>
                       </span>
                     </div>
                     {todo.note && (
                       <p className={`text-xs text-stone-500 line-clamp-1 ${isPrivacyMode ? 'blur-sm select-none' : ''}`}>
-                        {todo.note}
+                        <PrivacyText kind="note">{todo.note}</PrivacyText>
                       </p>
                     )}
                     <span className="text-[10px] text-stone-400">

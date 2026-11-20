@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-20: `privacyPlaceholder` generates numbered example text with the original Unicode character count and whitespace positions, including short names and multiline notes. It never changes business data or persistent storage.
+
 Update 2026-11-18: `aiTodoExecutionTagUtils` validates assistant tag arrays before task writes, accepts explicit clearing, and uses the existing deduplication and single-energy selection rules. Malformed replacements fail instead of silently clearing task labels.
 
 Update 2026-11-18: `timelineShare.ts` shares daily record selection between text/image timeline exports and resolves category/activity labels, linked todo progress and ratio labels, scopes, notes, duration and average focus for all four templates.

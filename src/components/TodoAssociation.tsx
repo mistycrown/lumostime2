@@ -1,5 +1,6 @@
 /**
  * @file TodoAssociation.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-12: Supports required plan associations and readable selection in locally themed dialogs.
  * @updated 2026-11-04: Adds optional quick task creation and immediate selection for record editors.
  * @updated 2026-08-02: Reused the adaptive association option grid for associated-todo category filters so narrow log modals switch to three readable columns.
@@ -23,6 +24,7 @@
  *
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Plus, TrendingUp } from 'lucide-react';
 import { Category, TodoCategory, TodoItem } from '../types';
@@ -213,6 +215,7 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
       <AssociationOptionGrid
         className="mb-2"
         items={categoryOptions}
+        privacyKind="group"
         isSelected={(category) => selectedCatId === category.id}
         onSelect={(category) => setSelectedCatId(
           selectedCatId === category.id ? TODO_ASSOCIATION_TODAY_CATEGORY_ID : category.id
@@ -251,11 +254,11 @@ export const TodoAssociation: React.FC<TodoAssociationProps> = ({
                   <span
                     className={`text-sm truncate ${linkedTodoId === row.todo.id ? 'font-bold text-stone-800 dark:text-stone-100' : 'font-medium text-stone-500 dark:text-stone-400'}`}
                   >
-                    {row.todo.title}
+                    <PrivacyText>{row.todo.title}</PrivacyText>
                   </span>
                   {row.parentTitle && (
                     <span className="flex-shrink-0 rounded-full border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-medium text-stone-400">
-                      @{truncateHierarchyLabel(row.parentTitle)}
+                      @<PrivacyText>{truncateHierarchyLabel(row.parentTitle)}</PrivacyText>
                     </span>
                   )}
                   {isTodayCategorySelected && row.todo.pin && (

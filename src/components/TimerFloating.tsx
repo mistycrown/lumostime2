@@ -1,5 +1,6 @@
 /**
  * @file TimerFloating.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-09: Anchors desktop timers inside the workspace with bounded widths and keyboard actions.
  * @input props: activeSessions, todos, scopes
  * @output Floating UI Elements
@@ -10,6 +11,7 @@
  * @updated 2026-07-21: Added semantic dark-mode surfaces for the floating timer panel and its activity icon.
  * @updated 2026-03-24
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActiveSession, Scope, TodoItem, AppView } from '../types';
 import { X, CheckCircle2, Trash2 } from 'lucide-react';
@@ -500,7 +502,7 @@ const SingleTimer: React.FC<{
                     </span>
                     {todo && !shouldHideTodoTag && (
                       <span className="shrink-0 text-[10px] bg-stone-100 text-stone-500 px-1.5 py-0.5 rounded-full truncate max-w-[100px]">
-                        @{todo.title}
+                        @<PrivacyText>{todo.title}</PrivacyText>
                       </span>
                     )}
                     {linkedScopes.map(scope => (

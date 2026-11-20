@@ -1,10 +1,12 @@
 /**
  * @file TodoSubtaskQuickPanel.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input Live parent/children, retained title draft and shared todo save/return callbacks
  * @output Scrollable child preview and continuous append-only subtask entry
  * @pos Component (Todo quick actions)
  * @updated 2026-11-03: Adds same-sheet child entry with keyboard avoidance, focus containment and IME-safe saving.
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Ban, Check, ChevronDown, Circle } from 'lucide-react';
 import type { TodoItem } from '../types';
@@ -82,7 +84,7 @@ export const TodoSubtaskQuickPanel: React.FC<TodoSubtaskQuickPanelProps> = ({
       {child.abandonedAt ? <Ban size={16} className="mt-1 shrink-0 text-stone-400" aria-label="已放弃" />
         : child.isCompleted ? <Check size={16} className="mt-1 shrink-0 text-stone-400" aria-label="已完成" />
           : <Circle size={16} className="mt-1 shrink-0 text-stone-400" aria-label="未完成" />}
-      <span className={`min-w-0 break-words text-sm leading-6 ${isTodoClosed(child) ? 'text-stone-400' : 'text-stone-700'}`}>{child.title}</span>
+      <span className={`min-w-0 break-words text-sm leading-6 ${isTodoClosed(child) ? 'text-stone-400' : 'text-stone-700'}`}><PrivacyText>{child.title}</PrivacyText></span>
     </div>
   );
   const focusStyle = 'rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400';
@@ -103,7 +105,7 @@ export const TodoSubtaskQuickPanel: React.FC<TodoSubtaskQuickPanelProps> = ({
             </h2>
             <button type="button" onClick={onBack} className={`px-1 py-1 text-sm font-medium text-stone-700 hover:text-stone-950 ${focusStyle}`}>完成</button>
           </div>
-          <p className="mt-2 line-clamp-2 break-words text-base font-medium text-stone-800">{todo.title}</p>
+          <p className="mt-2 line-clamp-2 break-words text-base font-medium text-stone-800"><PrivacyText>{todo.title}</PrivacyText></p>
         </header>
         <div ref={list} aria-label="已有子任务" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
           {activeChildren.map(renderRow)}

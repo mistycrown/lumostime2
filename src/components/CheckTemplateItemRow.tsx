@@ -1,5 +1,6 @@
 /**
  * @file CheckTemplateItemRow.tsx
+ * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @input CheckTemplateItem plus editing handlers and optional UI icon support flag
  * @output UI row for editing one daily check template item
  * @pos Component (Check Template)
@@ -12,6 +13,7 @@
  * @updated 2026-08-09: Added per-item color selection beside the daily-check type control.
  */
 
+import { PrivacyInput } from './PrivacyText';
 import React, { useEffect, useState } from 'react';
 import { X, Zap, Circle, ChevronUp, ChevronDown, CheckCircle2, CircleOff } from 'lucide-react';
 import { CheckTemplateItem } from '../types';
@@ -185,7 +187,7 @@ export const CheckTemplateItemRow: React.FC<CheckTemplateItemRowProps> = ({
         <div className="group space-y-1.5">
           <div className="flex items-center gap-1.5">
             <span className="w-4 shrink-0 text-center text-xs text-stone-300">{index + 1}</span>
-            <input
+            <PrivacyInput privacyKind="check"
               type="text"
               value={displayValue}
               onChange={(e) => handleContentChange(e.target.value)}

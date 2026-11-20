@@ -1,5 +1,6 @@
 /**
  * @file CollectionSettingsView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-10-01: Opens collection-entry attachments in the shared grouped preview while retaining remote-media support.
  * @updated 2026-07-21: Added dark-mode outline treatment for selected collection rows.
  * @input Collection data from DataContext plus edit handlers for logs and todos
@@ -19,6 +20,7 @@
  * @updated 2026-05-12: Rebuilt Collection detail items as a standalone UI, tightened the create-row controls, compressed the header summary into a single line, switched entry media to a wrapped right-aligned preview layout, and aligned todo metadata with memoir/task tag rendering.
  * @updated 2026-08-09: Excluded planned timeline blocks from collection investment statistics while preserving them in the collection timeline.
  */
+import { PrivacyText } from '../../components/PrivacyText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, PencilLine, Plus, Save, Search, Settings2, X } from 'lucide-react';
 import { DataCollection, Log, Scope, TodoItem } from '../../types';
@@ -330,7 +332,7 @@ const CollectionTimelineEntryCard: React.FC<{ entry: CollectionTimelineEntry; on
                   className="flex items-center gap-1 rounded border border-stone-200 bg-stone-50/30 px-2 py-0.5 text-[10px] font-medium text-stone-500"
                 >
                   <span className="font-bold text-stone-400">@</span>
-                  <span className="line-clamp-1">{todo.title}</span>
+                  <span className="line-clamp-1"><PrivacyText>{todo.title}</PrivacyText></span>
                   {todo.isProgress && todo.progressIncrement ? (
                     <span className="ml-0.5 font-mono text-stone-400">+{todo.progressIncrement}</span>
                   ) : null}

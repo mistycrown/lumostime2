@@ -1,11 +1,13 @@
 /**
  * @file TodoPlanBlockQuickAddModal.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input Existing todo, selected local date, and plan log callbacks
  * @output Validated same-day planned timeline block from HHMM digit inputs
  * @pos Component (Modal)
  * @description Collects a start and end time for a planned block on the selected todo date.
  * @updated 2026-10-27: Portals above isolated pages and handles keyboard/Android dismissal without closing the todo.
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarClock, X } from 'lucide-react';
@@ -84,7 +86,7 @@ export const TodoPlanBlockQuickAddModal: React.FC<TodoPlanBlockQuickAddModalProp
           <div>
             <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-stone-400"><CalendarClock size={14} />{date.replaceAll('-', '.')}</p>
             <h2 id="todo-plan-block-title" className="mt-1 text-xl font-semibold tracking-tight text-stone-800">添加计划块</h2>
-            <p className="mt-1 truncate text-xs text-stone-500">{todo.title}</p>
+            <p className="mt-1 truncate text-xs text-stone-500"><PrivacyText>{todo.title}</PrivacyText></p>
           </div>
           <button type="button" onClick={onClose} aria-label="关闭计划块设置" className="rounded-full p-2 text-stone-400 transition-colors hover:bg-white hover:text-stone-600">
             <X size={18} />

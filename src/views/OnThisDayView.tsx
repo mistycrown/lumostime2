@@ -1,5 +1,6 @@
 /**
  * @file OnThisDayView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @input Target date, logs, daily reviews, categories, scopes, todos, and month-day scoped note entries
  * @output Cross-year same-day review UI with DailyReview-style tabs and detail-timeline-style rows
  * @pos View (Review System)
@@ -10,6 +11,7 @@
  *
  * Once I am updated, be sure to update my header comment and the folder's md.
  */
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, MessageCircle, Zap, Trash2 } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -435,7 +437,7 @@ export const OnThisDayView: React.FC<OnThisDayViewProps> = ({
                             {linkedTodo && (
                               <span className="text-[10px] font-medium text-stone-500 border border-stone-200 px-2 py-0.5 rounded flex items-center gap-1 bg-stone-50/30">
                                 <span className="text-stone-400 font-bold">@</span>
-                                <span className="line-clamp-1">{linkedTodo.title}</span>
+                                <span className="line-clamp-1"><PrivacyText>{linkedTodo.title}</PrivacyText></span>
                                 {log.progressIncrement && log.progressIncrement > 0 && (
                                   <span className="font-mono text-stone-400 ml-0.5">+{log.progressIncrement}</span>
                                 )}

@@ -1,5 +1,6 @@
 /**
  * @file DailyCheckOverviewView.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Keeps sharing scoped to individual daily-check details.
  * @updated 2026-08-28: Resolves legacy template items without persisted IDs using their stable template keys.
  * @input Daily-check templates, daily reviews, logs, and filter context
@@ -16,6 +17,8 @@
  * @updated 2026-09-08: Restores the overview scroll position after returning from item details.
  * @updated 2026-11-10: Adds a wider grouped layout for desktop screens.
  */
+import { usePrivacyText } from '../contexts/PrivacyTextContext';
+import { PrivacyText } from '../components/PrivacyText';
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 import {
@@ -83,6 +86,7 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
   initialScrollTop = 0,
   onScrollPositionChange
 }) => {
+  const { protectText } = usePrivacyText();
   const overviewScrollRef = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -228,7 +232,7 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
                   <section key={group.template.id}>
                     <div className="mb-3 flex items-end justify-between border-b border-stone-300 pb-2">
                       <h2 className="text-sm font-semibold tracking-wide text-stone-800">
-                        {group.template.title}
+                        <PrivacyText kind="group">{group.template.title}</PrivacyText>
                       </h2>
                       <span className="text-xs tabular-nums text-stone-500">
                         {hasOverviewRecord ? `${completed}/${group.items.length} 完成` : `/${group.items.length} 完成`}
@@ -249,7 +253,7 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
                               onOpenDetail(item.id);
                             }}
                             className="daily-check-overview-list-row group flex w-full items-center gap-3 py-4 text-left transition-colors hover:bg-white/60 active:bg-stone-100/70"
-                            aria-label={`查看${item.content}详情`}
+                            aria-label={`查看${protectText(item.content, 'check')}详情`}
                           >
                             <div className="flex min-w-0 flex-1 items-center gap-3">
                               <div
@@ -266,7 +270,7 @@ export const DailyCheckOverviewView: React.FC<DailyCheckOverviewViewProps> = ({
 
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-[15px] font-semibold text-stone-800">
-                                  {item.content}
+                                  <PrivacyText kind="check">{item.content}</PrivacyText>
                                 </div>
                                 <div className="mt-1 flex items-center gap-2 text-[11px] text-stone-400">
                                   <span>{getDailyCheckTypeLabel(item)}</span>

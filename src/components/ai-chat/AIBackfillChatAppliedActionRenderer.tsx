@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatAppliedActionRenderer.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-18: Displays execution labels on task create and update results, including restored values after undo.
  * @updated 2026-11-04: Keeps the task title visible after a Plan block is rescheduled.
  * @updated 2026-10-26: Displays application reminder timestamps and calendar preferences on todo results.
@@ -14,6 +15,7 @@
  * @updated 2026-05-15: Extracted create-log, create-todo, update-todo, and edit-log action rendering from AIBackfillChatModal.
  * @updated 2026-09-23: Removes an unreachable create-subtask branch from the create-log renderer.
  */
+import { PrivacyText } from '../PrivacyText';
 import React from 'react';
 import { ArrowUpRight, ListTodo, Pencil, Undo2 } from 'lucide-react';
 import { ActivityAttributeSummary } from '../ActivityAttributeSummary';
@@ -217,7 +219,7 @@ const RenderLogAction: React.FC<AIBackfillChatAppliedActionRendererProps & {
         {(liveLinkedTodo?.title || action.snapshot.linkedTodoTitle) && (
           <span className="inline-flex items-center gap-1">
             <span className="font-bold">@</span>
-            <span>{liveLinkedTodo?.title || action.snapshot.linkedTodoTitle}</span>
+            <span><PrivacyText>{liveLinkedTodo?.title || action.snapshot.linkedTodoTitle}</PrivacyText></span>
           </span>
         )}
       </div>
@@ -311,7 +313,7 @@ const RenderPlannedLogAction: React.FC<AIBackfillChatAppliedActionRendererProps 
         </div>
         <div className="min-w-0">
           <p className="mt-1 font-serif text-[1rem] leading-6" style={{ color: theme.textPrimary }}>
-            计划 · {todoTitle}
+            计划 · <PrivacyText>{todoTitle}</PrivacyText>
           </p>
         </div>
       </div>
@@ -319,7 +321,7 @@ const RenderPlannedLogAction: React.FC<AIBackfillChatAppliedActionRendererProps 
       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: theme.textMuted }}>
         <span className="inline-flex items-center gap-1">
           <span className="font-bold">@</span>
-          <span>{todoTitle}</span>
+          <span><PrivacyText>{todoTitle}</PrivacyText></span>
         </span>
         {note && (
           <span className="inline-flex items-center gap-1">
@@ -421,7 +423,7 @@ const RenderTodoAction: React.FC<AIBackfillChatAppliedActionRendererProps & {
       <div className="min-w-0">
         <div className="min-w-0">
           <p className="font-serif text-[1rem] leading-6" style={{ color: theme.textPrimary }}>
-            {liveTodo?.title || action.snapshot.title}
+            <PrivacyText>{liveTodo?.title || action.snapshot.title}</PrivacyText>
           </p>
           {action.snapshot.note && (
             <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-6" style={{ color: theme.textSecondary }}>
@@ -569,11 +571,11 @@ const RenderUpdateTodoAction: React.FC<AIBackfillChatAppliedActionRendererProps 
     >
       <div className="min-w-0">
         <p className="font-serif text-[1rem] leading-6" style={{ color: theme.textPrimary }}>
-          {displayTodo?.title || action.snapshot.previousTodo?.title || '未找到待办'}
+          <PrivacyText>{displayTodo?.title || action.snapshot.previousTodo?.title || '未找到待办'}</PrivacyText>
         </p>
         {displayTodo?.note && (
           <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-6" style={{ color: theme.textSecondary }}>
-            {displayTodo.note}
+            <PrivacyText kind="note">{displayTodo.note}</PrivacyText>
           </p>
         )}
       </div>
@@ -722,7 +724,7 @@ const RenderEditLogAction: React.FC<AIBackfillChatAppliedActionRendererProps & {
           {linkedTodo?.title && (
             <span className="inline-flex items-center gap-1">
               <span className="font-bold">@</span>
-              <span>{linkedTodo.title}</span>
+              <span><PrivacyText>{linkedTodo.title}</PrivacyText></span>
             </span>
           )}
         </div>

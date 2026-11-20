@@ -1,7 +1,9 @@
 /**
  * @file CheckItemAssociation.tsx
+ * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @description 日课关联选择器组件 - 用于选择手动日课
  */
+import { PrivacyText } from './PrivacyText';
 import React, { useMemo } from 'react';
 import { CheckTemplate } from '../types';
 import { IconRenderer } from './IconRenderer';
@@ -85,7 +87,7 @@ export const CheckItemAssociation: React.FC<CheckItemAssociationProps> = ({
         <div key={groupIndex}>
           {/* 分组标题 */}
           <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-2 px-1">
-            {group.title}
+            <PrivacyText kind="group">{group.title}</PrivacyText>
           </div>
           
           {/* 日课列表 */}
@@ -115,7 +117,7 @@ export const CheckItemAssociation: React.FC<CheckItemAssociationProps> = ({
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-medium truncate">{item.content}</div>
+                    <div className="text-xs font-medium truncate"><PrivacyText kind="check">{item.content}</PrivacyText></div>
                   </div>
                   
                   {/* 选中指示器 */}

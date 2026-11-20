@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoQuickEditorPopover.tsx
+ * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @updated 2026-11-16: Shows the next pending recurring occurrence beside its recurrence rule.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Shared desktop quick-editor model, anchor position, and save/open callbacks
@@ -13,6 +14,7 @@
  * @updated 2026-05-17: Added a quick toggle-complete action button right of the external-link button in the popover header.
  */
 
+import { PrivacyInput, PrivacyTextarea, PrivacyText } from './PrivacyText';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Circle, ExternalLink, ListTree } from 'lucide-react';
@@ -164,7 +166,7 @@ export const DesktopTodoQuickEditorPopover: React.FC<DesktopTodoQuickEditorPopov
       <div className={`${inline ? 'max-h-full flex-1 min-h-0' : 'max-h-[calc(100vh-24px)]'} space-y-3 overflow-y-auto p-3.5`}>
         <div className="space-y-1">
           <div className="flex items-start gap-2">
-            <input
+            <PrivacyInput privacyKind="todo"
               type="text"
               value={draftTitle}
               onChange={(event) => setDraftTitle(event.target.value)}
@@ -236,13 +238,13 @@ export const DesktopTodoQuickEditorPopover: React.FC<DesktopTodoQuickEditorPopov
                     : 'text-stone-400 hover:text-stone-600'
                 }`}
               >
-                @{model.parentTitle}
+                @<PrivacyText>{model.parentTitle}</PrivacyText>
               </button>
             ) : (
               <div className={`text-[10px] tracking-[0.1em] ${
                 isDark ? 'text-stone-500' : 'text-stone-400'
               }`}>
-                @{model.parentTitle}
+                @<PrivacyText>{model.parentTitle}</PrivacyText>
               </div>
             )
           )}
@@ -279,7 +281,7 @@ export const DesktopTodoQuickEditorPopover: React.FC<DesktopTodoQuickEditorPopov
                     className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-[12px] transition ${rowClassName}`}
                   >
                     <span className={`truncate ${item.isCompleted ? 'line-through opacity-60' : ''}`}>
-                      {item.title}
+                      <PrivacyText>{item.title}</PrivacyText>
                     </span>
                     {item.isCurrent && (
                       <span className={`shrink-0 text-[10px] ${
@@ -321,7 +323,7 @@ export const DesktopTodoQuickEditorPopover: React.FC<DesktopTodoQuickEditorPopov
                 ? 'border-stone-900 bg-stone-900/30'
                 : 'border-stone-200 bg-white/70'
             }`}>
-              <textarea
+              <PrivacyTextarea
                 value={draftNote}
                 onChange={(event) => setDraftNote(event.target.value)}
                 onBlur={commitNote}
