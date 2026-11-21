@@ -3,7 +3,7 @@
  * @input Actual timeline share view, production CSS, bundled fonts and synthetic daily records
  * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
- * @updated 2026-11-21: Verifies the five workshop layouts, four themes, tag colors and color sequences.
+ * @updated 2026-11-21: Verifies the five workshop layouts, light paper, tag colors and color sequences.
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
  * @updated 2026-11-18: Covers terminal/spine layouts, theme backgrounds and real goal progress.
  * @updated 2026-11-18: Checks exported progress ink stays within its brackets.
@@ -149,12 +149,8 @@ async function run() {
   const tagColor = getComputedStyle(document.querySelector('.blk-row')).getPropertyValue('--cat').trim().toLowerCase();
   check(tagColor === '#4f6c84', 'Workshop layout does not use the stored tag color');
   check(getComputedStyle([...document.querySelectorAll('.blk-row')].pop()).getPropertyValue('--cat').trim().toLowerCase() === '#b46f62', 'Workshop layout does not use each category tag color');
-  for (const [name, background] of [['素雅纸墨', 'rgb(250, 248, 244)'], ['清晰色块', 'rgb(255, 255, 255)'], ['暖砂书卷', 'rgb(244, 237, 224)'], ['深夜暗墨', 'rgb(20, 22, 26)']]) {
-    button(name).click(); await wait();
-    check(getComputedStyle(document.querySelector('.timeline-share-card')).backgroundColor === background, 'Theme background is incorrect: ' + name);
-    await capture('workshop-theme-' + name);
-  }
-  button('清晰色块').click(); button('糖果活力').click(); await wait();
+  check(getComputedStyle(document.querySelector('.timeline-share-card')).backgroundColor === 'rgb(250, 248, 244)', 'Workshop card is not using the light paper background');
+  button('糖果活力').click(); await wait();
   check(getComputedStyle(document.querySelector('.blk-row')).getPropertyValue('--cat').trim().toLowerCase() === '#ff6b6b', 'Color sequence does not drive tag colors');
   check(getComputedStyle([...document.querySelectorAll('.blk-row')].pop()).getPropertyValue('--cat').trim().toLowerCase() === '#ffb703', 'Color sequence does not reach every category');
   await save('workshop-sequence');
@@ -197,7 +193,7 @@ async function run() {
   await capture('swiss-narrow');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Narrow mobile preview overflows');
   await mount('desktop'); button('书刊目录').click(); await wait(); await capture('editorial-desktop');
-  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all nine templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal progress ink stays inside brackets at 0%, 5% and 100%', 'terminal branches and spine focus nodes/progress use real data', 'workshop themes, tag colors and color sequences apply to the real card', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
+  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all nine templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal progress ink stays inside brackets at 0%, 5% and 100%', 'terminal branches and spine focus nodes/progress use real data', 'workshop tag colors and color sequences apply to the light card', 'bundled Chinese fonts load; mobile cards fit; absent metadata stay hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
 }
 run().catch(error => { window.__result = { error: error.stack || String(error) }; });
 ` },

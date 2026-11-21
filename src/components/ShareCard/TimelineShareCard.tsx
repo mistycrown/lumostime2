@@ -3,7 +3,7 @@
  * @input Daily timeline presentation data and selected template
  * @output Nine timeline cards matching the supplied 375px HTML designs
  * @pos Component (ShareCard)
- * @updated 2026-11-21: Adds the five workshop layouts, four paper themes, tag colors and color sequences.
+ * @updated 2026-11-21: Adds the five workshop layouts, tag colors and color sequences.
  * @updated 2026-11-18: Adds two data-driven daily timeline layouts with explicit Chinese fonts.
  * @updated 2026-11-18: Adds dark terminal and minimal spine layouts with actual progress ratios.
  * @updated 2026-11-18: Draws terminal progress with fixed SVG geometry so font glyphs cannot overflow brackets.
@@ -23,7 +23,6 @@ import {
 import './timelineShareCard.css';
 
 export type TimelineShareTemplate = 'swiss' | 'editorial' | 'terminal' | 'muji' | 'blocks' | 'grid' | 'treemap' | 'dual' | 'book';
-export type TimelineShareTheme = 'paper' | 'vivid' | 'scroll' | 'dark';
 export const TIMELINE_SHARE_TEMPLATES = [
   { id: 'blocks', name: '比例积木' },
   { id: 'grid', name: '时间点阵' },
@@ -35,13 +34,6 @@ export const TIMELINE_SHARE_TEMPLATES = [
   { id: 'terminal', name: '暗夜终端' },
   { id: 'muji', name: '极简轨道' }
 ] satisfies { id: TimelineShareTemplate; name: string }[];
-
-export const TIMELINE_SHARE_THEMES: Array<{ id: TimelineShareTheme; name: string; dots: string[] }> = [
-  { id: 'paper', name: '素雅纸墨', dots: ['#FAF8F4', '#4F6C84', '#AC6B62', '#6C876A'] },
-  { id: 'vivid', name: '清晰色块', dots: ['#FFFFFF', '#2563EB', '#E11D48', '#059669'] },
-  { id: 'scroll', name: '暖砂书卷', dots: ['#F4EDE0', '#2C5A78', '#B04335', '#497960'] },
-  { id: 'dark', name: '深夜暗墨', dots: ['#14161A', '#60A5FA', '#FB7185', '#34D399'] }
-];
 
 const WORKSHOP_TEMPLATES: TimelineShareTemplate[] = ['blocks', 'grid', 'treemap', 'dual', 'book'];
 export const isTimelineWorkshopTemplate = (template: TimelineShareTemplate): boolean => WORKSHOP_TEMPLATES.includes(template);
@@ -140,7 +132,6 @@ const TimelineScopes = ({ entry }: { entry: TimelineEntry }) => (
 
 interface WorkshopCardProps {
   data: TimelineShareData;
-  theme: TimelineShareTheme;
   colorMap: Map<string, string>;
 }
 
@@ -148,9 +139,9 @@ const entryColor = (entry: TimelineEntry, colorMap: Map<string, string>): string
   colorMap.get(entry.categoryId) || entry.categoryColor
 );
 
-const BlocksCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
+const BlocksCard = ({ data, colorMap }: WorkshopCardProps) => {
   const total = Math.max(1, data.totalMinutes);
-  return <div className={`timeline-share-card tl-card tl-theme-${theme} tl-tpl-blocks`}>
+  return <div className="timeline-share-card tl-card tl-tpl-blocks">
     <TimelineCardHeader data={data} />
     <div className="blk-summary">
       <div className="blk-stack">{data.categories.map(category => <div
@@ -197,14 +188,14 @@ const BlocksCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
   </div>;
 };
 
-const GridCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
+const GridCard = ({ data, colorMap }: WorkshopCardProps) => {
   const slots = buildTimelineGridSlots(data.entries.map(entry => ({
     startMin: entry.startMin,
     endMin: entry.endMin,
     color: entryColor(entry, colorMap)
   })));
   const rows = ['00', '06', '12', '18'];
-  return <div className={`timeline-share-card tl-card tl-theme-${theme} tl-tpl-grid`}>
+  return <div className="timeline-share-card tl-card tl-tpl-grid">
     <TimelineCardHeader data={data} />
     <section className="grd-matrix">
       <div className="grd-rows">{rows.map((hour, rowIndex) => <div className="grd-row" key={hour}>
@@ -252,13 +243,13 @@ const GridCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
   </div>;
 };
 
-const TreemapCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
+const TreemapCard = ({ data, colorMap }: WorkshopCardProps) => {
   const tiles = data.entries
     .map(entry => ({ id: entry.id, entry, weight: isFoldableEntry(entry) ? 180 : entry.durationMinutes }))
     .sort((left, right) => right.weight - left.weight);
   const rectangles = computeTimelineTreemap(tiles);
   const referenceMax = data.nonSleepMax;
-  return <div className={`timeline-share-card tl-card tl-theme-${theme} tl-tpl-treemap`}>
+  return <div className="timeline-share-card tl-card tl-tpl-treemap">
     <TimelineCardHeader data={data} />
     <section className="tmp-wrap">
       <div className="tmp-canvas">{rectangles.map(rectangle => {
@@ -323,7 +314,7 @@ interface DualCurve {
   y2: number;
 }
 
-const DualCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
+const DualCard = ({ data, colorMap }: WorkshopCardProps) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
@@ -400,7 +391,7 @@ const DualCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
     return !foldRange || minute <= foldRange.start + 30 || minute >= foldRange.end - 30;
   });
 
-  return <div className={`timeline-share-card tl-card tl-theme-${theme} tl-tpl-dual`}>
+  return <div className="timeline-share-card tl-card tl-tpl-dual">
     <TimelineCardHeader data={data} />
     <section
       className={`dul-stage${activeId ? ' has-hover' : ''}`}
@@ -477,9 +468,9 @@ const DualCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
   </div>;
 };
 
-const BookCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
+const BookCard = ({ data, colorMap }: WorkshopCardProps) => {
   const grainId = `timeline-grain-${useId().replace(/:/g, '')}`;
-  return <div className={`timeline-share-card tl-card tl-theme-${theme} tl-tpl-book`}>
+  return <div className="timeline-share-card tl-card tl-tpl-book">
     <svg className="bok-noise" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <filter id={grainId}>
         <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
@@ -527,31 +518,29 @@ const BookCard = ({ data, theme, colorMap }: WorkshopCardProps) => {
   </div>;
 };
 
-const TimelineWorkshopCard = ({ data, template, theme, sequenceColors }: {
+const TimelineWorkshopCard = ({ data, template, sequenceColors }: {
   data: TimelineShareData;
   template: TimelineShareTemplate;
-  theme: TimelineShareTheme;
   sequenceColors?: string[];
 }) => {
   const colorMap = useMemo(
     () => buildTimelineCategoryColors(data.categories, sequenceColors),
     [data.categories, sequenceColors]
   );
-  if (template === 'grid') return <GridCard data={data} theme={theme} colorMap={colorMap} />;
-  if (template === 'treemap') return <TreemapCard data={data} theme={theme} colorMap={colorMap} />;
-  if (template === 'dual') return <DualCard data={data} theme={theme} colorMap={colorMap} />;
-  if (template === 'book') return <BookCard data={data} theme={theme} colorMap={colorMap} />;
-  return <BlocksCard data={data} theme={theme} colorMap={colorMap} />;
+  if (template === 'grid') return <GridCard data={data} colorMap={colorMap} />;
+  if (template === 'treemap') return <TreemapCard data={data} colorMap={colorMap} />;
+  if (template === 'dual') return <DualCard data={data} colorMap={colorMap} />;
+  if (template === 'book') return <BookCard data={data} colorMap={colorMap} />;
+  return <BlocksCard data={data} colorMap={colorMap} />;
 };
 
-export const TimelineShareCard = ({ data, template, theme = 'paper', sequenceColors }: {
+export const TimelineShareCard = ({ data, template, sequenceColors }: {
   data: TimelineShareData;
   template: TimelineShareTemplate;
-  theme?: TimelineShareTheme;
   sequenceColors?: string[];
 }) => {
   if (isTimelineWorkshopTemplate(template)) {
-    return <TimelineWorkshopCard data={data} template={template} theme={theme} sequenceColors={sequenceColors} />;
+    return <TimelineWorkshopCard data={data} template={template} sequenceColors={sequenceColors} />;
   }
 
   if (template === 'swiss') return <div className="timeline-share-card card-swiss">

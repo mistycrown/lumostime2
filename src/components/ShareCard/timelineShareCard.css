@@ -802,10 +802,22 @@
 .timeline-share-card .mj-item:only-child .mj-spine-line { display: none; }
 
 /* =========================================================================
-   时间轴长图工坊：5 套排版 + 4 套纸面主题
+   时间轴长图工坊：5 套排版 + 浅色纸面
    分类色由真实标签颜色通过 --cat / --cat-tint 注入。
    ========================================================================= */
 .timeline-share-card.tl-card {
+  --bg: #FAF8F4;
+  --hairline: rgba(42, 38, 33, 0.10);
+  --hairline-strong: rgba(42, 38, 33, 0.22);
+  --track-bg: rgba(42, 38, 33, 0.065);
+  --slot-empty: rgba(42, 38, 33, 0.065);
+  --hover-bg: rgba(42, 38, 33, 0.035);
+  --text: #23211E;
+  --text-2: #5A554E;
+  --text-3: #8F887E;
+  --focus-fg: #9D4C3E;
+  --seal-bg: #A83E32;
+  --seal-fg: #FAF8F4;
   position: relative;
   width: 375px;
   box-sizing: border-box;
@@ -828,63 +840,6 @@
 .timeline-share-card.tl-card .tl-num {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-}
-
-.timeline-share-card.tl-card.tl-theme-paper {
-  --bg: #FAF8F4;
-  --hairline: rgba(42, 38, 33, 0.10);
-  --hairline-strong: rgba(42, 38, 33, 0.22);
-  --track-bg: rgba(42, 38, 33, 0.065);
-  --slot-empty: rgba(42, 38, 33, 0.065);
-  --hover-bg: rgba(42, 38, 33, 0.035);
-  --text: #23211E;
-  --text-2: #5A554E;
-  --text-3: #8F887E;
-  --focus-fg: #9D4C3E;
-  --seal-bg: #A83E32;
-  --seal-fg: #FAF8F4;
-}
-.timeline-share-card.tl-card.tl-theme-vivid {
-  --bg: #FFFFFF;
-  --hairline: #ECEEF2;
-  --hairline-strong: #D3D8E0;
-  --track-bg: #F1F3F7;
-  --slot-empty: #EFF1F5;
-  --hover-bg: rgba(37, 99, 235, 0.045);
-  --text: #111827;
-  --text-2: #4B5563;
-  --text-3: #8B95A5;
-  --focus-fg: #D97706;
-  --seal-bg: #DC2626;
-  --seal-fg: #FFFFFF;
-}
-.timeline-share-card.tl-card.tl-theme-scroll {
-  --bg: #F4EDE0;
-  --hairline: rgba(74, 58, 39, 0.13);
-  --hairline-strong: rgba(74, 58, 39, 0.28);
-  --track-bg: rgba(74, 58, 39, 0.08);
-  --slot-empty: rgba(74, 58, 39, 0.08);
-  --hover-bg: rgba(74, 58, 39, 0.045);
-  --text: #2A231C;
-  --text-2: #5A4E41;
-  --text-3: #8A7B68;
-  --focus-fg: #A83A2C;
-  --seal-bg: #B0392B;
-  --seal-fg: #F7F1E6;
-}
-.timeline-share-card.tl-card.tl-theme-dark {
-  --bg: #14161A;
-  --hairline: rgba(226, 232, 240, 0.09);
-  --hairline-strong: rgba(226, 232, 240, 0.20);
-  --track-bg: rgba(226, 232, 240, 0.08);
-  --slot-empty: rgba(226, 232, 240, 0.075);
-  --hover-bg: rgba(226, 232, 240, 0.045);
-  --text: #ECEFF4;
-  --text-2: #A3ACBC;
-  --text-3: #6C7587;
-  --focus-fg: #FBBF24;
-  --seal-bg: #D9534F;
-  --seal-fg: #FFF8F6;
 }
 
 .timeline-share-card.tl-card .tl-head {
