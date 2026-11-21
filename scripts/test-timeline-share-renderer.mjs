@@ -3,6 +3,7 @@
  * @input Actual timeline share view, production CSS, bundled fonts and synthetic daily records
  * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
+ * @updated 2026-11-21: Verifies the five workshop layouts, four themes, tag colors and color sequences.
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
  * @updated 2026-11-18: Covers terminal/spine layouts, theme backgrounds and real goal progress.
  * @updated 2026-11-18: Checks exported progress ink stays within its brackets.
@@ -25,6 +26,7 @@ import { TimelineShareView } from './src/views/TimelineShareView';
 import { buildTimelineShareData, getTimelineExportLogs } from './src/utils/timelineShare';
 import { runRegisteredHardwareBackHandler } from './src/utils/hardwareBackHandlerStack';
 const root = createRoot(document.getElementById('root'));
+localStorage.setItem('lumostime_ui_icon_theme', 'plant');
 const wait = (ms = 70) => new Promise(resolve => setTimeout(resolve, ms));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const until = async (condition, message) => { for (let i = 0; i < 300; i++) { if (condition()) return; await wait(); } throw new Error(message); };
@@ -33,8 +35,11 @@ const capture = async name => { window.__capture = name; await until(() => !wind
 const date = new Date(2026, 10, 18);
 const at = (h, m) => new Date(2026, 10, 18, h, m).getTime();
 const makeLog = (id, start, end, patch = {}) => ({ id, categoryId: 'learn', activityId: id, startTime: at(...start), endTime: at(...end), duration: (at(...end) - at(...start)) / 1000, ...patch });
-const logs = [makeLog('sleep', [0, 30], [7, 30]), makeLog('wash', [7, 30], [7, 50]), makeLog('read', [9, 0], [11, 0], { focusScore: 4, scopeIds: ['scope'], linkedTodoId: 'book', progressIncrement: 20, note: '《百年孤独》第3章' }), makeLog('code', [14, 0], [16, 30], { focusScore: 5, note: '尝试新的 LLM API' }), makeLog('sport', [17, 0], [18, 0], { focusScore: 4, note: '有氧运动 5km' })];
-const categories = [{ id: 'learn', name: '学习', activities: ['睡觉', '洗护', '书籍文献', '代码编程', '运动健身'].map((name, i) => ({ id: logs[i].id, name })) }];
+const logs = [makeLog('sleep', [0, 30], [7, 30]), makeLog('wash', [7, 30], [7, 50]), makeLog('read', [9, 0], [11, 0], { focusScore: 4, scopeIds: ['scope'], linkedTodoId: 'book', progressIncrement: 20, note: '《百年孤独》第3章' }), makeLog('code', [14, 0], [16, 30], { focusScore: 5, note: '尝试新的 LLM API' }), makeLog('sport', [17, 0], [18, 0], { categoryId: 'health', focusScore: 4, note: '有氧运动 5km' })];
+const categories = [
+  { id: 'learn', name: '学习', themeColor: '#4F6C84', activities: ['睡觉', '洗护', '书籍文献', '代码编程'].map((name, i) => ({ id: logs[i].id, name })) },
+  { id: 'health', name: '运动', themeColor: '#B46F62', activities: [{ id: 'sport', name: '运动健身' }] }
+];
 const todos = [{ id: 'book', title: '看完《百年孤独》', isProgress: true, completedUnits: 20, totalAmount: 400 }];
 const scopes = [{ id: 'scope', name: '博雅通识' }];
 let downloaded, toast, closed = 0;
@@ -122,6 +127,40 @@ async function run() {
     await save(id);
     await capture(id + '-mobile');
   }
+  for (const [name, id, rowClass] of [['比例积木', 'blocks', '.blk-row'], ['时间点阵', 'grid', '.grd-item'], ['面积拼图', 'treemap', '.tmp-row'], ['双轨刻度', 'dual', '.dul-entry'], ['宣纸刻本', 'book', '.bok-item']]) {
+    button(name).click(); await wait(260);
+    const card = document.querySelector('.timeline-share-card');
+    check(card?.classList.contains('tl-tpl-' + id), 'Workshop template did not render: ' + name);
+    check(card.textContent.includes('12h 50m') && card.textContent.includes('4.3'), 'Workshop template loses daily summary');
+    check(card.textContent.includes('%博雅通识') && card.textContent.includes('@看完《百年孤独》') && card.textContent.includes('有氧运动 5km'), 'Workshop template loses linked metadata');
+    check(card.querySelectorAll(rowClass).length === 5, 'Workshop template loses records: ' + name);
+    check(card.scrollWidth <= card.clientWidth + 2, 'Workshop template overflows horizontally: ' + name);
+    if (id === 'grid') check(card.querySelectorAll('.grd-cell.filled').length > 0, 'Grid matrix has no filled slots');
+    if (id === 'treemap') {
+      check(card.querySelectorAll('.tmp-tile').length === 5, 'Treemap loses tiles');
+      check(getComputedStyle(card.querySelector('.tmp-tile')).getPropertyValue('--cat').trim() !== '', 'Treemap tiles lose tag colors');
+    }
+    if (id === 'dual') await until(() => card.querySelectorAll('.dul-svg path').length === 5, 'Dual-track curves did not connect');
+    if (id === 'book') check(card.querySelector('.bok-noise') && card.querySelectorAll('.bok-seal').length > 0, 'Book page loses grain or focus seals');
+    await save('workshop-' + id);
+    await capture('workshop-' + id + '-mobile');
+  }
+  button('比例积木').click(); await wait();
+  const tagColor = getComputedStyle(document.querySelector('.blk-row')).getPropertyValue('--cat').trim().toLowerCase();
+  check(tagColor === '#4f6c84', 'Workshop layout does not use the stored tag color');
+  check(getComputedStyle([...document.querySelectorAll('.blk-row')].pop()).getPropertyValue('--cat').trim().toLowerCase() === '#b46f62', 'Workshop layout does not use each category tag color');
+  for (const [name, background] of [['素雅纸墨', 'rgb(250, 248, 244)'], ['清晰色块', 'rgb(255, 255, 255)'], ['暖砂书卷', 'rgb(244, 237, 224)'], ['深夜暗墨', 'rgb(20, 22, 26)']]) {
+    button(name).click(); await wait();
+    check(getComputedStyle(document.querySelector('.timeline-share-card')).backgroundColor === background, 'Theme background is incorrect: ' + name);
+    await capture('workshop-theme-' + name);
+  }
+  button('清晰色块').click(); button('糖果活力').click(); await wait();
+  check(getComputedStyle(document.querySelector('.blk-row')).getPropertyValue('--cat').trim().toLowerCase() === '#ff6b6b', 'Color sequence does not drive tag colors');
+  check(getComputedStyle([...document.querySelectorAll('.blk-row')].pop()).getPropertyValue('--cat').trim().toLowerCase() === '#ffb703', 'Color sequence does not reach every category');
+  await save('workshop-sequence');
+  await capture('workshop-sequence-mobile');
+  button('标签颜色').click(); await wait();
+  check(getComputedStyle(document.querySelector('.blk-row')).getPropertyValue('--cat').trim().toLowerCase() === tagColor, 'Tag color mode does not restore the stored tag color');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Mobile preview overflows');
   check(runRegisteredHardwareBackHandler() && closed === 1, 'Android back does not close share');
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check(closed === 2, 'Escape does not close share');
@@ -158,7 +197,7 @@ async function run() {
   await capture('swiss-narrow');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Narrow mobile preview overflows');
   await mount('desktop'); button('书刊目录').click(); await wait(); await capture('editorial-desktop');
-  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all four templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal progress ink stays inside brackets at 0%, 5% and 100%', 'terminal branches and spine focus nodes/progress use real data', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
+  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all nine templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal progress ink stays inside brackets at 0%, 5% and 100%', 'terminal branches and spine focus nodes/progress use real data', 'workshop themes, tag colors and color sequences apply to the real card', 'bundled Chinese fonts load; mobile cards fit; absent metadata stays hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
 }
 run().catch(error => { window.__result = { error: error.stack || String(error) }; });
 ` },

@@ -1,5 +1,6 @@
 /**
  * @file vitest.todo.config.ts
+ * @updated 2026-11-21: Includes workshop timeline sharing layout and tag-color regressions.
  * @updated 2026-11-16: Covers first-render log form initialization for the multi-day record editor.
  * @updated 2026-11-12: Covers shared rail width bounds and duration-preserving cross-day block movement.
  * @updated 2026-11-12: Verifies Todo multi-day content modes and backfill gating.
@@ -28,6 +29,8 @@ export default defineConfig({
       'src/utils/timelineMultiDayUtils.test.ts',
       'src/utils/timelineMultiDayDragUtils.test.ts',
       'src/utils/timelineMultiDayLayout.test.ts',
+      'src/utils/timelineShare.test.ts',
+      'src/utils/timelineShareLayout.test.ts',
       'src/services/timelineLayoutService.test.ts',
       'src/components/TimelineScheduleCanvas.test.ts',
       'src/utils/todoStatusUtils.test.ts',
