@@ -3117,11 +3117,12 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
                     localStorage.setItem(DEBUG_MODE_KEY, String(enabled));
                     setDebugMode(enabled);
                   }} onClear={async () => {
-                    await aiDebugCacheService.clear();
+                    const clearedCount = await aiDebugCacheService.clear();
                     reloadPersistedChatSessions();
                     refreshAssistantBackgroundCallHistory();
                     await refreshAssistantNativeDiagnostics();
                     setDebugViewer(null);
+                    return clearedCount;
                   }} />}
                   contextMessageLimit={activePersona.contextMessageLimit}
                   onContextMessageLimitChange={(value) => updateCurrentPersona({ contextMessageLimit: value })}

@@ -8,6 +8,7 @@ import { AIBackfillChatDebugSettings } from '../ai-chat/AIBackfillChatDebugSetti
 import { AIChatDebugViewerOverlay } from '../ai-chat/AIBackfillChatOverlays';
 import { buildDebugBlocks } from '../ai-chat/AIBackfillChatHelpers';
 import { aiDebugCacheService } from '../../services/aiDebugCacheService';
+import { aiChatStorageService } from '../../services/aiChatStorageService';
 import { AI_DEBUG_MODE_KEY } from '../../utils/aiDebugMode';
 import { AIChatHome } from '../ai-chat/AIChatHome';
 import { assistantMemoryLibraryService as service } from '../../services/assistantMemoryLibraryService';
@@ -183,8 +184,11 @@ async function run() {
   await capture('memory-debug-viewer-mobile-light');
   document.querySelector<HTMLButtonElement>('.ai-chat-overlay-header button')!.click(); await pause();
   const changesBeforeClear = JSON.stringify(assistantMemoryDreamService.listRuns().map(run => run.changes));
+  const debugCountBeforeClear = assistantMemoryDreamService.listRuns().reduce((count, run) => count + (run.debugExchanges?.length || 0), 0)
+    + (aiChatStorageService.getSessions() as Array<{ messages?: Array<{ debugSections?: unknown[] }> }>).reduce((count, session) => count + (session.messages || []).reduce((messageCount, message) => messageCount + (message.debugSections?.length || 0), 0), 0)
+    + (aiChatStorageService.getBackgroundHistory() as Array<{ debugExchange?: unknown }>).filter(entry => entry.debugExchange).length;
   await click('调用设置'); await click('清理调试缓存'); await click('确认清理'); await pause(); await pause();
-  check(document.body.textContent?.includes('调试缓存已清理'), 'cache clear reports durable completion');
+  check(document.body.textContent?.includes(`已清理 ${debugCountBeforeClear} 条调试记录`), 'cache clear reports exact number of removed records');
   check(assistantMemoryDreamService.listRuns().every(run => !run.debugExchanges), 'cache clear removes all organizer request snapshots');
   check(JSON.stringify(assistantMemoryDreamService.listRuns().map(run => run.changes)) === changesBeforeClear, 'cache clear preserves change and undo history');
   await click('记忆');

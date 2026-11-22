@@ -1,6 +1,6 @@
 /**
  * @file aiDebugCacheService.test.ts
- * @updated 2026-11-22: Checks Android diagnostic cleanup coverage.
+ * @updated 2026-11-22: Checks record counts and Android diagnostic cleanup coverage.
  * @input Persisted diagnostic snapshots with business records
  * @output Cache cleanup and persistence regression checks
  * @pos Test (AI Diagnostics)
@@ -12,7 +12,10 @@ import { aiChatStorageService } from './aiChatStorageService';
 import { assistantMemoryDreamService } from './assistantMemoryDreamService';
 import type { AIDebugExchange } from './aiService';
 import { Capacitor } from '@capacitor/core';
-vi.mock('../plugins/AssistantAgentPlugin', () => ({ default: { clearDiagnostics: vi.fn().mockResolvedValue(undefined) } }));
+vi.mock('../plugins/AssistantAgentPlugin', () => ({ default: {
+  clearDiagnostics: vi.fn().mockResolvedValue(undefined),
+  listDiagnostics: vi.fn().mockResolvedValue({ entries: [] })
+} }));
 import AssistantAgent from '../plugins/AssistantAgentPlugin';
 
 beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
@@ -27,8 +30,8 @@ it('durably clears only cached diagnostics and leaves history, progress and undo
   aiChatStorageService.setBackgroundHistory([{ id: 'history', message: 'keep background', debugExchange: exchange }]);
   assistantMemoryDreamService.saveRun({ id: 'run', status: 'completed', startedAt: '2026-11-22', changes: [], conflicts: [], processedEvidenceCount: 20, debugExchanges: [exchange] });
 
-  await aiDebugCacheService.clear();
-  await aiDebugCacheService.clear();
+  await expect(aiDebugCacheService.clear()).resolves.toBe(3);
+  await expect(aiDebugCacheService.clear()).resolves.toBe(0);
 
   expect(aiChatStorageService.getSessions()).toEqual([{ id: 'session', messages: [{ id: 'message', content: 'keep reply', memoryBefore: { version: 1 } }] }]);
   expect(aiChatStorageService.getBackgroundHistory()).toEqual([{ id: 'history', message: 'keep background' }]);
@@ -47,6 +50,10 @@ it('also clears native request diagnostics on Android', async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
   vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
   const clearDiagnostics = vi.spyOn(AssistantAgent, 'clearDiagnostics').mockResolvedValue();
-  await aiDebugCacheService.clear();
+  vi.mocked(AssistantAgent.listDiagnostics).mockResolvedValue({ entries: [
+    { id: 'request', context: { requestBodyJson: '{"messages":[]}' } },
+    { id: 'status-only', context: { requestedAt: '2026-11-22' } }
+  ] } as never);
+  await expect(aiDebugCacheService.clear()).resolves.toBe(1);
   expect(clearDiagnostics).toHaveBeenCalledOnce();
 });

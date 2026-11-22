@@ -3,14 +3,14 @@
  * @input Debug capture preference and cache-clear callback
  * @output Visible capture switch and independent cache cleanup
  * @pos Component Support (AI Diagnostics)
- * @updated 2026-11-22: Adds debug controls to AI call settings.
+ * @updated 2026-11-22: Confirms cleanup and reports the cleared diagnostic-record count.
  */
 import { useState } from 'react';
 
 export function AIBackfillChatDebugSettings({ enabled, onChange, onClear }: {
   enabled: boolean;
   onChange: (enabled: boolean) => void;
-  onClear: () => Promise<void>;
+  onClear: () => Promise<number>;
 }) {
   const [clearing, setClearing] = useState(false);
   const [notice, setNotice] = useState('');
@@ -27,7 +27,7 @@ export function AIBackfillChatDebugSettings({ enabled, onChange, onClear }: {
       <button type="button" disabled={clearing} className="py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400 disabled:opacity-50"
       onClick={async () => {
         setClearing(true); setNotice(''); setError('');
-        try { await onClear(); setNotice('调试缓存已清理'); }
+        try { const count = await onClear(); setNotice(`已清理 ${count} 条调试记录`); }
         catch (error) { setError(error instanceof Error ? error.message : '清理失败'); }
         finally { setClearing(false); setConfirmClear(false); }
       }}>{clearing ? '正在清理' : '确认清理'}</button>
