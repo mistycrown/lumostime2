@@ -1,5 +1,6 @@
 /**
  * @file aiService.ts
+ * @updated 2026-11-22: Recovers nested JSON and unescaped control characters from structured model responses.
  * @updated 2026-11-18: Preserves validated execution-tag create, replace and clear payloads for tasks and subtasks.
  * @updated 2026-11-12: Accepts OpenAI-compatible structured content parts, including DeepSeek responses that return message content as an array.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
@@ -1714,9 +1715,104 @@ const stringifyStructuredContent = (value: unknown): string => {
     return '';
 };
 
+const escapeJsonControlCharacter = (character: string): string => {
+    switch (character) {
+        case '\b': return '\\b';
+        case '\f': return '\\f';
+        case '\n': return '\\n';
+        case '\r': return '\\r';
+        case '\t': return '\\t';
+        default: return `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    }
+};
+
+const escapeJsonStringControlCharacters = (content: string): string => {
+    let result = '';
+    let inString = false;
+    let escaped = false;
+
+    for (const character of content) {
+        if (escaped) {
+            if (character.charCodeAt(0) < 0x20) {
+                result += escapeJsonControlCharacter(character);
+            } else {
+                result += character;
+            }
+            escaped = false;
+            continue;
+        }
+
+        if (character === '\\') {
+            result += character;
+            escaped = true;
+            continue;
+        }
+
+        if (character === '"') {
+            result += character;
+            inString = !inString;
+            continue;
+        }
+
+        if (inString && character.charCodeAt(0) < 0x20) {
+            result += escapeJsonControlCharacter(character);
+            continue;
+        }
+
+        result += character;
+    }
+
+    return result;
+};
+
+const parseStructuredJsonContent = (content: string, depth = 0): unknown => {
+    const normalized = content.trim().replace(/^\uFEFF/, '');
+    if (!normalized) {
+        throw new Error('AI 返回了空的结构化内容。');
+    }
+
+    const parseCandidate = (candidate: string): unknown => {
+        const parsed = JSON.parse(candidate) as unknown;
+        if (typeof parsed === 'string' && depth < 2) {
+            return parseStructuredJsonContent(parsed, depth + 1);
+        }
+        return parsed;
+    };
+
+    try {
+        return parseCandidate(normalized);
+    } catch (firstError) {
+        const objectStart = normalized.indexOf('{');
+        const objectEnd = normalized.lastIndexOf('}') + 1;
+        const objectCandidate = objectStart >= 0 && objectEnd > objectStart
+            ? normalized.substring(objectStart, objectEnd)
+            : '';
+
+        try {
+            if (objectCandidate) {
+                return parseCandidate(objectCandidate);
+            }
+        } catch {
+            // Try the provider's common invalid-control-character variant below.
+        }
+
+        const repaired = escapeJsonStringControlCharacters(objectCandidate || normalized);
+        if (repaired !== (objectCandidate || normalized)) {
+            try {
+                return parseCandidate(repaired);
+            } catch {
+                // Preserve the first parser error in the surfaced message.
+            }
+        }
+
+        const reason = firstError instanceof Error ? firstError.message : String(firstError);
+        throw new Error(`AI 返回的 JSON 无法解析：${reason}`);
+    }
+};
+
 const cleanAndParseJSONObjectContent = (content: unknown): any => {
     if (typeof content !== 'string') {
-        return {};
+        throw new Error('AI 返回的结构化内容不是文本。');
     }
 
     if (content.includes('```json')) {
@@ -1725,18 +1821,7 @@ const cleanAndParseJSONObjectContent = (content: unknown): any => {
         content = content.replace(/```\n?|\n?```/g, '');
     }
 
-    const objectStart = content.indexOf('{');
-    const objectEnd = content.lastIndexOf('}') + 1;
-    if (objectStart >= 0 && objectEnd > objectStart) {
-        content = content.substring(objectStart, objectEnd);
-    }
-
-    try {
-        return JSON.parse(content);
-    } catch (error) {
-        console.error('JSON Object Parse Error', error);
-        return {};
-    }
+    return parseStructuredJsonContent(content);
 };
 
 const isReasoningLikeType = (value: unknown): boolean => {

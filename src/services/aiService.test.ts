@@ -1,5 +1,6 @@
 /**
  * @file aiService.test.ts
+ * @updated 2026-11-22: Covers nested structured JSON and literal control characters in model content.
  * @updated 2026-11-18: Verifies execution labels survive all foreground task tools and quick-add parsing.
  * @updated 2026-11-12: Covers OpenAI-compatible content-part arrays returned by native AI providers.
  * @updated 2026-11-12: Recovers folder-name create operations and reports malformed memory writes.
@@ -138,6 +139,33 @@ describe('aiService unified turn normalization', () => {
     });
 
     expect(result.output).toMatchObject(payload);
+  });
+
+  it('parses nested JSON strings and literal newlines returned by compatible providers', async () => {
+    const payload = {
+      outcome: 'reply',
+      assistantReply: '第一行\n第二行',
+      memoryAction: 'no_update'
+    };
+    const contentWithLiteralNewline = `{"outcome":"reply","assistantReply":"第一行
+第二行","memoryAction":"no_update"}`;
+    const fetchSpy = vi.fn().mockResolvedValue(createJsonTextResponse({
+      choices: [{ message: { content: JSON.stringify(JSON.stringify(payload)) } }]
+    }));
+    Object.defineProperty(globalThis, 'fetch', { value: fetchSpy, configurable: true });
+
+    const nestedResult = await aiService.requestAssistantUnifiedTurnWithDebug({
+      mode: 'foreground', systemPrompt: 'system', userPrompt: 'user'
+    });
+    expect(nestedResult.output).toMatchObject(payload);
+
+    fetchSpy.mockResolvedValueOnce(createJsonTextResponse({
+      choices: [{ message: { content: contentWithLiteralNewline } }]
+    }));
+    const repairedResult = await aiService.requestAssistantUnifiedTurnWithDebug({
+      mode: 'foreground', systemPrompt: 'system', userPrompt: 'user'
+    });
+    expect(repairedResult.output.assistantReply).toBe('第一行\n第二行');
   });
 
   it.each(['chat', 'quick'] as const)('preserves todo reminder settings through the %s parser', async (mode) => {
