@@ -3,6 +3,7 @@
  * @input Actual timeline share view, production CSS, bundled fonts and synthetic daily records
  * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
+ * @updated 2026-11-22: Verifies the block layout keeps only the inline sleep fold icon.
  * @updated 2026-11-22: Verifies treemap labels follow the rendered tile size.
  * @updated 2026-11-21: Verifies the five workshop layouts, light paper, tag colors and color sequences.
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
@@ -144,6 +145,10 @@ async function run() {
     check(card.textContent.includes('%博雅通识') && card.textContent.includes('@看完《百年孤独》') && card.textContent.includes('有氧运动 5km'), 'Workshop template loses linked metadata');
     check(card.querySelectorAll(rowClass).length === 5, 'Workshop template loses records: ' + name);
     check(card.scrollWidth <= card.clientWidth + 2, 'Workshop template overflows horizontally: ' + name);
+    if (id === 'blocks') {
+      check(!card.querySelector('.blk-fold-cut'), 'Block layout still renders the full-width fold divider');
+      check(card.querySelector('.blk-row .blk-dur svg'), 'Block layout loses the inline fold icon beside the duration');
+    }
     if (id === 'grid') check(card.querySelectorAll('.grd-cell.filled').length > 0, 'Grid matrix has no filled slots');
     if (id === 'treemap') {
       check(card.querySelectorAll('.tmp-tile').length === 5, 'Treemap loses tiles');

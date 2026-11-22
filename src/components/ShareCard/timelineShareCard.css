@@ -5,6 +5,7 @@
  * @updated 2026-11-18: Preserves paper layouts while allowing long names and multiline notes.
  * @updated 2026-11-18: Adds scoped terminal-grid and minimal-spine template styles.
  * @updated 2026-11-18: Aligns fixed-size terminal progress graphics within their brackets.
+ * @updated 2026-11-22: Removes the full-width sleep fold divider from the block layout.
  * @updated 2026-11-22: Adds hidden-scrollbar rails, justified text and compact treemap tiles.
  * @updated 2026-11-21: Adds the five workshop layouts, light paper and tag-color variables.
  */
@@ -1052,22 +1053,6 @@
 .timeline-share-card.tl-card.tl-tpl-blocks .blk-dur {
   font-weight: 600;
   color: var(--text-2);
-}
-.timeline-share-card.tl-card.tl-tpl-blocks .blk-fold-cut {
-  position: absolute;
-  left: 11px;
-  right: 11px;
-  bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  opacity: 0.45;
-  pointer-events: none;
-}
-.timeline-share-card.tl-card.tl-tpl-blocks .blk-fold-cut svg {
-  width: 100%;
-  height: 6px;
-  color: var(--cat);
 }
 
 /* 模板 2：时间点阵 */

@@ -3,6 +3,7 @@
  * @input Daily timeline presentation data and selected template
  * @output Nine timeline cards matching the supplied 375px HTML designs
  * @pos Component (ShareCard)
+ * @updated 2026-11-22: Removes the full-width sleep fold divider from the block layout.
  * @updated 2026-11-22: Shows treemap names and durations according to rendered tile size.
  * @updated 2026-11-21: Adds the five workshop layouts, tag colors and color sequences.
  * @updated 2026-11-18: Adds two data-driven daily timeline layouts with explicit Chinese fonts.
@@ -183,7 +184,6 @@ const BlocksCard = ({ data, colorMap }: WorkshopCardProps) => {
           </div>
           <TimelineGoalLine entry={entry} />
           <TimelineNote entry={entry} />
-          {folded && <div className="blk-fold-cut"><svg viewBox="0 0 180 6" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="1"><path d="M0 3 Q 9 0, 18 3 T 36 3 T 54 3 T 72 3 T 90 3 T 108 3 T 126 3 T 144 3 T 162 3 T 180 3" /></svg></div>}
         </article>
       </Fragment>;
     })}</section>
