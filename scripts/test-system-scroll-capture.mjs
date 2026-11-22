@@ -77,9 +77,7 @@ app.whenReady().then(async () => {
   near(await run('document.querySelector("#main").scrollTop'), (await run('document.querySelector("#main").clientHeight')) * 0.8);
   assert.equal(await api('accessibilityScroll(-1)'), true, 'accessibility backward action scrolls the same page scroller');
   near(await run('document.querySelector("#main").scrollTop'), 0);
-  await api('end(1)');
   await run('document.querySelector("#main").scrollTop = 450');
-  await api('search()');
   assert.deepEqual(await api('start(1)'), initial);
   let tile = await api('scroll(1, 700)');
   near(tile.delta, 700);
@@ -95,38 +93,33 @@ app.whenReady().then(async () => {
   assert.equal(await run('document.querySelectorAll("style").length'), 1);
   passed.push('Nested timeline: bounds exclude header/navigation, signed deltas clamp at both ends, position restores');
 
-  await fixture('<main id="main" class="scroller" data-scroll-capture="primary" data-scroll-capture-sync="bento" style="right:42%"><div class="content"></div></main><aside id="modal" class="scroller" data-scroll-capture-sync="bento" style="left:60%;top:56px;bottom:60px"><div class="content"></div></aside>');
-  near((await api('search()')).top, 56);
-  await run('window.setTimeout = (callback, delay) => { window.__accessibilityTimeoutDelay = delay; return 1; }; true');
+  await fixture('<main id="main" class="scroller" data-scroll-capture="primary"><div class="content"></div></main><aside style="position:fixed;inset:0;background:#fff"><section id="modal" class="scroller" style="left:20px;right:20px;top:130px;bottom:150px"><div class="content"></div></section></aside>');
+  near((await api('search()')).top, 130);
   assert.equal(await api('accessibilityScroll(1)'), true);
-  assert.equal(await run('window.__accessibilityTimeoutDelay'), 30000, 'MIUI fallback keeps the capture session alive during interaction pauses');
-  assert.ok((await run('document.querySelector("#modal").scrollTop')) > 0, 'accessibility scrolling moves the sidebar');
-  assert.ok((await run('document.querySelector("#main").scrollTop')) > 0, 'accessibility scrolling also moves the primary scroller');
+  assert.ok((await run('document.querySelector("#modal").scrollTop')) > 0, 'accessibility scrolling follows the visible overlay');
+  assert.equal(await run('document.querySelector("#main").scrollTop'), 0);
   await run('document.querySelector("#modal").scrollTop = 0');
-  await run('document.querySelector("#main").scrollTop = 0');
-  await api('end(1)');
-  await api('search()');
   await api('start(2)'); await api('scroll(2, 100)');
-  assert.ok((await run('document.querySelector("#modal").scrollTop')) > 0, 'system capture scrolling moves the sidebar');
-  assert.ok((await run('document.querySelector("#main").scrollTop')) > 0);
+  near(await run('document.querySelector("#modal").scrollTop'), 100);
+  assert.equal(await run('document.querySelector("#main").scrollTop'), 0);
   await api('end(2)');
-  passed.push('Bento timeline and sidebar scroll together through accessibility and system tile requests');
+  passed.push('Visible modal is captured even when it covers the primary page scroller');
 
   await fixture('<main class="scroller"><div class="content"></div><aside style="position:fixed;inset:0;background:white">Blocking overlay</aside></main>');
   assert.equal(await api('search()'), null, 'fixed child overlay must not expose its underlying scrolling ancestor');
-  await fixture('<main id="main" class="scroller" data-scroll-capture="primary"><div class="content"></div><aside style="position:fixed;inset:0;background:white">Capture overlay</aside></main>');
-  assert.ok(await api('search()'), 'explicitly marked primary scroller remains available when a capture overlay covers its sampling points');
   await fixture('<main class="scroller" aria-hidden="true"><div class="content"></div></main>');
   assert.equal(await api('search()'), null);
   await fixture('<main class="scroller" data-scroll-capture="exclude"><div class="content"></div></main>');
   assert.equal(await api('search()'), null);
+  await fixture('<section data-scroll-capture="exclude"><main class="scroller"><div class="content"></div></main></section>');
+  assert.equal(await api('search()'), null, 'nested scrollers inside an excluded split workspace stay unavailable');
   await fixture('<main class="scroller" style="display:none"><div class="content"></div></main><textarea style="height:100px">' + 'line\\n'.repeat(100) + '</textarea>');
   assert.equal(await api('search()'), null, 'text inputs are not page scroll capture targets');
   await fixture('<main class="scroller"><div style="height:20px">Short page</div></main>');
   assert.equal(await api('search()'), null);
   passed.push('Occluded, hidden, excluded, input-only, and non-scrollable content declines capture');
 
-  await fixture('<main id="main" class="scroller"><div class="sticky" style="position:sticky;top:0;visibility:visible!important">Sticky</div><div class="content"></div></main><button id="floating" data-scroll-capture-overlay="true" style="position:fixed;right:12px;bottom:90px">Floating</button>', '#main{scroll-behavior:smooth;scroll-snap-type:y mandatory}');
+  await fixture('<main id="main" class="scroller"><div class="sticky" style="position:sticky;top:0;visibility:visible!important">Sticky</div><div class="content"></div></main><button id="floating" style="position:fixed;right:12px;bottom:90px">Floating</button>', '#main{scroll-behavior:smooth;scroll-snap-type:y mandatory}');
   await run('document.querySelector("#main").style.scrollBehavior="auto"; document.querySelector("#main").scrollTop=320; document.querySelector("#main").style.removeProperty("scroll-behavior")');
   await api('search()'); await api('start(3)');
   assert.equal(await run('getComputedStyle(document.querySelector(".sticky")).visibility'), 'hidden');

@@ -1,7 +1,6 @@
 /**
  * @file TimelineTodoSidebar.tsx
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
- * @updated 2026-11-22: Marks the Bento daily-task column as a synchronized long-screenshot scroller.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-10-18: Excludes abandoned tasks from active pinned and category shortcuts.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
@@ -306,7 +305,7 @@ const TodoGroups: React.FC<{
   }, [currentDate]);
 
   return (
-    <div data-scroll-capture-sync="bento" className="min-h-0 flex-1 overflow-y-auto px-2 pb-64 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-64 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <section className="border-b border-stone-100 pb-3 dark:border-stone-800">
         <GroupHeader icon={<ListTodo size={12} />} title={selectedListLabel ? <PrivacyText kind="group">{selectedListLabel}</PrivacyText> : '待办'} count={displayedTodoCount} />
         {visibleTodos.length > 0 ? (

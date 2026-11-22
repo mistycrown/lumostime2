@@ -9,8 +9,6 @@
  * @updated 2026-11-12: Gates idle-time backfill independently from draggable planned blocks.
  * @updated 2026-11-12: Allows a multi-day todo drag to dismiss inline editing and start in the same gesture.
  * @updated 2026-11-10: Adds embedded day columns with shared zoom and an external overview scroller.
- * @updated 2026-11-20: Marks the standalone Bento timeline as the primary Android scroll-capture target.
- * @updated 2026-11-22: Groups the Bento timeline with its sidebar so long screenshots move both columns together.
  * @updated 2026-11-05: Renders node links in actual and planned block notes without starting block gestures.
  * @updated 2026-11-03: Adds guarded plan time editing with delay presets and numeric date/time entry.
  * @input Selected date, logs, categories, scopes, todos, quick-color selection, and record mutation callbacks
@@ -1218,8 +1216,6 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
       onKeyDownCapture={readOnly ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); } } : undefined}>
       <div
         ref={scrollRef}
-        data-scroll-capture={embedded ? undefined : 'primary'}
-        data-scroll-capture-sync={embedded ? undefined : 'bento'}
         className={`h-full ${embedded ? 'overflow-visible' : 'overflow-y-auto overscroll-contain pb-28'} [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${quickColorSelection && !readOnly ? 'touch-none' : embedded ? '[touch-action:pan-x_pan-y]' : 'touch-pan-y'}`}
         onTouchStart={readOnly ? undefined : handleTouchStart}
         onTouchMove={readOnly ? undefined : handleTouchMove}

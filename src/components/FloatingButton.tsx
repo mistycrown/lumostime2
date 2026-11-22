@@ -2,7 +2,6 @@
  * @file FloatingButton.tsx
  * @description 悬浮按钮组件 - 支持配色方案和全局图片背景自动应用（通过 CSS 变量）
  * @updated 2026-09-30: Removes edge-connected white pixels from custom background images before rendering them on a transparent button.
- * @updated 2026-11-22: Marks floating controls so system long screenshots hide them during tile capture.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -128,7 +127,6 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
                 ${className}
             `.trim().replace(/\s+/g, ' ')}
             style={hasCustomBackground ? { ...style, backgroundColor: 'transparent', border: 'none', boxShadow: 'none' } : style}
-            data-scroll-capture-overlay="true"
             aria-label={ariaLabel}
             title={title}
         >

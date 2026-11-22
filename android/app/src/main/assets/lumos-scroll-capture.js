@@ -6,18 +6,12 @@
  * @updated 2026-11-18: Adapts internal overflow containers to Android system scrolling screenshots.
  * @updated 2026-11-20: Honors visible primary scrollers in split views such as the Bento timeline.
  * @updated 2026-11-22: Adds accessibility-driven scrolling for ROMs that do not invoke Android ScrollCapture callbacks.
- * @updated 2026-11-22: Synchronizes marked Bento columns and hides marked floating overlays during capture.
- * @updated 2026-11-22: Keeps accessibility capture alive through longer MIUI interaction pauses.
- * @updated 2026-11-22: Falls back to an explicitly marked primary scroller when capture overlays hide sampling points.
  */
 (() => {
   if (window.__lumosScrollCapture) return;
 
   let selected = null;
   let session = null;
-  let accessibilitySessionId = 0;
-  let accessibilityEndTimer = 0;
-  const ACCESSIBILITY_SESSION_IDLE_MS = 30000;
 
   const boundsOf = (element) => {
     const root = element === document.scrollingElement;
@@ -75,19 +69,10 @@
     const candidates = new Set(Array.from(document.querySelectorAll('*')).filter(isScrollable));
     let bestScore = 0;
     let bestPriority = 0;
-    let markedFallback = null;
-    let markedFallbackScore = 0;
     selected = null;
     for (const element of candidates) {
       const bounds = boundsOf(element);
       if (!bounds) continue;
-      if (element.matches('[data-scroll-capture="primary"]')) {
-        const score = (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
-        if (score > markedFallbackScore) {
-          markedFallbackScore = score;
-          markedFallback = element;
-        }
-      }
       let hits = 0;
       for (const x of [0.2, 0.5, 0.8]) {
         for (const y of [0.2, 0.5, 0.8]) {
@@ -113,26 +98,22 @@
         selected = element;
       }
     }
-    if (!selected && markedFallback) selected = markedFallback;
     return metrics(selected);
   };
 
   const end = (id) => {
     if (!session || session.id !== id) return null;
-    window.clearTimeout(accessibilityEndTimer);
-    accessibilityEndTimer = 0;
     const current = session;
     session = null;
-    for (const item of current.elements) {
-      item.element.scrollTo({ left: item.left, top: item.top, behavior: 'instant' });
-      for (const [property, value, priority] of item.overrides) {
-        if (value) item.element.style.setProperty(property, value, priority);
-        else item.element.style.removeProperty(property);
-      }
-    }
+    // Keep the instant-scroll override installed until the original position is restored.
+    current.element.scrollTo({ left: current.left, top: current.top, behavior: 'instant' });
     for (const [element, value, priority] of current.hidden) {
       if (value) element.style.setProperty('visibility', value, priority);
       else element.style.removeProperty('visibility');
+    }
+    for (const [property, value, priority] of current.overrides) {
+      if (value) current.element.style.setProperty(property, value, priority);
+      else current.element.style.removeProperty(property);
     }
     current.style.remove();
     selected = null;
@@ -142,72 +123,41 @@
   const start = (id) => {
     if (session) return session.id === id ? metrics(session.element) : null;
     if (!isScrollable(selected) || !metrics(selected)) return null;
-    const syncGroup = selected.dataset.scrollCaptureSync;
-    const elements = (syncGroup
-      ? Array.from(document.querySelectorAll('[data-scroll-capture-sync]')).filter((element) => (
-        element.dataset.scrollCaptureSync === syncGroup && isScrollable(element) && metrics(element)
-      ))
-      : [selected]).map((element) => ({
-      element,
-      top: element.scrollTop,
-      left: element.scrollLeft,
-      range: Math.max(0, element.scrollHeight - element.clientHeight),
-      overrides: ['scroll-behavior', 'scroll-snap-type', 'overflow-anchor'].map((property) => (
-        [property, element.style.getPropertyValue(property), element.style.getPropertyPriority(property)]
-      ))
-    }));
+    const element = selected;
+    const top = element.scrollTop;
+    const left = element.scrollLeft;
     const style = document.createElement('style');
     style.textContent = '* { scroll-behavior: auto !important; scroll-snap-type: none !important;'
       + ' overflow-anchor: none !important; animation-play-state: paused !important; transition: none !important; }';
     document.head.appendChild(style);
-    for (const item of elements) {
-      item.element.style.setProperty('scroll-behavior', 'auto', 'important');
-      item.element.style.setProperty('scroll-snap-type', 'none', 'important');
-      item.element.style.setProperty('overflow-anchor', 'none', 'important');
-    }
-    session = { id, element: selected, elements, style, hidden: [] };
+    const overrides = ['scroll-behavior', 'scroll-snap-type', 'overflow-anchor'].map(property =>
+      [property, element.style.getPropertyValue(property), element.style.getPropertyPriority(property)]);
+    element.style.setProperty('scroll-behavior', 'auto', 'important');
+    element.style.setProperty('scroll-snap-type', 'none', 'important');
+    element.style.setProperty('overflow-anchor', 'none', 'important');
+    session = { id, element, top, left, style, hidden: [], overrides };
     for (const overlay of document.querySelectorAll('*')) {
-      if (!(overlay instanceof HTMLElement)) continue;
+      if (!(overlay instanceof HTMLElement) || overlay === element || overlay.contains(element)) continue;
       const position = getComputedStyle(overlay).position;
-      const isCaptureOverlay = overlay.matches('[data-scroll-capture-overlay]');
-      if (!isCaptureOverlay && position !== 'fixed' && position !== 'sticky') continue;
-      if (elements.some(({ element }) => overlay !== element && overlay.contains(element))) continue;
-      if (getComputedStyle(overlay).visibility === 'hidden') continue;
+      if (position !== 'fixed' && position !== 'sticky') continue;
       session.hidden.push([overlay, overlay.style.getPropertyValue('visibility'), overlay.style.getPropertyPriority('visibility')]);
       overlay.style.setProperty('visibility', 'hidden', 'important');
     }
-    return metrics(selected);
+    return metrics(element);
   };
 
   const scroll = (id, top) => {
     if (!session || session.id !== id || !Number.isFinite(top)) return null;
     const current = metrics(session.element);
     if (!current) return null;
-    const primary = session.elements.find(({ element }) => element === session.element);
-    if (!primary) return null;
-    session.element.scrollTo({ top: primary.top + top, behavior: 'instant' });
-    const progress = primary.range > 0 ? (session.element.scrollTop - primary.top) / primary.range : 0;
-    for (const item of session.elements) {
-      if (item === primary || item.range <= 0) continue;
-      item.element.scrollTo({ top: item.top + progress * item.range, behavior: 'instant' });
-    }
-    return { ...current, delta: session.element.scrollTop - primary.top };
+    session.element.scrollTo({ top: session.top + top, behavior: 'instant' });
+    return { ...current, delta: session.element.scrollTop - session.top };
   };
 
   const accessibilityScroll = (direction) => {
     if (!Number.isFinite(direction) || (direction !== 1 && direction !== -1)) return false;
-    if (!session && (!search() || !selected || !start(++accessibilitySessionId))) return false;
-    const primary = session.elements.find(({ element }) => element === session.element);
-    if (!primary) return false;
-    session.element.scrollBy({ top: session.element.clientHeight * 0.8 * direction, behavior: 'instant' });
-    const progress = primary.range > 0 ? (session.element.scrollTop - primary.top) / primary.range : 0;
-    for (const item of session.elements) {
-      if (item === primary || item.range <= 0) continue;
-      item.element.scrollTo({ top: item.top + progress * item.range, behavior: 'instant' });
-    }
-    window.clearTimeout(accessibilityEndTimer);
-    const id = session.id;
-    accessibilityEndTimer = window.setTimeout(() => end(id), ACCESSIBILITY_SESSION_IDLE_MS);
+    if (session || !search() || !selected) return false;
+    selected.scrollBy({ top: selected.clientHeight * 0.8 * direction, behavior: 'instant' });
     return true;
   };
 

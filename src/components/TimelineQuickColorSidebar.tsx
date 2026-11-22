@@ -3,7 +3,6 @@
  * @input Record categories, active quick-color activity, continuous mode, and drag/select callbacks
  * @output A compact right-side activity picker with continuous-mode control for click-to-range and direct-drag timeline record creation
  * @pos Component
- * @updated 2026-11-22: Marks the quick-color column as a synchronized long-screenshot scroller.
  * @description Renders first-level record categories and second-level activities for the Chronicle quick-color split panel.
  * @updated 2026-09-27: Matches the split todo sidebar's translucent surface so the active timeline background remains visible.
  * @updated 2026-07-30: Replaced the top-right count badge with a batch label and flattened the checkbox affordance to a single square.
@@ -188,7 +187,7 @@ export const TimelineQuickColorSidebar: React.FC<TimelineQuickColorSidebarProps>
           <span>批量</span>
         </button>
       </div>
-      <div data-scroll-capture-sync="bento" className="min-h-0 flex-1 overflow-y-auto px-3 pb-64 pt-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-64 pt-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {groups.map(({ category, targets }) => {
           const categoryColor = toCssColor(category.themeColor || '#a8a29e', 'fill');
           return (
