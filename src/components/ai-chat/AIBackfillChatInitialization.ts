@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatInitialization.ts
+ * @updated 2026-11-22: Restores validated daily-newspaper retry state from persisted chat messages.
  * @updated 2026-11-22: Uses the shared diagnostic preference key.
  * @updated 2026-11-19: Logs when normalizing saved sessions drops messages or conversations.
  * @updated 2026-11-11: Restores local goal and achievement setup plan references.
@@ -42,6 +43,7 @@ import type {
 } from '../../types/assistant';
 import type {
   AIChatCustomPromptBlock,
+  AIChatDailyNewspaperRetry,
   AIChatDailyNewspaperWritebackResult,
   AIChatDailyReviewWritebackResult,
   AIChatDebugSection,
@@ -430,6 +432,31 @@ const normalizeRetryInput = (value: unknown): string | undefined => (
     : undefined
 );
 
+const normalizeDailyNewspaperRetry = (value: unknown): AIChatDailyNewspaperRetry | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const candidate = value as Partial<AIChatDailyNewspaperRetry>;
+  const dailyReviewId = typeof candidate.dailyReviewId === 'string' ? candidate.dailyReviewId.trim() : '';
+  const date = typeof candidate.date === 'string' ? candidate.date.trim() : '';
+  if (
+    !dailyReviewId
+    || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || typeof candidate.createdReview !== 'boolean'
+    || (candidate.mergeMode !== 'create' && candidate.mergeMode !== 'overwrite')
+  ) {
+    return undefined;
+  }
+
+  return {
+    dailyReviewId,
+    date,
+    createdReview: candidate.createdReview,
+    mergeMode: candidate.mergeMode
+  };
+};
+
 const normalizeRetrySourceUserMessageId = (value: unknown): string | undefined => (
   typeof value === 'string' && value.trim().length > 0
     ? value.trim()
@@ -742,6 +769,7 @@ const normalizeMessages = (value: unknown, getLocalDateStr: (date: Date) => stri
     const normalizedReasoning = candidate.role === 'assistant'
       ? normalizeAssistantReasoningSummary(candidate.reasoning)
       : undefined;
+    const normalizedDailyNewspaperRetry = normalizeDailyNewspaperRetry(candidate.dailyNewspaperRetry);
     const normalizedContent = normalizeMessageContent(candidate.content)
       || (
         candidate.role === 'assistant'
@@ -802,6 +830,7 @@ const normalizeMessages = (value: unknown, getLocalDateStr: (date: Date) => stri
         ? { monthlyReviewWriteback: normalizeMonthlyReviewWritebackResult(candidate.monthlyReviewWriteback) }
         : {}),
       ...(normalizeRetryInput(candidate.retryInput) ? { retryInput: normalizeRetryInput(candidate.retryInput) } : {}),
+      ...(normalizedDailyNewspaperRetry ? { dailyNewspaperRetry: normalizedDailyNewspaperRetry } : {}),
       ...(normalizeRetrySourceUserMessageId(candidate.retrySourceUserMessageId)
         ? { retrySourceUserMessageId: normalizeRetrySourceUserMessageId(candidate.retrySourceUserMessageId) }
         : {}),

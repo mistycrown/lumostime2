@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatReviewWriteback.test.ts
+ * @updated 2026-11-22: Verifies failed daily newspapers retain their retry target.
  * @updated 2026-11-22: Verifies daily newspaper writebacks use only their summarized conversation context.
  * @input Review writeback errors and debug-mode callbacks
  * @output Regression coverage for debug data on failed writeback messages
@@ -100,7 +101,16 @@ describe('runDailyNewspaperWriteback', () => {
       'session',
       expect.any(String),
       'AI 没有返回 write_daily_newspaper 工具调用。',
-      expect.objectContaining({ tone: 'error', debugSections })
+      expect.objectContaining({
+        tone: 'error',
+        debugSections,
+        dailyNewspaperRetry: {
+          dailyReviewId: 'review',
+          date: '2026-11-22',
+          createdReview: false,
+          mergeMode: 'overwrite'
+        }
+      })
     );
   });
 });

@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatResultHandlers.ts
+ * @updated 2026-11-22: Persists daily-newspaper retry metadata on failed assistant messages.
  * @updated 2026-11-11: Persists goal and achievement plan references in assistant messages.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-09: Preserves scene plan references through actual message replacement.
@@ -36,6 +37,7 @@ import type {
 } from '../../types/assistant';
 import type {
   AIChatDailyNewspaperWritebackResult,
+  AIChatDailyNewspaperRetry,
   AIChatDailyReviewWritebackResult,
   AIChatMonthlyNewspaperWritebackResult,
   AIChatMonthlyReviewWritebackResult,
@@ -98,6 +100,7 @@ export const useAIBackfillChatResultHandlers = ({
         displayParts?: string[];
         debugSections?: AIChatDebugSection[];
         appliedActions?: AppliedChatAction[];
+        dailyNewspaperRetry?: AIChatDailyNewspaperRetry;
         assistantLetterResult?: AssistantLetterResultCard;
         localQueryResults?: AssistantLocalQueryResult[];
         memoryUpdates?: AIChatMemoryUpdateSection[];
@@ -130,6 +133,7 @@ export const useAIBackfillChatResultHandlers = ({
         ...(options?.tone ? { tone: options.tone } : {}),
         ...(options?.debugSections && options.debugSections.length > 0 ? { debugSections: options.debugSections } : {}),
         ...(options?.appliedActions && options.appliedActions.length > 0 ? { appliedActions: options.appliedActions } : {}),
+        ...(options?.dailyNewspaperRetry ? { dailyNewspaperRetry: options.dailyNewspaperRetry } : {}),
         ...(options?.assistantLetterResult ? { assistantLetterResult: options.assistantLetterResult } : {}),
         ...(options?.localQueryResults && options.localQueryResults.length > 0 ? { localQueryResults: options.localQueryResults } : {}),
         ...(options?.memoryUpdates && options.memoryUpdates.length > 0 ? { memoryUpdates: options.memoryUpdates } : {}),

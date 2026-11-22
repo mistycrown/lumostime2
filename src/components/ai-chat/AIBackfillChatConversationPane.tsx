@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatConversationPane.tsx
+ * @updated 2026-11-22: Shows the retry action for failed daily-newspaper writebacks.
  * @updated 2026-11-12: Shows memory updates beside context status with a collapsed metadata toggle.
  * @updated 2026-11-11: Renders local goal and achievement rule proposals with explicit controls.
  * @updated 2026-11-09: Renders confirmed scene time-block previews in assistant messages.
@@ -977,7 +978,7 @@ export const AIBackfillChatConversationPane: React.FC<AIBackfillChatConversation
               </div>
             )}
 
-            {!isUser && message.retryInput && (tone === 'error' || !message.dreamRetryYearMonth) && (
+            {!isUser && (message.retryInput || message.dailyNewspaperRetry) && (tone === 'error' || !message.dreamRetryYearMonth) && (
               <div className="pl-1">
                 <button
                   onClick={() => onRetryMessage(message)}

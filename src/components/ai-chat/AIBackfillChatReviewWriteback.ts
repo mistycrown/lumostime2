@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatReviewWriteback.ts
+ * @updated 2026-11-22: Adds in-place retry support for failed daily-newspaper writebacks.
  * @updated 2026-11-22: Removes duplicate full conversation history from daily newspaper writeback requests.
  * @updated 2026-11-22: Retains request debug sections on failed review and newspaper writebacks when debug mode is enabled.
  * @input Review writeback sessions, prepared day/week/month data, and modal orchestration callbacks
@@ -22,6 +23,7 @@ import { parseNarrative } from '../../utils/narrativeUtils';
 import type { DailyReview, MonthlyReview, WeeklyReview } from '../../types';
 import type { AssistantMemory, AssistantReasoningSummary, AssistantTurnStateContext } from '../../types/assistant';
 import type {
+  AIChatDailyNewspaperRetry,
   AIChatDailyNewspaperWritebackResult,
   AIChatDailyReviewWritebackResult,
   AIChatDebugSection,
@@ -51,6 +53,7 @@ interface ActiveRequestState {
 
 interface ReplacePendingResultOptions {
   appliedActions?: AppliedChatAction[];
+  dailyNewspaperRetry?: AIChatDailyNewspaperRetry;
   dailyNewspaperWriteback?: AIChatDailyNewspaperWritebackResult;
   dailyReviewWriteback?: AIChatDailyReviewWritebackResult;
   debugSections?: AIChatDebugSection[];
@@ -134,6 +137,7 @@ interface DailyNewspaperWritebackOptions extends ReviewWritebackRunnerBase {
     dailyReview: DailyReview;
     dayDataText: string;
     mergeMode: 'create' | 'overwrite';
+    replaceMessageId?: string;
   };
   session: AIChatSession;
   setDailyNewspaperWritebackConfirmation: (value: null) => void;
@@ -498,7 +502,7 @@ export const runDailyNewspaperWriteback = async ({
   setIsPersonaPanelOpen
 }: DailyNewspaperWritebackOptions): Promise<void> => {
   const sessionId = session.id;
-  const pendingMessageId = crypto.randomUUID();
+  const pendingMessageId = params.replaceMessageId || crypto.randomUUID();
   const now = Date.now();
   const sessionPersona = resolveSessionPersona(session);
   const conversationSummary = getConversationSummary(session.id);
@@ -507,7 +511,11 @@ export const runDailyNewspaperWriteback = async ({
   const dreamContext = buildDreamContext();
   const memorySnapshot = assistantMemoryEnabled ? buildForegroundAssistantMemory() : undefined;
 
-  appendPendingAssistantMessage(mutateSession, sessionId, pendingMessageId, '我来整理今天的小报。', now);
+  if (params.replaceMessageId) {
+    replacePendingWithResult(sessionId, pendingMessageId, '我来重新整理今天的小报。', { tone: 'pending' });
+  } else {
+    appendPendingAssistantMessage(mutateSession, sessionId, pendingMessageId, '我来整理今天的小报。', now);
+  }
 
   setInputText('');
   setIsLoading(true);
@@ -615,6 +623,12 @@ export const runDailyNewspaperWriteback = async ({
 
     replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
       tone: 'error',
+      dailyNewspaperRetry: {
+        dailyReviewId: params.dailyReview.id,
+        date: params.dailyReview.date,
+        createdReview: params.createdReview,
+        mergeMode: params.mergeMode
+      },
       debugSections: getErrorDebugSections(error, '日报小报写入', debugMode)
     });
   } finally {

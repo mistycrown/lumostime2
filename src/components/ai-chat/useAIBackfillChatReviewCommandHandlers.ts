@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatReviewCommandHandlers.ts
+ * @updated 2026-11-22: Allows daily newspaper retry calls to replace their failed message.
  * @input Review datasets, writeback callbacks, confirmation state, and chat message adapters
  * @output Stable command handlers for daily/weekly/monthly review and newspaper commands
  * @pos Component Support (AI Integration)
@@ -36,6 +37,7 @@ type DailyReviewWriteback = (
     dailyReview: DailyReview;
     dayDataText: string;
     mergeMode: 'create' | 'overwrite';
+    replaceMessageId?: string;
   }
 ) => Promise<void>;
 

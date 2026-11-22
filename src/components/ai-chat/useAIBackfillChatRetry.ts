@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatRetry.ts
+ * @updated 2026-11-22: Retries failed daily-newspaper writebacks through their dedicated flow.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-10-27: Imports the Dream month parser directly so retries cannot omit this dependency.
  * @updated 2026-10-09: Rolls node metadata back atomically with logs before resending.
@@ -12,11 +13,13 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { parseDreamMonthSelection } from './AIBackfillChatDreamFlow';
+import type { AIChatDailyNewspaperRetry } from './AIBackfillChatShared';
 
 interface PendingRetry {
   input: string;
   options: { replaceMessageId: string; retrySourceUserMessageId?: string };
   selectedMonth?: ReturnType<typeof parseDreamMonthSelection>;
+  dailyNewspaperRetry?: AIChatDailyNewspaperRetry;
 }
 
 export function useAIBackfillChatRetry(options: Record<string, any>) {
@@ -27,6 +30,7 @@ export function useAIBackfillChatRetry(options: Record<string, any>) {
     assistantMemoryService,
     assistantReminderQueueService,
     getLocalDateStr,
+    handleDailyNewspaperRetry,
     handleDreamCommand,
     handleSend,
     isLoading,
@@ -51,12 +55,14 @@ export function useAIBackfillChatRetry(options: Record<string, any>) {
     pendingRetryRef.current = null;
     setPendingRetry(null);
     retryingMessageIdRef.current = null;
-    if (pendingRetry.selectedMonth) {
+    if (pendingRetry.dailyNewspaperRetry) {
+      void handleDailyNewspaperRetry(activeSession, pendingRetry.dailyNewspaperRetry, pendingRetry.options.replaceMessageId);
+    } else if (pendingRetry.selectedMonth) {
       void handleDreamCommand(activeSession, pendingRetry.selectedMonth, undefined, pendingRetry.options);
     } else {
       void handleSend(pendingRetry.input, pendingRetry.options);
     }
-  }, [activeSession, handleDreamCommand, handleSend, pendingRetry, retryingMessageIdRef]);
+  }, [activeSession, handleDailyNewspaperRetry, handleDreamCommand, handleSend, pendingRetry, retryingMessageIdRef]);
 
   const enqueueRetry = (request: PendingRetry) => {
     pendingRetryRef.current = request;
@@ -64,7 +70,7 @@ export function useAIBackfillChatRetry(options: Record<string, any>) {
   };
 
     const handleRetryMessage = (message: any) => {
-      if (!message.retryInput || isLoading || retryingMessageIdRef.current) {
+      if ((!message.retryInput && !message.dailyNewspaperRetry) || isLoading || retryingMessageIdRef.current) {
         return;
       }
       if (message.retryInput === 'dream') {
@@ -111,6 +117,15 @@ export function useAIBackfillChatRetry(options: Record<string, any>) {
         replaceMessageId: message.id,
         retrySourceUserMessageId: resolveRetrySourceUserMessageId(message)
       };
+
+      if (message.dailyNewspaperRetry) {
+        enqueueRetry({
+          input: 'daily-newspaper',
+          options: retryOptions,
+          dailyNewspaperRetry: message.dailyNewspaperRetry
+        });
+        return;
+      }
   
       if (message.retryInput === 'memory-organize' && message.dreamRetryYearMonth && activeSession) {
         const selectedMonth = parseDreamMonthSelection(message.dreamRetryYearMonth, getLocalDateStr);

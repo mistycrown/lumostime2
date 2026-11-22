@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatShared.tsx
+ * @updated 2026-11-22: Stores retry metadata for failed daily-newspaper writebacks.
  * @updated 2026-11-11: Stores optional goal and achievement setup plan references on messages.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-09: Stores local time-block scene plan references separately from activity plans.
@@ -132,6 +133,13 @@ export interface AIChatDailyNewspaperWritebackResult {
   mergeMode: 'create' | 'overwrite';
 }
 
+export interface AIChatDailyNewspaperRetry {
+  dailyReviewId: string;
+  date: string;
+  createdReview: boolean;
+  mergeMode: 'create' | 'overwrite';
+}
+
 export interface AIChatWeeklyNewspaperWritebackResult {
   weeklyReviewId: string;
   weekStartDate: string;
@@ -186,6 +194,7 @@ export interface AIChatMessage {
   remindersBefore?: AssistantReminder[];
   dailyReviewWriteback?: AIChatDailyReviewWritebackResult;
   dailyNewspaperWriteback?: AIChatDailyNewspaperWritebackResult;
+  dailyNewspaperRetry?: AIChatDailyNewspaperRetry;
   weeklyNewspaperWriteback?: AIChatWeeklyNewspaperWritebackResult;
   weeklyReviewWriteback?: AIChatWeeklyReviewWritebackResult;
   monthlyNewspaperWriteback?: AIChatMonthlyNewspaperWritebackResult;

@@ -195,6 +195,7 @@ import {
   type MonthlyReviewTemplateSessionMeta
 } from '../services/monthlyReviewTemplateService';
 import { dailyReviewTemplateService } from '../services/dailyReviewTemplateService';
+import { dailyNewspaperService } from '../services/dailyNewspaperService';
 import type { AssistantUnifiedTurnOutput } from '../types/assistant';
 import {
   AIChatDebugViewerOverlay,
@@ -2685,6 +2686,30 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     assistantMemoryService,
     assistantReminderQueueService,
     getLocalDateStr,
+    handleDailyNewspaperRetry: (session, retry, replaceMessageId) => {
+      const dailyReview = dailyReviews.find((review) => review.id === retry.dailyReviewId);
+      if (!dailyReview || dailyReview.date !== retry.date) {
+        addToast('error', '原日报已不存在，无法重试小报。');
+        return;
+      }
+
+      const dayDataText = dailyNewspaperService.buildDayDataText({
+        date: retry.date,
+        logs,
+        categories,
+        todos,
+        todoCategories,
+        scopes,
+        dailyReview
+      });
+      void runDailyNewspaperWriteback(session, {
+        dailyReview,
+        dayDataText,
+        mergeMode: retry.mergeMode,
+        createdReview: retry.createdReview,
+        replaceMessageId
+      });
+    },
     handleDreamCommand,
     handleSend,
     isLoading,
