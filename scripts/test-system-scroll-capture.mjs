@@ -73,6 +73,10 @@ app.whenReady().then(async () => {
   near(initial.top, 56);
   near(initial.bottom, await run('innerHeight - 60'));
   assert.equal(await run('document.querySelectorAll("style").length'), 1, 'search must not mutate capture styles');
+  assert.equal(await api('accessibilityScroll(1)'), true, 'accessibility forward action finds the visible page scroller');
+  near(await run('document.querySelector("#main").scrollTop'), (await run('document.querySelector("#main").clientHeight')) * 0.8);
+  assert.equal(await api('accessibilityScroll(-1)'), true, 'accessibility backward action scrolls the same page scroller');
+  near(await run('document.querySelector("#main").scrollTop'), 0);
   await run('document.querySelector("#main").scrollTop = 450');
   assert.deepEqual(await api('start(1)'), initial);
   let tile = await api('scroll(1, 700)');
@@ -91,6 +95,10 @@ app.whenReady().then(async () => {
 
   await fixture('<main id="main" class="scroller" data-scroll-capture="primary"><div class="content"></div></main><aside style="position:fixed;inset:0;background:#fff"><section id="modal" class="scroller" style="left:20px;right:20px;top:130px;bottom:150px"><div class="content"></div></section></aside>');
   near((await api('search()')).top, 130);
+  assert.equal(await api('accessibilityScroll(1)'), true);
+  assert.ok((await run('document.querySelector("#modal").scrollTop')) > 0, 'accessibility scrolling follows the visible overlay');
+  assert.equal(await run('document.querySelector("#main").scrollTop'), 0);
+  await run('document.querySelector("#modal").scrollTop = 0');
   await api('start(2)'); await api('scroll(2, 100)');
   near(await run('document.querySelector("#modal").scrollTop'), 100);
   assert.equal(await run('document.querySelector("#main").scrollTop'), 0);

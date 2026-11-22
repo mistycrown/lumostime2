@@ -3,6 +3,7 @@
  * @input Ordered photos, node-aware notes and selected theme/photo layout
  * @output Photography diary, blurred card, magazine, cinema, gallery, seamless story, paper frames or film strip
  * @pos Component (ShareCard)
+ * @updated 2026-11-18: Replaces the cinema footer's right label with the uppercase LUMOSTIME wordmark.
  * @updated 2026-11-18: Adds the editorial-magazine, cinema-frame and gallery-plaque single-photo layouts.
  * @updated 2026-10-12: Adds a single-photo paper layout with a circular portrait, title and centered narrow-column text.
  * @updated 2026-10-12: Uses only an overscanned blurred photo behind film-story, without tint overlays or card shadows.
@@ -156,7 +157,7 @@ export const PhotoTemplateRenderer: React.FC<ShareTemplateRendererProps> = ({ co
             {content.body && <div className="photo-cinema-body"><ShareCardText text={content.body} /></div>}
           </div>
         )}
-        <footer className="photo-cinema-footer"><span>CINEMA ARCHIVE FRAME</span><span>COLOR GRADED · RAW</span></footer>
+        <footer className="photo-cinema-footer"><span>CINEMA ARCHIVE FRAME</span><span>LUMOSTIME</span></footer>
       </div>
     );
   }

@@ -2,6 +2,7 @@
  * @file textShareCard.css
  * @input Scoped print-card markup, bundled Chinese fonts and optional theme accents
  * @output Reference paper, letterpress, grid, archive and rubbing typography
+ * @updated 2026-11-18: Anchors Song-page ruling to its columns and colors node text instead of underlining it.
  * @updated 2026-11-18: Drops the fixed rubbing caption and keeps side labels metadata-only.
  * @updated 2026-11-18: Themes Song-page spines/shadows and archive-card rules while justifying horizontal bodies.
  * @updated 2026-11-18: Adapts the supplied print templates to narrow previews and complete PNG exports.
@@ -98,6 +99,7 @@
   --print-songke-footer-rule: #9E2A2240;
   --print-songke-date: #3B281E;
   --print-songke-seal-ink: #F5EFE0;
+  --print-songke-line: 37.6px;
   padding: 16px;
   color: #231D18;
   background-color: #F5EFE0;
@@ -114,7 +116,8 @@
 .print-songke-text-frame {
   width: 100%;
   min-width: 0;
-  background-image: repeating-linear-gradient(to left, transparent 0, transparent 36.6px, var(--print-songke-rule) 36.6px, var(--print-songke-rule) 37.6px);
+  background-image: repeating-linear-gradient(to left, transparent 0, transparent calc(var(--print-songke-line) - 1px), var(--print-songke-rule) calc(var(--print-songke-line) - 1px), var(--print-songke-rule) var(--print-songke-line));
+  background-position: right top;
 }
 .print-songke-body {
   width: 100%;
@@ -124,11 +127,15 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 16px;
-  line-height: 2.35;
+  line-height: var(--print-songke-line);
   letter-spacing: 0.12em;
   column-width: 360px;
   column-gap: 32px;
   column-fill: auto;
+}
+.print-songke span.underline {
+  color: var(--print-accent);
+  text-decoration: none;
 }
 .print-songke-footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--print-songke-footer-rule); }
 .print-songke-seal { display: inline-block; padding: 5px 8px; background: var(--print-accent); color: var(--print-songke-seal-ink); border: 1px solid var(--print-accent); box-shadow: inset 0 0 0 1px var(--print-songke-seal-ink); font-size: 11px; line-height: 1.7; letter-spacing: 0.12em; }

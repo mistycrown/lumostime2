@@ -93,9 +93,11 @@ async function run() {
       const frame = body.parentElement.getBoundingClientRect();
       const card = document.querySelector('[data-share-template="vertical-poetry"]');
       const bounds = card.getBoundingClientRect();
+      const rulingPosition = getComputedStyle(body.parentElement).backgroundPositionX;
       check(body.textContent === getShareCardPlainText(note), 'Poetry dropped or reordered text/paragraphs');
       check(body.scrollWidth <= body.clientWidth + 1 && card.scrollWidth <= card.clientWidth + 1, 'Poetry overflows horizontally at ' + width);
       check(frame.bottom <= bounds.bottom - 18, 'Poetry overlaps its footer');
+      check(rulingPosition === '100%', 'Song-page ruling is not anchored to the column origin: ' + rulingPosition);
       check(!/朱[批披]眉录|藏书闲章|卷一|手泽存真|守则存真/.test(card.textContent), 'Song page retains removed decorative captions');
       const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
       let lastText;
@@ -110,7 +112,15 @@ async function run() {
             'Poetry glyph lies outside its reserved frame at ' + width + ': ' + JSON.stringify(rect));
         }
       }
-      if (index === 2) check(body.querySelectorAll('span.underline').length === 48, 'Poetry lost linked node styling');
+      if (index === 2) {
+        const nodes = body.querySelectorAll('span.underline');
+        const nodeStyle = nodes[0] && getComputedStyle(nodes[0]);
+        check(nodes.length === 48, 'Poetry lost linked node styling');
+        check(nodeStyle?.textDecorationLine === 'none', 'Poetry nodes retain underline decoration');
+        check(!/dot/.test(nodeStyle?.textEmphasisStyle || ''), 'Poetry nodes still use emphasis dots');
+        check(nodeStyle?.color !== getComputedStyle(body).color, 'Poetry nodes do not use a distinct color');
+        if (width === 390) await capture('poetry-nodes-390');
+      }
       if (index === 1) {
         await capture('poetry-long-' + width);
         toast = null; downloaded = null;
@@ -300,6 +310,7 @@ async function run() {
     check(card.textContent.includes('思考与心智模型') && card.textContent.includes('汉语句法研究') && card.textContent.includes('文献阅读'), label + ' lost its title or metadata');
     check(card.textContent.includes('2026.10.12') && card.textContent.includes('09:00') && card.textContent.includes('1h'), label + ' lost its date, time or duration');
     check(card.scrollWidth <= card.clientWidth + 1, label + ' overflows at phone width');
+    if (template === 'cinema-frame') check(card.textContent.includes('LUMOSTIME'), label + ' lost its uppercase wordmark');
     const photo = card.querySelector('img[alt="照片 1"]').getBoundingClientRect();
     check(Math.abs(photo.width / photo.height - ratio) < 0.02, label + ' does not keep its reference frame ratio');
     await capture('reference-' + template + '-mobile');

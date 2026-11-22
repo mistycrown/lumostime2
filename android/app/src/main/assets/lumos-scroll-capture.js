@@ -5,6 +5,7 @@
  * @pos Android bundled WebView adapter; no native JavaScript interface is exposed
  * @updated 2026-11-18: Adapts internal overflow containers to Android system scrolling screenshots.
  * @updated 2026-11-20: Honors visible primary scrollers in split views such as the Bento timeline.
+ * @updated 2026-11-22: Adds accessibility-driven scrolling for ROMs that do not invoke Android ScrollCapture callbacks.
  */
 (() => {
   if (window.__lumosScrollCapture) return;
@@ -153,5 +154,12 @@
     return { ...current, delta: session.element.scrollTop - session.top };
   };
 
-  window.__lumosScrollCapture = { search, start, scroll, end };
+  const accessibilityScroll = (direction) => {
+    if (!Number.isFinite(direction) || (direction !== 1 && direction !== -1)) return false;
+    if (session || !search() || !selected) return false;
+    selected.scrollBy({ top: selected.clientHeight * 0.8 * direction, behavior: 'instant' });
+    return true;
+  };
+
+  window.__lumosScrollCapture = { search, start, scroll, end, accessibilityScroll };
 })();

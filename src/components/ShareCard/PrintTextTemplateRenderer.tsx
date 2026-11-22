@@ -3,6 +3,7 @@
  * @input Record text, real metadata and selected share theme
  * @output Five print-inspired text cards adapted from the supplied HTML reference
  * @pos Component (ShareCard)
+ * @updated 2026-11-18: Gives Song pages a darker body ink so colored node labels stay distinct.
  * @updated 2026-11-18: Removes the fixed rubbing caption in favour of metadata-only side labels.
  * @updated 2026-11-18: Derives paper, spine, shadow and rule colors from the selected theme.
  * @updated 2026-11-18: Adds movable type, thread-bound Song pages, Swiss grids, field cards and ink rubbings.
@@ -17,9 +18,10 @@ type PrintThemeStyle = React.CSSProperties & Record<`--print-${string}`, string>
 
 const buildPrintThemeStyle = (
   theme: ShareTheme,
-  variables: Record<`--print-${string}`, string> = {}
+  variables: Record<`--print-${string}`, string> = {},
+  color: string = theme.primaryColor
 ): PrintThemeStyle | undefined => theme.id === 'ink-black' ? undefined : {
-  color: theme.primaryColor,
+  color,
   backgroundColor: theme.backgroundColor,
   '--print-accent': theme.primaryColor,
   ...variables
@@ -116,7 +118,7 @@ export const PrintTextTemplateRenderer: React.FC<ShareTemplateRendererProps> = (
       '--print-songke-footer-rule': themeColorAlpha(theme.primaryColor, 0.26),
       '--print-songke-date': theme.primaryColor,
       '--print-songke-seal-ink': theme.backgroundColor
-    });
+    }, mixThemeColors(theme.primaryColor, '#000000', 0.28));
     return (
       <div data-share-template="vertical-poetry" className="text-share-print print-songke" style={themeStyle}>
         <header className="print-songke-header">
