@@ -1,4 +1,4 @@
-/** @file assistantMemoryDreamScheduler.ts @input Local clock/config @output Due organization with visible foreground-style chat progress @updated 2026-11-12 @updated 2026-11-22: Uses the shared capture preference for automatic organization. */
+/** @file assistantMemoryDreamScheduler.ts @input Local clock/config @output Due organization with visible foreground-style chat progress @updated 2026-11-12 @updated 2026-11-22: Uses the shared capture preference for automatic organization and recalculates cadence when the setting changes. */
 import { assistantMemoryConfigService } from './assistantMemoryConfigService';
 import { assistantMemoryDreamService } from './assistantMemoryDreamService';
 import { aiChatStorageService } from './aiChatStorageService';
@@ -8,12 +8,25 @@ import { isAIDebugEnabled } from '../utils/aiDebugMode';
 const KEY = '{{SECRET_ucjwoojk}}';
 const ACTIVE_SESSION_KEY = 'lumostime_ai_chat_active_session_v1';
 let scheduledRunActive = false;
-interface DreamRuntime { nextDueAt: number; retryAt?: number; failures: number; failureDay?: string }
+export interface DreamRuntime { nextDueAt: number; retryAt?: number; failures: number; failureDay?: string; intervalHours: number }
 export const assistantMemoryDreamScheduler = {
   getRuntime(now = Date.now()): DreamRuntime {
+    const config = assistantMemoryConfigService.getConfig();
     const stored = localStorage.getItem(KEY);
-    if (stored) return JSON.parse(stored);
-    const runtime = { nextDueAt: now + 24 * 3600000, failures: 0 };
+    const parsed = stored ? JSON.parse(stored) as Partial<DreamRuntime> : undefined;
+    const latestCompleted = assistantMemoryDreamService.listRuns().find(run => run.status === 'completed' && run.completedAt)?.completedAt;
+    const lastCompletedAt = latestCompleted ? Date.parse(latestCompleted) : Number.NaN;
+    const cadenceChanged = parsed?.intervalHours !== config.dreamIntervalHours;
+    const nextDueAt = cadenceChanged
+      ? (Number.isFinite(lastCompletedAt) ? lastCompletedAt : now) + config.dreamIntervalHours * 3600000
+      : parsed?.nextDueAt;
+    if (parsed && typeof nextDueAt === 'number' && Number.isFinite(nextDueAt)) {
+      const runtime: DreamRuntime = { nextDueAt, failures: parsed.failures || 0, intervalHours: config.dreamIntervalHours,
+        ...(parsed.retryAt ? { retryAt: parsed.retryAt } : {}), ...(parsed.failureDay ? { failureDay: parsed.failureDay } : {}) };
+      if (cadenceChanged) localStorage.setItem(KEY, JSON.stringify(runtime));
+      return runtime;
+    }
+    const runtime: DreamRuntime = { nextDueAt: now + config.dreamIntervalHours * 3600000, failures: 0, intervalHours: config.dreamIntervalHours };
     localStorage.setItem(KEY, JSON.stringify(runtime));
     return runtime;
   },
@@ -85,6 +98,7 @@ export const assistantMemoryDreamScheduler = {
         runtime.nextDueAt = now + config.dreamIntervalHours * 3600000;
         runtime.retryAt = undefined; runtime.failures = 0;
       }
+      runtime.intervalHours = config.dreamIntervalHours;
       localStorage.setItem(KEY, JSON.stringify(runtime));
       return run.status;
     } finally { scheduledRunActive = false; }

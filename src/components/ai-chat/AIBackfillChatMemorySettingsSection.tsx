@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-22: Shows automatic organizer due time and latest outcome alongside cadence settings.
  * @updated 2026-11-22: Forwards debug preference and viewer commands to organizer history.
  * @updated 2026-11-18: Refreshes coverage and history when background organizer state is saved.
  * @updated 2026-11-12: Adds confirmed trash and organizer-history clearing controls.
@@ -19,6 +20,7 @@ import { assistantMemoryLibraryService as libraryService } from '../../services/
 import { assistantMemoryConfigService } from '../../services/assistantMemoryConfigService';
 import { assistantMemoryEmbeddingService } from '../../services/assistantMemoryEmbeddingService';
 import { assistantMemoryDreamService } from '../../services/assistantMemoryDreamService';
+import { assistantMemoryDreamScheduler } from '../../services/assistantMemoryDreamScheduler';
 import type { MemoryAspect, MemoryEntry, MemoryLibrary, MemoryOperation } from '../../types/assistantMemory';
 import { AIBackfillChatMemoryEntryEditor, memoryControlClass as control, type MemoryTheme } from './AIBackfillChatMemoryEntryEditor';
 import { AIBackfillChatMemoryAspectEditor } from './AIBackfillChatMemoryAspectEditor';
@@ -48,6 +50,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
   const [query, setQuery] = useState('');
   const [config, setConfig] = useState(() => assistantMemoryConfigService.getConfig());
   const [runs, setRuns] = useState(() => assistantMemoryDreamService.listRuns());
+  const [dreamRuntime, setDreamRuntime] = useState(() => assistantMemoryDreamScheduler.getRuntime());
   const [coverageRefresh, setCoverageRefresh] = useState(0);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteAspectId, setDeleteAspectId] = useState<string | null>(null);
@@ -58,11 +61,12 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
   const controller = useRef<AbortController | null>(null);
   const perform = (action: () => void) => { try { setError(''); action(); setLibrary(libraryService.getLibrary()); } catch (e) { setError(e instanceof Error ? e.message : '保存失败'); } };
   useEffect(() => {
-    const refresh = () => { try { setLibrary(libraryService.getLibrary()); setRuns(assistantMemoryDreamService.listRuns()); setCoverageRefresh(value => value + 1); } catch (e) { setError(String(e)); } };
+    const refresh = () => { try { setLibrary(libraryService.getLibrary()); setRuns(assistantMemoryDreamService.listRuns()); setDreamRuntime(assistantMemoryDreamScheduler.getRuntime()); setCoverageRefresh(value => value + 1); } catch (e) { setError(String(e)); } };
     const unsubscribeLibrary = libraryService.subscribe(refresh);
     const unsubscribeOrganizer = assistantMemoryDreamService.subscribe(refresh);
+    const timer = window.setInterval(() => setDreamRuntime(assistantMemoryDreamScheduler.getRuntime()), 60000);
     refresh();
-    return () => { unsubscribeLibrary(); unsubscribeOrganizer(); };
+    return () => { unsubscribeLibrary(); unsubscribeOrganizer(); window.clearInterval(timer); };
   }, []);
   useEffect(() => { setFolderId(initialFolderId || null); setAspectId(null); }, [initialFolderId]);
   const cancelEditor = () => { if (dirty.current) setDiscardConfirm(true); else { setEditor(null); setAspectEditor(null); } };
@@ -91,7 +95,11 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     else if (aspectEditor) libraryService.updateAspect(aspectEditor.id, draft);
     dirty.current = false; setAspectEditor(null);
   });
-  const updateConfig = (patch: Parameters<typeof assistantMemoryConfigService.saveConfig>[0]) => perform(() => setConfig(assistantMemoryConfigService.saveConfig(patch)));
+  const updateConfig = (patch: Parameters<typeof assistantMemoryConfigService.saveConfig>[0]) => perform(() => {
+    const next = assistantMemoryConfigService.saveConfig(patch);
+    setConfig(next);
+    setDreamRuntime(assistantMemoryDreamScheduler.getRuntime());
+  });
   const migrateLegacyFormat = () => {
     onOrganizeRequest?.('迁移旧版记忆');
   };
@@ -99,6 +107,9 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
     const command = range ? `整理记忆 ${range.start.replaceAll('-', '')}-${range.end.replaceAll('-', '')}` : '整理记忆';
     onOrganizeRequest?.(command);
   };
+  const latestRun = runs[0];
+  const latestRunStatus = latestRun ? ({ completed: '已完成', no_evidence: '暂无新材料', failed: '整理失败', disabled: '记忆已关闭', busy: '整理中' } as const)[latestRun.status] : '暂无记录';
+  const nextDreamAt = dreamRuntime.retryAt || dreamRuntime.nextDueAt;
   const folder = library?.folders.find(item => item.id === folderId);
   const aspect = library?.aspects?.find(item => item.id === aspectId && !item.deletedAt);
   const aspects = library?.aspects?.filter(item => !item.deletedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) || [];
@@ -154,7 +165,10 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
           <div className="flex items-center justify-between text-sm"><span>记忆</span><button role="switch" aria-checked={enabled} className={control} onClick={() => { if (enabled) controller.current?.abort(); onEnabledChange(!enabled); }}>{enabled ? '已开启' : '未开启'}</button></div>
           <div className="flex items-center justify-between text-sm"><span>自动整理</span><button role="switch" aria-checked={config.autoDreamEnabled} className={control} onClick={() => updateConfig({ autoDreamEnabled: !config.autoDreamEnabled })}>{config.autoDreamEnabled ? '已开启' : '未开启'}</button></div>
           <CustomSelect ariaLabel="整理频率" label="整理频率" value={String(config.dreamIntervalHours)} options={[{ value: '24', label: '每天' }, { value: '72', label: '每三天' }, { value: '168', label: '每周' }, { value: '336', label: '每两周' }]} onChange={value => updateConfig({ dreamIntervalHours: Number(value) as 24 | 72 | 168 | 336 })} />
-          <p className="text-xs" style={{ color: theme.textMuted }}>上次整理 {runs.find(run => run.status === 'completed')?.completedAt ? new Date(runs.find(run => run.status === 'completed')!.completedAt!).toLocaleString() : '暂无'}</p>
+          <div className="space-y-1 text-xs" style={{ color: theme.textMuted }}>
+            <p>最近结果 {latestRunStatus}{latestRun?.completedAt ? ` · ${new Date(latestRun.completedAt).toLocaleString()}` : ''}{latestRun?.error ? ` · ${latestRun.error}` : ''}</p>
+            <p>{dreamRuntime.retryAt ? '失败后重试' : dreamRuntime.nextDueAt <= Date.now() ? '自动整理待运行' : '下次自动整理'} · {new Date(nextDreamAt).toLocaleString()}</p>
+          </div>
           <button className={control} disabled={!enabled} onClick={() => organize()}>在前台整理记忆</button>
           <button className={`${control} ml-2`} onClick={migrateLegacyFormat}>迁移旧版记忆格式</button>
         </div>

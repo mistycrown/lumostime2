@@ -1,4 +1,4 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Captures the flat coverage calendar in light and dark themes and checks live background refresh. @updated 2026-11-22: Exercises debug capture, viewer opening and independent cache cleanup. */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Captures the flat coverage calendar in light and dark themes and checks live background refresh. @updated 2026-11-22: Exercises debug capture, viewer opening, independent cache cleanup and configured cadence. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
@@ -16,6 +16,7 @@ import { assistantAgentConfigService } from '../../services/assistantAgentConfig
 import { dreamService } from '../../services/dreamService';
 import { assistantMemoryDreamScheduler } from '../../services/assistantMemoryDreamScheduler';
 import { assistantMemoryDreamService } from '../../services/assistantMemoryDreamService';
+import { assistantMemoryConfigService } from '../../services/assistantMemoryConfigService';
 import { getAIChatTheme } from '../ai-chat/AIBackfillChatTheme';
 import { LEGACY_MEMORY_KEY, LEGACY_DREAM_KEY } from '../../constants/assistantMemoryStorageKeys';
 import type { AISettingsMainTab, DebugViewerState } from '../ai-chat/AIBackfillChatShared';
@@ -133,6 +134,7 @@ async function run() {
   check(calendar, 'coverage calendar exists'); calendar.click(); await pause();
   const calendarDays = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="六周整理覆盖情况"] button[data-date]')];
   check(calendarDays.length === 42, 'six weeks of selectable dates');
+  check(!document.body.textContent?.includes('部分整理'), 'calendar explains coverage with only organized and pending states');
   document.querySelector<HTMLInputElement>('input[aria-label="整理开始日期"]')!.click(); await pause();
   calendarDays[28].click(); await pause();
   check(document.querySelector<HTMLInputElement>('input[aria-label="整理开始日期"]')?.value === calendarDays[28].dataset.date?.replace(/-/g, ''), 'calendar picks start date');
@@ -149,7 +151,7 @@ async function run() {
     .map(entry => ({ type: 'update', id: entry.id, expectedRevision: entry.revision, eventStatus: 'ended' })),
     { actor: 'user', epoch: beforeBackground.epoch });
   await pause(); await pause();
-  const time = Date.now(); assistantMemoryDreamScheduler.getRuntime(time);
+  const time = Date.now(); assistantMemoryConfigService.saveConfig({ dreamIntervalHours: 24 }); assistantMemoryDreamScheduler.getRuntime(time);
   await click('调用设置');
   const debugSwitch = document.querySelector<HTMLButtonElement>('button[role="switch"]')!;
   debugSwitch.click(); await pause();
@@ -158,6 +160,7 @@ async function run() {
   await click('记忆');
   const coverageDay = () => document.querySelector<HTMLButtonElement>('button[data-date="2026-11-10"]');
   check(coverageDay()?.title.includes('待整理'), 'source starts unprocessed in the open calendar');
+  check(coverageDay()?.querySelector('[aria-hidden="true"]')?.className.includes('h-2.5 w-2.5'), 'coverage marker is large enough to scan');
   check(await assistantMemoryDreamScheduler.runDueDream(time) === 'not_due', 'first-day no model');
   check(await assistantMemoryDreamScheduler.runDueDream(time + 86400000) === 'completed', 'automatic organization runs');
   check(assistantMemoryDreamService.listRuns()[0].changes.length === 0, 'background coverage scenario makes no memory changes');

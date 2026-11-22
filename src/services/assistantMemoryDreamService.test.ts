@@ -1,4 +1,4 @@
-/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-18: Checks live coverage notifications for runs without memory changes. @updated 2026-11-22: Checks debug-off retention for both manual and scheduled runs. */
+/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-18: Checks live coverage notifications for runs without memory changes. @updated 2026-11-22: Checks debug-off retention and complete multi-batch processing for manual and scheduled runs. */
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.fn() } }));
 vi.mock('./assistantMemoryEvidenceService', () => ({ evidenceLocalDate: (value: string) => value.slice(0, 10), collectAllMemoryEvidence: vi.fn(async () => []),
@@ -183,15 +183,24 @@ it('retains a timed-out request snapshot without advancing the evidence checkpoi
   await service.organizeMemory({ reason: 'manual' });
   expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(2);
 });
-it('processes at most three batches and resumes from acknowledged source versions', async () => {
+it('continues across all evidence batches by default and resumes when explicitly capped', async () => {
+  let batchesCollected = 0;
+  const seenProcessed: number[] = [];
+  vi.mocked(evidence.collectMemoryEvidence).mockImplementation(async processed => {
+    batchesCollected++;
+    seenProcessed.push(Object.keys(processed).length);
+    return { items: [{ ...item, id: `source-${Object.keys(processed).length}` }], hasMore: batchesCollected < 4 };
+  });
+  await service.organizeMemory({ reason: 'manual' });
+  expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(4);
+  expect(seenProcessed).toEqual([0, 1, 2, 3]);
+
   vi.mocked(evidence.collectMemoryEvidence).mockImplementation(async processed => ({ items: [{ ...item, id: `source-${Object.keys(processed).length}` }], hasMore: true }));
-  const firstRun = await service.organizeMemory({ reason: 'manual' });
+  const firstRun = await service.organizeMemory({ reason: 'manual', maxBatches: 3 });
   expect(firstRun.error).toBeUndefined();
-  expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(3);
-  expect(Object.keys(vi.mocked(evidence.collectMemoryEvidence).mock.calls[2][0])).toHaveLength(3);
-  // The checkpoint object is persisted and the next invocation continues beyond the first 3 batches.
+  expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(7);
   await service.organizeMemory({ reason: 'manual', maxBatches: 1 });
-  expect(Object.keys(vi.mocked(evidence.collectMemoryEvidence).mock.calls[3][0])).toHaveLength(4);
+  expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(8);
 });
 it('shares the lease between manual and scheduled runs and aborts disabled maintenance', async () => {
   let resolve!: (value: any) => void;
