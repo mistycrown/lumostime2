@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatReviewWritebackHandlers.ts
+ * @updated 2026-11-22: Passes debug-mode error diagnostics into all review writeback flows.
  * @input Review writeback dependencies, session state, and persistence callbacks
  * @output Daily, weekly, and monthly review/newspaper writeback runners
  * @pos Component Support (AI Integration)
@@ -26,7 +27,7 @@ import {
   runWeeklyNewspaperWriteback as runWeeklyNewspaperWritebackFlow,
   runWeeklyReviewNarrativeWriteback as runWeeklyReviewNarrativeWritebackFlow
 } from './AIBackfillChatReviewWriteback';
-import type { AIChatPersona, AIChatSession } from './AIBackfillChatShared';
+import type { AIChatDebugSection, AIChatPersona, AIChatSession } from './AIBackfillChatShared';
 
 type WeeklyReviewTemplateResolvedMeta = Required<Pick<WeeklyReviewTemplateSessionMeta, 'weekStartDate' | 'weekEndDate' | 'selectedRangeLabel' | 'methodId' | 'methodLabel'>>;
 type MonthlyReviewTemplateResolvedMeta = Required<Pick<MonthlyReviewTemplateSessionMeta, 'monthStartDate' | 'monthEndDate' | 'selectedRangeLabel' | 'methodId' | 'methodLabel'>>;
@@ -50,6 +51,7 @@ export interface AIBackfillChatReviewWritebackHandlerOptions {
   buildSharedPersonaPrompt: (persona: AIChatPersona) => string;
   conversationHistoryCache: Map<string, AIConversationTurn[]>;
   debugMode: boolean;
+  getErrorDebugSections: (error: unknown, label: string, enabled: boolean) => AIChatDebugSection[] | undefined;
   getRetryableAIErrorMessage: (error: unknown) => string;
   isAbortError: (error: unknown) => boolean;
   mutateSession: (sessionId: string, updater: (session: AIChatSession) => AIChatSession) => void;
@@ -84,6 +86,7 @@ export const useAIBackfillChatReviewWritebackHandlers = ({
   buildSharedPersonaPrompt,
   conversationHistoryCache,
   debugMode,
+  getErrorDebugSections,
   getRetryableAIErrorMessage,
   isAbortError,
   mutateSession,
@@ -117,6 +120,8 @@ export const useAIBackfillChatReviewWritebackHandlers = ({
       addToast,
       buildConversationHistory,
       buildPersonaPrompt: buildSharedPersonaPrompt,
+      debugMode,
+      getErrorDebugSections,
       getConversationSummary: (sessionId) => assistantContextBuilder.summarizeConversationTurns(
         conversationHistoryCache.get(sessionId) || [],
         24
@@ -151,6 +156,7 @@ export const useAIBackfillChatReviewWritebackHandlers = ({
       buildConversationHistory,
       buildPersonaPrompt: buildSharedPersonaPrompt,
       debugMode,
+      getErrorDebugSections,
       getConversationSummary: (sessionId) => assistantContextBuilder.summarizeConversationTurns(
         conversationHistoryCache.get(sessionId) || [],
         24
@@ -190,6 +196,7 @@ export const useAIBackfillChatReviewWritebackHandlers = ({
       buildPersonaPrompt: buildSharedPersonaPrompt,
       buildStateContext: buildAssistantStateContext,
       debugMode,
+      getErrorDebugSections,
       getConversationSummary: (sessionId) => assistantContextBuilder.summarizeConversationTurns(
         conversationHistoryCache.get(sessionId) || [],
         24
@@ -223,6 +230,7 @@ export const useAIBackfillChatReviewWritebackHandlers = ({
       buildConversationHistory,
       buildPersonaPrompt: buildSharedPersonaPrompt,
       debugMode,
+      getErrorDebugSections,
       getConversationSummary: (sessionId) => assistantContextBuilder.summarizeConversationTurns(
         conversationHistoryCache.get(sessionId) || [],
         24
@@ -255,6 +263,8 @@ export const useAIBackfillChatReviewWritebackHandlers = ({
       addToast,
       buildConversationHistory,
       buildPersonaPrompt: buildSharedPersonaPrompt,
+      debugMode,
+      getErrorDebugSections,
       getConversationSummary: (sessionId) => assistantContextBuilder.summarizeConversationTurns(
         conversationHistoryCache.get(sessionId) || [],
         24
@@ -289,6 +299,7 @@ export const useAIBackfillChatReviewWritebackHandlers = ({
       buildConversationHistory,
       buildPersonaPrompt: buildSharedPersonaPrompt,
       debugMode,
+      getErrorDebugSections,
       getConversationSummary: (sessionId) => assistantContextBuilder.summarizeConversationTurns(
         conversationHistoryCache.get(sessionId) || [],
         24

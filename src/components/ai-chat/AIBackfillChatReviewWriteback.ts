@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatReviewWriteback.ts
+ * @updated 2026-11-22: Retains request debug sections on failed review and newspaper writebacks when debug mode is enabled.
  * @input Review writeback sessions, prepared day/week/month data, and modal orchestration callbacks
  * @output Shared async runners for daily, weekly, and monthly AI narrative writeback flows
  * @pos Component Support (AI Integration)
@@ -72,6 +73,8 @@ interface ReviewWritebackRunnerBase {
   addToast: AddToast;
   buildConversationHistory: (session: AIChatSession) => AIConversationTurn[];
   buildPersonaPrompt: (persona: AIChatPersona) => string;
+  debugMode: boolean;
+  getErrorDebugSections: (error: unknown, label: string, enabled: boolean) => AIChatDebugSection[] | undefined;
   getConversationSummary: (sessionId: string) => string;
   getRetryableAIErrorMessage: (error: unknown) => string;
   isAbortError: (error: unknown) => boolean;
@@ -107,7 +110,6 @@ interface WeeklyWritebackOptions extends ReviewWritebackRunnerBase {
 }
 
 interface DailyWritebackOptions extends ReviewWritebackRunnerBase {
-  debugMode: boolean;
   params: {
     createdReview: boolean;
     dailyReview: DailyReview;
@@ -126,7 +128,6 @@ interface DailyNewspaperWritebackOptions extends ReviewWritebackRunnerBase {
   buildForegroundAssistantMemory: () => AssistantMemory;
   buildForegroundAssistantReminderSummary: () => string | undefined;
   buildStateContext: (date: Date, reminderSummary?: string) => AssistantTurnStateContext;
-  debugMode: boolean;
   params: {
     createdReview: boolean;
     dailyReview: DailyReview;
@@ -156,7 +157,6 @@ interface MonthlyWritebackOptions extends ReviewWritebackRunnerBase {
 }
 
 interface WeeklyNewspaperWritebackOptions extends ReviewWritebackRunnerBase {
-  debugMode: boolean;
   params: {
     createdReview: boolean;
     mergeMode: 'create' | 'overwrite';
@@ -169,7 +169,6 @@ interface WeeklyNewspaperWritebackOptions extends ReviewWritebackRunnerBase {
 }
 
 interface MonthlyNewspaperWritebackOptions extends ReviewWritebackRunnerBase {
-  debugMode: boolean;
   params: {
     createdReview: boolean;
     mergeMode: 'create' | 'overwrite';
@@ -208,6 +207,8 @@ export const runWeeklyReviewNarrativeWriteback = async ({
   addToast,
   buildConversationHistory: _buildConversationHistory,
   buildPersonaPrompt,
+  debugMode,
+  getErrorDebugSections,
   getConversationSummary,
   getRetryableAIErrorMessage,
   isAbortError,
@@ -317,7 +318,10 @@ export const runWeeklyReviewNarrativeWriteback = async ({
       return;
     }
 
-    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), { tone: 'error' });
+    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
+      tone: 'error',
+      debugSections: getErrorDebugSections(error, '周复盘写入 AI 叙事', debugMode)
+    });
     updateWeeklyReviewTemplateStage(sessionId, 'ready');
   } finally {
     if (activeRequestRef.current?.pendingMessageId === pendingMessageId) {
@@ -333,6 +337,7 @@ export const runDailyReviewNarrativeWriteback = async ({
   buildConversationHistory,
   buildPersonaPrompt,
   debugMode,
+  getErrorDebugSections,
   getConversationSummary,
   getRetryableAIErrorMessage,
   isAbortError,
@@ -452,7 +457,10 @@ export const runDailyReviewNarrativeWriteback = async ({
       return;
     }
 
-    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), { tone: 'error' });
+    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
+      tone: 'error',
+      debugSections: getErrorDebugSections(error, '日报写入 AI 叙事', debugMode)
+    });
   } finally {
     if (activeRequestRef.current?.pendingMessageId === pendingMessageId) {
       activeRequestRef.current = null;
@@ -473,6 +481,7 @@ export const runDailyNewspaperWriteback = async ({
   buildPersonaPrompt,
   buildStateContext,
   debugMode,
+  getErrorDebugSections,
   getConversationSummary,
   getRetryableAIErrorMessage,
   isAbortError,
@@ -605,7 +614,10 @@ export const runDailyNewspaperWriteback = async ({
       return;
     }
 
-    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), { tone: 'error' });
+    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
+      tone: 'error',
+      debugSections: getErrorDebugSections(error, '日报小报写入', debugMode)
+    });
   } finally {
     if (activeRequestRef.current?.pendingMessageId === pendingMessageId) {
       activeRequestRef.current = null;
@@ -620,6 +632,7 @@ export const runWeeklyNewspaperWriteback = async ({
   buildConversationHistory,
   buildPersonaPrompt,
   debugMode,
+  getErrorDebugSections,
   getConversationSummary,
   getRetryableAIErrorMessage,
   isAbortError,
@@ -743,7 +756,10 @@ export const runWeeklyNewspaperWriteback = async ({
       return;
     }
 
-    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), { tone: 'error' });
+    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
+      tone: 'error',
+      debugSections: getErrorDebugSections(error, '周报小报写入', debugMode)
+    });
   } finally {
     if (activeRequestRef.current?.pendingMessageId === pendingMessageId) {
       activeRequestRef.current = null;
@@ -757,6 +773,8 @@ export const runMonthlyReviewNarrativeWriteback = async ({
   addToast,
   buildConversationHistory: _buildConversationHistory,
   buildPersonaPrompt,
+  debugMode,
+  getErrorDebugSections,
   getConversationSummary,
   getRetryableAIErrorMessage,
   isAbortError,
@@ -865,7 +883,10 @@ export const runMonthlyReviewNarrativeWriteback = async ({
       return;
     }
 
-    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), { tone: 'error' });
+    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
+      tone: 'error',
+      debugSections: getErrorDebugSections(error, '月复盘写入 AI 叙事', debugMode)
+    });
     updateWeeklyReviewTemplateStage(sessionId, 'ready');
   } finally {
     if (activeRequestRef.current?.pendingMessageId === pendingMessageId) {
@@ -881,6 +902,7 @@ export const runMonthlyNewspaperWriteback = async ({
   buildConversationHistory,
   buildPersonaPrompt,
   debugMode,
+  getErrorDebugSections,
   getConversationSummary,
   getRetryableAIErrorMessage,
   isAbortError,
@@ -1004,7 +1026,10 @@ export const runMonthlyNewspaperWriteback = async ({
       return;
     }
 
-    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), { tone: 'error' });
+    replacePendingWithResult(sessionId, pendingMessageId, getRetryableAIErrorMessage(error), {
+      tone: 'error',
+      debugSections: getErrorDebugSections(error, '月报小报写入', debugMode)
+    });
   } finally {
     if (activeRequestRef.current?.pendingMessageId === pendingMessageId) {
       activeRequestRef.current = null;

@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-22: Wires debug error-section resolution into review writeback handlers.
  * @updated 2026-11-19: Reloads other windows' committed chat sessions without echoing them back to storage.
  * @updated 2026-11-18: Provides the current achievement attribute catalog to rule setup.
  * @updated 2026-11-18: Supplies live check and review template targets for scene-card changes.
@@ -2337,6 +2338,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     buildSharedPersonaPrompt,
     conversationHistoryCache,
     debugMode,
+    getErrorDebugSections,
     getRetryableAIErrorMessage,
     isAbortError,
     mutateSession,
