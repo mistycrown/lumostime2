@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-22: Excludes Bento edge controls from system long-screenshot tiles.
  * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @updated 2026-11-18: Adds daily timeline image sharing with two paper templates beside the text export.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
@@ -2552,7 +2553,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
             )}
 
             {timelineLayout === 'timeline-todo' && (
-                <div className="mobile-only-control absolute right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-end gap-1">
+                <div data-scroll-capture-overlay="true" className="mobile-only-control absolute right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-end gap-1">
                     {isQuickColorSidebarOpen ? (
                         <button type="button" onClick={handleToggleQuickColorSidebar} className={timelineRightEdgeButtonClass} title="收起快速着色" aria-label="收起快速着色"><PanelRightClose size={18} /></button>
                     ) : isTimelineTodoSidebarOpen ? (
