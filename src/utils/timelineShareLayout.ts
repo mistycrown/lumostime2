@@ -3,11 +3,14 @@
  * @input Daily timeline entries, category colors and optional color sequences
  * @output Pure layout helpers for folded time mapping, grid slots, treemap rectangles and category color assignment
  * @pos Utils (Timeline Sharing)
+ * @updated 2026-11-22: Hides treemap labels below the percentage-area threshold.
  * @updated 2026-11-21: Adds the layout geometry used by the five workshop timeline cards.
  */
 
 export const TIMELINE_FOLD_MINUTES = 180;
 export const TIMELINE_SLOT_MINUTES = 15;
+export const TIMELINE_TREEMAP_DURATION_MIN_AREA = 4;
+export const TIMELINE_TREEMAP_TITLE_MIN_AREA = 8;
 
 export const isTimelineSleepCategory = (name: string): boolean => /睡眠|休息|小憩|睡觉/.test(name || '');
 
@@ -27,6 +30,15 @@ export const withColorAlpha = (color: string, alpha: number): string => {
   const green = parseInt(normalized.slice(3, 5), 16);
   const blue = parseInt(normalized.slice(5, 7), 16);
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+};
+
+export type TimelineTreemapLabel = 'both' | 'duration' | 'none';
+
+export const resolveTimelineTreemapLabel = (rectangle: { w: number; h: number }): TimelineTreemapLabel => {
+  const area = rectangle.w * rectangle.h / 100;
+  if (area >= TIMELINE_TREEMAP_TITLE_MIN_AREA && rectangle.w >= 16 && rectangle.h >= 18) return 'both';
+  if (area >= TIMELINE_TREEMAP_DURATION_MIN_AREA && rectangle.w >= 11 && rectangle.h >= 13) return 'duration';
+  return 'none';
 };
 
 export interface TimelineFoldRange {

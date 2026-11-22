@@ -3,7 +3,7 @@
  * @input Timeline layout helpers
  * @output Regression checks for fold mapping, grid slots, treemap tiling and category sequence colors
  * @pos Test (Timeline Sharing)
- * @updated 2026-11-21: Covers the five workshop timeline layout helpers.
+ * @updated 2026-11-21: Covers the five workshop timeline layout helpers and treemap label thresholds.
  */
 import { describe, expect, test } from 'vitest';
 import {
@@ -12,6 +12,7 @@ import {
   buildTimelineGridSlots,
   computeTimelineTreemap,
   findTimelineFoldRange,
+  resolveTimelineTreemapLabel,
   withColorAlpha
 } from './timelineShareLayout';
 
@@ -55,6 +56,14 @@ describe('timeline share layout helpers', () => {
     });
     const area = rectangles.reduce((sum, rectangle) => sum + rectangle.w * rectangle.h, 0);
     expect(area).toBeCloseTo(10000, 3);
+  });
+
+  test('hides treemap text when a tile is too small', () => {
+    expect(resolveTimelineTreemapLabel({ w: 30, h: 12 })).toBe('none');
+    expect(resolveTimelineTreemapLabel({ w: 50, h: 7 })).toBe('none');
+    expect(resolveTimelineTreemapLabel({ w: 25, h: 20 })).toBe('duration');
+    expect(resolveTimelineTreemapLabel({ w: 15, h: 60 })).toBe('duration');
+    expect(resolveTimelineTreemapLabel({ w: 40, h: 25 })).toBe('both');
   });
 
   test('uses tag colors by default and cycles sequence colors by category order', () => {

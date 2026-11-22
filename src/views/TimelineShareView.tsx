@@ -3,6 +3,7 @@
  * @input Selected day's actual logs, linked metadata and navigation callbacks
  * @output Nine timeline previews, tag-color and color-sequence controls, and full-height PNG saving on web/native platforms
  * @pos View (Timeline Sharing)
+ * @updated 2026-11-22: Uses single-row scrollable pickers with hidden scrollbars.
  * @updated 2026-11-21: Adds the five workshop layouts, tag colors and color sequences.
  * @updated 2026-11-18: Adds template switching, bundled Chinese fonts and hardware-back handling.
  * @updated 2026-11-18: Preserves terminal/spine background colors in PNG exports.
@@ -152,11 +153,11 @@ export const TimelineShareView = ({ date, logs, categories, todos, scopes, onBac
         <div className="max-h-[42vh] space-y-4 overflow-y-auto pr-0.5">
           <section>
             <div className="mb-3 flex items-center gap-2 text-xs font-bold text-stone-700"><LayoutTemplate size={14} />布局模板</div>
-            <div className="grid grid-cols-2 gap-3">{TIMELINE_SHARE_TEMPLATES.map(option => <button type="button" key={option.id} disabled={exporting} aria-pressed={template === option.id} onClick={() => setTemplate(option.id)} className={`rounded-lg border px-4 py-2.5 text-xs transition-colors disabled:opacity-40 ${template === option.id ? 'border-stone-400 bg-stone-100 font-bold text-stone-900' : 'border-stone-200 text-stone-500 hover:border-stone-400'}`}>{option.name}</button>)}</div>
+            <div className="timeline-share-hscroll">{TIMELINE_SHARE_TEMPLATES.map(option => <button type="button" key={option.id} disabled={exporting} aria-pressed={template === option.id} onClick={() => setTemplate(option.id)} className={`shrink-0 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs transition-colors disabled:opacity-40 ${template === option.id ? 'border-stone-400 bg-stone-100 font-bold text-stone-900' : 'border-stone-200 text-stone-500 hover:border-stone-400'}`}>{option.name}</button>)}</div>
           </section>
           {workshopTemplate && themeFeatureEnabled && <section>
             <div className="mb-3 flex items-center gap-2 text-xs font-bold text-stone-700"><Palette size={14} />配色</div>
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="timeline-share-hscroll">
               <button
                 type="button"
                 disabled={exporting}

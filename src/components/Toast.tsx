@@ -4,6 +4,7 @@
  * @output Notification Overlay
  * @pos Component (Global UI)
  * @description Renders a stack of temporary notification toasts (success, error, info) with optional actions.
+ * @updated 2026-11-22: Raises the toast layer above full-screen views so save feedback remains visible.
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
@@ -29,7 +30,7 @@ interface ToastContainerProps {
 
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onRemove }) => {
     return (
-        <div className="fixed top-[calc(1rem+var(--app-safe-area-top))] left-1/2 -translate-x-1/2 z-[220] flex flex-col gap-2 pointer-events-none w-full max-w-sm px-4">
+        <div className="fixed top-[calc(1rem+var(--app-safe-area-top))] left-1/2 -translate-x-1/2 z-[10000] flex flex-col gap-2 pointer-events-none w-full max-w-sm px-4">
             {toasts.map((toast) => (
                 <ToastItem key={toast.id} toast={toast} onRemove={onRemove} />
             ))}

@@ -3,6 +3,7 @@
  * @input Actual timeline share view, production CSS, bundled fonts and synthetic daily records
  * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
+ * @updated 2026-11-22: Verifies treemap labels stay hidden below the area threshold.
  * @updated 2026-11-21: Verifies the five workshop layouts, light paper, tag colors and color sequences.
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
  * @updated 2026-11-18: Covers terminal/spine layouts, theme backgrounds and real goal progress.
@@ -139,6 +140,9 @@ async function run() {
     if (id === 'treemap') {
       check(card.querySelectorAll('.tmp-tile').length === 5, 'Treemap loses tiles');
       check(getComputedStyle(card.querySelector('.tmp-tile')).getPropertyValue('--cat').trim() !== '', 'Treemap tiles lose tag colors');
+      check([...card.querySelectorAll('.tmp-tile')]
+        .filter(tile => tile.textContent.trim())
+        .every(tile => parseFloat(tile.style.width) * parseFloat(tile.style.height) / 100 >= 4), 'Treemap labels render inside tiles that are too small');
     }
     if (id === 'dual') await until(() => card.querySelectorAll('.dul-svg path').length === 5, 'Dual-track curves did not connect');
     if (id === 'book') check(card.querySelector('.bok-noise') && card.querySelectorAll('.bok-seal').length > 0, 'Book page loses grain or focus seals');

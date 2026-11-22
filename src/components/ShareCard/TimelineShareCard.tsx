@@ -3,6 +3,7 @@
  * @input Daily timeline presentation data and selected template
  * @output Nine timeline cards matching the supplied 375px HTML designs
  * @pos Component (ShareCard)
+ * @updated 2026-11-22: Uses area-based treemap labels so small tiles stay clean.
  * @updated 2026-11-21: Adds the five workshop layouts, tag colors and color sequences.
  * @updated 2026-11-18: Adds two data-driven daily timeline layouts with explicit Chinese fonts.
  * @updated 2026-11-18: Adds dark terminal and minimal spine layouts with actual progress ratios.
@@ -17,6 +18,7 @@ import {
   computeTimelineTreemap,
   findTimelineFoldRange,
   isTimelineSleepCategory,
+  resolveTimelineTreemapLabel,
   withColorAlpha,
   type TimelineFoldRange
 } from '../../utils/timelineShareLayout';
@@ -255,8 +257,7 @@ const TreemapCard = ({ data, colorMap }: WorkshopCardProps) => {
       <div className="tmp-canvas">{rectangles.map(rectangle => {
         const entry = rectangle.item.entry;
         const folded = isFoldableEntry(entry);
-        const showBoth = rectangle.w >= 16 && rectangle.h >= 18;
-        const showSmall = !showBoth && rectangle.w >= 11 && rectangle.h >= 13;
+        const label = resolveTimelineTreemapLabel(rectangle);
         return <div
           key={entry.id}
           className={`tmp-tile${folded ? ' tmp-tile-fold' : ''}`}
@@ -269,10 +270,10 @@ const TreemapCard = ({ data, colorMap }: WorkshopCardProps) => {
             height: `${rectangle.h.toFixed(3)}%`
           }}
         >
-          {showBoth ? <>
+          {label === 'both' ? <>
             <div className="tmp-tile-name">{entry.activity}</div>
             <div className="tmp-tile-dur tl-num">{formatMinutesCompact(entry.durationMinutes)}</div>
-          </> : showSmall ? <div className="tmp-tile-dur tl-num">{entry.durationMinutes}m</div> : null}
+          </> : label === 'duration' ? <div className="tmp-tile-dur tl-num">{entry.durationMinutes}m</div> : null}
         </div>;
       })}</div>
     </section>

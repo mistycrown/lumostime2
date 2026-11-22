@@ -5,7 +5,8 @@
  * @updated 2026-11-18: Preserves paper layouts while allowing long names and multiline notes.
  * @updated 2026-11-18: Adds scoped terminal-grid and minimal-spine template styles.
  * @updated 2026-11-18: Aligns fixed-size terminal progress graphics within their brackets.
- * @updated 2026-11-21: Adds the five workshop layouts, four paper themes and tag-color variables.
+ * @updated 2026-11-22: Adds hidden-scrollbar rails and justified text for workshop cards.
+ * @updated 2026-11-21: Adds the five workshop layouts, light paper and tag-color variables.
  */
 @font-face {
   font-family: 'Timeline Share Sans';
@@ -18,6 +19,20 @@
   src: url('/fonts/LXGWNeoZhiSong.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
+}
+.timeline-share-hscroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.timeline-share-hscroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .timeline-share-card.card-swiss {
   width: 375px;
@@ -825,6 +840,8 @@
   background: var(--bg);
   color: var(--text);
   font-family: "Timeline Share Sans", "Microsoft YaHei", sans-serif;
+  text-align: justify;
+  text-justify: inter-ideograph;
   line-height: 1.5;
   overflow: hidden;
   border-radius: 14px;
