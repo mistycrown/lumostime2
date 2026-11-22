@@ -1,5 +1,6 @@
 /**
  * @file TimelineItem.tsx
+ * @updated 2026-11-22: Loads the original image when a media container is wide enough that the thumbnail would be upscaled.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-09: Marks background review surfaces for taller desktop containers.
  * @input DiaryEntry data, timeline callbacks, shared timeline style settings
@@ -27,6 +28,8 @@ import { useCardBackground } from '../hooks/useCardBackground';
 
 import { ReactionPicker, ReactionList } from './ReactionComponents';
 
+const ORIGINAL_IMAGE_WIDTH_THRESHOLD = 360;
+
 export const getTimelineItemContainerClassName = (isSummary: boolean, hasCardBackground: boolean): string => {
     if (!isSummary) return 'flex flex-col gap-1 w-full pl-[5px] min-w-0';
     return `${hasCardBackground ? '' : 'bg-paper-dark/60 border border-dashed border-gray-300'} rounded-xl p-5 relative w-full`;
@@ -36,8 +39,31 @@ export const getTimelineItemContainerClassName = (isSummary: boolean, hasCardBac
 const TimelineImage: React.FC<{ src: string; alt: string; className: string }> = ({ src, alt, className }) => {
     const [imgUrl, setImgUrl] = useState<string>('');
     const [isInView, setIsInView] = useState(false);
+    const [useOriginal, setUseOriginal] = useState(false);
     const imgRef = React.useRef<HTMLDivElement>(null);
     const { isPrivacyMode } = usePrivacy();
+
+    // Thumbnails are capped at 300px wide; switch to the original once the rendered area is larger.
+    useEffect(() => {
+        const element = imgRef.current;
+        if (!element) return;
+
+        const updateImageSource = () => {
+            const width = element.getBoundingClientRect().width;
+            setUseOriginal(width > ORIGINAL_IMAGE_WIDTH_THRESHOLD);
+        };
+
+        updateImageSource();
+
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', updateImageSource);
+            return () => window.removeEventListener('resize', updateImageSource);
+        }
+
+        const observer = new ResizeObserver(updateImageSource);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
 
     // Intersection Observer for lazy loading
     useEffect(() => {
@@ -77,9 +103,9 @@ const TimelineImage: React.FC<{ src: string; alt: string; className: string }> =
             }
 
             // It's a local filename, fetch via service
-            // 优先使用缩略图以提升性能
+            // Use thumbnails for compact layouts and originals for enlarged media.
             try {
-                const url = await imageService.getImageUrl(src, 'thumbnail');
+                const url = await imageService.getImageUrl(src, useOriginal ? 'original' : 'thumbnail');
                 if (isMounted && url) {
                     setImgUrl(url);
                 }
@@ -91,7 +117,7 @@ const TimelineImage: React.FC<{ src: string; alt: string; className: string }> =
         load();
 
         return () => { isMounted = false; };
-    }, [src, isInView]);
+    }, [src, isInView, useOriginal]);
 
     if (!imgUrl) {
         // 为占位符添加最小高度，确保 IntersectionObserver 能正确检测
