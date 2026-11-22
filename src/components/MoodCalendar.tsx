@@ -9,12 +9,17 @@
  * @updated 2026-09-29: Hides custom calendar backgrounds while effective dark mode is active.
  * @updated 2026-09-30: Matches card backgrounds by controlling image visibility with a white overlay instead of image alpha.
  * @updated 2026-09-30: Increased Memoir calendar weekday and date text contrast.
+ * @updated 2026-11-22: Applies the shared month-calendar number font style to Memoir date numbers.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { DailyReview } from '../types';
 import { IconRenderer } from './IconRenderer';
 import { MoodPickerModal } from './MoodPicker';
 import { useSettings } from '../contexts/SettingsContext';
+import {
+    getCalendarNumberTextStyle,
+    useCalendarNumberStyle
+} from '../services/calendarNumberStyleService';
 import {
     moodCalendarBackgroundService,
     MOOD_CALENDAR_BACKGROUND_CHANGE_EVENT,
@@ -60,6 +65,7 @@ export const MoodCalendar: React.FC<MoodCalendarProps> = ({
     ));
     const { uiIconTheme } = useSettings();
     const customAppearanceEnabled = useCustomAppearanceEnabled();
+    const calendarNumberStyle = useCalendarNumberStyle();
 
     useEffect(() => {
         const updateBackground = (event?: Event) => {
@@ -240,11 +246,15 @@ export const MoodCalendar: React.FC<MoodCalendarProps> = ({
                                 ) : (
                                     // 没有贴纸时，显示日期数字（居中）
                                     <span 
-                                        className={`text-sm font-handwriting ${
+                                        className={`text-sm ${
                                             today 
                                                 ? 'memoir-calendar-today text-stone-900 font-bold'
                                                 : 'memoir-calendar-day text-stone-500'
                                         }`}
+                                        style={{
+                                            ...getCalendarNumberTextStyle(calendarNumberStyle),
+                                            fontSize: '0.875rem'
+                                        }}
                                     >
                                         {day}
                                     </span>

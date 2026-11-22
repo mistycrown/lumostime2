@@ -5,6 +5,7 @@
  * @description Verifies that Memoir calendar opacity maps to a white overlay instead of making the image element transparent.
  * @updated 2026-09-30: Added normal, boundary, out-of-range, and non-finite opacity coverage.
  * @updated 2026-09-30: Added regression coverage for Memoir calendar text contrast classes.
+ * @updated 2026-11-22: Added coverage for Memoir date numbers using the shared month-calendar font style.
  */
 
 import React from 'react';
@@ -29,6 +30,13 @@ vi.mock('../services/moodCalendarBackgroundService', () => ({
     hydrateCustomBackgrounds: () => Promise.resolve()
   }
 }));
+vi.mock('../services/calendarNumberStyleService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/calendarNumberStyleService')>();
+  return {
+    ...actual,
+    useCalendarNumberStyle: () => 'kodeMono'
+  };
+});
 
 import { MoodCalendar, getMemoirCalendarMaskOpacity } from './MoodCalendar';
 
@@ -85,5 +93,20 @@ describe('getMemoirCalendarMaskOpacity', () => {
     expect(markup).toContain('memoir-calendar-weekday text-center text-sm text-stone-600 font-light');
     expect(markup).toContain('memoir-calendar-day text-stone-500');
     expect(markup).toContain('memoir-calendar-today text-stone-900 font-bold');
+  });
+
+  test('renders Memoir date numbers with the selected calendar number font', () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(MoodCalendar, {
+        year: 2026,
+        month: 8,
+        dailyReviews: [],
+        onUpdateMood: () => undefined,
+        onClearMood: () => undefined
+      })
+    );
+
+    expect(markup).toContain('Kode Mono');
+    expect(markup).not.toContain('font-handwriting');
   });
 });
