@@ -7,6 +7,8 @@
  * @updated 2026-11-20: Honors visible primary scrollers in split views such as the Bento timeline.
  * @updated 2026-11-22: Adds accessibility-driven scrolling for ROMs that do not invoke Android ScrollCapture callbacks.
  * @updated 2026-11-22: Synchronizes marked Bento columns and hides marked floating overlays during capture.
+ * @updated 2026-11-22: Keeps accessibility capture alive through longer MIUI interaction pauses.
+ * @updated 2026-11-22: Falls back to an explicitly marked primary scroller when capture overlays hide sampling points.
  */
 (() => {
   if (window.__lumosScrollCapture) return;
@@ -15,6 +17,7 @@
   let session = null;
   let accessibilitySessionId = 0;
   let accessibilityEndTimer = 0;
+  const ACCESSIBILITY_SESSION_IDLE_MS = 30000;
 
   const boundsOf = (element) => {
     const root = element === document.scrollingElement;
@@ -72,10 +75,19 @@
     const candidates = new Set(Array.from(document.querySelectorAll('*')).filter(isScrollable));
     let bestScore = 0;
     let bestPriority = 0;
+    let markedFallback = null;
+    let markedFallbackScore = 0;
     selected = null;
     for (const element of candidates) {
       const bounds = boundsOf(element);
       if (!bounds) continue;
+      if (element.matches('[data-scroll-capture="primary"]')) {
+        const score = (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
+        if (score > markedFallbackScore) {
+          markedFallbackScore = score;
+          markedFallback = element;
+        }
+      }
       let hits = 0;
       for (const x of [0.2, 0.5, 0.8]) {
         for (const y of [0.2, 0.5, 0.8]) {
@@ -101,6 +113,7 @@
         selected = element;
       }
     }
+    if (!selected && markedFallback) selected = markedFallback;
     return metrics(selected);
   };
 
@@ -194,7 +207,7 @@
     }
     window.clearTimeout(accessibilityEndTimer);
     const id = session.id;
-    accessibilityEndTimer = window.setTimeout(() => end(id), 6000);
+    accessibilityEndTimer = window.setTimeout(() => end(id), ACCESSIBILITY_SESSION_IDLE_MS);
     return true;
   };
 

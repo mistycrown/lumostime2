@@ -97,7 +97,9 @@ app.whenReady().then(async () => {
 
   await fixture('<main id="main" class="scroller" data-scroll-capture="primary" data-scroll-capture-sync="bento" style="right:42%"><div class="content"></div></main><aside id="modal" class="scroller" data-scroll-capture-sync="bento" style="left:60%;top:56px;bottom:60px"><div class="content"></div></aside>');
   near((await api('search()')).top, 56);
+  await run('window.setTimeout = (callback, delay) => { window.__accessibilityTimeoutDelay = delay; return 1; }; true');
   assert.equal(await api('accessibilityScroll(1)'), true);
+  assert.equal(await run('window.__accessibilityTimeoutDelay'), 30000, 'MIUI fallback keeps the capture session alive during interaction pauses');
   assert.ok((await run('document.querySelector("#modal").scrollTop')) > 0, 'accessibility scrolling moves the sidebar');
   assert.ok((await run('document.querySelector("#main").scrollTop')) > 0, 'accessibility scrolling also moves the primary scroller');
   await run('document.querySelector("#modal").scrollTop = 0');
@@ -112,6 +114,8 @@ app.whenReady().then(async () => {
 
   await fixture('<main class="scroller"><div class="content"></div><aside style="position:fixed;inset:0;background:white">Blocking overlay</aside></main>');
   assert.equal(await api('search()'), null, 'fixed child overlay must not expose its underlying scrolling ancestor');
+  await fixture('<main id="main" class="scroller" data-scroll-capture="primary"><div class="content"></div><aside style="position:fixed;inset:0;background:white">Capture overlay</aside></main>');
+  assert.ok(await api('search()'), 'explicitly marked primary scroller remains available when a capture overlay covers its sampling points');
   await fixture('<main class="scroller" aria-hidden="true"><div class="content"></div></main>');
   assert.equal(await api('search()'), null);
   await fixture('<main class="scroller" data-scroll-capture="exclude"><div class="content"></div></main>');
