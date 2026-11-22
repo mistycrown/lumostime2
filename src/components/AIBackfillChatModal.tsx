@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatModal.tsx
+ * @updated 2026-11-22: Connects visible debug controls, cache clearing and organizer diagnostics.
  * @updated 2026-11-22: Wires debug error-section resolution into review writeback handlers.
  * @updated 2026-11-19: Reloads other windows' committed chat sessions without echoing them back to storage.
  * @updated 2026-11-18: Provides the current achievement attribute catalog to rule setup.
@@ -247,6 +248,8 @@ import {
   USER_PROFILE_KEY
 } from './ai-chat/AIBackfillChatInitialization';
 import { AIBackfillChatMemorySettingsSection } from './ai-chat/AIBackfillChatMemorySettingsSection';
+import { AIBackfillChatDebugSettings } from './ai-chat/AIBackfillChatDebugSettings';
+import { aiDebugCacheService } from '../services/aiDebugCacheService';
 import { AIBackfillChatPersonaSettingsSection } from './ai-chat/AIBackfillChatPersonaSettingsSection';
 import { AIChatShortcutSettingsOverlay } from './ai-chat/AIChatShortcutSettingsOverlay';
 import { AIBackfillChatSettingsOverlay } from './ai-chat/AIBackfillChatSettingsOverlay';
@@ -1164,7 +1167,8 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
 
       const hydrationResult = assistantOrchestratorService.hydrateNativeCompletedReplies(normalizedEntries, {
         targetSessionId: backgroundTargetSessionId,
-        showSystemNotification: shouldShowBackgroundSystemNotification()
+        showSystemNotification: shouldShowBackgroundSystemNotification(),
+        debugMode
       });
       if (hydrationResult.didHydrateHistory) {
         refreshAssistantBackgroundCallHistory();
@@ -1426,6 +1430,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
     });
   }, [
     buildAssistantDictionaryContext,
+    debugMode,
     buildAssistantReminderSummary,
     buildAssistantStateContext,
     buildBackgroundPersonaPrompt,
@@ -3052,7 +3057,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
                 setHomeMemoryFolderId(null);
                 setActiveSettingsMainTab(tab);
               }}
-              memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} initialFolderId={homeMemoryFolderId} onOrganizeRequest={command => {
+              memoryContent={<AIBackfillChatMemorySettingsSection theme={AI_CHAT_THEME} debugMode={debugMode} onOpenDebug={setDebugViewer} enabled={assistantAgentConfig.longTermMemoryEnabled} onEnabledChange={value => handleUpdateAssistantAgentConfig({ longTermMemoryEnabled: value })} initialFolderId={homeMemoryFolderId} onOrganizeRequest={command => {
                 setIsPersonaPanelOpen(false); setIsHomeView(false);
                 if (activeSession?.templateMeta) {
                   const session = createDefaultSession(activePersona.id);
@@ -3108,6 +3113,16 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
               )}
               callContent={(
                 <AIBackfillChatCallSettingsSection
+                  debugSettingsContent={<AIBackfillChatDebugSettings enabled={debugMode} onChange={enabled => {
+                    localStorage.setItem(DEBUG_MODE_KEY, String(enabled));
+                    setDebugMode(enabled);
+                  }} onClear={async () => {
+                    await aiDebugCacheService.clear();
+                    reloadPersistedChatSessions();
+                    refreshAssistantBackgroundCallHistory();
+                    await refreshAssistantNativeDiagnostics();
+                    setDebugViewer(null);
+                  }} />}
                   contextMessageLimit={activePersona.contextMessageLimit}
                   onContextMessageLimitChange={(value) => updateCurrentPersona({ contextMessageLimit: value })}
                   theme={AI_CHAT_THEME}

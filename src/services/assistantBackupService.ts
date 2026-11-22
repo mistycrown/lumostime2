@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.ts
+ * @updated 2026-11-22: Excludes local debug snapshots from exports and cloud payloads.
  * @updated 2026-11-19: Includes source and message counts when backup validation blocks an AI chat reset.
  * @updated 2026-11-15: Validates chat restores before any mutation and requires explicit replacement for empty/default resets.
  * @updated 2026-11-11: Exports only canonical memory and imports old memory/Dream payloads only when no canonical library exists in the backup.
@@ -43,6 +44,7 @@ import { dreamService } from './dreamService';
 import { aiChatStorageService } from './aiChatStorageService';
 import { AIChatRestoreError, getAIChatRestoreIssue, getBackupChatCounts } from '../utils/aiChatRestoreSafety';
 import { logAIChatDiagnostic } from '../utils/aiChatDiagnostics';
+import { stripAIStorageDebugData } from '../utils/aiStorageDebugBudget';
 
 const AI_CONFIG_KEY = 'lumostime_ai_config';
 const AI_PRESETS_KEY = 'lumostime_ai_presets';
@@ -276,10 +278,10 @@ export const assistantBackupService = {
       version: 1,
       memoryLibrary: assistantMemoryLibraryService.getLibrary(),
       memoryMigrationSnapshot: assistantMemoryLibraryService.getMigrationSnapshot(),
-      memoryDreamRuns: dreamService.listRuns?.() || [],
+      memoryDreamRuns: stripAIStorageDebugData(dreamService.listRuns?.() || [], 'runs'),
       exportedAt: new Date().toISOString(),
       chat: {
-        sessions: isChatSyncEnabled() ? aiChatStorageService.getSessions() : [],
+        sessions: isChatSyncEnabled() ? stripAIStorageDebugData(aiChatStorageService.getSessions(), 'sessions') : [],
         chatSyncEnabled: isChatSyncEnabled(),
         activeSessionId: isChatSyncEnabled() ? localStorage.getItem(ACTIVE_SESSION_KEY) || '' : '',
         personas: safeParseJson<unknown[]>(localStorage.getItem(CHAT_PERSONAS_KEY), []),
@@ -297,7 +299,7 @@ export const assistantBackupService = {
         reminders: assistantReminderQueueService.listReminders(),
         scheduledTasks: assistantScheduledTaskService.listTasks(),
         backgroundCallHistory: isChatSyncEnabled()
-          ? assistantOrchestratorService.listBackgroundCallHistory()
+          ? stripAIStorageDebugData(assistantOrchestratorService.listBackgroundCallHistory(), 'history')
           : [],
         letters: assistantLetterService.listLetters()
       }

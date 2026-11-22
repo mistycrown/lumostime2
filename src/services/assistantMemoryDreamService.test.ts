@@ -1,4 +1,4 @@
-/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-18: Checks live coverage notifications for runs without memory changes. */
+/** @file assistantMemoryDreamService.test.ts @input Mock evidence and model operations @output Organizer mutation/conflict/checkpoint regressions @updated 2026-11-18: Checks live coverage notifications for runs without memory changes. @updated 2026-11-22: Checks debug-off retention for both manual and scheduled runs. */
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ aiService: { requestStructuredJsonWithDebug: vi.fn() } }));
 vi.mock('./assistantMemoryEvidenceService', () => ({ evidenceLocalDate: (value: string) => value.slice(0, 10), collectAllMemoryEvidence: vi.fn(async () => []),
@@ -10,13 +10,22 @@ import { assistantMemoryLibraryService as library } from './assistantMemoryLibra
 import { assistantMemoryDreamService as service } from './assistantMemoryDreamService';
 import { assistantAgentConfigService } from './assistantAgentConfigService';
 import { DREAM_TOPIC_PRESETS } from '../constants/dreamTopicPresets';
+import { AI_DEBUG_MODE_KEY } from '../utils/aiDebugMode';
 const item = { id: 'chat:1', version: 'v1', occurredAt: '2026-11-10T00:00:00Z', content: '论文进展', label: '用户对话' };
 beforeEach(() => {
   localStorage.clear(); vi.clearAllMocks();
+  localStorage.setItem(AI_DEBUG_MODE_KEY, 'true');
   assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: true });
   vi.mocked(evidence.collectMemoryEvidence).mockResolvedValue({ items: [item], hasMore: false });
   vi.mocked(evidence.validateEvidenceRefs).mockResolvedValue(true);
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockResolvedValue({ result: { operations: [] }, debug: {} } as any);
+});
+it.each(['manual', 'scheduled'] as const)('does not persist request snapshots during %s organization with debug off', async reason => {
+  localStorage.setItem(AI_DEBUG_MODE_KEY, 'false');
+  const run = await service.organizeMemory({ reason });
+  expect(run.debugExchanges || []).toEqual([]);
+  expect(service.listRuns()[0].debugExchanges || []).toEqual([]);
+  expect(service.listRuns()[0].status).toBe('completed');
 });
 it('keeps only the latest undo snapshot and clearing history preserves memory and evidence checkpoints', async () => {
   const entry = library.applyOperations([{ type: 'create', folderId: 'events', content: '初始内容' }], { actor: 'assistant', epoch: library.getLibrary().epoch }).changes[0].after;

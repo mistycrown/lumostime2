@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistant.test.ts
+ * @updated 2026-11-22: Verifies local debug commands bypass model routing.
  * @updated 2026-11-18: Checks instruction examples and first-use guidance in the actual session greeting.
  * @updated 2026-11-09: Verifies the greeting introduces confirmed setup proposals.
  * @input Settings-template session creation, persistence and send routing
@@ -16,6 +17,14 @@ import { useAIBackfillChatResultHandlers } from './useAIBackfillChatResultHandle
 import type { AIChatSession } from './AIBackfillChatShared';
 
 describe('settings assistant template integration', () => {
+  it.each(['/debug', '/debug on', '/debug off'])('handles %s locally before settings-assistant model routing', async input => {
+    const session = createDefaultSession(DEFAULT_AI_PERSONAS[0].id, { templateMeta: { templateType: 'settings_assistant', stage: 'ready' } });
+    const run = vi.fn();
+    const handleDebugCommand = vi.fn(() => true);
+    await useAIBackfillChatSend({ activeSession: session, handleSettingsAssistantTurn: run, handleDebugCommand })(input);
+    expect(handleDebugCommand).toHaveBeenCalledWith(input, undefined);
+    expect(run).not.toHaveBeenCalled();
+  });
   it('keeps the prepared plan reference through actual result replacement and session restoration', () => {
     let session = createDefaultSession(DEFAULT_AI_PERSONAS[0].id);
     const handlers = useAIBackfillChatResultHandlers({

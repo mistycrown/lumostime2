@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatMemorySettingsSection.tsx
+ * @updated 2026-11-22: Forwards debug preference and viewer commands to organizer history.
  * @updated 2026-11-18: Refreshes coverage and history when background organizer state is saved.
  * @updated 2026-11-12: Adds confirmed trash and organizer-history clearing controls.
  * @updated 2026-11-12: Expands truncated aspect descriptions independently from folder navigation.
@@ -25,6 +26,7 @@ import { AIBackfillChatMemoryDreamHistory } from './AIBackfillChatMemoryDreamHis
 import { AIBackfillChatMemoryCoverage } from './AIBackfillChatMemoryCoverage';
 import { selectMemoryContext } from '../../services/assistantMemoryRetrievalService';
 import type { MemoryEvidenceRange } from '../../services/assistantMemoryEvidenceService';
+import type { DebugViewerState } from './AIBackfillChatShared';
 
 function AspectDescription({ title, note, color }: { title: string; note: string; color: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -35,7 +37,7 @@ function AspectDescription({ title, note, color }: { title: string; note: string
   </button>;
 }
 
-export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledChange, initialFolderId, onOrganizeRequest }: { theme: MemoryTheme; enabled: boolean; onEnabledChange: (value: boolean) => void; initialFolderId?: string | null; onOrganizeRequest?: (command: string) => void }) {
+export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledChange, initialFolderId, onOrganizeRequest, debugMode = false, onOpenDebug }: { theme: MemoryTheme; enabled: boolean; onEnabledChange: (value: boolean) => void; initialFolderId?: string | null; onOrganizeRequest?: (command: string) => void; debugMode?: boolean; onOpenDebug?: (viewer: DebugViewerState) => void }) {
   const [library, setLibrary] = useState<MemoryLibrary | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -157,7 +159,7 @@ export function AIBackfillChatMemorySettingsSection({ theme, enabled, onEnabledC
           <button className={`${control} ml-2`} onClick={migrateLegacyFormat}>迁移旧版记忆格式</button>
         </div>
         <AIBackfillChatMemoryCoverage theme={theme} refreshKey={coverageRefresh} busy={!enabled} onOrganize={range => organize(range)} />
-        <AIBackfillChatMemoryDreamHistory runs={runs} onClear={() => perform(() => { assistantMemoryDreamService.clearRuns(); setRuns([]); setNotice('整理记录已清空'); })} onRevert={id => { void assistantMemoryDreamService.revertRun(id).then(result => { setRuns(assistantMemoryDreamService.listRuns()); setLibrary(libraryService.getLibrary()); setNotice(result.conflicts.length ? result.conflicts.join('; ') : '已撤回'); }).catch(error => setError(String(error))); }} />
+        <AIBackfillChatMemoryDreamHistory runs={runs} debugMode={debugMode} onOpenDebug={onOpenDebug} onClear={() => perform(() => { assistantMemoryDreamService.clearRuns(); setRuns([]); setNotice('整理记录已清空'); })} onRevert={id => { void assistantMemoryDreamService.revertRun(id).then(result => { setRuns(assistantMemoryDreamService.listRuns()); setLibrary(libraryService.getLibrary()); setNotice(result.conflicts.length ? result.conflicts.join('; ') : '已撤回'); }).catch(error => setError(String(error))); }} />
         <details className="border-t py-4" style={{ borderColor: theme.panelBorder }}><summary className="cursor-pointer text-sm">向量检索</summary><div className="mt-4 space-y-3">
           <label className="flex gap-2 text-sm"><input type="checkbox" checked={config.embedding.enabled} onChange={event => updateConfig({ embedding: { ...config.embedding, enabled: event.target.checked } })} className="accent-stone-600" />启用向量检索</label>
           {(['baseUrl', 'model', 'apiKey'] as const).map(key => <label key={key} className="block space-y-1 text-xs"><span>{({ baseUrl: '服务地址', model: '模型', apiKey: '密钥' })[key]}</span><input type={key === 'apiKey' ? 'password' : 'text'} autoComplete="off" value={config.embedding[key]} onChange={event => { const next = { ...config, embedding: { ...config.embedding, [key]: event.target.value } }; setConfig(next); }} onBlur={() => updateConfig({ embedding: config.embedding })} className={`${control} w-full`} style={{ backgroundColor: theme.inputBg }} /></label>)}

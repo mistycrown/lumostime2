@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatCallSettingsSection.tsx
+ * @updated 2026-11-22: Includes the diagnostic settings entry.
  * @input Context-limit state, shortcut settings entry, theme tokens, and nested assistant-settings content
  * @output Call-settings branch for the AI settings overlay
  * @pos Component Support (AI Integration)
@@ -21,6 +22,7 @@ interface AIBackfillChatCallSettingsSectionProps {
   contextMessageLimit: number;
   onContextMessageLimitChange: (value: number) => void;
   shortcutEntry: React.ReactNode;
+  debugSettingsContent?: React.ReactNode;
   theme: AIChatCallSettingsTheme;
 }
 
@@ -29,6 +31,7 @@ export const AIBackfillChatCallSettingsSection: React.FC<AIBackfillChatCallSetti
   contextMessageLimit,
   onContextMessageLimitChange,
   shortcutEntry,
+  debugSettingsContent,
   theme
 }) => (
   <div className="space-y-8">
@@ -67,6 +70,7 @@ export const AIBackfillChatCallSettingsSection: React.FC<AIBackfillChatCallSetti
     </section>
 
     {shortcutEntry}
+    {debugSettingsContent}
 
     {assistantSettingsContent}
   </div>

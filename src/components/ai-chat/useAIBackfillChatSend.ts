@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatSend.ts
+ * @updated 2026-11-22: Handles debug toggles locally in settings-assistant sessions.
  * @updated 2026-11-15: Keeps retired Dream handling behind the isolated settings-assistant route.
  * @updated 2026-11-08: Routes settings-assistant templates before all ordinary command/write paths.
  * @input Foreground chat state, command handlers, and assistant turn runners
@@ -102,6 +103,9 @@ export function useAIBackfillChatSend(options: Record<string, any>) {
     const handleSend = async (overrideText?: string, options?: ForegroundSendOptions) => {
       const trimmedText = (overrideText ?? inputText).trim();
       if (!trimmedText || isStopActionVisible || !activeSession) {
+        return;
+      }
+      if (/^\/debug(?: on| off)?$/i.test(trimmedText) && handleDebugCommand(trimmedText, options)) {
         return;
       }
       if (activeSession.templateMeta?.templateType === 'settings_assistant') {

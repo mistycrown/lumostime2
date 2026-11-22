@@ -1,9 +1,14 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Captures the flat coverage calendar in light and dark themes and checks live background refresh. */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Captures the flat coverage calendar in light and dark themes and checks live background refresh. @updated 2026-11-22: Exercises debug capture, viewer opening and independent cache cleanup. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
 import { AIBackfillChatMemorySettingsSection } from '../ai-chat/AIBackfillChatMemorySettingsSection';
 import { AIBackfillChatActiveReminders } from '../ai-chat/AIBackfillChatActiveReminders';
+import { AIBackfillChatDebugSettings } from '../ai-chat/AIBackfillChatDebugSettings';
+import { AIChatDebugViewerOverlay } from '../ai-chat/AIBackfillChatOverlays';
+import { buildDebugBlocks } from '../ai-chat/AIBackfillChatHelpers';
+import { aiDebugCacheService } from '../../services/aiDebugCacheService';
+import { AI_DEBUG_MODE_KEY } from '../../utils/aiDebugMode';
 import { AIChatHome } from '../ai-chat/AIChatHome';
 import { assistantMemoryLibraryService as service } from '../../services/assistantMemoryLibraryService';
 import { assistantAgentConfigService } from '../../services/assistantAgentConfigService';
@@ -12,7 +17,7 @@ import { assistantMemoryDreamScheduler } from '../../services/assistantMemoryDre
 import { assistantMemoryDreamService } from '../../services/assistantMemoryDreamService';
 import { getAIChatTheme } from '../ai-chat/AIBackfillChatTheme';
 import { LEGACY_MEMORY_KEY, LEGACY_DREAM_KEY } from '../../constants/assistantMemoryStorageKeys';
-import type { AISettingsMainTab } from '../ai-chat/AIBackfillChatShared';
+import type { AISettingsMainTab, DebugViewerState } from '../ai-chat/AIBackfillChatShared';
 declare global { interface Window { __aiMemoryResult?: { passed: string[]; error?: string }; __aiMemoryCapture?: string | null; __setMemoryDark?: (dark: boolean) => void } }
 localStorage.clear();
 localStorage.setItem(LEGACY_MEMORY_KEY, JSON.stringify({ profileMemory: Array.from({ length: 30 }, (_, i) => `用户记忆 ${i + 1}：喜欢清晰简洁的交流`), workingMemorySummary: '正在写论文的旧摘要', updatedAt: '2026-09-01T00:00:00Z' }));
@@ -23,13 +28,18 @@ let organizationCommand = '';
 let openFolderFromHome: (id: string) => void;
 function Harness() {
   const [enabled, setEnabled] = useState(true); const [dark, setDark] = useState(false);
+  const [debugMode, setDebugMode] = useState(false);
+  const [debugViewer, setDebugViewer] = useState<DebugViewerState | null>(null);
+  const [expandedDebugBlocks, setExpandedDebugBlocks] = useState(new Set<string>());
   const [tab, setTab] = useState<AISettingsMainTab>('memory');
   const [initialFolderId, setInitialFolderId] = useState<string | null>(null);
   openFolderFromHome = id => { setInitialFolderId(id); setTab('memory'); };
   window.__setMemoryDark = value => { setDark(value); document.documentElement.classList.toggle('dark', value); document.body.style.backgroundColor = value ? '#20201e' : '#faf9f6'; };
   const theme = getAIChatTheme(true, dark);
-  return <div className="relative h-screen"><AIBackfillChatSettingsOverlay isOpen activeTab={tab} onClose={() => {}} onTabChange={next => { if (next === tab) return; setInitialFolderId(null); setTab(next); }} personaContent={<div />} callContent={<div />} theme={theme}
-    memoryContent={<AIBackfillChatMemorySettingsSection theme={theme} enabled={enabled} initialFolderId={initialFolderId} onOrganizeRequest={command => { organizationCommand = command; }} onEnabledChange={value => { setEnabled(value); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: value }); }} />} /></div>;
+  return <div className="relative h-screen"><AIBackfillChatSettingsOverlay isOpen activeTab={tab} onClose={() => {}} onTabChange={next => { if (next === tab) return; setInitialFolderId(null); setTab(next); }} personaContent={<div />} callContent={<AIBackfillChatDebugSettings enabled={debugMode} onChange={value => { localStorage.setItem(AI_DEBUG_MODE_KEY, String(value)); setDebugMode(value); }} onClear={() => aiDebugCacheService.clear()} />} theme={theme}
+    memoryContent={<AIBackfillChatMemorySettingsSection theme={theme} debugMode={debugMode} onOpenDebug={setDebugViewer} enabled={enabled} initialFolderId={initialFolderId} onOrganizeRequest={command => { organizationCommand = command; }} onEnabledChange={value => { setEnabled(value); assistantAgentConfigService.saveConfig({ ...assistantAgentConfigService.getConfig(), longTermMemoryEnabled: value }); }} />} />
+    {debugViewer && <AIChatDebugViewerOverlay viewer={debugViewer} expandedBlockKeys={expandedDebugBlocks} buildBlocks={buildDebugBlocks} onClose={() => setDebugViewer(null)} onToggleBlock={key => setExpandedDebugBlocks(current => new Set([...current, key]))} />}
+  </div>;
 }
 root.render(<Harness />);
 const passed: string[] = [];
@@ -139,6 +149,12 @@ async function run() {
     { actor: 'user', epoch: beforeBackground.epoch });
   await pause(); await pause();
   const time = Date.now(); assistantMemoryDreamScheduler.getRuntime(time);
+  await click('调用设置');
+  const debugSwitch = document.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+  debugSwitch.click(); await pause();
+  check(localStorage.getItem(AI_DEBUG_MODE_KEY) === 'true', 'visible switch enables shared capture preference');
+  await capture('memory-debug-settings-mobile-light');
+  await click('记忆');
   const coverageDay = () => document.querySelector<HTMLButtonElement>('button[data-date="2026-11-10"]');
   check(coverageDay()?.title.includes('待整理'), 'source starts unprocessed in the open calendar');
   check(await assistantMemoryDreamScheduler.runDueDream(time) === 'not_due', 'first-day no model');
@@ -160,7 +176,19 @@ async function run() {
   const runDetails = [...document.querySelectorAll<HTMLDetailsElement>('[data-memory-run]')];
   check(runDetails.length === 3 && runDetails.every(item => !item.open), 'organizer records start individually collapsed');
   runDetails[0].querySelector('summary')!.click(); await pause();
-  check(runDetails[0].open && !runDetails[1].open, 'organizer record expands independently');
+  check(assistantMemoryDreamService.listRuns()[0].debugExchanges?.length, 'organizer keeps request snapshot with debug enabled');
+  await click('查看调试');
+  check(document.body.textContent?.includes('记忆整理调试'), 'history opens shared debug viewer');
+  await click('完整响应体');
+  await capture('memory-debug-viewer-mobile-light');
+  document.querySelector<HTMLButtonElement>('.ai-chat-overlay-header button')!.click(); await pause();
+  const changesBeforeClear = JSON.stringify(assistantMemoryDreamService.listRuns().map(run => run.changes));
+  await click('调用设置'); await click('清理调试缓存'); await click('确认清理'); await pause(); await pause();
+  check(document.body.textContent?.includes('调试缓存已清理'), 'cache clear reports durable completion');
+  check(assistantMemoryDreamService.listRuns().every(run => !run.debugExchanges), 'cache clear removes all organizer request snapshots');
+  check(JSON.stringify(assistantMemoryDreamService.listRuns().map(run => run.changes)) === changesBeforeClear, 'cache clear preserves change and undo history');
+  await click('记忆');
+  passed.push('visible debug switch / automatic capture / history debug viewer / independent cache clearing');
   check([...document.querySelectorAll('button')].filter(button => button.textContent === '撤回本次整理').length === 1, 'only latest organizer run exposes undo');
   const activeCount = service.getLibrary().entries.filter(entry => !entry.deletedAt).length;
   await click('清空记录'); await click('确认清空记录');

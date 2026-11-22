@@ -1,5 +1,6 @@
 /**
  * @file AssistantAgentPlugin.java
+ * @updated 2026-11-22: Syncs the optional debug-capture preference to native background requests.
  * @updated 2026-11-02: Restarts an enabled assistant after service teardown when reminders or AI config are synced.
  * @input JS-side assistant-agent control requests
  * @output Android foreground-service control and assistant system-trigger events
@@ -217,7 +218,8 @@ public class AssistantAgentPlugin extends Plugin {
             context,
             call.getString("systemPrompt", ""),
             conversation == null ? "" : conversation.toString(),
-            call.getString("personaName", "")
+            call.getString("personaName", ""),
+            call.getBoolean("debugMode", false)
         );
         call.resolve();
     }

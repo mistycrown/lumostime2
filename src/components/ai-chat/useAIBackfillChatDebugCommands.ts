@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatDebugCommands.ts
+ * @updated 2026-11-22: Persists debug switches before subsequent background requests.
  * @input Active chat session, background-turn adapters, retry state, and debug-mode setters
  * @output Manual check-in, reminder, letter, and debug-toggle command handlers
  * @pos Component Support (AI Integration)
@@ -12,6 +13,7 @@ import { assistantOrchestratorService } from '../../services/assistantOrchestrat
 import type { AssistantLetterResultCard, AssistantSystemTrigger } from '../../types/assistant';
 import { formatAssistantLocalDateTime } from '../../utils/assistantTime';
 import type { AIChatDebugSection, AIChatMessage, AIChatSession } from './AIBackfillChatShared';
+import { AI_DEBUG_MODE_KEY } from '../../utils/aiDebugMode';
 
 interface DebugCommandOptions {
   replaceMessageId?: string;
@@ -349,6 +351,7 @@ export const useAIBackfillChatDebugCommands = ({
         }
       ]
     }));
+    localStorage.setItem(AI_DEBUG_MODE_KEY, String(nextDebugMode));
     setDebugMode(nextDebugMode);
     setInputText('');
     return true;

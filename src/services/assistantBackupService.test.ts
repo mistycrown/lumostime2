@@ -1,5 +1,6 @@
 /**
  * @file assistantBackupService.test.ts
+ * @updated 2026-11-22: Verifies debug snapshots are excluded from background-history export.
  * @updated 2026-11-15: Rejects malformed and unconfirmed empty chat restores before changing local AI data.
  * @updated 2026-11-11: Covers canonical backup precedence over stale legacy memory and Dream copies.
  * @input Mocked AI storage and unified AI backup payloads
@@ -298,7 +299,7 @@ describe('assistantBackupService AI chat state', () => {
 
     expect(payload.chat.chatSyncEnabled).toBe(true);
     expect(payload.chat.sessions).toEqual(sessions);
-    expect(payload.assistant.backgroundCallHistory).toEqual(history);
+    expect(payload.assistant.backgroundCallHistory).toEqual([{ id: 'history-1', triggerType: 'checkin' }]);
   });
 
   it('excludes chat sessions and history when chat sync is disabled', () => {

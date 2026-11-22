@@ -1,5 +1,6 @@
 /**
  * @file AssistantNativeBackgroundExecutor.java
+ * @updated 2026-11-22: Omits full request and response bodies from native diagnostics unless debug mode is on.
  * @updated 2026-11-06: Links native notifications to the trigger's hydrated message before a Web conversation destination exists.
  * @updated 2026-10-14: Refreshes cached prompt clock/calendar anchors at execution time and normalizes trigger datetimes to the device timezone.
  * @input Native AI config, persisted background prompt snapshot, and a trigger payload
@@ -141,6 +142,8 @@ public final class AssistantNativeBackgroundExecutor {
         String triggerType = safeTrim(triggerPayload.optString("type", ""));
         String requestedAt = isoNow();
         NativeRequestEnvelope request = null;
+        AssistantNativeBackgroundSnapshotStore.NativeBackgroundSnapshot snapshot =
+            AssistantNativeBackgroundSnapshotStore.load(context);
         appendDiagnostic(
             context,
             "native_request_started",
@@ -154,9 +157,6 @@ public final class AssistantNativeBackgroundExecutor {
 
         try {
             AssistantNativeAIConfigStore.NativeAIConfig config = AssistantNativeAIConfigStore.load(context);
-            AssistantNativeBackgroundSnapshotStore.NativeBackgroundSnapshot snapshot =
-                AssistantNativeBackgroundSnapshotStore.load(context);
-
             String systemPrompt = AssistantNativePromptBuilder.buildSystemPrompt(snapshot.systemPrompt, requestedAt);
             String userPrompt = AssistantNativePromptBuilder.buildUserPrompt(triggerPayload, snapshot.conversationJson);
             request = buildRequestEnvelope(config, systemPrompt, userPrompt);
@@ -183,7 +183,8 @@ public final class AssistantNativeBackgroundExecutor {
                     completedAt,
                     requestResult,
                     normalized,
-                    nativeNotificationShown
+                    nativeNotificationShown,
+                    snapshot.debugMode
                 )
             );
             if (callback != null) {
@@ -205,7 +206,7 @@ public final class AssistantNativeBackgroundExecutor {
                     "requestModel", request == null ? "" : request.modelName,
                     "requestUrl", request == null ? "" : request.url,
                     "requestMethod", request == null ? "" : request.method,
-                    "requestBodyJson", request == null ? "" : request.body.toString(),
+                    "requestBodyJson", snapshot.debugMode && request != null ? request.body.toString() : "",
                     "error", safeTrim(error.getMessage())
                 )
             );
@@ -557,7 +558,8 @@ public final class AssistantNativeBackgroundExecutor {
         String completedAt,
         NativeRequestExecutionResult requestResult,
         JSONObject normalized,
-        boolean nativeNotificationShown
+        boolean nativeNotificationShown,
+        boolean debugMode
     ) {
         Map<String, String> context = buildContextMap(
             "requestedAt", requestedAt,
@@ -567,9 +569,9 @@ public final class AssistantNativeBackgroundExecutor {
             "requestModel", requestResult.request.modelName,
             "requestUrl", requestResult.request.url,
             "requestMethod", requestResult.request.method,
-            "requestBodyJson", requestResult.request.body.toString(),
+            "requestBodyJson", debugMode ? requestResult.request.body.toString() : "",
             "responseStatus", String.valueOf(requestResult.response.status),
-            "responseBodyJson", requestResult.response.body.toString()
+            "responseBodyJson", debugMode ? requestResult.response.body.toString() : ""
         );
         String assistantReply = safeModelString(normalized.opt("assistantReply"));
         if (!safeTrim(assistantReply).isEmpty()) {

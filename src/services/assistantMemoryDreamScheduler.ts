@@ -1,12 +1,12 @@
-/** @file assistantMemoryDreamScheduler.ts @input Local clock/config @output Due organization with visible foreground-style chat progress @updated 2026-11-12 */
+/** @file assistantMemoryDreamScheduler.ts @input Local clock/config @output Due organization with visible foreground-style chat progress @updated 2026-11-12 @updated 2026-11-22: Uses the shared capture preference for automatic organization. */
 import { assistantMemoryConfigService } from './assistantMemoryConfigService';
 import { assistantMemoryDreamService } from './assistantMemoryDreamService';
 import { aiChatStorageService } from './aiChatStorageService';
 import { buildMemoryChangeSections } from '../utils/assistantMemoryDisplay';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
+import { isAIDebugEnabled } from '../utils/aiDebugMode';
 const KEY = '{{SECRET_ucjwoojk}}';
 const ACTIVE_SESSION_KEY = 'lumostime_ai_chat_active_session_v1';
-const DEBUG_MODE_KEY = 'lumostime_ai_chat_debug_mode_v1';
 let scheduledRunActive = false;
 interface DreamRuntime { nextDueAt: number; retryAt?: number; failures: number; failureDay?: string }
 export const assistantMemoryDreamScheduler = {
@@ -39,7 +39,7 @@ export const assistantMemoryDreamScheduler = {
         aiChatStorageService.setSessions(rawSessions);
       }
       const runId = crypto.randomUUID();
-      const debugEnabled = typeof localStorage !== 'undefined' && localStorage.getItem(DEBUG_MODE_KEY) === 'true';
+      const debugEnabled = isAIDebugEnabled();
       const pendingMessageId = crypto.randomUUID();
       const updateSession = (update: (messages: Array<Record<string, unknown>>) => Array<Record<string, unknown>>): void => {
         if (!target?.id) return;
@@ -57,6 +57,7 @@ export const assistantMemoryDreamScheduler = {
       ]);
       const run = await assistantMemoryDreamService.organizeMemory({
         reason: 'scheduled',
+        debugMode: debugEnabled,
         signal,
         // Automatic runs use source-version checkpoints, including edits to old records.
         onProgress: progress => updateSession(messages => messages.map(message => message.id === pendingMessageId ? { ...message, content: progress.message } : message))

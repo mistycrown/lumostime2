@@ -1,14 +1,41 @@
 /**
  * @file aiStorageDebugBudget.test.ts
+ * @updated 2026-11-22: Covers oversized summaries and removal of diagnostics without business-data loss.
  * @input Oversized debug payloads and complete user conversation records
  * @output Coverage for bounded debug retention without loss of text/actions/rollback snapshots
  * @pos Utility test
  * @updated 2026-11-04: Tests newest-first diagnostic budgets and malformed optional debug data.
  */
 import { describe, expect, it } from 'vitest';
-import { AI_STORAGE_DEBUG_BUDGET_BYTES, boundAIStorageDebugData } from './aiStorageDebugBudget';
+import { AI_STORAGE_DEBUG_BUDGET_BYTES, boundAIStorageDebugData, stripAIStorageDebugData } from './aiStorageDebugBudget';
 
 describe('AI storage diagnostic budget', () => {
+  it('bounds organizer request snapshots while preserving change logs', () => {
+    const records = [{ id: 'run', startedAt: '2026-11-22', changes: [{ before: 'undo', after: 'keep' }],
+      debugExchanges: [{ request: { body: 'x'.repeat(AI_STORAGE_DEBUG_BUDGET_BYTES) }, response: { body: { error: 'provider error' } } }] }];
+    const result = boundAIStorageDebugData(records, 'runs');
+    expect(result[0].changes).toEqual(records[0].changes);
+    expect(JSON.stringify(result[0].debugExchanges)).toContain('provider error');
+    expect(JSON.stringify(result[0].debugExchanges).length * 2).toBeLessThan(AI_STORAGE_DEBUG_BUDGET_BYTES);
+  });
+  it('keeps an inspectable truncated response when the newest snapshot alone exceeds the budget', () => {
+    const records = [{ messages: [{ createdAt: 1, content: 'keep', debugSections: [{ label: '模型调用', exchange: {
+      request: { body: 'x'.repeat(AI_STORAGE_DEBUG_BUDGET_BYTES) }, response: { body: { error: 'actual provider error' } }
+    } }] }] }];
+    const result = boundAIStorageDebugData(records, 'sessions');
+    expect(result[0].messages[0].debugSections.length).toBeGreaterThan(0);
+    expect(JSON.stringify(result)).toContain('actual provider error');
+    expect(JSON.stringify(result).length * 2).toBeLessThan(AI_STORAGE_DEBUG_BUDGET_BYTES);
+    expect(JSON.stringify(result)).toContain('截断摘要');
+    expect(records[0].messages[0].debugSections[0].exchange.request.body.length).toBe(AI_STORAGE_DEBUG_BUDGET_BYTES);
+  });
+
+  it('strips only debug payloads and preserves messages, changes and rollback state', () => {
+    const records = [{ messages: [{ content: 'keep', memoryBefore: { version: 1 }, debugSections: [{ blocks: ['debug'] }] }] }];
+    expect(stripAIStorageDebugData(records, 'sessions')).toEqual([{ messages: [{ content: 'keep', memoryBefore: { version: 1 } }] }]);
+    expect(stripAIStorageDebugData([{ id: 'run', changes: ['keep'], debugExchanges: ['debug'] }], 'runs')).toEqual([{ id: 'run', changes: ['keep'] }]);
+    expect(records[0].messages[0].debugSections).toBeDefined();
+  });
   it('preserves every message and rollback field while dropping older oversized debug copies', () => {
     const payload = 'x'.repeat(AI_STORAGE_DEBUG_BUDGET_BYTES / 3);
     const messages = [1, 2, 3].map((createdAt) => ({ id: `message-${createdAt}`, role: 'assistant',

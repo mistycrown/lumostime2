@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatDreamFlow.ts
+ * @updated 2026-11-22: Passes the capture preference into organization and format migration.
  * @updated 2026-11-12: Makes failed organization retryable and keeps failed request diagnostics visible.
  * @updated 2026-11-12: Sends ranged, user-directed memory organization with live progress and debug detail.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
@@ -255,8 +256,9 @@ export const runDreamCommand = async ({
 
   try {
     const updateProgress = (content: string) => mutateSession(sessionId, current => ({ ...current, messages: current.messages.map(message => message.id === pendingMessageId ? { ...message, content } : message) }));
-    const run = selectedMonth.migrateLegacy ? await assistantMemoryFormatMigrationService.migrate(controller.signal, updateProgress) : await assistantMemoryDreamService.organizeMemory({
+    const run = selectedMonth.migrateLegacy ? await assistantMemoryFormatMigrationService.migrate(controller.signal, updateProgress, debugMode) : await assistantMemoryDreamService.organizeMemory({
       reason: 'manual',
+      debugMode,
       signal: controller.signal,
       range: { start: selectedMonth.startDate, end: selectedMonth.endDate },
       focusInstruction: selectedMonth.focusInstruction,

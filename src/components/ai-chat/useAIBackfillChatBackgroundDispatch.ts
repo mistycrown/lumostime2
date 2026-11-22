@@ -1,5 +1,6 @@
 /**
  * @file useAIBackfillChatBackgroundDispatch.ts
+ * @updated 2026-11-22: Syncs the debug-capture preference to native background execution.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-10-11: Uses completed reply destinations for toast names and refreshes persona callbacks after settings changes.
  * @input Native snapshot, assistant letter, and reminder dispatch dependencies
@@ -30,6 +31,7 @@ export function useAIBackfillChatBackgroundDispatch(options: Record<string, any>
     assistantTurnService,
     buildAssistantDictionaryContext,
     buildAssistantReminderSummary,
+    debugMode,
     buildAssistantStateContext,
     buildBackgroundPersonaPrompt,
     buildBackgroundTurnRequest,
@@ -130,6 +132,7 @@ export function useAIBackfillChatBackgroundDispatch(options: Record<string, any>
           conversation: assistantContextBuilder.buildConversationContext(
             serializeConversationTurnsForAssistantContext(conversationHistory)
           ),
+          debugMode,
           ...(targetSession
             ? { personaName: getBackgroundPersonaDisplayName(targetSession) }
             : {})
@@ -139,12 +142,14 @@ export function useAIBackfillChatBackgroundDispatch(options: Record<string, any>
         if (generation === snapshotGeneration.current) {
           await AssistantAgent.syncNativeBackgroundSnapshot({
             systemPrompt: 'Memory is unavailable or disabled. Do not use or update memory. Pending reminders:\n' + JSON.stringify(assistantReminderQueueService.listReminders()),
-            conversation: { recentTurns: [] }
+            conversation: { recentTurns: [] },
+            debugMode
           }).catch(() => undefined);
         }
       }
     }, [
       assistantAgentConfig.longTermMemoryEnabled,
+      debugMode,
       buildAssistantDictionaryContext,
       buildAssistantReminderSummary,
       buildAssistantStateContext,

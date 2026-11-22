@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.test.ts
+ * @updated 2026-11-22: Covers errors before a model exchange callback.
  * @updated 2026-11-16: Tests manual migration approval and exclusion of private transaction snapshots.
  * @updated 2026-11-15: Tests explicit confirmation, ambiguous discussion and current-plan binding.
  * @updated 2026-11-09: Keeps invalid model output and validation details in the foreground debug viewer.
@@ -44,6 +45,16 @@ beforeEach(() => {
 });
 
 describe('settings assistant foreground lifecycle', () => {
+  it('keeps inspectable error details if a request fails before any exchange callback', async () => {
+    const { options } = fixture(); options.debugMode = true;
+    vi.mocked(runSettingsAssistantTurn).mockRejectedValueOnce(new Error('request preparation failed'));
+    await runSettingsAssistantChatTurn(options);
+    expect(vi.mocked(options.replacePendingWithResult).mock.calls.at(-1)?.[3]).toMatchObject({
+      tone: 'error', debugSections: [{ label: '设置助手 · 请求失败', blocks: expect.arrayContaining([
+        expect.objectContaining({ label: '异常信息', content: expect.stringContaining('request preparation failed') })
+      ]) }]
+    });
+  });
   it('waits for the initial-data choice before messages or model calls and blocks duplicate sends', async () => {
     const { options } = fixture();
     let choose: (profile: NonNullable<typeof options.setupProfile> | null) => void = () => undefined;

@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatHelpers.ts
+ * @updated 2026-11-22: Exposes HTTP response status and complete response payloads.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Reports otherwise unhandled AI result failures through sanitized diagnostics.
  * @input AI debug exchanges, assistant memory/reminder snapshots, background history entries, and lightweight chat formatting values
@@ -429,6 +430,13 @@ export const buildDebugBlocks = (exchange: AIDebugExchange): DebugTextBlock[] =>
   }
 
   blocks.push(...buildNonJsonDebugBlocks(responseBody));
+  blocks.push({
+    label: '响应元信息',
+    content: `status: ${exchange.response.status}\nok: ${exchange.response.ok}`
+  }, {
+    label: '完整响应体',
+    content: toPrettyJson(exchange.response.body)
+  });
 
   return blocks.filter((block) => block.content.trim().length > 0);
 };
@@ -730,7 +738,7 @@ export const getErrorDebugSections = (
         },
         {
           label: '请求快照状态',
-          content: '该异常未携带 AI 服务层捕获的请求/响应快照。请结合异常信息检查 Dream 工作流或上游服务日志。'
+          content: '该异常未携带 AI 服务层捕获的请求/响应快照。请结合异常信息检查本次调用的上游服务日志。'
         }
       ]
     }];

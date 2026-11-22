@@ -1,5 +1,6 @@
 /**
  * @file assistantOrchestratorService.ts
+ * @updated 2026-11-22: Stores background request snapshots only when debug capture is enabled.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-06: Keeps failed native attempts out of delivered-reply deduplication so successful retries can surface.
  * @updated 2026-10-14: Preserves completion timestamps, repairs retained native message times, and orders delayed background replies chronologically.
@@ -781,6 +782,7 @@ export const assistantOrchestratorService = {
     options?: {
       targetSessionId?: string;
       showSystemNotification?: boolean;
+      debugMode?: boolean;
     }
   ): {
     surfacedMessages: string[];
@@ -893,7 +895,7 @@ export const assistantOrchestratorService = {
             memoryAction: 'no_update',
             reminderCount: 0,
             errorMessage: normalizeAssistantText(entry.context?.error) || entry.message,
-            debugExchange: buildNativeDiagnosticDebugExchange(entry)
+            ...(options?.debugMode !== false ? { debugExchange: buildNativeDiagnosticDebugExchange(entry) } : {})
           });
           failedTriggerIds.add(triggerId);
           didHydrateHistory = true;
@@ -907,7 +909,7 @@ export const assistantOrchestratorService = {
         const decisionSummary = normalizeAssistantText(entry.context?.decisionSummary);
         const requestedAt = normalizeAssistantText(entry.context?.requestedAt) || entry.createdAt;
         const completedAt = normalizeAssistantText(entry.context?.completedAt) || entry.createdAt;
-        const nativeDebugExchange = buildNativeDiagnosticDebugExchange(entry);
+        const nativeDebugExchange = options?.debugMode !== false ? buildNativeDiagnosticDebugExchange(entry) : undefined;
         const memoryAction = parseNativeMemoryAction(entry.context?.memoryAction);
         const memoryPatch = parseNativeMemoryPatch(entry.context?.memoryPatch);
         const reminderDrafts = parseNativeReminderDrafts(entry.context?.reminders);
@@ -1255,7 +1257,7 @@ export const assistantOrchestratorService = {
       ...(surfacedMessageLocation ? { persistedMessageId: surfacedMessageLocation.messageId } : {}),
       ...(output.silentReason ? { silentReason: output.silentReason } : {}),
       ...(sideEffects.length > 0 ? { sideEffects } : {}),
-      debugExchange: debug
+      ...(request.includeDebugInPersistedMessage ? { debugExchange: debug } : {})
     });
 
     if (request.showSystemNotification && surfacedMessage && surfacedMessageLocation) {

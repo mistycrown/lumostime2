@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatSettingsAssistantTurn.ts
+ * @updated 2026-11-22: Preserves error diagnostics before exchange callbacks arrive.
  * @updated 2026-11-18: Leaves proposal wording to the model instead of enumerating the entire system.
  * @updated 2026-11-16: Gates requests on the local first-use choice before preparing messages or calling AI.
  * @updated 2026-11-16: Prevents chat-only migration approval and withholds private transaction snapshots.
@@ -26,6 +27,7 @@ import type { getActivitySetupProfile } from '../../services/activitySetupProfil
 import type { SceneSetupPlan, SceneSetupProposal } from '../../types/sceneSetup';
 import type { GoalSetupPlan, GoalSetupProposal } from '../../types/goalSetup';
 import type { AchievementSetupPlan, AchievementSetupProposal } from '../../types/achievementSetup';
+import { getErrorDebugSections } from './AIBackfillChatHelpers';
 
 interface SettingsAssistantChatTurnOptions {
   session: AIChatSession;
@@ -196,6 +198,9 @@ export async function runSettingsAssistantChatTurn(options: SettingsAssistantCha
     });
     if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, reply, { debugSections, ...(activitySetupPlanId ? { activitySetupPlanId } : {}), ...(sceneSetupPlanId ? { sceneSetupPlanId } : {}), ...(goalSetupPlanId ? { goalSetupPlanId } : {}), ...(achievementSetupPlanId ? { achievementSetupPlanId } : {}) });
   } catch (error) {
+    if (options.debugMode && !debugSections.some(section => section.exchange)) {
+      debugSections.push(...(getErrorDebugSections(error, '设置助手 · 请求失败', true) || []));
+    }
     if (isCurrent()) replacePendingWithResult(session.id, pendingMessageId, options.getRetryableAIErrorMessage(error), {
       tone: 'error', retryInput: text, retrySourceUserMessageId: userMessageId, debugSections
     });

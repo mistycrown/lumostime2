@@ -1,5 +1,6 @@
 /**
  * @file assistantMemoryDreamService.ts
+ * @updated 2026-11-22: Captures snapshots only in debug mode and supports bounded, independent cleanup.
  * @updated 2026-11-18: Publishes persisted organizer state independently of memory entry changes.
  * @updated 2026-11-12: Keeps undo snapshots only for the most recent organizer run and supports clearing history.
  * @updated 2026-11-12: Preserves failed request debug snapshots for organizer diagnostics.
@@ -20,6 +21,8 @@ import { lexicalMemoryScore } from './assistantMemoryRetrievalService';
 import { notifyAIBackupDataChanged } from '../utils/aiBackupChange';
 import { assistantPromptService } from './assistantPromptService';
 import { memoryDate } from '../utils/assistantMemoryStructure';
+import { isAIDebugEnabled } from '../utils/aiDebugMode';
+import { boundAIStorageDebugData, stripAIStorageDebugData } from '../utils/aiStorageDebugBudget';
 
 const CHECKPOINT = '{{SECRET_ekfuzwy4}}';
 const HISTORY = '{{SECRET_hhyfv7oi}}';
@@ -30,11 +33,11 @@ const publish = () => {
 };
 let running = false;
 const abortIfNeeded = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException('已停止整理', 'AbortError'); };
-const normalizeRunHistory = (runs: MemoryDreamRun[]): MemoryDreamRun[] => runs.map((run, index) => ({
+const normalizeRunHistory = (runs: MemoryDreamRun[]): MemoryDreamRun[] => boundAIStorageDebugData(runs.map((run, index) => ({
   ...run,
   undoAvailable: index === 0 && run.changes.length > 0 && !run.revertedAt,
   changes: index === 0 && !run.revertedAt ? run.changes : run.changes.map(({ before: _before, ...change }) => change)
-}));
+})), 'runs');
 export const assistantMemoryDreamService = {
   subscribe(listener: () => void): () => void {
     const storageListener = (event: StorageEvent) => {
@@ -58,6 +61,11 @@ export const assistantMemoryDreamService = {
     notifyAIBackupDataChanged();
     publish();
   },
+  clearDebugCache(): void {
+    localStorage.setItem(HISTORY, JSON.stringify(stripAIStorageDebugData(this.listRuns(), 'runs')));
+    notifyAIBackupDataChanged();
+    publish();
+  },
   async getCoverage(): Promise<Array<{ date: string; total: number; processed: number }>> {
     const evidence = await collectAllMemoryEvidence();
     const checkpoint: Record<string, string> = JSON.parse(localStorage.getItem(CHECKPOINT) || '{}');
@@ -74,14 +82,14 @@ export const assistantMemoryDreamService = {
   restoreRuns(runs: MemoryDreamRun[]): void {
     const current = this.listRuns();
     const map = new Map<string, MemoryDreamRun>(current.map(run => [run.id, run]));
-    for (const run of runs) if (run?.id && Array.isArray(run.changes) && (!map.has(run.id) || run.revertedAt)) map.set(run.id, run);
+    for (const run of stripAIStorageDebugData(runs, 'runs')) if (run?.id && Array.isArray(run.changes) && (!map.has(run.id) || run.revertedAt)) map.set(run.id, run);
     localStorage.setItem(HISTORY, JSON.stringify(normalizeRunHistory([...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)))));
     publish();
   },
-  async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false, range, focusInstruction, onProgress }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean; range?: MemoryEvidenceRange; focusInstruction?: string; onProgress?: (progress: { phase: 'collecting' | 'analyzing' | 'applying' | 'completed'; batchIndex: number; batchTotal: number; evidenceCount: number; message: string }) => void }): Promise<MemoryDreamRun> {
+  async organizeMemory({ reason, signal, maxBatches = 3, lockHeld = false, range, focusInstruction, onProgress, debugMode = isAIDebugEnabled() }: { reason: 'manual' | 'scheduled'; signal?: AbortSignal; maxBatches?: number; lockHeld?: boolean; range?: MemoryEvidenceRange; focusInstruction?: string; debugMode?: boolean; onProgress?: (progress: { phase: 'collecting' | 'analyzing' | 'applying' | 'completed'; batchIndex: number; batchTotal: number; evidenceCount: number; message: string }) => void }): Promise<MemoryDreamRun> {
     if (!lockHeld && typeof navigator !== 'undefined' && navigator.locks) {
       return navigator.locks.request('lumostime-memory-dream', { ifAvailable: true }, lock => lock
-        ? this.organizeMemory({ reason, signal, maxBatches, lockHeld: true, range, focusInstruction, onProgress })
+        ? this.organizeMemory({ reason, signal, maxBatches, lockHeld: true, range, focusInstruction, onProgress, debugMode })
         : Promise.resolve({ id: crypto.randomUUID(), status: 'busy', startedAt: new Date().toISOString(), changes: [], conflicts: [] }));
     }
     const run: MemoryDreamRun = { id: crypto.randomUUID(), status: 'completed', startedAt: new Date().toISOString(), changes: [], conflicts: [],
@@ -131,7 +139,7 @@ export const assistantMemoryDreamService = {
             return raw;
           }
         }, { signal });
-        if (debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
+        if (debugMode && debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
         abortIfNeeded(signal);
         if (!assistantMemoryConfigService.isEnabled() || (reason === 'scheduled' && !assistantMemoryConfigService.getConfig().autoDreamEnabled)) throw new DOMException('已停止整理', 'AbortError');
         const refs = batch.items.map(({ content: _, ...ref }) => ref);
@@ -179,7 +187,7 @@ export const assistantMemoryDreamService = {
       run.status = 'failed';
       run.error = error instanceof Error ? error.message : '整理失败';
       const debug = (error as { debug?: import('./aiService').AIDebugExchange } | null)?.debug;
-      if (debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
+      if (debugMode && debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
     } finally {
       clearInterval(renewal); running = false;
       if (JSON.parse(localStorage.getItem(LEASE) || 'null')?.owner === run.id) localStorage.removeItem(LEASE);

@@ -1,5 +1,6 @@
 /**
  * @file assistantOrchestratorService.test.ts
+ * @updated 2026-11-22: Covers opt-in persistence for background request snapshots.
  * @updated 2026-11-06: Covers native failures followed by successful retries and legacy failed deduplication records.
  * @updated 2026-10-14: Covers native completion times, timezone equivalence, fallback timestamps, and delayed hydration order.
  * @updated 2026-10-11: Covers startup readiness, persistent native deduplication after history pruning, and migration from existing messages.
@@ -194,7 +195,8 @@ describe('assistantOrchestratorService', () => {
       },
       currentDateTime: '2026-04-27T18:00:00+08:00',
       defaultDate: '2026-04-27',
-      todayTimelineSummary: 'timeline'
+      todayTimelineSummary: 'timeline',
+      includeDebugInPersistedMessage: true
     });
 
     expect(result.decision.action).toBe('silent');
@@ -258,6 +260,7 @@ describe('assistantOrchestratorService', () => {
     expect(result.decision.action).toBe('silent');
     expect(result.decision.message).toBeUndefined();
     expect(AssistantAgent.showAssistantNotification).not.toHaveBeenCalled();
+    expect(assistantOrchestratorService.listBackgroundCallHistory()[0].debugExchange).toBeUndefined();
     const persistedSessions = JSON.parse(localStorage.getItem('lumostime_ai_chat_sessions_v1') || '[]');
     expect(persistedSessions[0].messages).toHaveLength(0);
   });
@@ -401,7 +404,8 @@ describe('assistantOrchestratorService', () => {
       showSystemNotification: true,
       currentDateTime: '2026-04-27T18:00:00+08:00',
       defaultDate: '2026-04-27',
-      todayTimelineSummary: 'timeline'
+      todayTimelineSummary: 'timeline',
+      includeDebugInPersistedMessage: true
     });
 
     expect(result.surfacedMessage).toBe('先去写提纲\n\n写完再回来告诉我');
@@ -631,7 +635,7 @@ describe('assistantOrchestratorService', () => {
       type: 'native_request_completed', level: 'success', message: 'Completed',
       triggerId: 'native-deleted-trigger', triggerType: 'reminder_due',
       context: { requestedAt: '2026-04-27T10:00:00.000Z', completedAt: '2026-04-27T10:00:01.000Z',
-        outcome: 'reply', assistantReply: 'Native reminder', nativeNotificationShown: true }
+        outcome: 'reply', assistantReply: 'Native reminder', nativeNotificationShown: 'true' }
     }];
     const first = assistantOrchestratorService.hydrateNativeCompletedReplies(entries, { targetSessionId: 'deleted-session' });
     const second = assistantOrchestratorService.hydrateNativeCompletedReplies(entries, { targetSessionId: 'deleted-session' });

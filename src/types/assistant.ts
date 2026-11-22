@@ -1,5 +1,6 @@
 /**
  * @file assistant.ts
+ * @updated 2026-11-22: Adds the native background debug-capture preference to synced snapshots.
  * @updated 2026-11-18: Supports execution-tag selection and clearing on task and subtask writes, with a complete tag dictionary.
  * @updated 2026-11-10: Integrates unified folder memory, bounded recall and independent maintenance.
  * @updated 2026-11-04: Identifies planned blocks in assistant log dictionaries.
@@ -282,6 +283,7 @@ export interface AssistantNativeDiagnosticEntry {
 export interface AssistantNativeBackgroundSnapshot {
   systemPrompt: string;
   conversation: AssistantTurnConversationContext;
+  debugMode?: boolean;
   personaName?: string;
 }
 

@@ -1,4 +1,4 @@
-/** @file assistantMemoryFormatMigrationService.ts @input Explicit user migration request @output Revision-checked AI format migration with preserved original sources @updated 2026-11-12 */
+/** @file assistantMemoryFormatMigrationService.ts @input Explicit user migration request @output Revision-checked AI format migration with preserved original sources @updated 2026-11-12 @updated 2026-11-22: Captures migration snapshots only when debugging is enabled. */
 import { aiService } from './aiService';
 import { assistantMemoryLibraryService as libraryService } from './assistantMemoryLibraryService';
 import { assistantMemoryEvidenceService } from './assistantMemoryEvidenceService';
@@ -6,9 +6,10 @@ import { assistantMemoryDreamService } from './assistantMemoryDreamService';
 import { normalizeMemoryOperations } from '../utils/assistantMemoryOperations';
 import migrationPrompt from '../prompts/assistant/memory-format-migration.md?raw';
 import type { MemoryDreamRun, MemoryOperation } from '../types/assistantMemory';
+import { isAIDebugEnabled } from '../utils/aiDebugMode';
 
 export const assistantMemoryFormatMigrationService = {
-  async migrate(signal?: AbortSignal, onProgress?: (message: string) => void): Promise<MemoryDreamRun> {
+  async migrate(signal?: AbortSignal, onProgress?: (message: string) => void, debugMode = isAIDebugEnabled()): Promise<MemoryDreamRun> {
     const library = libraryService.getLibrary();
     const run: MemoryDreamRun = { id: crypto.randomUUID(), libraryEpoch: library.epoch, status: 'completed', startedAt: new Date().toISOString(), changes: [], conflicts: [], debugExchanges: [] };
     const candidates = library.entries.filter(entry => !entry.deletedAt && (entry.origin === 'legacy' || entry.folderId === 'about-me'));
@@ -26,7 +27,7 @@ export const assistantMemoryFormatMigrationService = {
             return raw as { operations: unknown[] };
           }
         }, { signal });
-        if (debug) run.debugExchanges!.push(debug);
+        if (debugMode && debug) run.debugExchanges!.push(debug);
         if (signal?.aborted) throw new DOMException('已停止迁移', 'AbortError');
         // Only the explicitly selected files may be rewritten; no model-generated deletes or new files.
         const operations: MemoryOperation[] = (normalizeMemoryOperations(result.operations) || []).flatMap(operation => {
@@ -44,7 +45,7 @@ export const assistantMemoryFormatMigrationService = {
       run.status = 'failed';
       run.error = error instanceof Error ? error.message : '迁移失败';
       const debug = (error as { debug?: import('./aiService').AIDebugExchange } | null)?.debug;
-      if (debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
+      if (debugMode && debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
     }
     run.completedAt = new Date().toISOString();
     assistantMemoryDreamService.saveRun(run);

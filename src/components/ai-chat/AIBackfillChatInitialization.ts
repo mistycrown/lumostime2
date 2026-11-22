@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatInitialization.ts
+ * @updated 2026-11-22: Uses the shared diagnostic preference key.
  * @updated 2026-11-19: Logs when normalizing saved sessions drops messages or conversations.
  * @updated 2026-11-11: Restores local goal and achievement setup plan references.
  * @updated 2026-11-09: Restores only validated local scene plan ids, never model execution flags.
@@ -26,6 +27,7 @@ import { weeklyReviewTemplateService } from '../../services/weeklyReviewTemplate
 import { normalizeAssistantDisplayParts } from '../../utils/assistantMessageParts';
 import { logAIChatReduction } from '../../utils/aiChatDiagnostics';
 import { normalizeAssistantReasoningSummary } from '../../utils/assistantReasoning';
+import { AI_DEBUG_MODE_KEY } from '../../utils/aiDebugMode';
 import { normalizeDreamRetryYearMonth } from './AIBackfillChatDreamFlow';
 import {
   createDefaultChatSession,
@@ -63,7 +65,7 @@ export const ACTIVE_SESSION_KEY = 'lumostime_ai_chat_active_session_v1';
 export const CHAT_PERSONAS_KEY = 'lumostime_ai_chat_personas_v1';
 export const CHAT_CUSTOM_PROMPT_BLOCKS_KEY = 'lumostime_ai_chat_custom_prompt_blocks_v1';
 export const CHAT_SHORTCUTS_KEY = 'lumostime_ai_chat_shortcuts_v1';
-export const DEBUG_MODE_KEY = 'lumostime_ai_chat_debug_mode_v1';
+export const DEBUG_MODE_KEY = AI_DEBUG_MODE_KEY;
 export const USER_PROFILE_KEY = 'lumostime_ai_chat_user_profile_v1';
 export const CHAT_SYNC_ENABLED_KEY = 'lumostime_ai_chat_sync_enabled_v1';
 
