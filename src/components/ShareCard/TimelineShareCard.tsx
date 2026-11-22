@@ -3,7 +3,7 @@
  * @input Daily timeline presentation data and selected template
  * @output Nine timeline cards matching the supplied 375px HTML designs
  * @pos Component (ShareCard)
- * @updated 2026-11-22: Removes the full-width sleep fold divider from the block layout.
+ * @updated 2026-11-22: Removes hover highlighting and the full-width sleep fold divider.
  * @updated 2026-11-22: Shows treemap names and durations according to rendered tile size.
  * @updated 2026-11-21: Adds the five workshop layouts, tag colors and color sequences.
  * @updated 2026-11-18: Adds two data-driven daily timeline layouts with explicit Chinese fonts.
@@ -322,7 +322,6 @@ const DualCard = ({ data, colorMap }: WorkshopCardProps) => {
   const signatureRef = useRef('');
   const [curves, setCurves] = useState<DualCurve[]>([]);
   const [box, setBox] = useState({ width: 375, height: 0 });
-  const [activeId, setActiveId] = useState<string | null>(null);
   const foldRange: TimelineFoldRange | null = findTimelineFoldRange(data.entries.map(entry => ({
     startMin: entry.startMin,
     endMin: entry.endMin,
@@ -394,16 +393,7 @@ const DualCard = ({ data, colorMap }: WorkshopCardProps) => {
 
   return <div className="timeline-share-card tl-card tl-tpl-dual">
     <TimelineCardHeader data={data} />
-    <section
-      className={`dul-stage${activeId ? ' has-hover' : ''}`}
-      ref={stageRef}
-      onMouseOver={event => {
-        const target = (event.target as HTMLElement).closest('[data-dual-seg], [data-dual-card]');
-        if (!target) return;
-        setActiveId(target.getAttribute('data-dual-seg') || target.getAttribute('data-dual-card'));
-      }}
-      onMouseLeave={() => setActiveId(null)}
-    >
+    <section className="dul-stage" ref={stageRef}>
       <svg className="dul-svg" viewBox={`0 0 ${box.width || 375} ${box.height || 1}`} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         {curves.map(curve => <g key={curve.id}>
           <path
@@ -412,10 +402,9 @@ const DualCard = ({ data, colorMap }: WorkshopCardProps) => {
             stroke={curve.color}
             strokeWidth="1"
             strokeOpacity="0.58"
-            className={activeId === curve.id ? 'is-active' : undefined}
           />
-          <circle cx={curve.x1} cy={curve.y1} r="1.8" fill={curve.color} fillOpacity="0.85" className={activeId === curve.id ? 'is-active' : undefined} />
-          <circle cx={curve.x2} cy={curve.y2} r="1.8" fill={curve.color} fillOpacity="0.85" className={activeId === curve.id ? 'is-active' : undefined} />
+          <circle cx={curve.x1} cy={curve.y1} r="1.8" fill={curve.color} fillOpacity="0.85" />
+          <circle cx={curve.x2} cy={curve.y2} r="1.8" fill={curve.color} fillOpacity="0.85" />
         </g>)}
       </svg>
       <div className="dul-left">
@@ -430,7 +419,7 @@ const DualCard = ({ data, colorMap }: WorkshopCardProps) => {
             const y2 = toPercentage(entry.endMin);
             const folded = foldRange !== null && entry.startMin === foldRange.start && entry.endMin === foldRange.end;
             return <div
-              className={`dul-seg${activeId === entry.id ? ' is-active' : ''}`}
+              className="dul-seg"
               data-dual-seg={entry.id}
               key={entry.id}
               style={{ ...categoryStyle(entryColor(entry, colorMap)), top: `${y1.toFixed(3)}%`, height: `${Math.max(0.65, y2 - y1).toFixed(3)}%` }}
@@ -446,7 +435,7 @@ const DualCard = ({ data, colorMap }: WorkshopCardProps) => {
           return <Fragment key={entry.id}>
             {index > 0 && gap > 10 && <div className="tl-num" style={{ fontSize: 9.5, color: 'var(--text-3)', padding: '3px 0 3px 8px' }}>· {formatMinutes(gap)}</div>}
             <article
-              className={`dul-entry${activeId === entry.id ? ' is-active' : ''}`}
+              className="dul-entry"
               data-dual-card={entry.id}
               style={categoryStyle(entryColor(entry, colorMap))}
             >

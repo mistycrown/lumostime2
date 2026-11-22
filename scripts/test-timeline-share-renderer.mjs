@@ -3,7 +3,7 @@
  * @input Actual timeline share view, production CSS, bundled fonts and synthetic daily records
  * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
- * @updated 2026-11-22: Verifies the block layout keeps only the inline sleep fold icon.
+ * @updated 2026-11-22: Verifies the dual-track layout has no hover effect and the block layout keeps only the inline sleep fold icon.
  * @updated 2026-11-22: Verifies treemap labels follow the rendered tile size.
  * @updated 2026-11-21: Verifies the five workshop layouts, light paper, tag colors and color sequences.
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
@@ -160,7 +160,14 @@ async function run() {
       check(tiles.filter(tile => tile.querySelector('.tmp-tile-dur')).every(tile => tileWidth(tile) >= 42 && tileHeight(tile) >= 37), 'Treemap durations render without enough room');
       check(tiles.find(tile => tile.textContent.includes('运动健身'))?.textContent.includes('1h'), 'Treemap loses the name of a medium tile');
     }
-    if (id === 'dual') await until(() => card.querySelectorAll('.dul-svg path').length === 5, 'Dual-track curves did not connect');
+    if (id === 'dual') {
+      await until(() => card.querySelectorAll('.dul-svg path').length === 5, 'Dual-track curves did not connect');
+      const dualEntry = card.querySelector('.dul-entry');
+      const entryOpacity = getComputedStyle(dualEntry).opacity;
+      card.querySelector('[data-dual-card]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await wait();
+      check(!card.querySelector('.dul-stage.has-hover') && getComputedStyle(dualEntry).opacity === entryOpacity, 'Dual-track layout still changes on hover');
+    }
     if (id === 'book') check(card.querySelector('.bok-noise') && card.querySelectorAll('.bok-seal').length > 0, 'Book page loses grain or focus seals');
     await save('workshop-' + id);
     await capture('workshop-' + id + '-mobile');

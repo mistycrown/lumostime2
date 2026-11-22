@@ -5,7 +5,7 @@
  * @updated 2026-11-18: Preserves paper layouts while allowing long names and multiline notes.
  * @updated 2026-11-18: Adds scoped terminal-grid and minimal-spine template styles.
  * @updated 2026-11-18: Aligns fixed-size terminal progress graphics within their brackets.
- * @updated 2026-11-22: Removes the full-width sleep fold divider from the block layout.
+ * @updated 2026-11-22: Removes hover highlighting and the full-width sleep fold divider.
  * @updated 2026-11-22: Adds hidden-scrollbar rails, justified text and compact treemap tiles.
  * @updated 2026-11-21: Adds the five workshop layouts, light paper and tag-color variables.
  */
@@ -827,7 +827,6 @@
   --hairline-strong: rgba(42, 38, 33, 0.22);
   --track-bg: rgba(42, 38, 33, 0.065);
   --slot-empty: rgba(42, 38, 33, 0.065);
-  --hover-bg: rgba(42, 38, 33, 0.035);
   --text: #23211E;
   --text-2: #5A554E;
   --text-3: #8F887E;
@@ -1274,23 +1273,6 @@
   pointer-events: none;
   z-index: 1;
 }
-.timeline-share-card.tl-card.tl-tpl-dual .dul-svg path,
-.timeline-share-card.tl-card.tl-tpl-dual .dul-svg circle {
-  transition: opacity 0.16s ease, stroke-width 0.16s ease;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-svg path {
-  opacity: 0.14;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-svg circle {
-  opacity: 0.18;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-svg path.is-active {
-  opacity: 1;
-  stroke-width: 1.8;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-svg circle.is-active {
-  opacity: 1;
-}
 .timeline-share-card.tl-card.tl-tpl-dual .dul-left {
   position: relative;
   width: 21%;
@@ -1337,16 +1319,7 @@
   border-radius: 2px;
   background: var(--cat);
   box-shadow: 0 0 0 1px var(--bg);
-  cursor: pointer;
-  transition: transform 0.14s ease, opacity 0.14s ease;
   z-index: 3;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-seg {
-  opacity: 0.35;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-seg.is-active {
-  opacity: 1;
-  transform: scaleX(1.25);
 }
 .timeline-share-card.tl-card.tl-tpl-dual .dul-seg-fold {
   position: absolute;
@@ -1371,18 +1344,9 @@
   padding: 7px 6px 7px 8px;
   border-bottom: 1px solid var(--hairline);
   border-radius: 4px;
-  transition: background-color 0.14s ease, opacity 0.14s ease;
-  cursor: pointer;
 }
 .timeline-share-card.tl-card.tl-tpl-dual .dul-entry:last-child {
   border-bottom: none;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-entry {
-  opacity: 0.45;
-}
-.timeline-share-card.tl-card.tl-tpl-dual .dul-stage.has-hover .dul-entry.is-active {
-  opacity: 1;
-  background-color: var(--hover-bg);
 }
 .timeline-share-card.tl-card.tl-tpl-dual .dul-entry-top {
   display: flex;
