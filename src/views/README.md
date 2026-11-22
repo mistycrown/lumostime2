@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-22: `TodoView` preserves the quick-todo kind and clears activity links when creating a schedule item from the `New` tab; the application hides bottom navigation while the schedule assignment modal is open.
+
 Update 2026-11-20: Todo week titles show a strikethrough based on current task completion, using today's occurrence status for recurring tasks.
 
 Update 2026-11-20: Privacy mode replaces todo/daily-check names and groups across their lists, overview, details, selectors, timeline rows and check statistics. Masked editor values remain read-only until privacy mode is disabled; status, dates and progress continue to use the original records.

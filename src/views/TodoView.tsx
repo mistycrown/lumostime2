@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-22: Creates schedule quick-add items as unlinked 小事 todos and reports the schedule modal state to app navigation.
  * @updated 2026-11-20: Strikes through week schedule titles using the task's current completion state.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-16: Aligns the schedule header AI and add actions with the execution header layout.
@@ -2332,11 +2333,12 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
     const newTodo: TodoItem = {
       id: crypto.randomUUID(),
       categoryId: draft.categoryId,
+      kind: draft.kind,
       title: draft.title,
       isCompleted: false,
       pin: false,
-      linkedCategoryId: draft.linkedCategoryId,
-      linkedActivityId: draft.linkedActivityId,
+      linkedCategoryId: draft.kind === 'quick' ? undefined : draft.linkedCategoryId,
+      linkedActivityId: draft.kind === 'quick' ? undefined : draft.linkedActivityId,
       defaultScopeIds: draft.defaultScopeIds,
       note: draft.note,
       completedUnits: 0,
@@ -2689,7 +2691,6 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
           todos={assignableTodos}
           allTodos={todos}
           todoCategories={normalizedTodoCategories}
-          activityCategories={activityCategories}
           onAssign={handleAssignTodoToDate}
           onCreate={handleCreateTodoForDate}
           onClose={() => setAssignModalDate(null)}

@@ -3,6 +3,7 @@
  * @updated 2026-11-10: Keeps the wide-screen custom-filter surface offset from the persistent navigation rail.
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-22: Hides bottom navigation while the todo schedule assignment modal is open.
  * @updated 2026-11-12: Routes mobile Timeline reselection directly through the shared three-layout cycle.
  * @updated 2026-11-10: Includes multi-day view in the repeated Timeline navigation cycle.
  * @updated 2026-11-09: Wires explicit desktop timeline layout selection through existing app state.
@@ -237,6 +238,7 @@ const AppContent: React.FC = () => {
     consumeAIChatReturn
   } = useAIChatWindow();
   const [activeTimelineLayout, setActiveTimelineLayout] = useState<TimelineLayoutMode>(defaultTimelineLayout);
+  const [isTodoScheduleAssignOpen, setIsTodoScheduleAssignOpen] = useState(false);
   const lastStorageErrorToastRef = useRef<{ signature: string; timestamp: number } | null>(null);
   const hasRestoredDesktopWidgetsRef = useRef(false);
   const desktopWindowType = getDesktopWidgetType();
@@ -368,6 +370,15 @@ const AppContent: React.FC = () => {
     setIsGalleryViewOpen
   } = useNavigation();
   const previousMainViewRef = useRef<AppView>(currentView);
+
+  useEffect(() => {
+    const handleScheduleAssignOpenChange = (event: Event) => {
+      setIsTodoScheduleAssignOpen(Boolean((event as CustomEvent<{ isOpen?: boolean }>).detail?.isOpen));
+    };
+
+    window.addEventListener('todo-schedule-assign-open-change', handleScheduleAssignOpenChange);
+    return () => window.removeEventListener('todo-schedule-assign-open-change', handleScheduleAssignOpenChange);
+  }, []);
 
   useEffect(() => {
     if (currentView === AppView.TIMELINE && previousMainViewRef.current !== AppView.TIMELINE) {
@@ -1153,6 +1164,7 @@ const AppContent: React.FC = () => {
         onTimelineReselect={handleTimelineReselect}
         timelineLayoutMode={activeTimelineLayout}
         isVisible={
+          !isTodoScheduleAssignOpen &&
           !focusDetailSessionId &&
           !isTodoModalOpen &&
           !hasReviewNewspaperOpen &&

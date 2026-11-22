@@ -1,7 +1,8 @@
 /**
  * @file TodoScheduleAssignModal.tsx
+ * @updated 2026-11-22: Hides bottom navigation while open and creates New tasks as unlinked quick todos in 小事.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
- * @input selected date, todo pool, todo/activity categories, assignment type, callbacks
+ * @input selected date, todo pool, todo categories, assignment type, callbacks
  * @output Lightweight modal for assigning or quickly creating todos for a specific week-view day
  * @pos Component (Modal)
  * @description Lets users assign unfinished todos to a selected day as either Arrange or Due, or create a linked todo, without leaving the week schedule view.
@@ -19,7 +20,7 @@
 import { PrivacyText } from './PrivacyText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, CalendarDays, ChevronDown, ChevronRight, Flag, Search } from 'lucide-react';
-import { Category, TodoCategory, TodoItem } from '../types';
+import { TodoCategory, TodoItem } from '../types';
 import { IconRenderer } from './IconRenderer';
 import { parseDateKey } from '../utils/todoScheduleUtils';
 import {
@@ -27,9 +28,7 @@ import {
   getInitialExpandedScheduleAssignParentIds,
   getVisibleScheduleAssignTodos
 } from '../utils/todoScheduleAssignUtils';
-import { CustomSelect } from './CustomSelect';
-import { TagAssociation } from './TagAssociation';
-import { getSchedulableTodoCategories } from '../utils/todoQuickCategoryUtils';
+import { getSchedulableTodoCategories, getQuickTodoCategory, QUICK_TODO_CATEGORY_ID } from '../utils/todoQuickCategoryUtils';
 
 interface TodoScheduleAssignModalProps {
   isOpen: boolean;
@@ -40,7 +39,6 @@ interface TodoScheduleAssignModalProps {
   todos: TodoItem[];
   allTodos?: TodoItem[];
   todoCategories: TodoCategory[];
-  activityCategories: Category[];
   onAssign: (todo: TodoItem) => void;
   onCreate: (todo: Partial<TodoItem>) => void;
   onClose: () => void;
@@ -81,22 +79,28 @@ export const TodoScheduleAssignModal: React.FC<TodoScheduleAssignModalProps> = (
   todos,
   allTodos,
   todoCategories,
-  activityCategories,
   onAssign,
   onCreate,
   onClose
 }) => {
   const schedulableTodoCategories = useMemo(() => getSchedulableTodoCategories(todoCategories), [todoCategories]);
+  const quickTodoCategory = useMemo(() => getQuickTodoCategory(todoCategories), [todoCategories]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [activeTab, setActiveTab] = useState<'maybe' | 'scheduled' | 'deadline' | 'new'>(assignType);
   const [expandedParentIds, setExpandedParentIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [newTitle, setNewTitle] = useState('');
-  const [newTodoCategoryId, setNewTodoCategoryId] = useState<string>(schedulableTodoCategories[0]?.id || '');
-  const [newLinkedCategoryId, setNewLinkedCategoryId] = useState<string>(activityCategories[0]?.id || '');
-  const [newLinkedActivityId, setNewLinkedActivityId] = useState<string>('');
   const isTodayOrFutureDate = useMemo(() => isTodayOrFutureScheduleAssignDate(dateKey), [dateKey]);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('todo-schedule-assign-open-change', { detail: { isOpen } }));
+    return () => {
+      if (isOpen) {
+        window.dispatchEvent(new CustomEvent('todo-schedule-assign-open-change', { detail: { isOpen: false } }));
+      }
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -105,11 +109,8 @@ export const TodoScheduleAssignModal: React.FC<TodoScheduleAssignModalProps> = (
       setExpandedParentIds([]);
       setSearchQuery('');
       setNewTitle('');
-      setNewTodoCategoryId(schedulableTodoCategories[0]?.id || '');
-      setNewLinkedCategoryId(activityCategories[0]?.id || '');
-      setNewLinkedActivityId('');
     }
-  }, [isOpen, assignType, dateLabel, schedulableTodoCategories, activityCategories]);
+  }, [isOpen, assignType, dateLabel]);
 
   useEffect(() => {
     if (!isTodayOrFutureDate && activeTab === 'maybe') {
@@ -284,49 +285,31 @@ export const TodoScheduleAssignModal: React.FC<TodoScheduleAssignModalProps> = (
                 />
               </div>
 
-              <CustomSelect
-                label="待办分类"
-                value={newTodoCategoryId}
-                options={schedulableTodoCategories.map((category) => ({
-                  value: category.id,
-                  label: category.name
-                }))}
-                onChange={setNewTodoCategoryId}
-                placeholder="选择分类"
-              />
-
-              {activityCategories.length > 0 && (
-                <div className="rounded-2xl border border-stone-200 bg-white/60 px-4 py-4">
-                  <div className="mb-3 text-xs uppercase tracking-[0.16em] text-stone-400">关联标签</div>
-                  <TagAssociation
-                    categories={activityCategories}
-                    selectedCategoryId={newLinkedCategoryId}
-                    selectedActivityId={newLinkedActivityId}
-                    onCategorySelect={setNewLinkedCategoryId}
-                    onActivitySelect={setNewLinkedActivityId}
-                  />
+              <div>
+                <div className="mb-2 text-xs uppercase tracking-[0.16em] text-stone-400">待办分类</div>
+                <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50/80 px-4 py-3 text-sm text-stone-700">
+                  <IconRenderer icon={quickTodoCategory.icon} uiIcon={quickTodoCategory.uiIcon} className="text-sm" />
+                  <span>{quickTodoCategory.name}</span>
                 </div>
-              )}
+              </div>
 
               <button
                 type="button"
-                disabled={!newTitle.trim() || !newTodoCategoryId}
+                disabled={!newTitle.trim()}
                 onClick={() => {
                   onCreate({
                     title: newTitle.trim(),
-                    categoryId: newTodoCategoryId,
-                    linkedCategoryId: newLinkedCategoryId || undefined,
-                    linkedActivityId: newLinkedActivityId || undefined
+                    categoryId: QUICK_TODO_CATEGORY_ID,
+                    kind: 'quick'
                   });
                   setNewTitle('');
-                  setNewLinkedActivityId('');
                 }}
                 className={`w-full rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
-                  newTitle.trim() && newTodoCategoryId
+                  newTitle.trim()
                     ? 'text-white'
                     : 'cursor-not-allowed bg-stone-200 text-stone-400'
                 }`}
-                style={newTitle.trim() && newTodoCategoryId ? {
+                style={newTitle.trim() ? {
                   backgroundColor: 'var(--accent-color)'
                 } : undefined}
               >
