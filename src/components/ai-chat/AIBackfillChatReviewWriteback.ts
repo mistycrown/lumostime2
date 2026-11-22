@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatReviewWriteback.ts
+ * @updated 2026-11-22: Removes duplicate full conversation history from daily newspaper writeback requests.
  * @updated 2026-11-22: Retains request debug sections on failed review and newspaper writebacks when debug mode is enabled.
  * @input Review writeback sessions, prepared day/week/month data, and modal orchestration callbacks
  * @output Shared async runners for daily, weekly, and monthly AI narrative writeback flows
@@ -474,7 +475,6 @@ export const runDailyNewspaperWriteback = async ({
   assistantMemoryEnabled,
   addToast,
   applyUnifiedToolCalls,
-  buildConversationHistory,
   buildDreamContext,
   buildForegroundAssistantMemory,
   buildForegroundAssistantReminderSummary,
@@ -543,7 +543,6 @@ export const runDailyNewspaperWriteback = async ({
     const newspaperWritebackResult = await aiService.requestStructuredJsonWithDebug({
       systemPrompt,
       userPrompt,
-      conversationHistory: buildConversationHistory(session),
       cacheHint: {
         keySeed: `daily_newspaper_writeback:${params.dailyReview.date}:${params.mergeMode}`,
         scope: 'daily_newspaper_writeback'

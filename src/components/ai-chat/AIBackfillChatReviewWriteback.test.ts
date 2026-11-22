@@ -1,5 +1,6 @@
 /**
  * @file AIBackfillChatReviewWriteback.test.ts
+ * @updated 2026-11-22: Verifies daily newspaper writebacks use only their summarized conversation context.
  * @input Review writeback errors and debug-mode callbacks
  * @output Regression coverage for debug data on failed writeback messages
  * @pos Test (AI Review Writeback)
@@ -93,6 +94,7 @@ describe('runDailyNewspaperWriteback', () => {
       setIsPersonaPanelOpen: vi.fn()
     });
 
+    expect(mocks.requestStructuredJsonWithDebug.mock.calls[0][0]).not.toHaveProperty('conversationHistory');
     expect(getErrorDebugSections).toHaveBeenCalledWith(error, '日报小报写入', true);
     expect(replacePendingWithResult).toHaveBeenLastCalledWith(
       'session',
