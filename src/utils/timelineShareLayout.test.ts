@@ -58,11 +58,14 @@ describe('timeline share layout helpers', () => {
     expect(area).toBeCloseTo(10000, 3);
   });
 
-  test('hides treemap text when a tile is too small', () => {
-    expect(resolveTimelineTreemapLabel({ w: 30, h: 12 })).toBe('none');
+  test('grades treemap text by real tile size', () => {
     expect(resolveTimelineTreemapLabel({ w: 50, h: 7 })).toBe('none');
-    expect(resolveTimelineTreemapLabel({ w: 25, h: 20 })).toBe('duration');
-    expect(resolveTimelineTreemapLabel({ w: 15, h: 60 })).toBe('duration');
+    expect(resolveTimelineTreemapLabel({ w: 8, h: 60 })).toBe('none');
+    expect(resolveTimelineTreemapLabel({ w: 30, h: 12 })).toBe('name');
+    expect(resolveTimelineTreemapLabel({ w: 10, h: 60 })).toBe('name');
+    expect(resolveTimelineTreemapLabel({ w: 25, h: 20 })).toBe('both');
+    expect(resolveTimelineTreemapLabel({ w: 16.6, h: 22.6 })).toBe('both');
+    expect(resolveTimelineTreemapLabel({ w: 27.8, h: 16.8 })).toBe('name');
     expect(resolveTimelineTreemapLabel({ w: 40, h: 25 })).toBe('both');
   });
 

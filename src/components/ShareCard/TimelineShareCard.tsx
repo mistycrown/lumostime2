@@ -3,7 +3,7 @@
  * @input Daily timeline presentation data and selected template
  * @output Nine timeline cards matching the supplied 375px HTML designs
  * @pos Component (ShareCard)
- * @updated 2026-11-22: Uses area-based treemap labels so small tiles stay clean.
+ * @updated 2026-11-22: Shows treemap names and durations according to rendered tile size.
  * @updated 2026-11-21: Adds the five workshop layouts, tag colors and color sequences.
  * @updated 2026-11-18: Adds two data-driven daily timeline layouts with explicit Chinese fonts.
  * @updated 2026-11-18: Adds dark terminal and minimal spine layouts with actual progress ratios.
@@ -260,7 +260,7 @@ const TreemapCard = ({ data, colorMap }: WorkshopCardProps) => {
         const label = resolveTimelineTreemapLabel(rectangle);
         return <div
           key={entry.id}
-          className={`tmp-tile${folded ? ' tmp-tile-fold' : ''}`}
+          className={`tmp-tile${folded ? ' tmp-tile-fold' : ''}${label === 'name' ? ' is-compact' : ''}`}
           style={{
             ...categoryStyle(entryColor(entry, colorMap)),
             color: readableTextColor(entryColor(entry, colorMap)),
@@ -273,7 +273,7 @@ const TreemapCard = ({ data, colorMap }: WorkshopCardProps) => {
           {label === 'both' ? <>
             <div className="tmp-tile-name">{entry.activity}</div>
             <div className="tmp-tile-dur tl-num">{formatMinutesCompact(entry.durationMinutes)}</div>
-          </> : label === 'duration' ? <div className="tmp-tile-dur tl-num">{entry.durationMinutes}m</div> : null}
+          </> : label === 'name' ? <div className="tmp-tile-name">{entry.activity}</div> : null}
         </div>;
       })}</div>
     </section>

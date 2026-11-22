@@ -3,14 +3,18 @@
  * @input Daily timeline entries, category colors and optional color sequences
  * @output Pure layout helpers for folded time mapping, grid slots, treemap rectangles and category color assignment
  * @pos Utils (Timeline Sharing)
- * @updated 2026-11-22: Hides treemap labels below the percentage-area threshold.
+ * @updated 2026-11-22: Grades treemap labels by rendered tile size.
  * @updated 2026-11-21: Adds the layout geometry used by the five workshop timeline cards.
  */
 
 export const TIMELINE_FOLD_MINUTES = 180;
 export const TIMELINE_SLOT_MINUTES = 15;
-export const TIMELINE_TREEMAP_DURATION_MIN_AREA = 4;
-export const TIMELINE_TREEMAP_TITLE_MIN_AREA = 8;
+export const TIMELINE_TREEMAP_CANVAS_WIDTH = 339;
+export const TIMELINE_TREEMAP_CANVAS_HEIGHT = 212;
+export const TIMELINE_TREEMAP_BOTH_MIN_WIDTH = 42;
+export const TIMELINE_TREEMAP_BOTH_MIN_HEIGHT = 37;
+export const TIMELINE_TREEMAP_NAME_MIN_WIDTH = 30;
+export const TIMELINE_TREEMAP_NAME_MIN_HEIGHT = 24;
 
 export const isTimelineSleepCategory = (name: string): boolean => /睡眠|休息|小憩|睡觉/.test(name || '');
 
@@ -32,12 +36,13 @@ export const withColorAlpha = (color: string, alpha: number): string => {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 };
 
-export type TimelineTreemapLabel = 'both' | 'duration' | 'none';
+export type TimelineTreemapLabel = 'both' | 'name' | 'none';
 
 export const resolveTimelineTreemapLabel = (rectangle: { w: number; h: number }): TimelineTreemapLabel => {
-  const area = rectangle.w * rectangle.h / 100;
-  if (area >= TIMELINE_TREEMAP_TITLE_MIN_AREA && rectangle.w >= 16 && rectangle.h >= 18) return 'both';
-  if (area >= TIMELINE_TREEMAP_DURATION_MIN_AREA && rectangle.w >= 11 && rectangle.h >= 13) return 'duration';
+  const width = rectangle.w / 100 * TIMELINE_TREEMAP_CANVAS_WIDTH;
+  const height = rectangle.h / 100 * TIMELINE_TREEMAP_CANVAS_HEIGHT;
+  if (width >= TIMELINE_TREEMAP_BOTH_MIN_WIDTH && height >= TIMELINE_TREEMAP_BOTH_MIN_HEIGHT) return 'both';
+  if (width >= TIMELINE_TREEMAP_NAME_MIN_WIDTH && height >= TIMELINE_TREEMAP_NAME_MIN_HEIGHT) return 'name';
   return 'none';
 };
 

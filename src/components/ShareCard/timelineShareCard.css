@@ -5,7 +5,7 @@
  * @updated 2026-11-18: Preserves paper layouts while allowing long names and multiline notes.
  * @updated 2026-11-18: Adds scoped terminal-grid and minimal-spine template styles.
  * @updated 2026-11-18: Aligns fixed-size terminal progress graphics within their brackets.
- * @updated 2026-11-22: Adds hidden-scrollbar rails and justified text for workshop cards.
+ * @updated 2026-11-22: Adds hidden-scrollbar rails, justified text and compact treemap tiles.
  * @updated 2026-11-21: Adds the five workshop layouts, light paper and tag-color variables.
  */
 @font-face {
@@ -1197,6 +1197,9 @@
     rgba(255, 255, 255, 0.16) 6px,
     rgba(255, 255, 255, 0.16) 11px
   );
+}
+.timeline-share-card.tl-card.tl-tpl-treemap .tmp-tile.is-compact {
+  padding: 3px 5px;
 }
 .timeline-share-card.tl-card.tl-tpl-treemap .tmp-tile-name {
   font-size: 11px;

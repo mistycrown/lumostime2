@@ -3,7 +3,7 @@
  * @input Actual timeline share view, production CSS, bundled fonts and synthetic daily records
  * @output Renderer assertions, screenshots and real PNG exports in a temporary directory
  * @pos Test Runner
- * @updated 2026-11-22: Verifies treemap labels stay hidden below the area threshold.
+ * @updated 2026-11-22: Verifies treemap labels follow the rendered tile size.
  * @updated 2026-11-21: Verifies the five workshop layouts, light paper, tag colors and color sequences.
  * @updated 2026-11-18: Verifies both templates, daily boundaries, long images and return navigation.
  * @updated 2026-11-18: Covers terminal/spine layouts, theme backgrounds and real goal progress.
@@ -99,6 +99,14 @@ const save = async name => {
   }
 };
 async function run() {
+  const denseDurations = [432, 120, 108, 60, 60, 50, 50, 49, 45, 45, 45, 40, 35, 30, 25, 20];
+  const denseActivities = ['sleep', 'read', 'code', 'wash'];
+  let denseMinute = 0;
+  const denseLogs = denseDurations.map((minutes, index) => {
+    const start = denseMinute;
+    denseMinute += minutes;
+    return makeLog('dense-' + index, [Math.floor(start / 60), start % 60], [Math.floor(denseMinute / 60), denseMinute % 60], { activityId: denseActivities[index % denseActivities.length] });
+  });
   const planned = { ...logs[0], id: 'planned', isPlanned: true };
   const crossing = { ...logs[0], id: 'crossing', endTime: new Date(2026, 10, 19, 1).getTime() };
   const previous = { ...logs[0], id: 'previous', startTime: new Date(2026, 10, 17, 23).getTime() };
@@ -140,9 +148,12 @@ async function run() {
     if (id === 'treemap') {
       check(card.querySelectorAll('.tmp-tile').length === 5, 'Treemap loses tiles');
       check(getComputedStyle(card.querySelector('.tmp-tile')).getPropertyValue('--cat').trim() !== '', 'Treemap tiles lose tag colors');
-      check([...card.querySelectorAll('.tmp-tile')]
-        .filter(tile => tile.textContent.trim())
-        .every(tile => parseFloat(tile.style.width) * parseFloat(tile.style.height) / 100 >= 4), 'Treemap labels render inside tiles that are too small');
+      const tiles = [...card.querySelectorAll('.tmp-tile')];
+      const tileWidth = tile => parseFloat(tile.style.width) / 100 * 339;
+      const tileHeight = tile => parseFloat(tile.style.height) / 100 * 212;
+      check(tiles.filter(tile => tile.textContent.trim()).every(tile => tileWidth(tile) >= 30 && tileHeight(tile) >= 24), 'Treemap names render in tiles that are too small');
+      check(tiles.filter(tile => tile.querySelector('.tmp-tile-dur')).every(tile => tileWidth(tile) >= 42 && tileHeight(tile) >= 37), 'Treemap durations render without enough room');
+      check(tiles.find(tile => tile.textContent.includes('运动健身'))?.textContent.includes('1h'), 'Treemap loses the name of a medium tile');
     }
     if (id === 'dual') await until(() => card.querySelectorAll('.dul-svg path').length === 5, 'Dual-track curves did not connect');
     if (id === 'book') check(card.querySelector('.bok-noise') && card.querySelectorAll('.bok-seal').length > 0, 'Book page loses grain or focus seals');
@@ -161,6 +172,13 @@ async function run() {
   await capture('workshop-sequence-mobile');
   button('标签颜色').click(); await wait();
   check(getComputedStyle(document.querySelector('.blk-row')).getPropertyValue('--cat').trim().toLowerCase() === tagColor, 'Tag color mode does not restore the stored tag color');
+  await mount('dense-treemap', { logs: denseLogs });
+  button('面积拼图').click(); await wait(260);
+  const denseTiles = [...document.querySelectorAll('.tmp-tile')];
+  check(denseTiles.filter(tile => tile.textContent.trim()).length >= 12, 'Dense treemap hides too many names');
+  check(denseTiles.filter(tile => tile.querySelector('.tmp-tile-dur')).length >= 8, 'Dense treemap hides too many durations');
+  await save('workshop-treemap-dense');
+  await capture('workshop-treemap-dense-mobile');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Mobile preview overflows');
   check(runRegisteredHardwareBackHandler() && closed === 1, 'Android back does not close share');
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check(closed === 2, 'Escape does not close share');
@@ -197,7 +215,7 @@ async function run() {
   await capture('swiss-narrow');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Narrow mobile preview overflows');
   await mount('desktop'); button('书刊目录').click(); await wait(); await capture('editorial-desktop');
-  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all nine templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal progress ink stays inside brackets at 0%, 5% and 100%', 'terminal branches and spine focus nodes/progress use real data', 'workshop tag colors and color sequences apply to the light card', 'bundled Chinese fonts load; mobile cards fit; absent metadata stay hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
+  window.__result = { passed: ['daily boundaries and planned exclusion match text export', 'all nine templates export full 1125px PNGs with correct backgrounds and real metadata', 'terminal progress ink stays inside brackets at 0%, 5% and 100%', 'terminal branches and spine focus nodes/progress use real data', 'workshop tag colors and color sequences apply to the light card', 'dense treemap keeps names on medium tiles and truncates only tiny tiles', 'bundled Chinese fonts load; mobile cards fit; absent metadata stay hidden', '75 multiline records export completely in editorial, terminal and spine layouts', 'header, Escape and Android back return correctly; empty/missing metadata remain safe'] };
 }
 run().catch(error => { window.__result = { error: error.stack || String(error) }; });
 ` },
