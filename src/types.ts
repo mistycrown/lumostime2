@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-23: Adds v2 goal containers, weighted progress items and migration records.
  * @updated 2026-11-15: Adds sparse original-date to scheduled-date occurrence reschedules.
  * @updated 2026-11-08: Preserves optional per-todo emoji and UI icon for guided activity setup.
  * @updated 2026-11-01: Stores local photo attachments on running timer sessions.
@@ -90,6 +91,7 @@ export interface ActivityAttributeDefinition {
   id: string;
   name: string;
   type: ActivityAttributeType;
+  valueType?: 'text' | 'number';
   options?: ActivityAttributeOption[];
   unit?: string;
   displayCondition?: ActivityAttributeDisplayCondition;
@@ -318,6 +320,127 @@ export interface MajorGoal {
   createdAt: string;
   updatedAt: string;
   order?: number;
+}
+
+export type GoalV2Status = 'active' | 'completed' | 'failed' | 'paused' | 'archived';
+export type GoalMetric = 'duration_raw' | 'duration_weighted' | 'frequency_days' | 'record_count' | 'attribute_sum' | 'duration_limit';
+
+export interface GoalAdjustment {
+  id: string;
+  createdAt: string;
+  type: 'extend_deadline' | 'change_target' | 'change_items' | 'pause' | 'resume' | 'reopen';
+  summary: string;
+  reason?: string;
+  beforeSnapshot?: Record<string, unknown>;
+  afterSnapshot?: Record<string, unknown>;
+}
+
+export interface GoalItemBase {
+  id: string;
+  title: string;
+  weight: number;
+  order: number;
+}
+
+export interface GoalMetricCheckpoint {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  targetValue: number;
+  weight?: number;
+  motivation?: string;
+}
+
+export interface LogMetricGoalItem extends GoalItemBase {
+  kind: 'log_metric';
+  metric: GoalMetric;
+  targetValue: number;
+  startDate?: string;
+  endDate?: string;
+  filterExpression?: string;
+  attributeConfig?: { activityId: string; attributeId: string; unit: string };
+  checkpoints?: GoalMetricCheckpoint[];
+}
+
+export interface TodoProjectGoalItem extends GoalItemBase {
+  kind: 'todo_project';
+  mode: 'bound_parent_todo' | 'filter_count';
+  parentTodoId?: string;
+  targetValue?: number;
+  startDate?: string;
+  endDate?: string;
+  filterExpression?: string;
+  checkpoints?: GoalMetricCheckpoint[];
+}
+
+export interface HabitRateGoalItem extends GoalItemBase {
+  kind: 'habit_rate';
+  habitId: string;
+  targetRate: number;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface MilestoneStage {
+  id: string;
+  title: string;
+  isCompleted: boolean;
+  completedAt?: string;
+  dueDate?: string;
+  weight: number;
+  note?: string;
+}
+
+export interface ManualMilestoneGoalItem extends GoalItemBase {
+  kind: 'manual_milestone';
+  inputType: 'boolean' | 'numeric' | 'stages';
+  isCompleted?: boolean;
+  startValue?: number;
+  currentValue?: number;
+  targetValue?: number;
+  unit?: string;
+  stages?: MilestoneStage[];
+  logs?: Array<{ id: string; updatedAt: string; value: number | boolean | string; note?: string }>;
+}
+
+export type GoalItem = LogMetricGoalItem | TodoProjectGoalItem | HabitRateGoalItem | ManualMilestoneGoalItem;
+
+export interface GoalV2 {
+  id: string;
+  title: string;
+  scopeId: string;
+  motivation?: string;
+  startDate: string;
+  endDate: string;
+  status: GoalV2Status;
+  completedAt?: string;
+  failedAt?: string;
+  archivedAt?: string;
+  outcomeBeforeArchive?: 'completed' | 'failed' | 'abandoned';
+  items: GoalItem[];
+  adjustments: GoalAdjustment[];
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+  schemaVersion: 2;
+}
+
+export type GoalContainer = GoalV2;
+
+export interface GoalAlertRecord {
+  goalId: string;
+  alertType: 'expiring_soon' | 'completed' | 'failed' | 'limit_exceeded';
+  dismissedAt?: string;
+  triggerKey: string;
+}
+
+export interface GoalV2MigrationBackup {
+  schemaVersion: 1;
+  createdAt: string;
+  goals: Goal[];
+  majorGoals: MajorGoal[];
 }
 
 export interface ActiveSession {
@@ -903,6 +1026,7 @@ export enum AppView {
   TODO = 'TODO',
   SETTINGS = 'SETTINGS',
   SCENE = 'SCENE', // NEW: Scene View
+  GOALS = 'GOALS', // v2 goal overview
 }
 
 

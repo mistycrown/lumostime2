@@ -1,5 +1,6 @@
 /**
  * @file BottomNavigation.tsx
+ * @updated 2026-11-23: Adds a direct goal-overview item to the primary navigation.
  * @updated 2026-11-12: Gives mobile Timeline reselection an explicit three-layout cycle and compact mode indicators.
  * @updated 2026-11-08: Uses the mobile-navigation marker to yield to the desktop rail on wide screens.
  * @input currentView, isVisible
@@ -62,6 +63,7 @@ const isIndexView = (view: AppView): boolean => (
 const NAV_ITEMS = [
     { view: AppView.RECORD, label: '记录', key: 'record' },
     { view: AppView.TODO, label: '待办', key: 'todo' },
+    { view: AppView.GOALS, label: '目标', key: 'goals' },
     { view: AppView.TIMELINE, label: '脉络', key: 'timeline' },
     { view: AppView.REVIEW, label: '档案', key: 'review' },
     { view: AppView.TAGS, label: '索引', key: 'index' },
@@ -78,7 +80,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
 }) => {
     const customAppearanceEnabled = useCustomAppearanceEnabled();
     const { defaultIndexView, navigationModuleVisibility } = useSettings();
-    const visibleNavItems = NAV_ITEMS.filter((item) => navigationModuleVisibility[item.key as typeof NAV_ITEM_KEYS[number]]);
+    const visibleNavItems = NAV_ITEMS.filter((item) => item.key === 'goals' || navigationModuleVisibility[item.key as typeof NAV_ITEM_KEYS[number]]);
     const [currentDecoration, setCurrentDecoration] = useState<string>('default');
     const [decorationUrl, setDecorationUrl] = useState<string>('');
     const [settings, setSettings] = useState({

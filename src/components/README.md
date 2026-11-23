@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-23: Bottom and desktop navigation expose the independent v2 goal overview entry.
+
 Update 2026-11-22: `TodoScheduleAssignModal` hides the bottom navigation while open. Its `New` tab creates an unlinked `quick` todo in the reserved `小事` category, so category and activity-tag selection are omitted.
 
 Update 2026-11-20: Todo schedule titles in Bento, month cells, day details, and multi-day agendas use current task completion for strikethrough. Trace bars and linked time-block task names show the same status.

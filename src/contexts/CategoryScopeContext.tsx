@@ -1,13 +1,14 @@
 /**
  * @file CategoryScopeContext.tsx
+ * @updated 2026-11-23: Hydrates and persists the v2 goal collection alongside legacy goals.
  * @updated 2026-11-09: Refreshes running timers when confirmed setup changes only an activity's UI icon.
- * @description Manages categories, scopes, goals, and major goals with async repository hydration and persistence.
+ * @description Manages categories, scopes, and legacy/v2 goal collections with async repository hydration and persistence.
  * @updated 2026-08-11: Reports failed category and goal hydration through the bootstrap recovery screen.
  */
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { CATEGORIES, INITIAL_GOALS, SCOPES } from '../constants';
 import { dataRepository } from '../repositories/dataRepository';
-import { ActiveSession, Category, Goal, MajorGoal, Scope } from '../types';
+import { ActiveSession, Category, Goal, GoalV2, MajorGoal, Scope } from '../types';
 import {
   getLocalDataTimestamp,
   isLocalDataTimestampUpdateLocked,
@@ -30,6 +31,9 @@ interface CategoryScopeContextType {
 
   goals: Goal[];
   setGoals: React.Dispatch<React.SetStateAction<Goal[]>>;
+
+  goalsV2: GoalV2[];
+  setGoalsV2: React.Dispatch<React.SetStateAction<GoalV2[]>>;
 
   majorGoals: MajorGoal[];
   setMajorGoals: React.Dispatch<React.SetStateAction<MajorGoal[]>>;
@@ -68,6 +72,7 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
   const [categories, setCategories] = useState<Category[]>(CATEGORIES);
   const [scopes, setScopes] = useState<Scope[]>(SCOPES);
   const [goals, setGoals] = useState<Goal[]>(INITIAL_GOALS);
+  const [goalsV2, setGoalsV2] = useState<GoalV2[]>([]);
   const [majorGoals, setMajorGoals] = useState<MajorGoal[]>([]);
   const isHydratingRef = useRef(true);
   const isTimestampTrackingReadyRef = useRef(false);
@@ -88,6 +93,7 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
         setCategories(snapshot.categories);
         setScopes(snapshot.scopes);
         setGoals(snapshot.goals);
+        setGoalsV2(snapshot.goalsV2);
         setMajorGoals(snapshot.majorGoals);
       } catch (error) {
         console.error('[CategoryScopeContext] Failed to hydrate category/scope data from repository', error);
@@ -148,6 +154,13 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
   }, [canPersist, isReady, goals]);
 
   useEffect(() => {
+    if (!isReady || !canPersist) return;
+    void dataRepository.saveGoalsV2(goalsV2).catch((error) => {
+      console.error('[CategoryScopeContext] Failed to persist v2 goals', error);
+    });
+  }, [canPersist, goalsV2, isReady]);
+
+  useEffect(() => {
     if (!isReady || !canPersist) {
       return;
     }
@@ -172,7 +185,7 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
     console.log(
       `[CategoryScopeContext] Data changed, updated local timestamp: ${previous} -> ${now} (${new Date(now).toLocaleTimeString()})`
     );
-  }, [canPersist, categories, goals, isReady, majorGoals, scopes]);
+  }, [canPersist, categories, goals, goalsV2, isReady, majorGoals, scopes]);
 
   const handleUpdateCategories = (newCategories: Category[]) => {
     setCategories(newCategories);
@@ -331,6 +344,8 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
         handleUpdateScopes,
         goals,
         setGoals,
+        goalsV2,
+        setGoalsV2,
         majorGoals,
         setMajorGoals,
         handleUpdateActivity,

@@ -1,6 +1,7 @@
 ﻿/**
  * @file dataRepository.ts
  * @updated 2026-11-11: Exposes persisted-source flags so Dream excludes first-install samples.
+ * @updated 2026-11-23: Backs up and conditionally migrates legacy goals to the v2 collection.
  * @updated 2026-11-08: Retries failed initialization and releases legacy copies after migration, retaining conflicting versions in IndexedDB.
  * @updated 2026-10-07: Persists node categories alongside node metadata and log transactions.
  * @updated 2026-10-06: Hydrates and persists lightweight wiki-link node metadata.
@@ -45,6 +46,8 @@ import {
   DataCollectionEntry,
   DailyReview,
   Goal,
+  GoalV2,
+  GoalV2MigrationBackup,
   Log,
   NoteNode,
   NodeCategory,
@@ -57,11 +60,13 @@ import {
   WeeklyReview
 } from '../types';
 import { normalizeDailyReviews, normalizeMonthlyReviews, normalizeWeeklyReviews } from '../utils/checkItemNormalizer';
+import { migrateLegacyGoals } from '../utils/goalMigration';
 import { normalizeAchievementRedemptionRecordFunding, normalizeAchievementStarValue } from '../utils/achievementUtils';
 import { LOCAL_STORAGE_RECOVERY_META_KEY, storageRepository, StorageRepository, type StorageWrite } from './storageRepository';
 import { FeishuAutoSyncStore, publishFeishuEvent, FEISHU_DATA_SAVED_EVENT } from '../services/feishuAutoSyncStore';
 
 const CORE_DATA_MIGRATION_META_KEY = 'core-data-migration-v2';
+const GOAL_V2_MIGRATION_META_KEY = 'goal-v2-migration-backup';
 
 export const REVIEW_ENTRIES_UPDATED_EVENT = 'lumostime:review-entries-updated';
 
@@ -82,6 +87,7 @@ export const REPOSITORY_KEYS = {
   CATEGORIES: 'categories',
   SCOPES: 'scopes',
   GOALS: 'goals',
+  GOALS_V2: 'goals_v2',
   MAJOR_GOALS: 'majorGoals',
   DAILY_REVIEWS: 'dailyReviews',
   WEEKLY_REVIEWS: 'weeklyReviews',
@@ -151,6 +157,7 @@ export interface CategoryScopeSnapshot {
   scopes: Scope[];
   goals: Goal[];
   majorGoals: MajorGoal[];
+  goalsV2: GoalV2[];
 }
 
 export interface AchievementSnapshot {
@@ -267,7 +274,7 @@ export class DataRepository {
   private initPromise: Promise<void> | null = null;
 
   constructor(
-    private readonly repository: Pick<StorageRepository, 'getData' | 'setData' | 'getMeta' | 'setMeta'> & Partial<Pick<StorageRepository, 'setBatch'>> = storageRepository,
+    private readonly repository: Pick<StorageRepository, 'getData' | 'setData' | 'getMeta' | 'setMeta'> & Partial<Pick<StorageRepository, 'setBatch' | 'compareAndSetBatch'>> = storageRepository,
     private readonly legacyStorage: LegacyStorageAdapter = storage
   ) {}
 
@@ -402,13 +409,66 @@ export class DataRepository {
       categories,
       scopes,
       goals,
-      majorGoals
+      majorGoals,
+      goalsV2,
+      logs,
+      todos,
+      todoCategories,
+      storedDailyReviews
     ] = await Promise.all([
       this.repository.getData<Category[]>(REPOSITORY_KEYS.CATEGORIES),
       this.repository.getData<Scope[]>(REPOSITORY_KEYS.SCOPES),
       this.repository.getData<Goal[]>(REPOSITORY_KEYS.GOALS),
-      this.repository.getData<MajorGoal[]>(REPOSITORY_KEYS.MAJOR_GOALS)
+      this.repository.getData<MajorGoal[]>(REPOSITORY_KEYS.MAJOR_GOALS),
+      this.repository.getData<GoalV2[]>(REPOSITORY_KEYS.GOALS_V2),
+      this.repository.getData<Log[]>(REPOSITORY_KEYS.LOGS),
+      this.repository.getData<TodoItem[]>(REPOSITORY_KEYS.TODOS),
+      this.repository.getData<TodoCategory[]>(REPOSITORY_KEYS.TODO_CATEGORIES),
+      this.repository.getData<DailyReview[]>(REPOSITORY_KEYS.DAILY_REVIEWS)
     ]);
+
+    let resolvedGoalsV2 = goalsV2;
+    if (resolvedGoalsV2 === null) {
+      const legacyGoals = goals ?? INITIAL_GOALS;
+      const legacyMajorGoals = majorGoals ?? [];
+      const backup: GoalV2MigrationBackup = {
+        schemaVersion: 1,
+        createdAt: new Date().toISOString(),
+        goals: legacyGoals,
+        majorGoals: legacyMajorGoals
+      };
+      const migratedGoals = migrateLegacyGoals({
+        goals: legacyGoals,
+        majorGoals: legacyMajorGoals,
+        context: {
+          logs: logs ?? INITIAL_LOGS,
+          todos: todos ?? INITIAL_TODOS,
+          categories: categories ?? CATEGORIES,
+          scopes: scopes ?? SCOPES,
+          todoCategories: todoCategories ?? MOCK_TODO_CATEGORIES,
+          dailyReviews: normalizeDailyReviews(storedDailyReviews ?? INITIAL_DAILY_REVIEWS)
+        }
+      });
+      const expected: StorageWrite[] = [
+        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: null },
+        { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: goals },
+        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: majorGoals },
+        { namespace: 'meta', key: GOAL_V2_MIGRATION_META_KEY, value: null }
+      ];
+      const writes: StorageWrite[] = [
+        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: migratedGoals },
+        { namespace: 'meta', key: GOAL_V2_MIGRATION_META_KEY, value: backup }
+      ];
+      if (this.repository.compareAndSetBatch) {
+        if (!await this.repository.compareAndSetBatch(expected, writes)) {
+          throw new Error('目标数据在迁移期间发生变化，未写入 goals_v2；请重新加载后重试。');
+        }
+      } else {
+        await this.repository.setMeta(GOAL_V2_MIGRATION_META_KEY, backup);
+        await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, migratedGoals);
+      }
+      resolvedGoalsV2 = migratedGoals;
+    }
 
     console.info(
       `[DataRepository] loadCategoryScopeSnapshot resolved in ${(getTimingNow() - startedAt).toFixed(1)}ms`
@@ -418,7 +478,8 @@ export class DataRepository {
       categories: categories ?? CATEGORIES,
       scopes: scopes ?? SCOPES,
       goals: goals ?? INITIAL_GOALS,
-      majorGoals: majorGoals ?? []
+      majorGoals: majorGoals ?? [],
+      goalsV2: resolvedGoalsV2
     };
   }
 
@@ -582,6 +643,11 @@ export class DataRepository {
   async saveGoals(goals: Goal[]): Promise<void> {
     await this.initialize();
     await this.repository.setData(REPOSITORY_KEYS.GOALS, goals);
+  }
+
+  async saveGoalsV2(goals: GoalV2[]): Promise<void> {
+    await this.initialize();
+    await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, goals);
   }
 
   async saveMajorGoals(majorGoals: MajorGoal[]): Promise<void> {

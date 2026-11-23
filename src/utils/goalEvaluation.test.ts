@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { GoalV2, Log } from '../types';
+import { evaluateGoal } from './goalEvaluation';
+
+const makeGoal = (items: GoalV2['items'], dates = ['2026-01-01', '2026-01-28']): GoalV2 => ({
+  id: 'goal', title: 'Test', scopeId: 'scope', startDate: dates[0], endDate: dates[1], status: 'active',
+  items, adjustments: [], order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
+});
+
+const metric = (id: string, overrides: Partial<Extract<GoalV2['items'][number], { kind: 'log_metric' }>> = {}) => ({
+  id, title: id, kind: 'log_metric' as const, metric: 'duration_raw' as const, targetValue: 3600, weight: 1, order: 0, ...overrides
+});
+
+const log = (id: string, startTime: string, endTime: string, duration: number): Log => ({
+  id, activityId: 'activity', categoryId: 'category', startTime: new Date(startTime).getTime(), endTime: new Date(endTime).getTime(), duration, scopeIds: ['scope']
+});
+
+describe('evaluateGoal', () => {
+  it('clips cross-midnight time to the target window', () => {
+    const goal = makeGoal([metric('hours', { startDate: '2026-01-02', endDate: '2026-01-02' })], ['2026-01-02', '2026-01-02']);
+    const result = evaluateGoal(goal, { todos: [], logs: [log('overnight', '2026-01-01T23:00:00', '2026-01-02T01:00:00', 7200)] }, new Date('2026-01-02T12:00:00'));
+    expect(result.items[0].current).toBe(3600);
+  });
+
+  it('does not sum overlapping positive checkpoints into the total', () => {
+    const item = metric('hours', {
+      targetValue: 7200,
+      checkpoints: [
+        { id: 'a', title: 'A', startDate: '2026-01-01', endDate: '2026-01-10', targetValue: 3600 },
+        { id: 'b', title: 'B', startDate: '2026-01-05', endDate: '2026-01-15', targetValue: 3600 }
+      ]
+    });
+    const goal = makeGoal([item]);
+    const result = evaluateGoal(goal, { todos: [], logs: [log('one', '2026-01-06T10:00:00', '2026-01-06T12:00:00', 7200)] }, new Date('2026-01-06T13:00:00'));
+    expect(result.items[0].current).toBe(7200);
+    expect(result.items[0].progress).toBe(100);
+  });
+
+  it('scores limit phases continuously and weights them by calendar duration', () => {
+    const item = metric('limit', {
+      metric: 'duration_limit', targetValue: 18000,
+      checkpoints: [
+        { id: 'w1', title: 'W1', startDate: '2026-01-01', endDate: '2026-01-07', targetValue: 18000 },
+        { id: 'w2', title: 'W2', startDate: '2026-01-08', endDate: '2026-01-14', targetValue: 18000 },
+        { id: 'w3', title: 'W3', startDate: '2026-01-15', endDate: '2026-01-21', targetValue: 18000 },
+        { id: 'w4', title: 'W4', startDate: '2026-01-22', endDate: '2026-01-28', targetValue: 18000 }
+      ]
+    });
+    const another = { id: 'milestone', title: 'Milestone', kind: 'manual_milestone' as const, inputType: 'stages' as const, weight: 1, order: 1, stages: Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, title: `S${i}`, weight: 1, isCompleted: i < 3 })) };
+    const logs = [
+      log('w1', '2026-01-02T00:00:00', '2026-01-02T04:00:00', 14400),
+      log('w2', '2026-01-09T00:00:00', '2026-01-09T06:00:00', 21600),
+      log('w3', '2026-01-16T00:00:00', '2026-01-16T02:30:00', 9000)
+    ];
+    const goal = makeGoal([item, another]);
+    const result = evaluateGoal(goal, { todos: [], logs }, new Date('2026-01-18T12:00:00'));
+    expect(result.items[0].progress).toBeCloseTo(57.5);
+    expect(result.progress).toBeCloseTo(66.25);
+    const zeroed = evaluateGoal(goal, { todos: [], logs: [...logs, log('w2-double', '2026-01-10T00:00:00', '2026-01-10T10:00:00', 36000)] }, new Date('2026-01-18T12:00:00'));
+    expect((zeroed.items[0].details.stages as Array<{ id: string; score: number }>).find((stage) => stage.id === 'w2')?.score).toBe(0);
+  });
+
+  it('caps each item before weighted aggregation and computes weighted milestones', () => {
+    const goal = makeGoal([
+      metric('over', { targetValue: 3600 }),
+      { id: 'milestone', title: 'Milestone', kind: 'manual_milestone', inputType: 'stages', weight: 1, order: 1, stages: [
+        { id: 'a', title: 'A', isCompleted: true, weight: 1 },
+        { id: 'b', title: 'B', isCompleted: true, weight: 1 },
+        { id: 'c', title: 'C', isCompleted: false, weight: 2 }
+      ] }
+    ]);
+    const result = evaluateGoal(goal, { todos: [], logs: [log('double', '2026-01-02T00:00:00', '2026-01-02T02:00:00', 7200)] }, new Date('2026-01-03T00:00:00'));
+    expect(result.items[1].progress).toBe(50);
+    expect(result.progress).toBe(75);
+  });
+
+  it('counts both local days touched by a cross-midnight log', () => {
+    const item = metric('days', { metric: 'frequency_days', targetValue: 2 });
+    const goal = makeGoal([item], ['2026-01-01', '2026-01-02']);
+    const result = evaluateGoal(goal, { todos: [], logs: [log('overnight', '2026-01-01T23:00:00', '2026-01-02T01:00:00', 7200)] }, new Date('2026-01-02T12:00:00'));
+    expect(result.items[0].current).toBe(2);
+  });
+
+  it('counts only non-abandoned todo leaves and calculates a daily-check target against the full period', () => {
+    const parent = { id: 'parent', categoryId: 'todo-category', title: 'Project', isCompleted: false };
+    const todos = [
+      parent,
+      { ...parent, id: 'done', parentTodoId: 'parent', isCompleted: true },
+      { ...parent, id: 'open', parentTodoId: 'parent' },
+      { ...parent, id: 'abandoned', parentTodoId: 'parent', abandonedAt: '2026-01-01T00:00:00.000Z' }
+    ];
+    const project = { id: 'project', title: 'Project', kind: 'todo_project' as const, mode: 'bound_parent_todo' as const, parentTodoId: 'parent', weight: 1, order: 0 };
+    const habit = { id: 'habit', title: 'Habit', kind: 'habit_rate' as const, habitId: 'check', targetRate: 0.8, weight: 1, order: 1 };
+    const goal = makeGoal([project, habit], ['2026-01-01', '2026-01-30']);
+    const result = evaluateGoal(goal, {
+      todos,
+      logs: [],
+      dailyReviews: [{ id: 'review', date: '2026-01-01', createdAt: 1, updatedAt: 1, answers: [], checkItems: [{ id: 'check', content: 'Habit', isCompleted: true }] }]
+    }, new Date('2026-01-01T12:00:00'));
+    expect(result.items[0].current).toBe(1);
+    expect(result.items[0].target).toBe(2);
+    expect(result.items[0].progress).toBe(50);
+    expect(result.items[1].current).toBe(1);
+    expect(result.items[1].target).toBe(24);
+    expect(result.items[1].progress).toBeCloseTo(100 / 24);
+    expect(result.items[1].details.keepRate).toBe(1);
+  });
+
+  it('uses the deadline boundary for failed status and reaches completed as soon as all items finish', () => {
+    const goal = makeGoal([metric('hours', { targetValue: 1 })], ['2026-01-01', '2026-01-01']);
+    const context = { todos: [], logs: [log('done', '2026-01-01T10:00:00', '2026-01-01T11:00:00', 3600)] };
+    expect(evaluateGoal(goal, context, new Date('2026-01-01T12:00:00')).status).toBe('completed');
+    expect(evaluateGoal(goal, { todos: [], logs: [] }, new Date('2026-01-02T00:00:00')).status).toBe('failed');
+  });
+});

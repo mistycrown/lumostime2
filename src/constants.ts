@@ -1,5 +1,6 @@
 /**
  * @file constants.ts
+ * @updated 2026-11-23: Adds the independent v2 goal overview route title.
  * @input None
  * @output Static Data (Colors, Categories, Initial States, Templates)
  * @pos Global Configuration & Static Data
@@ -602,6 +603,7 @@ export const VIEW_TITLES: Record<AppView, string> = {
   [AppView.REVIEW]: 'Chronicle',
   [AppView.SETTINGS]: '设置',
   [AppView.SCENE]: '场景',
+  [AppView.GOALS]: '目标总览',
 };
 
 // ========== Daily Review Templates (每日回顾模板) ==========

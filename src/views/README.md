@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-23: `GoalOverviewView` provides the independent v2 goal workspace with status/scope filters and evaluator-backed item summaries.
+
 Update 2026-11-22: `TodoView` preserves the quick-todo kind and clears activity links when creating a schedule item from the `New` tab; the application hides bottom navigation while the schedule assignment modal is open.
 
 Update 2026-11-20: Todo week titles show a strikethrough based on current task completion, using today's occurrence status for recurring tasks.

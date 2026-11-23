@@ -299,6 +299,22 @@ describe('DataRepository', () => {
     expect(values.has(USER_DATA_KEYS.MAJOR_GOALS)).toBe(false);
   });
 
+  it('backs up legacy goals and writes one deterministic v2 container per legacy source', async () => {
+    const repository = new InMemoryStorageRepository();
+    const legacy = createLegacyStorageAdapter(new Map([
+      [USER_DATA_KEYS.GOALS, [{ id: 'phase', title: 'Phase', scopeId: 'scope', metric: 'duration_raw', targetValue: 1, startDate: '2026-01-01', endDate: '2026-01-02', status: 'active', majorGoalId: 'major' }]],
+      [USER_DATA_KEYS.MAJOR_GOALS, [{ id: 'major', title: 'Major', scopeId: 'scope', metric: 'duration_raw', targetValue: 1, startDate: '2026-01-01', endDate: '2026-01-02', status: 'active', createdAt: '2026-01-01', updatedAt: '2026-01-01' }]]
+    ]));
+    const dataRepository = new DataRepository(repository, legacy.adapter);
+    const first = await dataRepository.loadCategoryScopeSnapshot();
+    const second = await dataRepository.loadCategoryScopeSnapshot();
+    expect(first.goalsV2).toEqual(second.goalsV2);
+    expect(first.goalsV2).toHaveLength(1);
+    expect(first.goalsV2[0].items).toHaveLength(1);
+    expect(first.goalsV2[0].items[0].kind).toBe('log_metric');
+    expect(await repository.getMeta('goal-v2-migration-backup')).toMatchObject({ schemaVersion: 1, goals: expect.any(Array), majorGoals: expect.any(Array) });
+  });
+
   it('hydrates archived achievement bottles and carryover meta for the seal-and-shatter flow', async () => {
     const repository = new InMemoryStorageRepository();
 

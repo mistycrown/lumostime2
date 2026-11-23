@@ -1,5 +1,6 @@
 /**
  * @file goalUtils.ts
+ * @updated 2026-11-23: Re-exports the v2 evaluator as the shared goal calculation entry point.
  * @input Goal objects, Logs array, Todos array
  * @output Progress calculations (current value, target value, percentage) for Goals
  * @pos Utility (Goal Logic)
@@ -13,6 +14,10 @@
 import { Category, Goal, Log, Scope, TodoCategory, TodoItem } from '../types';
 import { filterCountableLogs } from './statLogUtils';
 import { matchesFilter, matchesTodoFilter, parseFilterExpression } from './filterUtils';
+
+// v2 callers should use this single evaluator instead of rebuilding progress in a view.
+export { evaluateGoal } from './goalEvaluation';
+export type { GoalEvaluation, GoalEvaluationContext, GoalItemEvaluation } from './goalEvaluation';
 
 export const getGoalFilterExpression = (
     goal: Pick<Goal, 'filterExpression' | 'filterActivityIds' | 'filterTodoCategories'>,

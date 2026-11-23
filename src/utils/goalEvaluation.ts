@@ -1,0 +1,308 @@
+/**
+ * @file goalEvaluation.ts
+ * @input GoalV2 plus logs, todos, filters and daily-review context
+ * @output One authoritative progress and lifecycle result for a v2 goal
+ * @pos Utility (Goal Engine)
+ * @description Pure v2 goal evaluation. All date windows are local-calendar half-open ranges.
+ * @updated 2026-11-23: Adds weighted item evaluation, clipped logs and limit-stage scoring.
+ */
+import {
+  Category,
+  CheckTemplate,
+  DailyReview,
+  GoalItem,
+  GoalMetricCheckpoint,
+  GoalV2,
+  Log,
+  Scope,
+  TodoCategory,
+  TodoItem
+} from '../types';
+import { filterCountableLogs } from './statLogUtils';
+import { matchesFilter, matchesTodoFilter, parseFilterExpression } from './filterUtils';
+
+export interface GoalEvaluationContext {
+  logs: Log[];
+  todos: TodoItem[];
+  categories?: Category[];
+  scopes?: Scope[];
+  todoCategories?: TodoCategory[];
+  dailyReviews?: DailyReview[];
+  checkTemplates?: CheckTemplate[];
+}
+
+export interface GoalItemEvaluation {
+  itemId: string;
+  kind: GoalItem['kind'];
+  progress: number;
+  current: number;
+  target?: number;
+  details: Record<string, unknown>;
+}
+
+export interface GoalEvaluation {
+  goalId: string;
+  progress: number;
+  status: GoalV2['status'];
+  items: GoalItemEvaluation[];
+}
+
+interface DateWindow {
+  start: number;
+  end: number;
+}
+
+const clamp = (value: number, min = 0, max = 100): number => Math.min(max, Math.max(min, value));
+
+const parseDate = (value: string): Date => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) throw new Error(`Invalid calendar date: ${value}`);
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (
+    date.getFullYear() !== Number(match[1])
+    || date.getMonth() !== Number(match[2]) - 1
+    || date.getDate() !== Number(match[3])
+  ) throw new Error(`Invalid calendar date: ${value}`);
+  return date;
+};
+
+const dateWindow = (startDate: string, endDate: string): DateWindow => {
+  const start = parseDate(startDate);
+  const end = parseDate(endDate);
+  const endExclusive = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+  if (endExclusive.getTime() <= start.getTime()) throw new Error('Goal endDate must not precede startDate');
+  return { start: start.getTime(), end: endExclusive.getTime() };
+};
+
+const resolveWindow = (goal: GoalV2, startDate?: string, endDate?: string): DateWindow => (
+  dateWindow(startDate || goal.startDate, endDate || goal.endDate)
+);
+
+const overlapSeconds = (log: Log, window: DateWindow): number => {
+  const start = Math.max(log.startTime, window.start);
+  const end = Math.min(log.endTime, window.end);
+  return Math.max(0, (end - start) / 1000);
+};
+
+const localDateKey = (timestamp: number): string => {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const matchesLogItem = (
+  log: Log,
+  goal: GoalV2,
+  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  context: GoalEvaluationContext
+): boolean => {
+  if (log.isPlanned === true || !log.scopeIds?.includes(goal.scopeId)) return false;
+  if (!item.filterExpression?.trim()) return true;
+  const condition = parseFilterExpression(item.filterExpression);
+  return matchesFilter(log, condition, {
+    categories: context.categories || [],
+    scopes: context.scopes || [],
+    todos: context.todos,
+    todoCategories: context.todoCategories || []
+  });
+};
+
+const relevantLogs = (
+  goal: GoalV2,
+  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  context: GoalEvaluationContext,
+  window: DateWindow
+): Array<{ log: Log; overlap: number }> => filterCountableLogs(context.logs)
+  .filter((log) => log.endTime > window.start && log.startTime < window.end && matchesLogItem(log, goal, item, context))
+  .map((log) => ({ log, overlap: overlapSeconds(log, window) }))
+  .filter(({ overlap }) => overlap > 0);
+
+const attributeNumber = (log: Log, attributeId: string): number => {
+  const value = log.attributeValues?.find((entry) => entry.attributeId === attributeId);
+  if (!value || !('value' in value)) return 0;
+  if (typeof value.value === 'number') return Number.isFinite(value.value) ? value.value : 0;
+  if (typeof value.value === 'string' && value.value.trim()) {
+    const parsed = Number(value.value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+};
+
+const activeDays = (rows: Array<{ log: Log; overlap: number }>, window: DateWindow): number => {
+  const days = new Set<string>();
+  for (const { log } of rows) {
+    const start = Math.max(log.startTime, window.start);
+    const end = Math.min(log.endTime, window.end);
+    for (let cursor = new Date(start); cursor.getTime() < end;) {
+      days.add(localDateKey(cursor.getTime()));
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    }
+  }
+  return days.size;
+};
+
+const evaluateLogMetric = (
+  goal: GoalV2,
+  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  context: GoalEvaluationContext,
+  now: Date
+): GoalItemEvaluation => {
+  const window = resolveWindow(goal, item.startDate, item.endDate);
+  const rows = relevantLogs(goal, item, context, window);
+  if (item.metric === 'duration_limit') {
+    const stages: GoalMetricCheckpoint[] = item.checkpoints?.length
+      ? item.checkpoints
+      : [{ id: `${item.id}:stage`, title: item.title, startDate: item.startDate || goal.startDate, endDate: item.endDate || goal.endDate, targetValue: item.targetValue }];
+    const stageResults = stages.map((stage) => {
+      const stageWindow = dateWindow(stage.startDate, stage.endDate);
+      const used = relevantLogs(goal, item, context, stageWindow).reduce((sum, row) => sum + row.overlap, 0);
+      const start = stageWindow.start;
+      const end = stageWindow.end;
+      const elapsed = now.getTime() <= start ? 0 : now.getTime() >= end ? 1 : (now.getTime() - start) / (end - start);
+      const ratio = stage.targetValue > 0 ? used / stage.targetValue : Number.POSITIVE_INFINITY;
+      const score = now.getTime() < start
+        ? 0
+        : now.getTime() >= end
+          ? (ratio <= 1 ? 100 : clamp(2 - ratio) * 100)
+          : elapsed * (ratio <= 1 ? 100 : clamp(2 - ratio) * 100);
+      const days = Math.max(1, Math.round((end - start) / 86400000));
+      return { ...stage, used, score, weight: stage.weight ?? days, ratio };
+    });
+    const totalWeight = stageResults.reduce((sum, stage) => sum + stage.weight, 0);
+    const progress = totalWeight > 0
+      ? stageResults.reduce((sum, stage) => sum + stage.score * stage.weight, 0) / totalWeight
+      : 0;
+    const currentStage = stageResults.find((stage) => now.getTime() >= dateWindow(stage.startDate, stage.endDate).start && now.getTime() < dateWindow(stage.startDate, stage.endDate).end)
+      || [...stageResults].reverse().find((stage) => now.getTime() >= dateWindow(stage.startDate, stage.endDate).end)
+      || stageResults[0];
+    return {
+      itemId: item.id,
+      kind: item.kind,
+      progress: clamp(progress),
+      current: currentStage?.used || 0,
+      target: item.targetValue,
+      details: { stages: stageResults, currentStageId: currentStage?.id }
+    };
+  }
+
+  let current = 0;
+  if (item.metric === 'duration_raw') current = rows.reduce((sum, row) => sum + row.overlap, 0);
+  if (item.metric === 'duration_weighted') current = rows.reduce((sum, row) => sum + row.overlap * ((row.log.focusScore || 0) / 5), 0);
+  if (item.metric === 'frequency_days') current = activeDays(rows, window);
+  if (item.metric === 'record_count') current = rows.filter((row) => row.log.startTime >= window.start && row.log.startTime < window.end).length;
+  if (item.metric === 'attribute_sum' && item.attributeConfig) current = rows
+    .filter((row) => row.log.activityId === item.attributeConfig?.activityId && row.log.startTime >= window.start && row.log.startTime < window.end)
+    .reduce((sum, row) => sum + attributeNumber(row.log, item.attributeConfig!.attributeId), 0);
+  const target = item.targetValue;
+  return {
+    itemId: item.id,
+    kind: item.kind,
+    progress: target > 0 ? clamp((current / target) * 100) : 0,
+    current,
+    target,
+    details: { matchedLogIds: rows.map((row) => row.log.id) }
+  };
+};
+
+const descendants = (parentId: string, todos: TodoItem[]): TodoItem[] => {
+  const children = todos.filter((todo) => todo.parentTodoId === parentId);
+  return children.flatMap((child) => {
+    const nested = descendants(child.id, todos);
+    return nested.length ? nested : [child];
+  });
+};
+
+const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo_project' }>, context: GoalEvaluationContext): GoalItemEvaluation => {
+  if (item.mode === 'bound_parent_todo' && item.parentTodoId) {
+    const parent = context.todos.find((todo) => todo.id === item.parentTodoId);
+    const leaves = parent ? descendants(parent.id, context.todos).filter((todo) => !todo.abandonedAt) : [];
+    const candidates = leaves.length ? leaves : parent && !parent.abandonedAt ? [parent] : [];
+    const completed = candidates.filter((todo) => todo.isCompleted && !todo.abandonedAt).length;
+    return {
+      itemId: item.id,
+      kind: item.kind,
+      progress: candidates.length ? (completed / candidates.length) * 100 : 0,
+      current: completed,
+      target: candidates.length,
+      details: { parentTodoFound: Boolean(parent), leafTodoIds: candidates.map((todo) => todo.id) }
+    };
+  }
+  const window = resolveWindow(goal, item.startDate, item.endDate);
+  const condition = item.filterExpression?.trim() ? parseFilterExpression(item.filterExpression) : null;
+  const completed = context.todos.filter((todo) => {
+    if (!todo.isCompleted || todo.abandonedAt || !todo.completedAt || !todo.defaultScopeIds?.includes(goal.scopeId)) return false;
+    const completedAt = new Date(todo.completedAt).getTime();
+    if (completedAt < window.start || completedAt >= window.end) return false;
+    return condition ? matchesTodoFilter(todo, condition, { categories: context.categories || [], scopes: context.scopes || [], todoCategories: context.todoCategories || [] }) : true;
+  }).length;
+  const target = item.targetValue || 0;
+  return { itemId: item.id, kind: item.kind, progress: target > 0 ? clamp((completed / target) * 100) : 0, current: completed, target, details: {} };
+};
+
+const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate' }>, context: GoalEvaluationContext, now: Date): GoalItemEvaluation => {
+  const window = resolveWindow(goal, item.startDate, item.endDate);
+  const reviews = context.dailyReviews || [];
+  const start = new Date(window.start);
+  const end = new Date(window.end);
+  let expected = 0;
+  let completed = 0;
+  for (const date = new Date(start); date.getTime() < end.getTime(); date.setDate(date.getDate() + 1)) {
+    expected += 1;
+    const review = reviews.find((entry) => entry.date === localDateKey(date.getTime()));
+    if (review?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted)) completed += 1;
+  }
+  const todayKey = localDateKey(Math.min(now.getTime(), window.end - 1));
+  const elapsedUntil = Math.min(now.getTime(), window.end - 1);
+  let elapsedExpected = 0;
+  for (const date = new Date(start); date.getTime() < end.getTime() && date.getTime() <= elapsedUntil; date.setDate(date.getDate() + 1)) elapsedExpected += 1;
+  const elapsedCompleted = reviews.filter((entry) => entry.date >= localDateKey(window.start) && entry.date <= todayKey)
+    .filter((entry) => entry.checkItems?.some((check) => check.id === item.habitId && check.isCompleted)).length;
+  const target = Math.max(1, Math.ceil(expected * item.targetRate));
+  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0 } };
+};
+
+const evaluateMilestone = (item: Extract<GoalItem, { kind: 'manual_milestone' }>): GoalItemEvaluation => {
+  let progress = 0;
+  let current = 0;
+  if (item.inputType === 'boolean') {
+    progress = item.isCompleted ? 100 : 0;
+    current = item.isCompleted ? 1 : 0;
+  } else if (item.inputType === 'numeric') {
+    const start = item.startValue || 0;
+    const currentValue = item.currentValue ?? start;
+    const target = item.targetValue ?? start;
+    const delta = target - start;
+    progress = delta === 0 ? (currentValue === target ? 100 : 0) : (delta > 0 ? ((currentValue - start) / delta) * 100 : ((start - currentValue) / (start - target)) * 100);
+    current = currentValue;
+  } else {
+    const stages = item.stages || [];
+    const totalWeight = stages.reduce((sum, stage) => sum + stage.weight, 0);
+    current = stages.filter((stage) => stage.isCompleted).length;
+    progress = totalWeight > 0 ? (stages.filter((stage) => stage.isCompleted).reduce((sum, stage) => sum + stage.weight, 0) / totalWeight) * 100 : 0;
+  }
+  return { itemId: item.id, kind: item.kind, progress: clamp(progress), current, target: item.targetValue, details: { stages: item.stages || [] } };
+};
+
+export const evaluateGoal = (goal: GoalV2, context: GoalEvaluationContext, now: Date = new Date()): GoalEvaluation => {
+  const items = goal.items.map((item): GoalItemEvaluation => {
+    switch (item.kind) {
+      case 'log_metric': return evaluateLogMetric(goal, item, context, now);
+      case 'todo_project': return evaluateTodoProject(goal, item, context);
+      case 'habit_rate': return evaluateHabit(goal, item, context, now);
+      case 'manual_milestone': return evaluateMilestone(item);
+      default: {
+        const exhaustive: never = item;
+        return exhaustive;
+      }
+    }
+  });
+  const totalWeight = goal.items.reduce((sum, item) => sum + Math.max(0, item.weight), 0);
+  const progress = totalWeight > 0 ? items.reduce((sum, item, index) => sum + clamp(item.progress) * Math.max(0, goal.items[index].weight), 0) / totalWeight : 0;
+  const status = goal.status === 'archived' || goal.status === 'paused'
+    ? goal.status
+    : progress >= 100
+      ? 'completed'
+      : now.getTime() >= dateWindow(goal.startDate, goal.endDate).end
+        ? 'failed'
+        : 'active';
+  return { goalId: goal.id, progress: clamp(progress), status, items };
+};

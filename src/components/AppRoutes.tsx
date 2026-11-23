@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-23: Routes the v2 goal overview as an independent application view.
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
  * @updated 2026-11-15: Passes share feedback to individual daily-check details.
@@ -87,6 +88,7 @@ import { ReviewHubView } from '../views/ReviewHubView';
 import { TagDetailView } from '../views/TagDetailView';
 import { CategoryDetailView } from '../views/CategoryDetailView';
 import { TagsView } from '../views/TagsView';
+import { GoalOverviewView } from '../views/GoalOverviewView';
 import { TodoBatchManageView } from '../views/TodoBatchManageView';
 import { TodoView } from '../views/TodoView';
 import { ScopeDetailView } from '../views/ScopeDetailView';
@@ -1259,6 +1261,8 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     onAddGoal={handleAddGoal}
                 />
             );
+        case AppView.GOALS:
+            return <GoalOverviewView />;
         default:
             return null;
     }

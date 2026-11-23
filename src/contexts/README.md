@@ -1,5 +1,7 @@
 # Application contexts
 
+Update 2026-11-23: `CategoryScopeContext` hydrates and persists `goalsV2` alongside the legacy goal collections.
+
 Update 2026-11-20: `PrivacyProvider` supplies a separate presentation context for equal-length todo, daily-check, group and note examples. Example numbering stays stable while toggling privacy. Source objects and editable drafts remain unchanged; masked text inputs are read-only until privacy mode is disabled.
 
 Update 2026-11-09: `CategoryScopeContext.handleUpdateCategories` also refreshes a running session when only its activity UI icon changes. Confirmed setup writes reuse these existing category/timer and todo state paths after durable core persistence.

@@ -1,5 +1,6 @@
 /**
  * @file DesktopNavigation.tsx
+ * @updated 2026-11-23: Adds direct navigation to the independent goal workspace.
  * @updated 2026-11-09: Provides global desktop tool shortcuts without the redundant scope shortcut.
  * @updated 2026-11-09: Applies independent desktop primary and shortcut visibility preferences.
  * @updated 2026-11-10: Keeps desktop navigation switchable over detail surfaces and adds direct collection, achievement and daily-check routes.
@@ -12,7 +13,7 @@
  * @updated 2026-11-08: Adds the paper-inspired desktop workspace rail.
  */
 import React from 'react';
-import { Award, BookOpen, ChartNoAxesCombined, Clock3, Filter, Image, ListTodo, Network, PanelLeftClose, PanelLeftOpen, RefreshCw, Scale, Search, Settings, Sparkles, Star, Tags, Waypoints } from 'lucide-react';
+import { Award, BookOpen, ChartNoAxesCombined, Clock3, Filter, Image, ListTodo, Network, PanelLeftClose, PanelLeftOpen, RefreshCw, Scale, Search, Settings, Sparkles, Star, Tags, Target, Waypoints } from 'lucide-react';
 import { AppView } from '../types';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useSettings } from '../contexts/SettingsContext';
@@ -115,6 +116,11 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
       </button>
       </div>
       <nav id="desktop-primary-navigation" className="desktop-nav-items" aria-label="主导航">
+        <button type="button" className="desktop-nav-item" title="目标" aria-label="目标" aria-current={isActive(AppView.GOALS) ? 'page' : undefined}
+          onClick={() => openView(AppView.GOALS)}>
+          <Target size={18} strokeWidth={1.5} aria-hidden="true" />
+          <span>目标</span><span className="desktop-nav-english" aria-hidden="true">Goals</span>
+        </button>
         {items.map(({ view, label, english, icon: Icon }) => (
           <button key={view} type="button" className="desktop-nav-item" title={label} aria-label={label} aria-current={isActive(view) ? 'page' : undefined}
             onClick={() => openView(view)}>
