@@ -11,11 +11,12 @@
  * @updated 2026-11-03: Match scope-detail goal progress by inheriting series rules and providing the full filter context to cards.
  * @updated 2026-11-18: Show current-period cards and expired cards with undismissed alerts; hide future goals.
  * @updated 2026-11-18: Separate goal-state alerts from the scope title and description.
+ * @updated 2026-11-23: Shows v2 goal containers in each scope summary and routes to their detail workspace.
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
 import React, { useMemo, useState } from 'react';
-import { Scope, Goal, Log, TodoCategory, Category, TodoItem, MajorGoal } from '../types';
+import { Scope, Goal, Log, TodoCategory, Category, TodoItem, MajorGoal, GoalV2 } from '../types';
 import { GoalCard } from '../components/GoalCard';
 import { GoalStatusAlert } from '../components/GoalStatusAlert';
 import { Settings2, Archive, ChevronDown, ChevronRight } from 'lucide-react';
@@ -25,6 +26,7 @@ import { getNormalizedScopeIds } from '../utils/scopeStatsUtils';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { applyMajorGoalInheritance } from '../utils/goalInheritanceUtils';
 import { getGoalDateRange } from '../utils/goalUtils';
+import { evaluateGoal } from '../utils/goalEvaluation';
 
 
 interface ScopeViewProps {
@@ -32,6 +34,7 @@ interface ScopeViewProps {
     logs: Log[];
     goals: Goal[];
     majorGoals: MajorGoal[]; // 添加目标系列
+    goalsV2?: GoalV2[];
     todos: TodoItem[];
     categories?: Category[];
     todoCategories?: TodoCategory[];
@@ -41,6 +44,7 @@ interface ScopeViewProps {
     onExtendGoal?: (goalId: string, days: number) => void;
     onIncreaseGoalTarget?: (goalId: string, increaseAmount: number) => void;
     onAddGoal?: (scopeId: string, templateGoal?: Goal, majorGoalId?: string) => void; // 修改：支持传递目标系列ID
+    onOpenGoalV2?: (goal: GoalV2) => void;
 }
 
 export const ScopeView: React.FC<ScopeViewProps> = ({
@@ -48,6 +52,7 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
     logs,
     goals = [],
     majorGoals = [],
+    goalsV2 = [],
     todos = [],
     categories = [],
     todoCategories = [],
@@ -56,7 +61,8 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
     onArchiveGoal,
     onExtendGoal,
     onIncreaseGoalTarget,
-    onAddGoal
+    onAddGoal,
+    onOpenGoalV2
 }) => {
     // 用于管理已关闭的提示
     const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
@@ -224,6 +230,7 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
                             // 过期目标在提醒关闭前保留进度卡片。
                             return now >= start && (now <= end || !dismissedAlerts.has(goal.id));
                         });
+                        const v2Goals = goalsV2.filter((goal) => goal.scopeId === scope.id && !goal.deletedAt && goal.status !== 'archived').map((goal) => ({ goal, evaluation: evaluateGoal(goal, { logs, todos, categories, scopes, todoCategories }, new Date()) }));
 
                         return (
                             <div
@@ -290,6 +297,15 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
                                         </div>
                                     </>
                                 )}
+                                {v2Goals.length > 0 && <div className="mt-4 border-t border-stone-100 pt-3">
+                                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">新版目标</p>
+                                    <div className="space-y-2">
+                                        {v2Goals.map(({ goal, evaluation }) => <button key={goal.id} type="button" onClick={() => onOpenGoalV2?.(goal)} className="block w-full text-left">
+                                            <div className="flex items-center justify-between gap-3 text-xs"><span className="truncate text-stone-700">{goal.title}</span><span className="font-mono text-stone-500">{evaluation.progress.toFixed(0)}%</span></div>
+                                            <div className="mt-1 h-1 bg-stone-100"><div className="h-full bg-stone-700" style={{ width: `${evaluation.progress}%` }} /></div>
+                                        </button>)}
+                                    </div>
+                                </div>}
                             </div>
                         );
                     })

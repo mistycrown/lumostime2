@@ -1213,6 +1213,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                         categories={categories}
                         todos={todos}
                         goals={goals}
+                        goalsV2={goalsV2}
                         majorGoals={majorGoals}
                         scopes={scopes}
                         todoCategories={todoCategories}
@@ -1237,6 +1238,10 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                             setMajorGoals(nextMajorGoals);
                             setGoals(nextGoals);
                         }}
+                        onOpenGoalV2={(goal) => {
+                            setGoalV2DetailId(goal.id);
+                            setCurrentView(AppView.GOALS);
+                        }}
                         onEditTodo={openEditTodoModal}
                         onToggleTodo={handleToggleTodo}
                     />
@@ -1260,6 +1265,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     logs={logs}
                     goals={goals}
                     majorGoals={majorGoals}
+                    goalsV2={goalsV2}
                     todos={todos}
                     categories={categories}
                     todoCategories={todoCategories}
@@ -1269,6 +1275,10 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     onExtendGoal={handleExtendGoal}
                     onIncreaseGoalTarget={handleIncreaseGoalTarget}
                     onAddGoal={handleAddGoal}
+                    onOpenGoalV2={(goal) => {
+                        setGoalV2DetailId(goal.id);
+                        setCurrentView(AppView.GOALS);
+                    }}
                 />
             );
         case AppView.GOALS:

@@ -3,6 +3,7 @@
  * @file ScopeDetailView.tsx
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-19: Identifies the scope for its saved timeline calendar mode.
+ * @updated 2026-11-23: Includes evaluator-backed v2 goals in the scope goal tab.
  * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Adds independently persisted record-duration/note statistic cards.
  * @updated 2026-08-06: Added archive and restore control for domains.
@@ -19,7 +20,7 @@
 import { PrivacyText } from '../components/PrivacyText';
 import { useBufferedRecord } from '../hooks/useBufferedRecord';
 import React, { useMemo, useState } from 'react';
-import { Scope, Log, Category, TodoItem, TodoCategory, Goal, MajorGoal } from '../types';
+import { Scope, Log, Category, TodoItem, TodoCategory, Goal, MajorGoal, GoalV2 } from '../types';
 import { CalendarWidget } from '../components/CalendarWidget';
 import { MatrixAnalysisChart } from '../components/MatrixAnalysisChart';
 import { DateRangeFilter, RangeType } from '../components/DateRangeFilter';
@@ -44,6 +45,7 @@ import { NoteTemplateManager } from '../components/NoteTemplateManager';
 import { AssociatedTodoList } from '../components/AssociatedTodoList';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { RecordStatistics } from '../components/RecordStatistics';
+import { evaluateGoal } from '../utils/goalEvaluation';
 
 interface ScopeDetailViewProps {
     scope: Scope;
@@ -52,6 +54,7 @@ interface ScopeDetailViewProps {
     todos: TodoItem[];
     goals: Goal[];
     majorGoals: MajorGoal[];
+    goalsV2?: GoalV2[];
     scopes?: Scope[];
     todoCategories?: TodoCategory[];
     onBack: () => void;
@@ -68,6 +71,7 @@ interface ScopeDetailViewProps {
     onDeleteMajorGoal?: (majorGoalId: string) => void;
     onArchiveMajorGoal?: (majorGoalId: string) => void;
     onBatchUpdateGoals?: (majorGoals: MajorGoal[], goals: Goal[]) => void;
+    onOpenGoalV2?: (goal: GoalV2) => void;
 }
 
 export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
@@ -77,6 +81,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
     todos,
     goals,
     majorGoals,
+    goalsV2 = [],
     scopes = [],
     todoCategories = [],
     onBack,
@@ -92,7 +97,8 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
     onEditMajorGoal,
     onDeleteMajorGoal,
     onArchiveMajorGoal,
-    onBatchUpdateGoals
+    onBatchUpdateGoals,
+    onOpenGoalV2
 }) => {
     const customColors = useCustomColors();
     const { isGoalBatchManaging, setIsGoalBatchManaging } = useNavigation();
@@ -703,10 +709,18 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
                 }, { success: 0, failed: 0 });
                 
                 const archivedCount = archivedGoals.length + archivedMajorGoals.length;
-                const hasAnyGoals = activeGoals.length > 0 || activeMajorGoals.length > 0 || archivedCount > 0;
+                const v2Goals = goalsV2.filter((goal) => goal.scopeId === scope.id && !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, { logs, todos, categories, scopes, todoCategories }, new Date()) }));
+                const hasAnyGoals = v2Goals.length > 0 || activeGoals.length > 0 || activeMajorGoals.length > 0 || archivedCount > 0;
 
                 return (
                     <div className="max-w-3xl mx-auto">
+                        {v2Goals.length > 0 && <section className="mb-8 border-b border-stone-200 pb-6">
+                            <div className="mb-4 flex items-center justify-between"><h3 className="text-xs font-bold uppercase tracking-widest text-stone-500">新版目标</h3><span className="text-[10px] text-stone-400">统一进度</span></div>
+                            <div className="space-y-3">{v2Goals.map(({ goal, evaluation }) => <button key={goal.id} type="button" onClick={() => onOpenGoalV2?.(goal)} className="block w-full text-left">
+                                <div className="flex items-center justify-between gap-3 text-sm"><span className="truncate text-stone-800">{goal.title}</span><span className="font-mono text-xs text-stone-500">{evaluation.progress.toFixed(1)}%</span></div>
+                                <div className="mt-2 h-1.5 bg-stone-100"><div className="h-full bg-stone-800" style={{ width: `${evaluation.progress}%` }} /></div>
+                            </button>)}</div>
+                        </section>}
                         {/* 空状态 */}
                         {!hasAnyGoals ? (
                             <div className="py-16 text-center">
