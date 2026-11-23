@@ -4,7 +4,7 @@
  * @output One authoritative progress and lifecycle result for a v2 goal
  * @pos Utility (Goal Engine)
  * @description Pure v2 goal evaluation. All date windows are local-calendar half-open ranges.
- * @updated 2026-11-23: Adds weighted item evaluation, clipped logs and limit-stage scoring.
+ * @updated 2026-11-23: Adds weekly habit cadence evaluation alongside weighted items, clipped logs and limit-stage scoring.
  */
 import {
   Category,
@@ -272,7 +272,18 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
   const end = new Date(window.end);
   let expected = 0;
   let completed = 0;
+  const habitTemplate = context.checkTemplates?.flatMap((template) => template.items).find((entry) => entry.id === item.habitId);
+  const repeatRule = habitTemplate?.repeatRule;
+  const shouldCount = (date: Date): boolean => {
+    if (!repeatRule || repeatRule.frequency === 'daily') return true;
+    const weekdays = repeatRule.weekdays?.length ? repeatRule.weekdays : [date.getDay()];
+    if (!weekdays.includes(date.getDay())) return false;
+    const interval = Math.max(1, repeatRule.interval || 1);
+    const anchor = new Date(window.start);
+    return Math.floor(Math.floor((date.getTime() - anchor.getTime()) / 86400000) / 7) % interval === 0;
+  };
   for (const date = new Date(start); date.getTime() < end.getTime(); date.setDate(date.getDate() + 1)) {
+    if (!shouldCount(date)) continue;
     expected += 1;
     const review = reviews.find((entry) => entry.date === localDateKey(date.getTime()));
     if (review?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted)) completed += 1;
@@ -280,14 +291,17 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
   const todayKey = localDateKey(Math.min(now.getTime(), window.end - 1));
   const elapsedUntil = Math.min(now.getTime(), window.end - 1);
   let elapsedExpected = 0;
-  for (const date = new Date(start); date.getTime() < end.getTime() && date.getTime() <= elapsedUntil; date.setDate(date.getDate() + 1)) elapsedExpected += 1;
+  for (const date = new Date(start); date.getTime() < end.getTime() && date.getTime() <= elapsedUntil; date.setDate(date.getDate() + 1)) if (shouldCount(date)) elapsedExpected += 1;
   const elapsedCompleted = reviews.filter((entry) => entry.date >= localDateKey(window.start) && entry.date <= todayKey)
+    .filter((entry) => shouldCount(new Date(`${entry.date}T00:00:00`)))
     .filter((entry) => entry.checkItems?.some((check) => check.id === item.habitId && check.isCompleted)).length;
   const target = Math.max(1, Math.ceil(expected * item.targetRate));
-  const calendar = Array.from({ length: expected }, (_, index) => {
-    const dateKey = localDateKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + index).getTime());
+  const calendar = Array.from({ length: Math.ceil((window.end - window.start) / 86400000) }, (_, index) => {
+    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
+    const dateKey = localDateKey(date.getTime());
+    const expectedDay = shouldCount(date);
     const didComplete = reviews.find((entry) => entry.date === dateKey)?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted) || false;
-    return { date: dateKey, expected: true, completed: didComplete };
+    return { date: dateKey, expected: expectedDay, completed: expectedDay && didComplete };
   });
   return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0, calendar } };
 };

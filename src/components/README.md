@@ -6,6 +6,8 @@ Update 2026-11-23: `GoalReviewOverview` adds a read-only active-goal progress sn
 
 Update 2026-11-23: `GoalV2Editor` previews matching log records and accepts duration targets in decimal hours or minutes while persisting seconds.
 
+Update 2026-11-23: Goal habit calendars distinguish expected days from days without a scheduled check-in.
+
 Update 2026-11-23: `SearchView` includes v2 goals, progress-item names and milestone-stage names in global search.
 
 Update 2026-11-23: `GoalV2Editor` edits checkpoint windows with digit-only dates and validates positive targets plus non-overlapping limit phases before saving.

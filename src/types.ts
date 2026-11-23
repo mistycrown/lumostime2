@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-23: Adds optional daily-check cadence metadata used by goal habit-rate evaluation.
  * @updated 2026-11-23: Adds v2 goal containers, weighted progress items and migration records.
  * @updated 2026-11-15: Adds sparse original-date to scheduled-date occurrence reschedules.
  * @updated 2026-11-08: Preserves optional per-todo emoji and UI icon for guided activity setup.
@@ -1318,6 +1319,7 @@ export interface CheckTemplateItem {
   manualMode?: 'binary' | 'count'; // Binary toggle or count mode for manual checks
   targetCount?: number; // Target count for count-mode manual checks
   autoConfig?: AutoCheckConfig; // Automatic check config, only valid for auto checks
+  repeatRule?: { frequency: 'daily' | 'weekly'; interval?: number; weekdays?: number[] };
 }
 
 // Automatic daily check config

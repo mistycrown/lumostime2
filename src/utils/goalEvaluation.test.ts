@@ -81,6 +81,18 @@ describe('evaluateGoal', () => {
     expect(result.items[0].current).toBe(2);
   });
 
+  it('uses a weekly repeat rule when calculating expected habit check-ins', () => {
+    const goal = makeGoal([{ id: 'habit-item', title: 'Weekly habit', kind: 'habit_rate', habitId: 'weekly-check', targetRate: 1, weight: 1, order: 0 }], ['2026-01-01', '2026-01-14']);
+    const result = evaluateGoal(goal, {
+      logs: [],
+      todos: [],
+      dailyReviews: [],
+      checkTemplates: [{ id: 'template', title: 'Habits', enabled: true, order: 0, isDaily: true, items: [{ id: 'weekly-check', content: 'Weekly', repeatRule: { frequency: 'weekly', weekdays: [1] } }] }]
+    }, new Date('2026-01-14T12:00:00'));
+    expect(result.items[0].target).toBe(2);
+    expect((result.items[0].details as { calendar: Array<{ expected: boolean }> }).calendar.filter((day) => day.expected)).toHaveLength(2);
+  });
+
   it('counts only non-abandoned todo leaves and calculates a daily-check target against the full period', () => {
     const parent = { id: 'parent', categoryId: 'todo-category', title: 'Project', isCompleted: false };
     const todos = [
