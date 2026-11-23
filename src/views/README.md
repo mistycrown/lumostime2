@@ -12,6 +12,8 @@ Update 2026-11-23: `GoalOverviewView` offers same-scope v2 goal merging while pr
 
 Update 2026-11-23: Todo rows show an active v2 goal badge for bound parent projects and link directly to goal details.
 
+Update 2026-11-23: Goal overview persists automatic completed/failed lifecycle transitions with timestamps from the unified evaluator.
+
 Update 2026-11-23: `SearchView` can open a matching goal directly in the v2 goal workspace.
 
 Update 2026-11-23: `TimelineView` evaluates v2 goals through the shared engine for end-date nodes and opens the v2 detail workspace.

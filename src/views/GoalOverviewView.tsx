@@ -81,6 +81,18 @@ export const GoalOverviewView: React.FC = () => {
   const now = useMemo(() => new Date(), []);
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
   const rows = useMemo(() => goalsV2.filter((goal) => !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })), [context, goalsV2, now]);
+  useEffect(() => {
+    const transitions = rows.filter(({ goal, evaluation }) => goal.status === 'active' && (evaluation.status === 'completed' || evaluation.status === 'failed'));
+    if (!transitions.length) return;
+    const timestamp = now.toISOString();
+    setGoalsV2((previous) => previous.map((goal) => {
+      const transition = transitions.find((entry) => entry.goal.id === goal.id);
+      if (!transition || goal.status !== 'active') return goal;
+      return transition.evaluation.status === 'completed'
+        ? { ...goal, status: 'completed', completedAt: goal.completedAt || timestamp, updatedAt: timestamp }
+        : { ...goal, status: 'failed', failedAt: goal.failedAt || timestamp, updatedAt: timestamp };
+    }));
+  }, [now, rows, setGoalsV2]);
   const alertCandidates = useMemo(() => getAlertCandidates(rows, now), [now, rows]);
   const visibleAlerts = alertCandidates.filter((candidate) => !alertRecords.some((record) => record.goalId === candidate.goalId && record.alertType === candidate.alertType && record.triggerKey === candidate.triggerKey && record.dismissedAt));
 
