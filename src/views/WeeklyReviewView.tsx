@@ -15,7 +15,7 @@
  */
 import React, { useState, useMemo, useEffect } from 'react';
 import { ChevronLeft, Trash2, Sparkles, Edit3, RefreshCw, X, Calendar } from 'lucide-react';
-import { WeeklyReview, ReviewTemplate, ReviewAnswer, Category, Log, TodoCategory, TodoItem, Scope, ReviewQuestion, NarrativeTemplate, DailyReview } from '../types';
+import { WeeklyReview, ReviewTemplate, ReviewAnswer, Category, Log, TodoCategory, TodoItem, Scope, ReviewQuestion, NarrativeTemplate, DailyReview, GoalV2, CheckTemplate } from '../types';
 import { COLOR_OPTIONS } from '../constants';
 import * as LucideIcons from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -40,6 +40,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useAIChatWindow } from '../contexts/AIChatWindowContext';
 import { useBufferedRecord } from '../hooks/useBufferedRecord';
 import { filterCountableLogs } from '../utils/statLogUtils';
+import { GoalReviewOverview } from '../components/GoalReviewOverview';
 
 interface WeeklyReviewViewProps {
     review: WeeklyReview;
@@ -52,6 +53,8 @@ interface WeeklyReviewViewProps {
     todoCategories: TodoCategory[];
     scopes: Scope[];
     dailyReviews: DailyReview[];
+    goalsV2?: GoalV2[];
+    checkTemplates?: CheckTemplate[];
     customNarrativeTemplates?: NarrativeTemplate[];
     onDelete: () => void;
     onUpdateReview: (review: WeeklyReview) => void;
@@ -82,6 +85,8 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
     todoCategories,
     scopes,
     dailyReviews,
+    goalsV2 = [],
+    checkTemplates = [],
     customNarrativeTemplates,
     onDelete,
     onUpdateReview: saveReview,
@@ -506,6 +511,9 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
                 {/* Tab 1: Data - 使用 StatsView 组件 */}
                 {activeTab === 'data' && (
                     <div className="flex-1 overflow-hidden animate-in fade-in duration-300">
+                        <div className="space-y-4 overflow-y-auto px-7 pb-4">
+                            <GoalReviewOverview goals={goalsV2} logs={logs} todos={todos} scopes={scopes} todoCategories={todoCategories} dailyReviews={dailyReviews} checkTemplates={checkTemplates} startDate={weekStartDate} endDate={weekEndDate} periodLabel="本周" />
+                        </div>
                         <React.Suspense fallback={<StatsViewFallback />}>
                         <StatsView
                             logs={logs}

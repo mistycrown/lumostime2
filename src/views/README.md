@@ -4,6 +4,8 @@ Update 2026-11-23: `GoalOverviewView` shows expiring, completed, failed and over
 
 Update 2026-11-23: `GoalOverviewView` now opens v2 goal details, white-box item evidence, adjustment history and lifecycle actions, with soft deletion and milestone updates.
 
+Update 2026-11-23: Weekly and monthly reviews show active-goal progress increments for the selected period.
+
 Update 2026-11-23: `SearchView` can open a matching goal directly in the v2 goal workspace.
 
 Update 2026-11-23: `TimelineView` evaluates v2 goals through the shared engine for end-date nodes and opens the v2 detail workspace.

@@ -2,6 +2,8 @@
 
 Update 2026-11-23: `GoalV2Editor` provides validated three-layer goal creation and editing for weighted log, todo, habit and milestone items.
 
+Update 2026-11-23: `GoalReviewOverview` adds a read-only active-goal progress snapshot to weekly and monthly review data tabs.
+
 Update 2026-11-23: `SearchView` includes v2 goals, progress-item names and milestone-stage names in global search.
 
 Update 2026-11-23: `GoalV2Editor` edits checkpoint windows with digit-only dates and validates positive targets plus non-overlapping limit phases before saving.
