@@ -5,6 +5,7 @@
  * @pos Component (Goal Editor)
  * @description Edits the three-layer goal model using digit-only local dates.
  * @updated 2026-11-23: Adds matching-log previews and decimal-hour/minute duration input.
+ * @updated 2026-11-23: Adds period presets, todo search/filter previews, checkpoint generation and adjustment reasons.
  */
 import React, { useMemo, useState } from 'react';
 import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log } from '../types';
