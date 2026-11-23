@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-23: `GoalV2Editor` adds date presets, parent-todo search/category filtering, leaf-task previews, optional milestone due dates and adjustment reasons.
+
 Update 2026-11-23: `GoalV2Editor` provides validated three-layer goal creation and editing for weighted log, todo, habit and milestone items.
 
 Update 2026-11-23: `GoalReviewOverview` adds a read-only active-goal progress snapshot to weekly and monthly review data tabs.

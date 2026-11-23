@@ -1,5 +1,7 @@
 # Services Architecture
 
+Update 2026-11-23: Goal setup proposals can preview and atomically confirm or undo complete `goals_v2` containers while retaining the legacy proposal path.
+
 Update 2026-11-18: Goal and achievement rule proposals support sparse edits by existing ID. Goal lifecycles and explicit series deletion choices go through the same confirmed and reversible goal transaction. Rules support attribute experience, disabling and explicit deletion. The existing current-bottle snapshot recalculation runs after confirmation or undo.
 
 Update 2026-11-18: Scene card proposals use the native seven card types and explicit per-slot deletions. The target catalog projects manual checks, review template questions and principle titles/groups. Linked targets are checked again before saving. Card-only proposals do not edit time blocks, run actions, or delete linked records.

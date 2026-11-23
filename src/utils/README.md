@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-23: `goalValidation.ts` validates v2 goal boundaries, positive weights, calendar dates, item variants and non-overlapping new limit checkpoints.
+
 Update 2026-11-23: `goalAlertStorage.ts` validates and persists dismissed v2 goal alerts by goal, alert type and trigger key.
 
 Update 2026-11-23: `goalMerge.ts` consolidates same-scope v2 containers while retaining each progress item's explicit statistics window.
