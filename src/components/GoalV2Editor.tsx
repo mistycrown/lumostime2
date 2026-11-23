@@ -4,11 +4,13 @@
  * @output Validated v2 goal container with one or more weighted progress items
  * @pos Component (Goal Editor)
  * @description Edits the three-layer goal model using digit-only local dates.
- * @updated 2026-11-23: Adds the first complete v2 goal and progress-item editor.
+ * @updated 2026-11-23: Adds matching-log previews and decimal-hour/minute duration input.
  */
 import React, { useMemo, useState } from 'react';
-import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate } from '../types';
+import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log } from '../types';
 import { CustomSelect } from './CustomSelect';
+import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
+import { filterCountableLogs } from '../utils/statLogUtils';
 
 interface GoalV2EditorProps {
   goal: GoalV2 | null;
@@ -17,6 +19,7 @@ interface GoalV2EditorProps {
   todos: TodoItem[];
   todoCategories: TodoCategory[];
   checkTemplates: CheckTemplate[];
+  logs: Log[];
   onSave: (goal: GoalV2) => void;
   onCancel: () => void;
 }
@@ -52,7 +55,7 @@ const makeItem = (kind: GoalItem['kind'], order: number): GoalItem => {
 const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none focus:border-stone-500';
 const checkpointOverlap = (checkpoints: NonNullable<Extract<GoalItem, { kind: 'log_metric' }>['checkpoints']>): boolean => checkpoints.some((left, index) => checkpoints.slice(index + 1).some((right) => left.startDate <= right.endDate && right.startDate <= left.endDate));
 
-export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, categories, todos, todoCategories, checkTemplates, onSave, onCancel }) => {
+export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, categories, todos, todoCategories, checkTemplates, logs, onSave, onCancel }) => {
   const today = new Date();
   const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const [title, setTitle] = useState(goal?.title || '');
@@ -61,6 +64,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   const [endDigits, setEndDigits] = useState(dateDigits(goal?.endDate || todayString));
   const [motivation, setMotivation] = useState(goal?.motivation || '');
   const [items, setItems] = useState<GoalItem[]>(goal?.items || []);
+  const [durationInputModes, setDurationInputModes] = useState<Record<string, 'hours' | 'minutes'>>({});
   const [checkpointDateDrafts, setCheckpointDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
   const [error, setError] = useState('');
   const habits = useMemo(() => checkTemplates.flatMap((template) => template.enabled && template.isDaily
@@ -68,6 +72,27 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     : []), [checkTemplates]);
   const rootTodos = todos.filter((todo) => !todo.parentTodoId && !todo.abandonedAt);
   const activityOptions = categories.flatMap((category) => category.activities.map((activity) => ({ value: activity.id, label: `${category.name} · ${activity.name}` })));
+  const previewLogs = useMemo(() => filterCountableLogs(logs).filter((log) => {
+    if (!scopeId || !log.scopeIds?.includes(scopeId) || !validDate(startDigits) || !validDate(endDigits) || endDigits < startDigits) return false;
+    const start = new Date(`${asDate(startDigits)}T00:00:00`).getTime();
+    const end = new Date(`${asDate(endDigits)}T00:00:00`).getTime() + 86400000;
+    return log.endTime > start && log.startTime < end;
+  }), [endDigits, logs, scopeId, startDigits]);
+
+  const getMetricPreview = (item: Extract<GoalItem, { kind: 'log_metric' }>) => {
+    const startDate = item.startDate || (validDate(startDigits) ? asDate(startDigits) : '');
+    const endDate = item.endDate || (validDate(endDigits) ? asDate(endDigits) : '');
+    if (!validDate(dateDigits(startDate)) || !validDate(dateDigits(endDate)) || endDate < startDate) return { hits: 0, samples: [] as Log[] };
+    const start = new Date(`${startDate}T00:00:00`).getTime();
+    const end = new Date(`${endDate}T00:00:00`).getTime() + 86400000;
+    const condition = item.filterExpression?.trim() ? parseFilterExpression(item.filterExpression) : null;
+    const hits = previewLogs.filter((log) => {
+      if (log.endTime <= start || log.startTime >= end) return false;
+      if (condition && !matchesFilter(log, condition, { categories, scopes, todos, todoCategories })) return false;
+      return item.metric !== 'attribute_sum' || (item.attributeConfig && log.activityId === item.attributeConfig.activityId);
+    });
+    return { hits: hits.length, samples: [...hits].sort((a, b) => b.startTime - a.startTime).slice(0, 3) };
+  };
 
   const updateItem = (id: string, patch: Record<string, unknown>) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } as GoalItem : item));
   const updateStage = (itemId: string, stageId: string, patch: Record<string, unknown>) => setItems((previous) => previous.map((item) => item.id === itemId && item.kind === 'manual_milestone' && item.inputType === 'stages'
@@ -84,6 +109,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     if (!items.length) return setError('至少添加一条推进项');
     if (items.some((item) => !item.title.trim() || !Number.isFinite(item.weight) || item.weight <= 0)) return setError('推进项名称必填，权重必须大于 0');
     if (items.some((item) => item.kind === 'log_metric' && item.targetValue <= 0)) return setError('记录统计项目标值必须大于 0');
+    if (items.some((item) => item.kind === 'log_metric' && item.metric === 'attribute_sum' && !item.attributeConfig)) return setError('数值属性求和必须选择活动和数值属性');
     if (items.some((item) => item.kind === 'log_metric' && item.metric === 'duration_limit' && item.checkpoints?.length && checkpointOverlap(item.checkpoints))) return setError('时长上限项的分段日期不能重叠');
     if (items.some((item) => (item.kind === 'log_metric' || item.kind === 'todo_project') && item.checkpoints?.some((checkpoint) => !validDate(dateDigits(checkpoint.startDate)) || !validDate(dateDigits(checkpoint.endDate)) || checkpoint.endDate < checkpoint.startDate || checkpoint.targetValue <= 0))) return setError('检查点日期或目标值无效');
     if (items.some((item) => item.kind === 'todo_project' && item.mode === 'bound_parent_todo' && !item.parentTodoId)) return setError('请选择绑定的父待办');
@@ -130,7 +156,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
               </div>
               {item.kind === 'log_metric' && <div className="mt-3 grid gap-3 md:grid-cols-2">
                 <CustomSelect value={item.metric} options={metricOptions} onChange={(value) => updateItem(item.id, { metric: value as GoalMetric })} ariaLabel="记录指标" />
-                <label className="text-[11px] text-stone-400">{item.metric.includes('duration') ? '目标值（秒）' : '目标值'}<input type="number" min="0.01" step="any" value={item.targetValue} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>
+                <label className="text-[11px] text-stone-400">{item.metric.includes('duration') ? '目标时长' : '目标值'}{item.metric.includes('duration') && <span className="ml-2 inline-flex border border-stone-200"><button type="button" onClick={() => setDurationInputModes((previous) => ({ ...previous, [item.id]: 'hours' }))} className={`px-2 py-1 ${durationInputModes[item.id] !== 'minutes' ? 'bg-stone-800 text-white' : 'text-stone-500'}`}>小时</button><button type="button" onClick={() => setDurationInputModes((previous) => ({ ...previous, [item.id]: 'minutes' }))} className={`px-2 py-1 ${durationInputModes[item.id] === 'minutes' ? 'bg-stone-800 text-white' : 'text-stone-500'}`}>分钟</button></span>}<input type="number" min="0.01" step="any" value={item.metric.includes('duration') ? item.targetValue / (durationInputModes[item.id] === 'minutes' ? 60 : 3600) : item.targetValue} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) * (item.metric.includes('duration') ? durationInputModes[item.id] === 'minutes' ? 60 : 3600 : 1) })} className={fieldClass} /></label>
                 {item.metric === 'attribute_sum' && <><CustomSelect value={item.attributeConfig?.activityId || ''} options={activityOptions} onChange={(activityId) => {
                   const activity = categories.flatMap((category) => category.activities).find((entry) => entry.id === activityId);
                   const attribute = activity?.attributes?.find((entry) => entry.valueType === 'number' || entry.type === 'number');
@@ -142,6 +168,9 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
                 }} ariaLabel="数值属性" placeholder="选择数值属性" />
                 </>}
                 <label className="text-[11px] text-stone-400 md:col-span-2">筛选表达式<input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} placeholder="#标签 %领域 @待办" className={fieldClass} /></label>
+                <div className="md:col-span-2 border-l-2 border-stone-200 pl-3 text-xs text-stone-500">
+                  {(() => { const preview = getMetricPreview(item); return <><p>当前周期命中 {preview.hits} 条记录</p>{preview.samples.map((log) => <p key={log.id} className="mt-1 text-[11px] text-stone-400">{new Date(log.startTime).toLocaleDateString()} · {log.title || categories.flatMap((category) => category.activities).find((activity) => activity.id === log.activityId)?.name || '记录'}</p>)}</>; })()}
+                </div>
                 <div className="md:col-span-2"><div className="flex items-center justify-between"><span className="text-[11px] text-stone-400">分段检查点</span><button type="button" onClick={() => updateItem(item.id, { checkpoints: [...(item.checkpoints || []), { id: newId(), title: `阶段 ${(item.checkpoints || []).length + 1}`, startDate: startDigits.length === 8 ? asDate(startDigits) : '', endDate: endDigits.length === 8 ? asDate(endDigits) : '', targetValue: item.targetValue }] })} className="text-xs text-stone-500">+ 添加阶段</button></div>{item.checkpoints?.map((checkpoint) => <div key={checkpoint.id} className="mt-2 grid gap-2 md:grid-cols-[1fr_100px_100px_100px_auto]"><input value={checkpoint.title} onChange={(event) => updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, title: event.target.value } : entry) })} className={fieldClass} placeholder="阶段名称" /><input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.start ?? dateDigits(checkpoint.startDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], start: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, startDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="开始 YYYYMMDD" /><input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.end ?? dateDigits(checkpoint.endDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], end: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, endDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="结束 YYYYMMDD" /><input type="number" min="0.01" step="any" value={checkpoint.targetValue} onChange={(event) => updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, targetValue: Number(event.target.value) } : entry) })} className={fieldClass} /><button type="button" aria-label="删除阶段" onClick={() => updateItem(item.id, { checkpoints: item.checkpoints?.filter((entry) => entry.id !== checkpoint.id) })} className="text-stone-400">×</button></div>)}</div>
               </div>}
               {item.kind === 'todo_project' && <div className="mt-3 grid gap-3 md:grid-cols-2"><CustomSelect value={item.mode} options={[{ value: 'bound_parent_todo', label: '绑定父待办' }, { value: 'filter_count', label: '筛选已完成待办数' }]} onChange={(mode) => updateItem(item.id, mode === 'bound_parent_todo' ? { mode: 'bound_parent_todo', parentTodoId: undefined } : { mode: 'filter_count', targetValue: item.targetValue || 1 })} ariaLabel="任务项目模式" />{item.mode === 'bound_parent_todo' ? <CustomSelect value={item.parentTodoId || ''} options={rootTodos.map((todo) => ({ value: todo.id, label: `${todo.title} · ${todoCategories.find((category) => category.id === todo.categoryId)?.name || '未分类'}` }))} onChange={(parentTodoId) => updateItem(item.id, { parentTodoId })} ariaLabel="绑定父待办" placeholder="选择父待办" /> : <label className="text-[11px] text-stone-400">目标完成数<input type="number" min="1" value={item.targetValue || ''} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>}</div>}

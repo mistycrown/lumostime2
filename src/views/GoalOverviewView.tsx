@@ -207,7 +207,7 @@ export const GoalOverviewView: React.FC = () => {
           {filtered.length === 0 && <p className="py-16 text-center text-sm text-stone-400">暂无符合条件的目标</p>}
         </div>
       </div>
-      {editingGoal !== undefined && <GoalV2Editor goal={editingGoal} scopes={scopes} categories={categories} todos={todos} todoCategories={todoCategories} checkTemplates={checkTemplates} onSave={saveGoal} onCancel={() => setEditingGoal(undefined)} />}
+      {editingGoal !== undefined && <GoalV2Editor goal={editingGoal} scopes={scopes} categories={categories} todos={todos} todoCategories={todoCategories} checkTemplates={checkTemplates} logs={logs} onSave={saveGoal} onCancel={() => setEditingGoal(undefined)} />}
       {selected && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-stone-950/40 md:items-center md:p-6" role="dialog" aria-modal="true" aria-label="目标详情">
         <section className="max-h-[92vh] w-full max-w-4xl overflow-y-auto bg-stone-50 px-5 pb-6 pt-5 md:px-8">
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-4">
