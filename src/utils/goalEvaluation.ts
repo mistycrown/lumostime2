@@ -127,6 +127,13 @@ const attributeNumber = (log: Log, attributeId: string): number => {
   return 0;
 };
 
+const attributeValueState = (log: Log, attributeId: string): 'valid' | 'missing' | 'invalid' => {
+  const value = log.attributeValues?.find((entry) => entry.attributeId === attributeId);
+  if (!value || !('value' in value) || value.value === '') return 'missing';
+  if (typeof value.value === 'number') return Number.isFinite(value.value) ? 'valid' : 'invalid';
+  return Number.isFinite(Number(value.value)) ? 'valid' : 'invalid';
+};
+
 const activeDays = (rows: Array<{ log: Log; overlap: number }>, window: DateWindow): number => {
   const days = new Set<string>();
   for (const { log } of rows) {
@@ -165,7 +172,8 @@ const evaluateLogMetric = (
           ? (ratio <= 1 ? 100 : clamp(2 - ratio) * 100)
           : elapsed * (ratio <= 1 ? 100 : clamp(2 - ratio) * 100);
       const days = Math.max(1, Math.round((end - start) / 86400000));
-      return { ...stage, used, score, weight: stage.weight ?? days, ratio };
+      const state = now.getTime() < start ? 'not_started' : now.getTime() >= end ? (ratio > 1 ? 'over_limit' : 'kept') : ratio > 1 ? 'over_limit' : 'in_progress';
+      return { ...stage, used, score, weight: stage.weight ?? days, ratio, state };
     });
     const totalWeight = stageResults.reduce((sum, stage) => sum + stage.weight, 0);
     const progress = totalWeight > 0
@@ -180,7 +188,7 @@ const evaluateLogMetric = (
       progress: clamp(progress),
       current: currentStage?.used || 0,
       target: item.targetValue,
-      details: { stages: stageResults, currentStageId: currentStage?.id }
+      details: { stages: stageResults, currentStageId: currentStage?.id, waterLevel: currentStage?.ratio || 0, waterState: currentStage && currentStage.ratio > 1 ? 'over_limit' : currentStage && currentStage.ratio >= 0.8 ? 'warning' : 'normal' }
     };
   }
 
@@ -199,7 +207,22 @@ const evaluateLogMetric = (
     progress: target > 0 ? clamp((current / target) * 100) : 0,
     current,
     target,
-    details: { matchedLogIds: rows.map((row) => row.log.id) }
+    details: {
+      matchedLogIds: rows.map((row) => row.log.id),
+      records: rows
+        .filter((row) => item.metric !== 'record_count' && item.metric !== 'attribute_sum' || row.log.startTime >= window.start && row.log.startTime < window.end)
+        .filter((row) => item.metric !== 'attribute_sum' || row.log.activityId === item.attributeConfig?.activityId)
+        .map((row) => ({
+          logId: row.log.id,
+          startTime: row.log.startTime,
+          endTime: row.log.endTime,
+          overlapSeconds: row.overlap,
+          focusScore: row.log.focusScore,
+          weightedSeconds: row.overlap * ((row.log.focusScore || 0) / 5),
+          attributeValue: item.metric === 'attribute_sum' && item.attributeConfig ? attributeNumber(row.log, item.attributeConfig.attributeId) : undefined,
+          attributeValueState: item.metric === 'attribute_sum' && item.attributeConfig ? attributeValueState(row.log, item.attributeConfig.attributeId) : undefined
+        }))
+    }
   };
 };
 
@@ -214,16 +237,20 @@ const descendants = (parentId: string, todos: TodoItem[]): TodoItem[] => {
 const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo_project' }>, context: GoalEvaluationContext): GoalItemEvaluation => {
   if (item.mode === 'bound_parent_todo' && item.parentTodoId) {
     const parent = context.todos.find((todo) => todo.id === item.parentTodoId);
-    const leaves = parent ? descendants(parent.id, context.todos).filter((todo) => !todo.abandonedAt) : [];
+    const allLeaves = parent ? descendants(parent.id, context.todos) : [];
+    const leaves = allLeaves.filter((todo) => !todo.abandonedAt);
     const candidates = leaves.length ? leaves : parent && !parent.abandonedAt ? [parent] : [];
     const completed = candidates.filter((todo) => todo.isCompleted && !todo.abandonedAt).length;
+    const linkedIds = new Set([item.parentTodoId, ...allLeaves.map((todo) => todo.id)]);
+    const investedSeconds = filterCountableLogs(context.logs).filter((log) => log.linkedTodoId && linkedIds.has(log.linkedTodoId))
+      .reduce((sum, log) => sum + Math.max(0, log.endTime - log.startTime) / 1000, 0);
     return {
       itemId: item.id,
       kind: item.kind,
       progress: candidates.length ? (completed / candidates.length) * 100 : 0,
       current: completed,
       target: candidates.length,
-      details: { parentTodoFound: Boolean(parent), leafTodoIds: candidates.map((todo) => todo.id) }
+      details: { parentTodoFound: Boolean(parent), leafTodoIds: candidates.map((todo) => todo.id), abandonedTodoIds: allLeaves.filter((todo) => Boolean(todo.abandonedAt)).map((todo) => todo.id), investedSeconds }
     };
   }
   const window = resolveWindow(goal, item.startDate, item.endDate);
@@ -257,7 +284,12 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
   const elapsedCompleted = reviews.filter((entry) => entry.date >= localDateKey(window.start) && entry.date <= todayKey)
     .filter((entry) => entry.checkItems?.some((check) => check.id === item.habitId && check.isCompleted)).length;
   const target = Math.max(1, Math.ceil(expected * item.targetRate));
-  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0 } };
+  const calendar = Array.from({ length: expected }, (_, index) => {
+    const dateKey = localDateKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + index).getTime());
+    const didComplete = reviews.find((entry) => entry.date === dateKey)?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted) || false;
+    return { date: dateKey, expected: true, completed: didComplete };
+  });
+  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0, calendar } };
 };
 
 const evaluateMilestone = (item: Extract<GoalItem, { kind: 'manual_milestone' }>): GoalItemEvaluation => {

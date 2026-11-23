@@ -6,6 +6,8 @@ Update 2026-11-23: `journalExport.ts` carries v2 goals into journal models and e
 
 Update 2026-11-23: `goalSyncMerge.ts` resolves cloud goal versions by container ID and `updatedAt`, retaining newer local tombstones.
 
+Update 2026-11-23: `goalEvaluation.ts` exposes white-box records, limit-stage water levels, todo investment/abandonment details and habit day calendars for the v2 detail view.
+
 Update 2026-11-20: `privacyPlaceholder` generates numbered example text with the original Unicode character count and whitespace positions, including short names and multiline notes. It never changes business data or persistent storage.
 
 Update 2026-11-18: `aiTodoExecutionTagUtils` validates assistant tag arrays before task writes, accepts explicit clearing, and uses the existing deduplication and single-energy selection rules. Malformed replacements fail instead of silently clearing task labels.
