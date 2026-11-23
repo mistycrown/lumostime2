@@ -1,0 +1,154 @@
+/**
+ * @file GoalV2Editor.tsx
+ * @input A v2 goal draft and the available scope, activity, todo, and habit data
+ * @output Validated v2 goal container with one or more weighted progress items
+ * @pos Component (Goal Editor)
+ * @description Edits the three-layer goal model using digit-only local dates.
+ * @updated 2026-11-23: Adds the first complete v2 goal and progress-item editor.
+ */
+import React, { useMemo, useState } from 'react';
+import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate } from '../types';
+import { CustomSelect } from './CustomSelect';
+
+interface GoalV2EditorProps {
+  goal: GoalV2 | null;
+  scopes: Scope[];
+  categories: Category[];
+  todos: TodoItem[];
+  todoCategories: TodoCategory[];
+  checkTemplates: CheckTemplate[];
+  onSave: (goal: GoalV2) => void;
+  onCancel: () => void;
+}
+
+const dateDigits = (date: string): string => date.replaceAll('-', '');
+const validDate = (digits: string): boolean => {
+  if (!/^\d{8}$/.test(digits)) return false;
+  const year = Number(digits.slice(0, 4));
+  const month = Number(digits.slice(4, 6));
+  const day = Number(digits.slice(6, 8));
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+};
+const asDate = (digits: string): string => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+const newId = (): string => crypto.randomUUID();
+const metricOptions: Array<{ value: GoalMetric; label: string }> = [
+  { value: 'duration_raw', label: '投入时长（秒）' },
+  { value: 'duration_weighted', label: '有效时长（秒）' },
+  { value: 'frequency_days', label: '活跃天数' },
+  { value: 'record_count', label: '记录条数' },
+  { value: 'attribute_sum', label: '数值属性求和' },
+  { value: 'duration_limit', label: '时长上限（秒）' }
+];
+
+const makeItem = (kind: GoalItem['kind'], order: number): GoalItem => {
+  const base = { id: newId(), title: '', weight: 1, order };
+  if (kind === 'log_metric') return { ...base, kind, metric: 'duration_raw', targetValue: 3600 };
+  if (kind === 'todo_project') return { ...base, kind, mode: 'bound_parent_todo' };
+  if (kind === 'habit_rate') return { ...base, kind, habitId: '', targetRate: 0.8 };
+  return { ...base, kind, inputType: 'boolean', isCompleted: false };
+};
+
+const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none focus:border-stone-500';
+
+export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, categories, todos, todoCategories, checkTemplates, onSave, onCancel }) => {
+  const today = new Date();
+  const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const [title, setTitle] = useState(goal?.title || '');
+  const [scopeId, setScopeId] = useState(goal?.scopeId || scopes.find((scope) => !scope.isArchived)?.id || '');
+  const [startDigits, setStartDigits] = useState(dateDigits(goal?.startDate || todayString));
+  const [endDigits, setEndDigits] = useState(dateDigits(goal?.endDate || todayString));
+  const [motivation, setMotivation] = useState(goal?.motivation || '');
+  const [items, setItems] = useState<GoalItem[]>(goal?.items || []);
+  const [error, setError] = useState('');
+  const habits = useMemo(() => checkTemplates.flatMap((template) => template.enabled && template.isDaily
+    ? template.items.filter((item) => item.enabled !== false).map((item) => ({ value: item.id, label: `${template.title} · ${item.content}` }))
+    : []), [checkTemplates]);
+  const rootTodos = todos.filter((todo) => !todo.parentTodoId && !todo.abandonedAt);
+  const activityOptions = categories.flatMap((category) => category.activities.map((activity) => ({ value: activity.id, label: `${category.name} · ${activity.name}` })));
+
+  const updateItem = (id: string, patch: Record<string, unknown>) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } as GoalItem : item));
+  const updateStage = (itemId: string, stageId: string, patch: Record<string, unknown>) => setItems((previous) => previous.map((item) => item.id === itemId && item.kind === 'manual_milestone' && item.inputType === 'stages'
+    ? { ...item, stages: item.stages?.map((stage) => stage.id === stageId ? { ...stage, ...patch } : stage) }
+    : item));
+
+  const save = () => {
+    if (!title.trim()) return setError('请填写目标名称');
+    if (!scopeId) return setError('请选择所属领域');
+    if (!validDate(startDigits) || !validDate(endDigits)) return setError('日期须为有效的 YYYYMMDD');
+    const startDate = asDate(startDigits);
+    const endDate = asDate(endDigits);
+    if (endDate < startDate) return setError('结束日期不能早于开始日期');
+    if (!items.length) return setError('至少添加一条推进项');
+    if (items.some((item) => !item.title.trim() || !Number.isFinite(item.weight) || item.weight <= 0)) return setError('推进项名称必填，权重必须大于 0');
+    if (items.some((item) => item.kind === 'log_metric' && item.targetValue <= 0)) return setError('记录统计项目标值必须大于 0');
+    if (items.some((item) => item.kind === 'todo_project' && item.mode === 'bound_parent_todo' && !item.parentTodoId)) return setError('请选择绑定的父待办');
+    if (items.some((item) => item.kind === 'todo_project' && item.mode === 'filter_count' && (!item.targetValue || item.targetValue <= 0))) return setError('待办统计目标数必须大于 0');
+    if (items.some((item) => item.kind === 'habit_rate' && (!item.habitId || item.targetRate <= 0 || item.targetRate > 1))) return setError('请选择日课并设置 1% 至 100% 的目标达成率');
+    if (items.some((item) => item.kind === 'manual_milestone' && item.inputType === 'stages' && !item.stages?.length)) return setError('多阶段里程碑至少需要一个阶段');
+    const now = new Date().toISOString();
+    const next: GoalV2 = {
+      ...(goal || { id: newId(), status: 'active' as const, createdAt: now, adjustments: [], order: Date.now(), schemaVersion: 2 as const }),
+      title: title.trim(), scopeId, startDate, endDate, motivation: motivation.trim() || undefined,
+      items: items.map((item, index) => ({ ...item, order: index })), updatedAt: now, schemaVersion: 2
+    };
+    if (goal && (goal.startDate !== startDate || goal.endDate !== endDate)) {
+      const summary = goal.endDate !== endDate ? `截止日由 ${goal.endDate} 调整为 ${endDate}` : `开始日由 ${goal.startDate} 调整为 ${startDate}`;
+      next.adjustments = [...goal.adjustments, { id: newId(), createdAt: now, type: 'extend_deadline', summary, beforeSnapshot: { startDate: goal.startDate, endDate: goal.endDate }, afterSnapshot: { startDate, endDate } }];
+    } else if (goal && JSON.stringify(goal.items) !== JSON.stringify(next.items)) {
+      next.adjustments = [...goal.adjustments, { id: newId(), createdAt: now, type: 'change_items', summary: '更新推进项配置', beforeSnapshot: { items: goal.items }, afterSnapshot: { items: next.items } }];
+    }
+    onSave(next);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-stone-950/40 md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={goal ? '编辑目标' : '新建目标'}>
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto bg-stone-50 px-5 pb-6 pt-5 md:px-8">
+        <header className="flex items-center justify-between border-b border-stone-200 pb-4">
+          <h2 className="font-serif text-2xl font-semibold text-stone-900">{goal ? '编辑目标' : '新建目标'}</h2>
+          <button type="button" onClick={onCancel} className="px-2 py-1 text-sm text-stone-500" aria-label="关闭">关闭</button>
+        </header>
+        <section className="grid gap-4 border-b border-stone-200 py-5 md:grid-cols-2">
+          <label className="text-xs text-stone-500">目标名称<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass} /></label>
+          <div><label className="mb-1 block text-xs text-stone-500">所属领域</label><CustomSelect value={scopeId} options={scopes.filter((scope) => !scope.isArchived).map((scope) => ({ value: scope.id, label: scope.name }))} onChange={setScopeId} ariaLabel="所属领域" /></div>
+          <label className="text-xs text-stone-500">开始日期<input inputMode="numeric" maxLength={8} placeholder="YYYYMMDD" value={startDigits} onChange={(event) => setStartDigits(event.target.value.replace(/\D/g, '').slice(0, 8))} className={fieldClass} /></label>
+          <label className="text-xs text-stone-500">结束日期<input inputMode="numeric" maxLength={8} placeholder="YYYYMMDD" value={endDigits} onChange={(event) => setEndDigits(event.target.value.replace(/\D/g, '').slice(0, 8))} className={fieldClass} /></label>
+          <label className="text-xs text-stone-500 md:col-span-2">动机与成功标准<textarea value={motivation} onChange={(event) => setMotivation(event.target.value)} rows={2} className={`${fieldClass} resize-y`} /></label>
+        </section>
+        <section className="py-5">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold text-stone-800">推进项 <span className="font-normal text-stone-400">{items.length}</span></h3><div className="flex flex-wrap gap-2">{(['log_metric', 'todo_project', 'habit_rate', 'manual_milestone'] as const).map((kind) => <button key={kind} type="button" onClick={() => setItems((previous) => [...previous, makeItem(kind, previous.length)])} className="border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-600 hover:text-stone-900">+ {kind === 'log_metric' ? '记录统计' : kind === 'todo_project' ? '任务项目' : kind === 'habit_rate' ? '日课达成' : '手动里程碑'}</button>)}</div></div>
+          <div className="mt-4 divide-y divide-stone-200">
+            {items.map((item) => <article key={item.id} className="py-4">
+              <div className="grid gap-3 md:grid-cols-[1fr_110px_auto]">
+                <input aria-label="推进项名称" placeholder="推进项名称" value={item.title} onChange={(event) => updateItem(item.id, { title: event.target.value })} className={fieldClass} />
+                <label className="text-[11px] text-stone-400">权重<input type="number" min="0.01" step="0.1" value={item.weight} onChange={(event) => updateItem(item.id, { weight: Number(event.target.value) })} className={fieldClass} /></label>
+                <button type="button" onClick={() => setItems((previous) => previous.filter((candidate) => candidate.id !== item.id))} className="text-xs text-stone-400 hover:text-red-700">移除</button>
+              </div>
+              {item.kind === 'log_metric' && <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <CustomSelect value={item.metric} options={metricOptions} onChange={(value) => updateItem(item.id, { metric: value as GoalMetric })} ariaLabel="记录指标" />
+                <label className="text-[11px] text-stone-400">{item.metric.includes('duration') ? '目标值（秒）' : '目标值'}<input type="number" min="0.01" step="any" value={item.targetValue} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>
+                {item.metric === 'attribute_sum' && <><CustomSelect value={item.attributeConfig?.activityId || ''} options={activityOptions} onChange={(activityId) => {
+                  const activity = categories.flatMap((category) => category.activities).find((entry) => entry.id === activityId);
+                  const attribute = activity?.attributes?.find((entry) => entry.valueType === 'number' || entry.type === 'number');
+                  updateItem(item.id, { attributeConfig: attribute ? { activityId, attributeId: attribute.id, unit: attribute.unit || '' } : undefined });
+                }} ariaLabel="数值标签" placeholder="选择活动标签" />
+                <CustomSelect value={item.attributeConfig?.attributeId || ''} options={categories.flatMap((category) => category.activities).find((activity) => activity.id === item.attributeConfig?.activityId)?.attributes?.filter((attribute) => attribute.valueType === 'number' || attribute.type === 'number').map((attribute) => ({ value: attribute.id, label: `${attribute.name}${attribute.unit ? `（${attribute.unit}）` : ''}` })) || []} onChange={(attributeId) => {
+                  const attribute = categories.flatMap((category) => category.activities).flatMap((activity) => activity.attributes || []).find((entry) => entry.id === attributeId);
+                  updateItem(item.id, { attributeConfig: item.attributeConfig ? { ...item.attributeConfig, attributeId, unit: attribute?.unit || '' } : undefined });
+                }} ariaLabel="数值属性" placeholder="选择数值属性" />
+                </>}
+                <label className="text-[11px] text-stone-400 md:col-span-2">筛选表达式<input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} placeholder="#标签 %领域 @待办" className={fieldClass} /></label>
+              </div>}
+              {item.kind === 'todo_project' && <div className="mt-3 grid gap-3 md:grid-cols-2"><CustomSelect value={item.mode} options={[{ value: 'bound_parent_todo', label: '绑定父待办' }, { value: 'filter_count', label: '筛选已完成待办数' }]} onChange={(mode) => updateItem(item.id, mode === 'bound_parent_todo' ? { mode: 'bound_parent_todo', parentTodoId: undefined } : { mode: 'filter_count', targetValue: item.targetValue || 1 })} ariaLabel="任务项目模式" />{item.mode === 'bound_parent_todo' ? <CustomSelect value={item.parentTodoId || ''} options={rootTodos.map((todo) => ({ value: todo.id, label: `${todo.title} · ${todoCategories.find((category) => category.id === todo.categoryId)?.name || '未分类'}` }))} onChange={(parentTodoId) => updateItem(item.id, { parentTodoId })} ariaLabel="绑定父待办" placeholder="选择父待办" /> : <label className="text-[11px] text-stone-400">目标完成数<input type="number" min="1" value={item.targetValue || ''} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>}</div>}
+              {item.kind === 'habit_rate' && <div className="mt-3 grid gap-3 md:grid-cols-2"><CustomSelect value={item.habitId} options={habits} onChange={(habitId) => updateItem(item.id, { habitId })} ariaLabel="绑定日课" placeholder="选择日课" /><label className="text-[11px] text-stone-400">目标保持率（%）<input type="number" min="1" max="100" value={Math.round(item.targetRate * 100)} onChange={(event) => updateItem(item.id, { targetRate: Number(event.target.value) / 100 })} className={fieldClass} /></label></div>}
+              {item.kind === 'manual_milestone' && <div className="mt-3 space-y-3"><CustomSelect value={item.inputType} options={[{ value: 'boolean', label: '单次勾选' }, { value: 'numeric', label: '数值推进' }, { value: 'stages', label: '多阶段勾选' }]} onChange={(inputType) => updateItem(item.id, inputType === 'boolean' ? { inputType: 'boolean', isCompleted: false } : inputType === 'numeric' ? { inputType: 'numeric', startValue: 0, currentValue: 0, targetValue: 1 } : { inputType: 'stages', stages: [{ id: newId(), title: '', isCompleted: false, weight: 1 }] })} ariaLabel="里程碑形态" />{item.inputType === 'numeric' && <div className="grid grid-cols-3 gap-3">{(['startValue', 'currentValue', 'targetValue'] as const).map((key) => <label key={key} className="text-[11px] text-stone-400">{{ startValue: '起始值', currentValue: '当前值', targetValue: '目标值' }[key]}<input type="number" step="any" value={item[key] ?? 0} onChange={(event) => updateItem(item.id, { [key]: Number(event.target.value) })} className={fieldClass} /></label>)}</div>}{item.inputType === 'stages' && <div className="space-y-2">{item.stages?.map((stage) => <div key={stage.id} className="grid grid-cols-[auto_1fr_80px_auto] items-center gap-2"><input type="checkbox" checked={stage.isCompleted} onChange={(event) => updateStage(item.id, stage.id, { isCompleted: event.target.checked, completedAt: event.target.checked ? new Date().toISOString() : undefined })} aria-label={`完成${stage.title || '阶段'}`} /><input value={stage.title} onChange={(event) => updateStage(item.id, stage.id, { title: event.target.value })} placeholder="阶段名称" className={fieldClass} /><input type="number" min="0.01" step="any" aria-label="阶段权重" value={stage.weight} onChange={(event) => updateStage(item.id, stage.id, { weight: Number(event.target.value) })} className={fieldClass} /><button type="button" aria-label="删除阶段" onClick={() => updateItem(item.id, { stages: item.stages?.filter((entry) => entry.id !== stage.id) })} className="text-stone-400">×</button></div>)}<button type="button" onClick={() => updateItem(item.id, { stages: [...(item.stages || []), { id: newId(), title: '', isCompleted: false, weight: 1 }] })} className="text-xs text-stone-500">+ 添加阶段</button></div>}</div>}
+            </article>)}
+            {!items.length && <p className="py-8 text-center text-sm text-stone-400">选择一种推进项开始配置</p>}
+          </div>
+        </section>
+        {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+        <footer className="flex justify-end gap-2 border-t border-stone-200 pt-4"><button type="button" onClick={onCancel} className="px-4 py-2 text-sm text-stone-500">取消</button><button type="button" onClick={save} className="bg-stone-900 px-4 py-2 text-sm text-white">保存目标</button></footer>
+      </div>
+    </div>
+  );
+};

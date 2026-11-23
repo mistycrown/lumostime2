@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-23: `GoalOverviewView` now opens v2 goal details, white-box item evidence, adjustment history and lifecycle actions, with soft deletion and milestone updates.
+
 Update 2026-11-23: `GoalOverviewView` provides the independent v2 goal workspace with status/scope filters and evaluator-backed item summaries.
 
 Update 2026-11-22: `TodoView` preserves the quick-todo kind and clears activity links when creating a schedule item from the `New` tab; the application hides bottom navigation while the schedule assignment modal is open.

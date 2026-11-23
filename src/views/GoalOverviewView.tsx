@@ -7,16 +7,20 @@
  * @updated 2026-11-23: Adds the first independent v2 goal overview surface.
  */
 import React, { useMemo, useState } from 'react';
+import { GoalV2, GoalItem } from '../types';
 import { useCategoryScope } from '../contexts/CategoryScopeContext';
 import { useData } from '../contexts/DataContext';
 import { useReview } from '../contexts/ReviewContext';
 import { evaluateGoal } from '../utils/goalEvaluation';
+import { GoalV2Editor } from '../components/GoalV2Editor';
+import { ConfirmModal } from '../components/ConfirmModal';
 
-type FilterStatus = 'active' | 'completed' | 'paused' | 'archived';
+type FilterStatus = 'active' | 'completed' | 'failed' | 'paused' | 'archived';
 
 const statusLabel: Record<FilterStatus, string> = {
   active: '进行中',
   completed: '已达成',
+  failed: '未完全达成',
   paused: '已暂停',
   archived: '已归档'
 };
@@ -34,19 +38,50 @@ const formatValue = (item: { current: number; target?: number; kind: string }): 
 };
 
 export const GoalOverviewView: React.FC = () => {
-  const { goalsV2, scopes, categories } = useCategoryScope();
+  const { goalsV2, setGoalsV2, scopes, categories } = useCategoryScope();
   const { logs, todos, todoCategories } = useData();
   const { dailyReviews, checkTemplates } = useReview();
   const [status, setStatus] = useState<FilterStatus>('active');
   const [scopeId, setScopeId] = useState('all');
   const [groupByScope, setGroupByScope] = useState(true);
+  const [editingGoal, setEditingGoal] = useState<GoalV2 | null | undefined>(undefined);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<GoalV2 | null>(null);
   const now = useMemo(() => new Date(), []);
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
-  const rows = useMemo(() => goalsV2.map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })), [context, goalsV2, now]);
+  const rows = useMemo(() => goalsV2.filter((goal) => !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })), [context, goalsV2, now]);
   const filtered = rows.filter(({ goal, evaluation }) => evaluation.status === status && (scopeId === 'all' || goal.scopeId === scopeId));
   const groups = groupByScope
     ? scopes.map((scope) => ({ scope, rows: filtered.filter(({ goal }) => goal.scopeId === scope.id) })).filter((group) => group.rows.length)
     : [{ scope: undefined, rows: filtered }];
+  const selected = rows.find(({ goal }) => goal.id === selectedGoalId);
+
+  const saveGoal = (next: GoalV2) => {
+    setGoalsV2((previous) => previous.some((goal) => goal.id === next.id)
+      ? previous.map((goal) => goal.id === next.id ? next : goal)
+      : [...previous, next]);
+    setEditingGoal(undefined);
+  };
+  const adjustGoal = (goal: GoalV2, patch: Partial<GoalV2>, type: GoalV2['adjustments'][number]['type'], summary: string) => {
+    const timestamp = new Date().toISOString();
+    setGoalsV2((previous) => previous.map((entry) => entry.id !== goal.id ? entry : {
+      ...entry, ...patch, updatedAt: timestamp,
+      adjustments: [...entry.adjustments, { id: crypto.randomUUID(), createdAt: timestamp, type, summary, beforeSnapshot: { status: entry.status, endDate: entry.endDate }, afterSnapshot: patch }]
+    }));
+  };
+  const updateGoalItem = (goal: GoalV2, itemId: string, transform: (item: GoalItem) => GoalItem, summary: string) => {
+    const timestamp = new Date().toISOString();
+    setGoalsV2((previous) => previous.map((entry) => entry.id !== goal.id ? entry : {
+      ...entry, updatedAt: timestamp,
+      items: entry.items.map((item) => item.id === itemId ? transform(item) : item),
+      adjustments: [...entry.adjustments, { id: crypto.randomUUID(), createdAt: timestamp, type: 'change_items', summary }]
+    }));
+  };
+  const archiveGoal = (goal: GoalV2, progressStatus: GoalV2['status']) => {
+    const outcomeBeforeArchive = progressStatus === 'completed' || progressStatus === 'failed' ? progressStatus : 'abandoned';
+    adjustGoal(goal, { status: 'archived', archivedAt: new Date().toISOString(), outcomeBeforeArchive }, 'archive', `归档目标，结局：${outcomeBeforeArchive}`);
+    setSelectedGoalId(null);
+  };
 
   return (
     <main className="h-full overflow-y-auto bg-stone-50 px-5 py-8 md:px-10">
@@ -56,7 +91,8 @@ export const GoalOverviewView: React.FC = () => {
             <p className="text-[11px] uppercase tracking-[0.22em] text-stone-400">Goal Workspace</p>
             <h1 className="mt-2 font-serif text-3xl font-semibold text-stone-900">目标总览</h1>
           </div>
-          <div className="flex items-center gap-2 text-xs text-stone-500">
+          <div className="flex items-center gap-4 text-xs text-stone-500">
+            <button type="button" onClick={() => setEditingGoal(null)} className="bg-stone-900 px-3 py-2 text-white">+ 新建目标</button>
             <button type="button" onClick={() => setGroupByScope(true)} className={groupByScope ? 'font-semibold text-stone-900' : ''}>按领域分组</button>
             <span className="text-stone-300">/</span>
             <button type="button" onClick={() => setGroupByScope(false)} className={!groupByScope ? 'font-semibold text-stone-900' : ''}>全部展开</button>
@@ -85,11 +121,13 @@ export const GoalOverviewView: React.FC = () => {
                   return (
                     <article key={goal.id} className="bg-white px-5 py-5 shadow-[0_1px_0_rgba(28,25,23,0.08)]">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
+                        <button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">
                           <h3 className="text-lg font-semibold text-stone-900">{goal.title}</h3>
                           <p className="mt-1 text-xs text-stone-400">{goal.startDate} 至 {goal.endDate} · {remaining >= 0 ? `剩余 ${remaining} 天` : '已结束'}</p>
-                        </div>
+                        </button>
+                        <div className="flex items-center gap-3"><button type="button" onClick={() => setEditingGoal(goal)} className="text-xs text-stone-500 hover:text-stone-900">编辑</button><button type="button" onClick={() => setPendingDelete(goal)} className="text-xs text-stone-400 hover:text-red-700">删除</button>
                         <span className="font-mono text-lg text-stone-900">{evaluation.progress.toFixed(1)}%</span>
+                        </div>
                       </div>
                       <div className="mt-4 h-1.5 bg-stone-100"><div className="h-full bg-stone-800 transition-all" style={{ width: `${evaluation.progress}%` }} /></div>
                       <div className="mt-4 divide-y divide-stone-100">
@@ -109,6 +147,42 @@ export const GoalOverviewView: React.FC = () => {
           {filtered.length === 0 && <p className="py-16 text-center text-sm text-stone-400">暂无符合条件的目标</p>}
         </div>
       </div>
+      {editingGoal !== undefined && <GoalV2Editor goal={editingGoal} scopes={scopes} categories={categories} todos={todos} todoCategories={todoCategories} checkTemplates={checkTemplates} onSave={saveGoal} onCancel={() => setEditingGoal(undefined)} />}
+      {selected && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-stone-950/40 md:items-center md:p-6" role="dialog" aria-modal="true" aria-label="目标详情">
+        <section className="max-h-[92vh] w-full max-w-4xl overflow-y-auto bg-stone-50 px-5 pb-6 pt-5 md:px-8">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-4">
+            <div><button type="button" onClick={() => setSelectedGoalId(null)} className="mb-2 text-xs text-stone-500">← 返回总览</button><h2 className="font-serif text-2xl font-semibold text-stone-900">{selected.goal.title}</h2><p className="mt-1 text-xs text-stone-500">{scopes.find((scope) => scope.id === selected.goal.scopeId)?.name} · {selected.goal.startDate} 至 {selected.goal.endDate}</p>{selected.goal.motivation && <p className="mt-3 max-w-2xl text-sm text-stone-600">{selected.goal.motivation}</p>}</div>
+            <div className="flex flex-wrap gap-2 text-xs"><button type="button" onClick={() => { setEditingGoal(selected.goal); setSelectedGoalId(null); }} className="border border-stone-200 bg-white px-3 py-2">编辑</button>{selected.evaluation.status === 'paused' ? <button type="button" onClick={() => adjustGoal(selected.goal, { status: 'active' }, 'resume', '恢复目标')} className="border border-stone-200 bg-white px-3 py-2">恢复</button> : <button type="button" onClick={() => adjustGoal(selected.goal, { status: 'paused' }, 'pause', '暂停目标')} className="border border-stone-200 bg-white px-3 py-2">暂停</button>}{selected.evaluation.status === 'active' && <button type="button" onClick={() => adjustGoal(selected.goal, { status: 'completed', completedAt: new Date().toISOString() }, 'complete', '手动提前结项')} className="border border-stone-200 bg-white px-3 py-2">标记达成</button>}{(selected.evaluation.status === 'completed' || selected.evaluation.status === 'failed') && <button type="button" onClick={() => adjustGoal(selected.goal, { status: 'active', completedAt: undefined, failedAt: undefined }, 'reopen', '重新开启目标')} className="border border-stone-200 bg-white px-3 py-2">重新开启</button>}<button type="button" onClick={() => { const date = new Date(`${selected.goal.endDate}T00:00:00`); date.setDate(date.getDate() + 7); adjustGoal(selected.goal, { endDate: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`, status: 'active', failedAt: undefined }, 'extend_deadline', '截止日延后一周'); }} className="border border-stone-200 bg-white px-3 py-2">延期一周</button><button type="button" onClick={() => archiveGoal(selected.goal, selected.evaluation.status)} className="border border-stone-200 bg-white px-3 py-2">归档</button></div>
+          </header>
+          <div className="flex items-center gap-4 border-b border-stone-200 py-4"><div className="h-1.5 flex-1 bg-stone-200"><div className="h-full bg-stone-800" style={{ width: `${selected.evaluation.progress}%` }} /></div><strong className="font-mono text-sm">{selected.evaluation.progress.toFixed(1)}%</strong></div>
+          <div className="divide-y divide-stone-200">{selected.evaluation.items.map((result) => {
+            const item = selected.goal.items.find((candidate) => candidate.id === result.itemId)!;
+            const details = result.details as { matchedLogIds?: string[]; stages?: Array<{ id: string; title: string; used: number; targetValue: number; score: number; ratio: number; weight?: number; isCompleted?: boolean }>; currentStageId?: string; parentTodoFound?: boolean; leafTodoIds?: string[]; expected?: number; keepRate?: number };
+            const linkedLogs = logs.filter((log) => details.matchedLogIds?.includes(log.id));
+            const leafTodos = todos.filter((todo) => details.leafTodoIds?.includes(todo.id));
+            return <article key={result.itemId} className="py-5">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><span className="mr-2 text-[10px] uppercase tracking-wider text-stone-400">{itemLabel(result.kind)}</span><strong className="text-sm text-stone-800">{item.title}</strong></div><span className="font-mono text-xs text-stone-500">{result.progress.toFixed(1)}%</span></div>
+              <p className="mt-2 text-xs text-stone-500">{formatValue(result)} · 权重 {item.weight}</p>
+              {result.kind === 'log_metric' && item.kind === 'log_metric' && <div className="mt-3 space-y-2">{details.stages?.map((stage) => <p key={stage.id} className="flex justify-between border-l-2 border-stone-300 pl-3 text-xs text-stone-500"><span>{stage.title}{stage.id === details.currentStageId ? ' · 当前阶段' : ''}</span><span>{(stage.used / 3600).toFixed(1)}h / {(stage.targetValue / 3600).toFixed(1)}h · {stage.score.toFixed(1)}%</span></p>)}{linkedLogs.map((log) => <p key={log.id} className="flex justify-between text-xs text-stone-500"><span>{new Date(log.startTime).toLocaleString()} · {log.title || '记录'}</span><span>{(log.duration / 3600).toFixed(2)}h{!log.focusScore && item.metric === 'duration_weighted' ? ' · 缺少专注度，计为 0' : ''}</span></p>)}</div>}
+              {result.kind === 'todo_project' && item.kind === 'todo_project' && (!details.parentTodoFound && item.mode === 'bound_parent_todo' ? <p className="mt-3 text-xs text-amber-700">关联父待办已删除 · 可在编辑中重新绑定</p> : <div className="mt-3 space-y-1">{leafTodos.map((todo) => <p key={todo.id} className={`text-xs ${todo.isCompleted ? 'text-stone-400 line-through' : 'text-stone-600'}`}>{todo.isCompleted ? '✓' : '○'} {todo.title}</p>)}</div>)}
+              {result.kind === 'habit_rate' && item.kind === 'habit_rate' && <p className="mt-3 text-xs text-stone-500">周期 {result.current}/{result.target} 次 · 截至今日保持率 {((details.keepRate || 0) * 100).toFixed(0)}% · 应打卡 {details.expected} 次</p>}
+              {result.kind === 'manual_milestone' && item.kind === 'manual_milestone' && item.inputType === 'boolean' && <label className="mt-3 flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={item.isCompleted === true} onChange={(event) => updateGoalItem(selected.goal, item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: event.target.checked, logs: [...(current.logs || []), { id: crypto.randomUUID(), updatedAt: new Date().toISOString(), value: event.target.checked }] } : current, '更新里程碑状态')} />已完成</label>}
+              {result.kind === 'manual_milestone' && item.kind === 'manual_milestone' && item.inputType === 'numeric' && <label className="mt-3 block max-w-xs text-xs text-stone-500">当前值<input key={`${item.id}-${selected.goal.updatedAt}`} type="number" defaultValue={item.currentValue ?? 0} onBlur={(event) => {
+                const value = Number(event.target.value);
+                if (value === item.currentValue) return;
+                updateGoalItem(selected.goal, item.id, (current) => current.kind === 'manual_milestone' ? { ...current, currentValue: value, logs: [...(current.logs || []), { id: crypto.randomUUID(), updatedAt: new Date().toISOString(), value }] } : current, '更新里程碑数值');
+              }} className="mt-1 w-full border-b border-stone-300 bg-transparent py-2 font-mono text-sm" /></label>}
+              {result.kind === 'manual_milestone' && item.kind === 'manual_milestone' && item.inputType === 'stages' && item.stages?.map((stage) => <label key={stage.id} className="mt-2 flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={stage.isCompleted} onChange={(event) => updateGoalItem(selected.goal, item.id, (current) => current.kind === 'manual_milestone' ? { ...current, stages: current.stages?.map((entry) => entry.id === stage.id ? { ...entry, isCompleted: event.target.checked, completedAt: event.target.checked ? new Date().toISOString() : undefined } : entry) } : current, `更新阶段：${stage.title}`)} />{stage.title} <span className="text-stone-400">权重 {stage.weight}</span></label>)}
+            </article>;
+          })}</div>
+          <section className="mt-5 border-t border-stone-200 pt-4"><h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">调整历史</h3>{selected.goal.adjustments.length ? <div className="mt-3 space-y-2">{[...selected.goal.adjustments].reverse().map((adjustment) => <p key={adjustment.id} className="text-xs text-stone-600"><time className="mr-3 text-stone-400">{new Date(adjustment.createdAt).toLocaleString()}</time>{adjustment.summary}{adjustment.reason && ` · ${adjustment.reason}`}</p>)}</div> : <p className="mt-3 text-xs text-stone-400">暂无调整记录</p>}</section>
+        </section>
+      </div>}
+      <ConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)} onConfirm={() => {
+        const target = pendingDelete;
+        if (target) setGoalsV2((previous) => previous.map((goal) => goal.id === target.id ? { ...goal, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : goal));
+        setPendingDelete(null);
+      }} title="删除目标？" description="删除目标不会删除关联的时间记录、父待办和日课原数据。" confirmText="删除目标" />
     </main>
   );
 };

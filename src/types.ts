@@ -328,7 +328,7 @@ export type GoalMetric = 'duration_raw' | 'duration_weighted' | 'frequency_days'
 export interface GoalAdjustment {
   id: string;
   createdAt: string;
-  type: 'extend_deadline' | 'change_target' | 'change_items' | 'pause' | 'resume' | 'reopen';
+  type: 'extend_deadline' | 'change_target' | 'change_items' | 'pause' | 'resume' | 'reopen' | 'complete' | 'archive';
   summary: string;
   reason?: string;
   beforeSnapshot?: Record<string, unknown>;
