@@ -102,6 +102,8 @@ export const USER_DATA_KEYS = {
     TODO_CATEGORIES: 'lumostime_todoCategories',
     /** 目标数据 */
     GOALS: 'lumostime_goals',
+    /** 目标提醒关闭状态 */
+    GOAL_ALERTS: 'lumostime_goal_alerts_v2',
     /** 澶х洰鏍囨暟鎹 */
     MAJOR_GOALS: 'lumostime_majorGoals',
     ACTIVE_SESSIONS: 'lumostime_activeSessions',

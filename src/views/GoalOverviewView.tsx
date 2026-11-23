@@ -6,7 +6,7 @@
  * @description Presents v2 containers and weighted item summaries using the unified evaluator.
  * @updated 2026-11-23: Adds the first independent v2 goal overview surface.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { GoalV2, GoalItem } from '../types';
 import { useCategoryScope } from '../contexts/CategoryScopeContext';
 import { useData } from '../contexts/DataContext';
@@ -15,6 +15,8 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { evaluateGoal } from '../utils/goalEvaluation';
 import { GoalV2Editor } from '../components/GoalV2Editor';
 import { ConfirmModal } from '../components/ConfirmModal';
+import type { GoalAlertRecord } from '../types';
+import { mergeGoalAlerts, readGoalAlerts, saveGoalAlerts } from '../utils/goalAlertStorage';
 
 type FilterStatus = 'active' | 'completed' | 'failed' | 'paused' | 'archived';
 
@@ -38,6 +40,29 @@ const formatValue = (item: { current: number; target?: number; kind: string }): 
   return item.target === undefined ? `${item.current}` : `${item.current} / ${item.target}`;
 };
 
+const getAlertCandidates = (rows: Array<{ goal: GoalV2; evaluation: ReturnType<typeof evaluateGoal> }>, now: Date): GoalAlertRecord[] => {
+  const candidates: GoalAlertRecord[] = [];
+  rows.forEach(({ goal, evaluation }) => {
+    if (goal.status === 'archived' || goal.status === 'paused') return;
+    if (evaluation.status === 'completed' || evaluation.status === 'failed') {
+      candidates.push({ goalId: goal.id, alertType: evaluation.status, triggerKey: `${evaluation.status}:${goal.endDate}` });
+    } else {
+      const end = new Date(`${goal.endDate}T23:59:59.999`);
+      const daysRemaining = Math.ceil((end.getTime() - now.getTime()) / 86400000);
+      if (daysRemaining >= 0 && daysRemaining <= 7) {
+        candidates.push({ goalId: goal.id, alertType: 'expiring_soon', triggerKey: `end:${goal.endDate}` });
+      }
+    }
+    evaluation.items.forEach((item) => {
+      const details = item.details as { waterState?: string; currentStageId?: string };
+      if (item.kind === 'log_metric' && details.waterState === 'over_limit') {
+        candidates.push({ goalId: goal.id, alertType: 'limit_exceeded', triggerKey: `limit:${item.itemId}:${details.currentStageId || goal.endDate}` });
+      }
+    });
+  });
+  return candidates;
+};
+
 export const GoalOverviewView: React.FC = () => {
   const { goalsV2, setGoalsV2, scopes, categories } = useCategoryScope();
   const { logs, todos, todoCategories } = useData();
@@ -48,9 +73,28 @@ export const GoalOverviewView: React.FC = () => {
   const [groupByScope, setGroupByScope] = useState(true);
   const [editingGoal, setEditingGoal] = useState<GoalV2 | null | undefined>(undefined);
   const [pendingDelete, setPendingDelete] = useState<GoalV2 | null>(null);
+  const [alertRecords, setAlertRecords] = useState<GoalAlertRecord[]>(() => readGoalAlerts(window.localStorage));
   const now = useMemo(() => new Date(), []);
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
   const rows = useMemo(() => goalsV2.filter((goal) => !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })), [context, goalsV2, now]);
+  const alertCandidates = useMemo(() => getAlertCandidates(rows, now), [now, rows]);
+  const visibleAlerts = alertCandidates.filter((candidate) => !alertRecords.some((record) => record.goalId === candidate.goalId && record.alertType === candidate.alertType && record.triggerKey === candidate.triggerKey && record.dismissedAt));
+
+  useEffect(() => {
+    const next = mergeGoalAlerts(alertRecords, alertCandidates);
+    if (next.length !== alertRecords.length) {
+      setAlertRecords(next);
+      saveGoalAlerts(next, window.localStorage);
+    }
+  }, [alertCandidates, alertRecords]);
+
+  const dismissAlert = (alert: GoalAlertRecord) => {
+    const next = mergeGoalAlerts(alertRecords, [alert]).map((record) => record.goalId === alert.goalId && record.alertType === alert.alertType && record.triggerKey === alert.triggerKey
+      ? { ...record, dismissedAt: new Date().toISOString() }
+      : record);
+    setAlertRecords(next);
+    saveGoalAlerts(next, window.localStorage);
+  };
   const filtered = rows.filter(({ goal, evaluation }) => evaluation.status === status && (scopeId === 'all' || goal.scopeId === scopeId));
   const groups = groupByScope
     ? scopes.map((scope) => ({ scope, rows: filtered.filter(({ goal }) => goal.scopeId === scope.id) })).filter((group) => group.rows.length)
@@ -111,6 +155,21 @@ export const GoalOverviewView: React.FC = () => {
             <button key={scope.id} type="button" onClick={() => setScopeId(scope.id)} className={`px-3 py-1.5 text-xs ${scopeId === scope.id ? 'bg-stone-200 text-stone-900' : 'bg-white text-stone-500'}`}>{scope.name}</button>
           ))}
         </div>
+
+        {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-6 divide-y divide-amber-200 border-y border-amber-200 bg-amber-50/70">
+          {visibleAlerts.map((alert) => {
+            const goal = goalsV2.find((item) => item.id === alert.goalId);
+            if (!goal) return null;
+            const message = alert.alertType === 'expiring_soon' ? `「${goal.title}」将在 ${goal.endDate} 到期`
+              : alert.alertType === 'completed' ? `「${goal.title}」已达成`
+                : alert.alertType === 'failed' ? `「${goal.title}」已到期，当前未完全达成`
+                  : `「${goal.title}」的当前限制阶段已超标，正在扣分`;
+            return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-center justify-between gap-4 px-4 py-3 text-sm text-stone-700">
+              <button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">{message}</button>
+              <button type="button" onClick={() => dismissAlert(alert)} className="shrink-0 text-xs text-stone-500 hover:text-stone-900">关闭</button>
+            </div>;
+          })}
+        </section>}
 
         <div className="space-y-8">
           {groups.map(({ scope, rows: groupRows }) => (

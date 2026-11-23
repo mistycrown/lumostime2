@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-23: `GoalOverviewView` shows expiring, completed, failed and over-limit reminders with persisted dismissal keyed to the active trigger.
+
 Update 2026-11-23: `GoalOverviewView` now opens v2 goal details, white-box item evidence, adjustment history and lifecycle actions, with soft deletion and milestone updates.
 
 Update 2026-11-23: `SearchView` can open a matching goal directly in the v2 goal workspace.
