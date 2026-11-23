@@ -108,7 +108,9 @@ export function buildGoalSetupPreview(next: GoalSetupState, original: GoalSetupS
     ...original.goals.filter((item) => !next.goals.some((goal) => item.id === goal.id))
       .map((item) => ({ id: item.id, title: item.title, kind: 'goal' as const }))
   ];
-  return { majorGoals, standaloneGoals, ...(removed.length ? { removed } : {}) };
+  const beforeV2 = new Map((original.goalsV2 || []).map((goal) => [goal.id, goal]));
+  const v2Goals = (next.goalsV2 || []).filter((goal) => !same(beforeV2.get(goal.id), goal)).map((goal) => ({ id: goal.id, title: goal.title, scopeId: goal.scopeId, itemCount: goal.items.length, change: beforeV2.has(goal.id) ? 'update' as const : 'create' as const }));
+  return { majorGoals, standaloneGoals, ...(removed.length ? { removed } : {}), ...(v2Goals.length ? { v2Goals } : {}) };
 }
 
 export async function buildGoalSetupPlan(state: GoalSetupState, raw: unknown, catalogs: GoalSetupCatalogs): Promise<GoalSetupPlan> {
@@ -116,6 +118,18 @@ export async function buildGoalSetupPlan(state: GoalSetupState, raw: unknown, ca
   const before = structuredClone(state);
   const next = structuredClone(state);
   const scopes = new Map(catalogs.scopes.filter((scope) => !scope.isArchived).map((scope) => [scope.id, scope]));
+  if (proposal.v2Goals?.length) {
+    const current = next.goalsV2 || [];
+    const proposedIds = new Set<string>();
+    for (const goal of proposal.v2Goals) {
+      if (proposedIds.has(goal.id)) reject(`新版目标 ID 重复：${goal.id}`);
+      proposedIds.add(goal.id);
+      if (!scopes.has(goal.scopeId)) reject(`新版目标“${goal.title}”的领域不存在或已归档。`);
+      const existing = current.find((entry) => entry.id === goal.id);
+      if (existing && existing.status === 'archived' && goal.status !== 'archived') reject(`新版目标“${goal.title}”已归档，请通过目标页恢复。`);
+    }
+    next.goalsV2 = [...current.filter((goal) => !proposedIds.has(goal.id)), ...structuredClone(proposal.v2Goals)];
+  }
   const activityIds = new Set(catalogs.categories.filter((category) => !category.isArchived).flatMap((category) => category.activities.filter((activity) => !activity.isArchived).map((activity) => activity.id)));
   const todoCategoryIds = new Set(catalogs.todoCategories.filter((category) => !category.isArchived).map((category) => category.id));
   const assertReferences = (input: GoalSetupEntityInput) => {

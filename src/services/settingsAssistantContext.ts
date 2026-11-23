@@ -166,6 +166,23 @@ export function readSettingsAssistantContext(
     if (request.moduleId === 'goals.structure') {
       const snapshot = getSnapshot();
       if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成。' });
+      if (snapshot.goalsV2?.length) {
+        const scopeNames = new Map(snapshot.scopes.map((scope) => [scope.id, scope.name]));
+        const items = snapshot.goalsV2.filter((goal) => !goal.deletedAt && (!request.id || goal.id === request.id) && matches(request.query, goal.title, goal.motivation, scopeNames.get(goal.scopeId))).map((goal) => ({
+          kind: 'goal_v2', id: goal.id, title: goal.title, scopeId: goal.scopeId, scopeName: scopeNames.get(goal.scopeId) || '未找到领域', startDate: goal.startDate, endDate: goal.endDate, status: goal.status, motivation: goal.motivation, schemaVersion: goal.schemaVersion,
+          items: goal.items.map((item) => ({
+            id: item.id, title: item.title, kind: item.kind, weight: item.weight,
+            ...(item.kind === 'log_metric'
+              ? { metric: item.metric, targetValue: item.targetValue, startDate: item.startDate, endDate: item.endDate, filterExpression: item.filterExpression, checkpoints: item.checkpoints?.map((checkpoint) => ({ id: checkpoint.id, title: checkpoint.title, startDate: checkpoint.startDate, endDate: checkpoint.endDate, targetValue: checkpoint.targetValue, weight: checkpoint.weight })) }
+              : item.kind === 'todo_project'
+                ? { mode: item.mode, parentTodoId: item.parentTodoId, targetValue: item.targetValue, filterExpression: item.filterExpression }
+                : item.kind === 'habit_rate'
+                  ? { habitId: item.habitId, targetRate: item.targetRate }
+                  : { inputType: item.inputType, startValue: item.startValue, currentValue: item.currentValue, targetValue: item.targetValue, unit: item.unit, stages: item.stages?.map((stage) => ({ id: stage.id, title: stage.title, weight: stage.weight, dueDate: stage.dueDate })) })
+          }))
+        }));
+        return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };
+      }
       if (!snapshot.majorGoals) return settingsAssistantResult(source, [], { status: 'not_ready', error: '目标系列尚未加载完成。' });
       const scopeNames = new Map(snapshot.scopes.map((scope) => [scope.id, scope.name]));
       const project = (item: SettingsAssistantSnapshot['goals'][number] | NonNullable<SettingsAssistantSnapshot['majorGoals']>[number], kind: 'series' | 'goal') => ({

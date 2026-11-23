@@ -15,7 +15,7 @@
  * @pos Type Definitions (AI Settings Assistant)
  * @updated 2026-11-08: Defines the first-stage read-only profile and bounded context protocol.
  */
-import type { AchievementAttribute, AchievementRule, AutoLinkRule, Category, CheckTemplate, Goal, MajorGoal, ReviewTemplate, Scope, TodoCategory, TodoItem } from '../types';
+import type { AchievementAttribute, AchievementRule, AutoLinkRule, Category, CheckTemplate, Goal, GoalV2, MajorGoal, ReviewTemplate, Scope, TodoCategory, TodoItem } from '../types';
 import type { ActivitySetupProposal } from './activitySetup';
 import type { GoalSetupProposal } from './goalSetup';
 import type { AchievementSetupProposal } from './achievementSetup';
@@ -29,6 +29,7 @@ export interface SettingsAssistantTemplateMeta {
 export interface SettingsAssistantSnapshot {
   settings: Record<string, unknown>;
   goals: Goal[];
+  goalsV2?: GoalV2[];
   majorGoals?: MajorGoal[];
   achievementRules?: AchievementRule[];
   achievementAttributes?: Pick<AchievementAttribute, 'id' | 'name' | 'enabled'>[];

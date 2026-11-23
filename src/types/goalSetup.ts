@@ -5,7 +5,7 @@
  * @output Typed proposal, preview snapshot and conditional operation contracts
  * @pos Type Definitions (Settings Assistant Skills)
  */
-import type { Goal, MajorGoal } from '../types';
+import type { Goal, GoalV2, MajorGoal } from '../types';
 
 export type GoalSetupMetric = Goal['metric'];
 export interface GoalSetupEntityInput extends Partial<Pick<Goal, 'title' | 'scopeId' | 'metric' | 'targetValue' | 'startDate' | 'endDate'
@@ -25,8 +25,9 @@ export interface GoalSetupProposal {
   goals: GoalSetupGoalInput[];
   deleteGoalIds?: string[];
   deleteMajorGoals?: { id: string; deleteChildren: boolean }[];
+  v2Goals?: GoalV2[];
 }
-export interface GoalSetupState { goals: Goal[]; majorGoals: MajorGoal[] }
+export interface GoalSetupState { goals: Goal[]; majorGoals: MajorGoal[]; goalsV2?: GoalV2[] }
 export interface GoalSetupPreviewEntity {
   id: string;
   title: string;
@@ -49,6 +50,7 @@ export interface GoalSetupPreview {
   majorGoals: (GoalSetupPreviewEntity & { goals: GoalSetupPreviewEntity[] })[];
   standaloneGoals: GoalSetupPreviewEntity[];
   removed?: { id: string; title: string; kind: 'series' | 'goal'; keptChildren?: boolean }[];
+  v2Goals?: Array<{ id: string; title: string; scopeId: string; itemCount: number; change: 'create' | 'update' }>;
 }
 export interface GoalSetupPlan {
   id: string;

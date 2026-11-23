@@ -1,0 +1,64 @@
+/**
+ * @file goalValidation.ts
+ * @input Untrusted goal containers from editors, AI proposals or synchronization
+ * @output Shared calendar and goal validation at data boundaries
+ * @pos Utility (Goal Validation)
+ * @updated 2026-11-23: Enforces v2 item invariants without changing migrated overlapping stages.
+ */
+import type { GoalV2 } from '../types';
+
+export const isGoalCalendarDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isFinite(date.getTime()) && date.getFullYear() === Number(value.slice(0, 4)) && date.getMonth() + 1 === Number(value.slice(5, 7)) && date.getDate() === Number(value.slice(8, 10));
+};
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const positive = (value: unknown): value is number => finite(value) && value > 0;
+const range = (start: unknown, end: unknown) => isGoalCalendarDate(start) && isGoalCalendarDate(end) && start <= end;
+
+export function validateGoalV2(value: unknown, allowLegacyOverlap = false): string | null {
+  if (!object(value) || value.schemaVersion !== 2 || !text(value.id) || !text(value.title) || !text(value.scopeId)) return '请填写目标名称和所属领域';
+  if (!range(value.startDate, value.endDate)) return '起止日期必须是合法日历日，结束不能早于开始';
+  if (!['active', 'completed', 'failed', 'paused', 'archived'].includes(String(value.status)) || !Array.isArray(value.adjustments) || !text(value.createdAt) || !text(value.updatedAt) || !finite(value.order)) return '目标状态或元数据无效';
+  if (!Array.isArray(value.items) || !value.items.length || value.items.length > 100) return '目标须包含 1 至 100 条推进项';
+  const ids = new Set<string>();
+  for (const item of value.items) {
+    if (!object(item) || !text(item.id) || ids.has(item.id) || !text(item.title) || !positive(item.weight) || !finite(item.order)) return '推进项名称和唯一 ID 必填，权重必须为有限正数';
+    ids.add(item.id);
+    if (item.startDate !== undefined || item.endDate !== undefined) {
+      if (!range(item.startDate ?? value.startDate, item.endDate ?? value.endDate)) return '推进项独立统计区间无效';
+    }
+    if (item.filterExpression !== undefined && typeof item.filterExpression !== 'string') return '筛选表达式无效';
+    if (item.kind === 'log_metric') {
+      if (!['duration_raw', 'duration_weighted', 'frequency_days', 'record_count', 'attribute_sum', 'duration_limit'].includes(String(item.metric)) || !positive(item.targetValue)) return '记录指标无效或目标值不是有限正数';
+      if (item.metric === 'attribute_sum' && (!object(item.attributeConfig) || !text(item.attributeConfig.activityId) || !text(item.attributeConfig.attributeId) || typeof item.attributeConfig.unit !== 'string')) return '请选择活动和数值属性';
+    } else if (item.kind === 'todo_project') {
+      if (item.mode === 'bound_parent_todo' ? !text(item.parentTodoId) : item.mode !== 'filter_count' || !positive(item.targetValue)) return '请选择父待办或设置正数统计目标';
+    } else if (item.kind === 'habit_rate') {
+      if (!text(item.habitId) || !finite(item.targetRate) || item.targetRate < 0.01 || item.targetRate > 1) return '请选择日课，目标达成率须为 1% 至 100%';
+    } else if (item.kind === 'manual_milestone') {
+      if (item.inputType === 'boolean') { if (item.isCompleted !== undefined && typeof item.isCompleted !== 'boolean') return '勾选状态无效'; }
+      else if (item.inputType === 'numeric') {
+        if (!finite(item.startValue) || item.currentValue !== undefined && !finite(item.currentValue) || !finite(item.targetValue) || item.startValue === item.targetValue) return '数值必须有限，起始值与目标值不能相同';
+      } else if (item.inputType === 'stages') {
+        if (!Array.isArray(item.stages) || !item.stages.length || item.stages.some((stage) => !object(stage) || !text(stage.id) || !text(stage.title) || !positive(stage.weight) || typeof stage.isCompleted !== 'boolean' || stage.dueDate !== undefined && !isGoalCalendarDate(stage.dueDate))) return '里程碑阶段须有名称、正数权重和合法预期日期';
+        if (new Set(item.stages.map((stage) => stage.id)).size !== item.stages.length) return '里程碑阶段 ID 不能重复';
+      } else return '里程碑形态无效';
+    } else return '推进项类型无效';
+    if (item.checkpoints !== undefined) {
+      const checkpoints = item.checkpoints;
+      if (!Array.isArray(checkpoints) || checkpoints.some((point) => !object(point) || !text(point.id) || !text(point.title) || !range(point.startDate, point.endDate) || !positive(point.targetValue) || point.weight !== undefined && !positive(point.weight))) return '检查点日期、配额或权重无效';
+      if (!Array.isArray(checkpoints)) return '检查点必须是数组';
+      if (new Set(checkpoints.map((point) => point.id)).size !== checkpoints.length) return '检查点 ID 不能重复';
+      if (!allowLegacyOverlap && item.metric === 'duration_limit' && checkpoints.some((left, index) => checkpoints.slice(index + 1).some((right) => left.startDate <= right.endDate && right.startDate <= left.endDate))) return '时长上限项的分段日期不能重叠';
+    }
+  }
+  return null;
+}
+
+export function assertGoalV2(value: unknown, allowLegacyOverlap = false): asserts value is GoalV2 {
+  const error = validateGoalV2(value, allowLegacyOverlap);
+  if (error) throw new Error(error);
+}

@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StorageWrite } from '../repositories/storageRepository';
 import type { GoalSetupState } from '../types/goalSetup';
+import type { GoalV2 } from '../types';
 import { createGoalSetupCommands, type GoalSetupPersistence } from './goalSetupCommands';
 
 const initial = (): GoalSetupState => ({
@@ -38,6 +39,24 @@ function setup() {
 }
 
 describe('goal setup commands', () => {
+  it('previews, atomically confirms and undoes a v2 multi-source goal proposal', async () => {
+    const h = setup();
+    const v2Goal: GoalV2 = {
+      id: 'goal-v2', title: '完成论文', scopeId: 'life', startDate: '2026-01-01', endDate: '2026-12-31', status: 'active',
+      items: [{ id: 'writing', title: '写作投入', kind: 'log_metric', metric: 'duration_raw', targetValue: 36000, weight: 1, order: 0 }, { id: 'defense', title: '答辩', kind: 'manual_milestone', inputType: 'boolean', isCompleted: false, weight: 1, order: 1 }],
+      adjustments: [], order: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
+    };
+    const plan = await h.commands.prepare({ title: '新建新版目标', v2Goals: [v2Goal] });
+    expect(plan.preview.v2Goals).toEqual([{ id: 'goal-v2', title: '完成论文', scopeId: 'life', itemCount: 2, change: 'create' }]);
+    expect(h.state().goalsV2).toBeUndefined();
+    await h.commands.confirm(plan.id);
+    expect(h.state().goalsV2).toEqual([v2Goal]);
+    expect(h.data.get('goals_v2')).toEqual([v2Goal]);
+    await h.commands.undo(plan.id);
+    expect(h.state().goalsV2).toBeUndefined();
+    expect(h.data.get('goals_v2')).toBeNull();
+  });
+
   it('updates one field by ID and refuses to interpret an old value in a new metric', async () => {
     const h = setup();
     const plan = await h.commands.prepare({ title: '改阅读目标', goals: [{ id: 'old', targetValue: 25200 }] });

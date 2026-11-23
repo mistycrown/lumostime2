@@ -34,6 +34,7 @@ describe('evaluateGoal', () => {
     const result = evaluateGoal(goal, { todos: [], logs: [log('one', '2026-01-06T10:00:00', '2026-01-06T12:00:00', 7200)] }, new Date('2026-01-06T13:00:00'));
     expect(result.items[0].current).toBe(7200);
     expect(result.items[0].progress).toBe(100);
+    expect(result.items[0].details.checkpoints).toMatchObject([{ id: 'a', current: 7200 }, { id: 'b', current: 7200 }]);
   });
 
   it('scores limit phases continuously and weights them by calendar duration', () => {
@@ -116,6 +117,23 @@ describe('evaluateGoal', () => {
     expect(result.items[1].target).toBe(24);
     expect(result.items[1].progress).toBeCloseTo(100 / 24);
     expect(result.items[1].details.keepRate).toBe(1);
+  });
+
+  it('includes nested descendants for project investment but counts only non-abandoned leaves', () => {
+    const todos = [
+      { id: 'parent', categoryId: 'todo-category', title: 'Project', isCompleted: false },
+      { id: 'child', categoryId: 'todo-category', title: 'Child', parentTodoId: 'parent', isCompleted: false },
+      { id: 'leaf', categoryId: 'todo-category', title: 'Leaf', parentTodoId: 'child', isCompleted: true },
+      { id: 'abandoned', categoryId: 'todo-category', title: 'Abandoned', parentTodoId: 'parent', isCompleted: true, abandonedAt: '2026-01-02T00:00:00Z' }
+    ];
+    const project = { id: 'project', title: 'Project', kind: 'todo_project' as const, mode: 'bound_parent_todo' as const, parentTodoId: 'parent', weight: 1, order: 0 };
+    const result = evaluateGoal(makeGoal([project]), { todos, logs: [
+      { ...log('parent-log', '2026-01-02T00:00:00', '2026-01-02T01:00:00', 3600), linkedTodoId: 'parent' },
+      { ...log('leaf-log', '2026-01-02T00:00:00', '2026-01-02T02:00:00', 7200), linkedTodoId: 'leaf' }
+    ] }, new Date('2026-01-03T00:00:00'));
+    expect(result.items[0]).toMatchObject({ current: 1, target: 1, progress: 100 });
+    expect(result.items[0].details.investedSeconds).toBe(10800);
+    expect(result.items[0].details.abandonedTodoIds).toEqual(['abandoned']);
   });
 
   it('uses the deadline boundary for failed status and reaches completed as soon as all items finish', () => {

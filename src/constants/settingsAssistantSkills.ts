@@ -143,14 +143,15 @@ export const GOAL_BREAKDOWN_SKILL = {
     '归档和恢复分别用status=archived/active，仅适用于已有对象。系列归档或恢复会同步其阶段目标。移动阶段归属用真实majorGoalId，解除关联用majorGoalId=null；新系列可用majorGoalRef。不能设定已完成、未达成或进度。',
     '明确删除某个目标时使用deleteGoalIds。删除系列用deleteMajorGoals:[{id:"真实系列ID",deleteChildren:true或false}]，同时删子目标或将子目标保留为独立目标必须由用户明确决定。助手预览显示受影响对象。',
     '系列筛选或指标变更可能影响所有阶段目标，必须将继承后的结果一并展示。任何不匹配的阶段目标都先询问具体处理方式，不能自行调整或静默覆盖。',
-    '准备好后返回kind=goal_proposal，可附同级reply简要说明改动。预览默认显示改动，可以切换到全视图，用户点击确认后才保存。'
+    '新版目标使用 v2Goals 字段：每个目标容器至少包含一个 log_metric、todo_project、habit_rate 或 manual_milestone 推进项，必须保留 schemaVersion=2、scopeId、起止日期、status、adjustments 和元数据。更新已有目标时保留未指定的推进项与调整历史，先生成预览，用户确认后才原子写入并可撤销。'
   ],
   schema: {
     kind: 'goal_proposal',
     proposal: {
       title: '完成博士论文的阶段拆解',
       majorGoals: [{ ref: 'thesis', title: '完成博士论文', scopeId: '从领域目录读取的ID', metric: 'duration_raw', targetValue: 360000, startDate: '2026-11-10', endDate: '2027-06-30' }],
-      goals: [{ ref: 'chapter', title: '完成第三章', scopeId: '从领域目录读取的ID', metric: 'duration_raw', targetValue: 72000, startDate: '2026-11-10', endDate: '2026-12-31', majorGoalRef: 'thesis' }]
+      goals: [{ ref: 'chapter', title: '完成第三章', scopeId: '从领域目录读取的ID', metric: 'duration_raw', targetValue: 72000, startDate: '2026-11-10', endDate: '2026-12-31', majorGoalRef: 'thesis' }],
+      v2Goals: [{ id: '新建时生成唯一ID', title: '完成博士论文', scopeId: '从领域目录读取的真实ID', startDate: '2026-11-10', endDate: '2027-06-30', status: 'active', schemaVersion: 2, items: [{ id: 'writing', title: '论文写作投入', kind: 'log_metric', metric: 'duration_raw', targetValue: 360000, weight: 1, order: 0 }], adjustments: [], order: 1, createdAt: 'ISO 时间', updatedAt: 'ISO 时间' }]
     }
   },
   constraints: 'majorGoals 最多12项，goals 最多48项，单方案对象总数最多60。ID/ref 必须符合已读取结构；同一系列的阶段目标需与系列领域和指标一致。'

@@ -12,12 +12,13 @@ import { useCategoryScope } from '../contexts/CategoryScopeContext';
 import { useData } from '../contexts/DataContext';
 import { useReview } from '../contexts/ReviewContext';
 import { useNavigation } from '../contexts/NavigationContext';
-import { evaluateGoal } from '../utils/goalEvaluation';
+import { evaluateGoal, GoalItemDetails } from '../utils/goalEvaluation';
 import { GoalV2Editor } from '../components/GoalV2Editor';
 import { ConfirmModal } from '../components/ConfirmModal';
 import type { GoalAlertRecord } from '../types';
 import { mergeGoalAlerts, readGoalAlerts, saveGoalAlerts } from '../utils/goalAlertStorage';
 import { mergeGoalContainers } from '../utils/goalMerge';
+import { setTodoCompletion } from '../utils/todoOccurrenceUtils';
 
 type FilterStatus = 'active' | 'completed' | 'failed' | 'paused' | 'archived';
 
@@ -66,7 +67,7 @@ const getAlertCandidates = (rows: Array<{ goal: GoalV2; evaluation: ReturnType<t
 
 export const GoalOverviewView: React.FC = () => {
   const { goalsV2, setGoalsV2, scopes, categories } = useCategoryScope();
-  const { logs, todos, todoCategories } = useData();
+  const { logs, todos, setTodos, todoCategories } = useData();
   const { dailyReviews, checkTemplates } = useReview();
   const { goalV2DetailId: selectedGoalId, setGoalV2DetailId: setSelectedGoalId } = useNavigation();
   const [status, setStatus] = useState<FilterStatus>('active');
@@ -134,11 +135,11 @@ export const GoalOverviewView: React.FC = () => {
       : [...previous, next]);
     setEditingGoal(undefined);
   };
-  const adjustGoal = (goal: GoalV2, patch: Partial<GoalV2>, type: GoalV2['adjustments'][number]['type'], summary: string) => {
+  const adjustGoal = (goal: GoalV2, patch: Partial<GoalV2>, type: GoalV2['adjustments'][number]['type'], summary: string, reason?: string) => {
     const timestamp = new Date().toISOString();
     setGoalsV2((previous) => previous.map((entry) => entry.id !== goal.id ? entry : {
       ...entry, ...patch, updatedAt: timestamp,
-      adjustments: [...entry.adjustments, { id: crypto.randomUUID(), createdAt: timestamp, type, summary, beforeSnapshot: { status: entry.status, endDate: entry.endDate }, afterSnapshot: patch }]
+      adjustments: [...entry.adjustments, { id: crypto.randomUUID(), createdAt: timestamp, type, summary, reason, beforeSnapshot: { status: entry.status, endDate: entry.endDate }, afterSnapshot: patch }]
     }));
   };
   const updateGoalItem = (goal: GoalV2, itemId: string, transform: (item: GoalItem) => GoalItem, summary: string) => {
@@ -153,6 +154,10 @@ export const GoalOverviewView: React.FC = () => {
     const outcomeBeforeArchive = progressStatus === 'completed' || progressStatus === 'failed' ? progressStatus : 'abandoned';
     adjustGoal(goal, { status: 'archived', archivedAt: new Date().toISOString(), outcomeBeforeArchive }, 'archive', `归档目标，结局：${outcomeBeforeArchive}`);
     setSelectedGoalId(null);
+  };
+  const toggleLinkedTodo = (todoId: string, completed: boolean) => {
+    const now = new Date();
+    setTodos((previous) => previous.map((todo) => todo.id === todoId ? setTodoCompletion(todo, completed, undefined, now) : todo));
   };
 
   return (
@@ -264,14 +269,14 @@ export const GoalOverviewView: React.FC = () => {
           <div className="flex items-center gap-4 border-b border-stone-200 py-4"><div className="h-1.5 flex-1 bg-stone-200"><div className="h-full bg-stone-800" style={{ width: `${selected.evaluation.progress}%` }} /></div><strong className="font-mono text-sm">{selected.evaluation.progress.toFixed(1)}%</strong></div>
           <div className="divide-y divide-stone-200">{selected.evaluation.items.map((result) => {
             const item = selected.goal.items.find((candidate) => candidate.id === result.itemId)!;
-            const details = result.details as { matchedLogIds?: string[]; records?: Array<{ logId: string; overlapSeconds: number; weightedSeconds: number; attributeValue?: number; attributeValueState?: string }>; stages?: Array<{ id: string; title: string; used: number; targetValue: number; score: number; ratio: number; weight?: number; state?: string }>; currentStageId?: string; waterLevel?: number; waterState?: string; parentTodoFound?: boolean; leafTodoIds?: string[]; abandonedTodoIds?: string[]; investedSeconds?: number; expected?: number; notStarted?: boolean; keepRate?: number; calendar?: Array<{ date: string; expected: boolean; completed: boolean }> };
+            const details: GoalItemDetails = result.details;
             const linkedLogs = logs.filter((log) => details.matchedLogIds?.includes(log.id));
             const leafTodos = todos.filter((todo) => details.leafTodoIds?.includes(todo.id));
             return <article key={result.itemId} className="py-5">
               <div className="flex flex-wrap items-center justify-between gap-3"><div><span className="mr-2 text-[10px] uppercase tracking-wider text-stone-400">{itemLabel(result.kind)}</span><strong className="text-sm text-stone-800">{item.title}</strong></div><span className="font-mono text-xs text-stone-500">{result.progress.toFixed(1)}%</span></div>
               <p className="mt-2 text-xs text-stone-500">{formatValue(result)} · 权重 {item.weight}</p>
-              {result.kind === 'log_metric' && item.kind === 'log_metric' && <div className="mt-3 space-y-2">{item.metric === 'duration_limit' && <p className="text-xs text-stone-500">当前阶段消耗水位 {(details.waterLevel || 0) * 100 < 100 ? `${((details.waterLevel || 0) * 100).toFixed(0)}%` : `${((details.waterLevel || 0) * 100).toFixed(0)}% · ${details.waterState === 'over_limit' ? '已超标，正在扣分' : '预警'}`}</p>}{details.stages?.map((stage) => <p key={stage.id} className="flex justify-between border-l-2 border-stone-300 pl-3 text-xs text-stone-500"><span>{stage.title}{stage.id === details.currentStageId ? ' · 当前阶段' : ''}</span><span>{(stage.used / 3600).toFixed(1)}h / {(stage.targetValue / 3600).toFixed(1)}h · {stage.score.toFixed(1)}%</span></p>)}{linkedLogs.map((log) => { const record = details.records?.find((entry) => entry.logId === log.id); const value = item.metric === 'attribute_sum' ? `${record?.attributeValue ?? 0}${item.attributeConfig?.unit || ''}` : item.metric === 'duration_weighted' ? `${((record?.weightedSeconds || 0) / 3600).toFixed(2)}h` : item.metric === 'record_count' ? '1 条' : item.metric === 'frequency_days' ? '活跃日' : `${((record?.overlapSeconds ?? log.duration) / 3600).toFixed(2)}h`; return <p key={log.id} className="flex justify-between text-xs text-stone-500"><span>{new Date(log.startTime).toLocaleString()} · {log.title || '记录'}</span><span>{value}{!log.focusScore && item.metric === 'duration_weighted' ? ' · 缺少专注度，计为 0' : record?.attributeValueState !== 'valid' && item.metric === 'attribute_sum' ? ' · 未填数值' : ''}</span></p>; })}</div>}
-              {result.kind === 'todo_project' && item.kind === 'todo_project' && (!details.parentTodoFound && item.mode === 'bound_parent_todo' ? <p className="mt-3 text-xs text-amber-700">关联父待办已删除 · 可在编辑中重新绑定</p> : <div className="mt-3 space-y-1"><p className="mb-2 text-xs text-stone-500">已投入 {((details.investedSeconds || 0) / 3600).toFixed(1)} 小时</p>{leafTodos.map((todo) => <p key={todo.id} className={`text-xs ${todo.isCompleted ? 'text-stone-400 line-through' : 'text-stone-600'}`}>{todo.isCompleted ? '✓' : '○'} {todo.title}</p>)}{details.abandonedTodoIds?.map((id) => <p key={id} className="text-xs text-stone-300">排除已放弃任务 · {todos.find((todo) => todo.id === id)?.title || id}</p>)}</div>)}
+              {result.kind === 'log_metric' && item.kind === 'log_metric' && <div className="mt-3 space-y-2">{details.overlappingCheckpoints && <p className="text-xs text-amber-700">分段日期存在重叠，建议调整</p>}{item.metric === 'duration_limit' && <p className="text-xs text-stone-500">当前阶段消耗水位 {((details.waterLevel || 0) * 100).toFixed(0)}%{details.waterState === 'over_limit' ? ' · 已超标，正在扣分' : details.waterState === 'warning' ? ' · 预警' : ''}</p>}{details.stages?.map((stage) => <p key={stage.id} className="flex justify-between border-l-2 border-stone-300 pl-3 text-xs text-stone-500"><span>{stage.title}{stage.id === details.currentStageId ? ' · 当前阶段' : ''}</span><span>{(stage.used / 3600).toFixed(1)}h / {(stage.targetValue / 3600).toFixed(1)}h · {stage.score.toFixed(1)}%</span></p>)}{details.checkpoints?.map((checkpoint) => <p key={checkpoint.id} className={`flex justify-between text-xs ${checkpoint.isCurrent ? 'font-medium text-stone-800' : checkpoint.behind ? 'text-amber-700' : 'text-stone-500'}`}><span>{checkpoint.title}{checkpoint.isCurrent ? ' · 当前阶段' : checkpoint.behind ? ' · 落后' : ''}</span><span>{checkpoint.current} / {checkpoint.targetValue} · {checkpoint.progress.toFixed(1)}%</span></p>)}{linkedLogs.map((log) => { const record = details.records?.find((entry) => entry.logId === log.id); const value = item.metric === 'attribute_sum' ? `${record?.attributeValue ?? 0}${item.attributeConfig?.unit || ''}` : item.metric === 'duration_weighted' ? `${((record?.weightedSeconds || 0) / 3600).toFixed(2)}h` : item.metric === 'record_count' ? '1 条' : item.metric === 'frequency_days' ? '活跃日' : `${((record?.overlapSeconds ?? log.duration) / 3600).toFixed(2)}h`; return <p key={log.id} className="flex justify-between text-xs text-stone-500"><span>{new Date(log.startTime).toLocaleString()} · {log.title || '记录'}</span><span>{value}{!log.focusScore && item.metric === 'duration_weighted' ? ' · 缺少专注度，计为 0' : record?.attributeValueState !== 'valid' && item.metric === 'attribute_sum' ? ' · 未填数值' : ''}</span></p>; })}</div>}
+              {result.kind === 'todo_project' && item.kind === 'todo_project' && (!details.parentTodoFound && item.mode === 'bound_parent_todo' ? <p className="mt-3 text-xs text-amber-700">关联父待办已删除 · 可在编辑中重新绑定</p> : <div className="mt-3 space-y-1"><p className="mb-2 text-xs text-stone-500">已投入 {((details.investedSeconds || 0) / 3600).toFixed(1)} 小时</p>{leafTodos.map((todo) => <label key={todo.id} className={`flex items-center gap-2 text-xs ${todo.isCompleted ? 'text-stone-400 line-through' : 'text-stone-600'}`}><input type="checkbox" checked={Boolean(todo.isCompleted)} onChange={(event) => toggleLinkedTodo(todo.id, event.target.checked)} />{todo.title}</label>)}{details.abandonedTodoIds?.map((id) => <p key={id} className="text-xs text-stone-300">排除已放弃任务 · {todos.find((todo) => todo.id === id)?.title || id}</p>)}</div>)}
               {result.kind === 'habit_rate' && item.kind === 'habit_rate' && <div className="mt-3"><p className="text-xs text-stone-500">周期 {result.current}/{result.target} 次 · {details.notStarted ? '未开始' : `截至今日保持率 ${((details.keepRate || 0) * 100).toFixed(0)}%`} · 应打卡 {details.expected} 次</p><div className="mt-2 flex flex-wrap gap-1">{details.calendar?.map((day) => <span key={day.date} title={`${day.date}${day.expected ? '' : ' · 非计划日'}`} className={`h-4 w-4 ${day.completed ? 'bg-stone-800' : day.expected ? 'bg-stone-200' : 'bg-stone-100'}`} />)}</div></div>}
               {result.kind === 'manual_milestone' && item.kind === 'manual_milestone' && item.inputType === 'boolean' && <label className="mt-3 flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={item.isCompleted === true} onChange={(event) => updateGoalItem(selected.goal, item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: event.target.checked, logs: [...(current.logs || []), { id: crypto.randomUUID(), updatedAt: new Date().toISOString(), value: event.target.checked }] } : current, '更新里程碑状态')} />已完成</label>}
               {result.kind === 'manual_milestone' && item.kind === 'manual_milestone' && item.inputType === 'numeric' && <label className="mt-3 block max-w-xs text-xs text-stone-500">当前值<input key={`${item.id}-${selected.goal.updatedAt}`} type="number" defaultValue={item.currentValue ?? 0} onBlur={(event) => {

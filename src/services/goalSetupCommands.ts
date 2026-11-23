@@ -82,17 +82,21 @@ export function createGoalSetupCommands(options: GoalSetupCommandOptions) {
       if (!same(live, plan.baseState)) throw new Error('目标或目标系列已变化，请重新读取后生成方案。');
       const storedGoals = await repo.getData<GoalSetupState['goals']>(REPOSITORY_KEYS.GOALS);
       const storedMajorGoals = await repo.getData<GoalSetupState['majorGoals']>(REPOSITORY_KEYS.MAJOR_GOALS);
+      const storedGoalsV2 = await repo.getData<GoalSetupState['goalsV2']>(REPOSITORY_KEYS.GOALS_V2);
       if (storedGoals !== null && !same(storedGoals, plan.baseState.goals)) throw new Error('已保存的目标数据与方案不一致，未覆盖。');
       if (storedMajorGoals !== null && !same(storedMajorGoals, plan.baseState.majorGoals)) throw new Error('已保存的目标系列与方案不一致，未覆盖。');
+      if (storedGoalsV2 !== null && !same(storedGoalsV2, plan.baseState.goalsV2 ?? [])) throw new Error('已保存的新版目标与方案不一致，未覆盖。');
       const after = { ...plan, status: 'applied' as const };
       const expected: StorageWrite[] = [
         { namespace: 'meta', key: key(id), value: plan },
         { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: storedGoals },
-        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: storedMajorGoals }
+        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: storedMajorGoals },
+        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: storedGoalsV2 }
       ];
       const writes: StorageWrite[] = [
         { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: plan.nextState.goals },
         { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.nextState.majorGoals },
+        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: plan.nextState.goalsV2 ?? storedGoalsV2 },
         { namespace: 'meta', key: key(id), value: after }
       ];
       if (!options.ready() || !same(options.getState(), plan.baseState) || goalCatalogRevision(options.getCatalogs()) !== plan.catalogRevision) throw new Error('目标或筛选目录在确认期间发生变化，未保存。');
@@ -110,16 +114,20 @@ export function createGoalSetupCommands(options: GoalSetupCommandOptions) {
       if (!same(live, plan.nextState)) throw new Error('目标已有后续编辑，未撤销以保留最新数据。');
       const storedGoals = await repo.getData<GoalSetupState['goals']>(REPOSITORY_KEYS.GOALS);
       const storedMajorGoals = await repo.getData<GoalSetupState['majorGoals']>(REPOSITORY_KEYS.MAJOR_GOALS);
+      const storedGoalsV2 = await repo.getData<GoalSetupState['goalsV2']>(REPOSITORY_KEYS.GOALS_V2);
       const after = { ...plan, status: 'undone' as const };
       const expected: StorageWrite[] = [
         { namespace: 'meta', key: key(id), value: plan },
         { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: plan.nextState.goals },
-        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.nextState.majorGoals }
+        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.nextState.majorGoals },
+        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: plan.nextState.goalsV2 ?? storedGoalsV2 }
       ];
       if (!same(storedGoals, plan.nextState.goals) || !same(storedMajorGoals, plan.nextState.majorGoals)) throw new Error('已保存的目标数据与方案不一致，未撤销。');
+      if (!same(storedGoalsV2 ?? [], plan.nextState.goalsV2 ?? [])) throw new Error('已保存的新版目标与方案不一致，未撤销。');
       const writes: StorageWrite[] = [
         { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: plan.baseState.goals },
         { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.baseState.majorGoals },
+        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: plan.baseState.goalsV2 ?? null },
         { namespace: 'meta', key: key(id), value: after }
       ];
       if (!options.ready() || !same(options.getState(), plan.nextState)) throw new Error('目标在撤销期间发生变化，未覆盖后续编辑。');

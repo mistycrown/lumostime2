@@ -61,6 +61,7 @@ import {
 } from '../types';
 import { normalizeDailyReviews, normalizeMonthlyReviews, normalizeWeeklyReviews } from '../utils/checkItemNormalizer';
 import { migrateLegacyGoals } from '../utils/goalMigration';
+import { validateGoalV2 } from '../utils/goalValidation';
 import { normalizeAchievementRedemptionRecordFunding, normalizeAchievementStarValue } from '../utils/achievementUtils';
 import { LOCAL_STORAGE_RECOVERY_META_KEY, storageRepository, StorageRepository, type StorageWrite } from './storageRepository';
 import { FeishuAutoSyncStore, publishFeishuEvent, FEISHU_DATA_SAVED_EVENT } from '../services/feishuAutoSyncStore';
@@ -647,6 +648,8 @@ export class DataRepository {
 
   async saveGoalsV2(goals: GoalV2[]): Promise<void> {
     await this.initialize();
+    const invalid = goals.find((goal) => validateGoalV2(goal, true));
+    if (invalid) throw new Error(`无法保存无效目标：${invalid.title || invalid.id}`);
     await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, goals);
   }
 

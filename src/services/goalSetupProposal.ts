@@ -7,6 +7,7 @@
  * @pos Service (Settings Assistant Skills)
  */
 import type { GoalSetupEntityInput, GoalSetupGoalInput, GoalSetupMetric, GoalSetupProposal } from '../types/goalSetup';
+import { assertGoalV2 } from '../utils/goalValidation';
 
 const metrics = new Set<GoalSetupMetric>(['duration_raw', 'task_count', 'duration_weighted', 'frequency_days', 'duration_limit', 'record_count']);
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -68,15 +69,21 @@ function parseEntity(value: unknown, kind: 'series' | 'goal'): GoalSetupGoalInpu
 }
 
 export function parseGoalSetupProposal(value: unknown): GoalSetupProposal {
-  if (!isObject(value) || !allowed(value, ['title', 'majorGoals', 'goals', 'deleteGoalIds', 'deleteMajorGoals'])) return fail('目标方案包含不支持的字段。');
+  if (!isObject(value) || !allowed(value, ['title', 'majorGoals', 'goals', 'deleteGoalIds', 'deleteMajorGoals', 'v2Goals'])) return fail('目标方案包含不支持的字段。');
   const seriesInputs = value.majorGoals ?? [];
   const goalInputs = value.goals ?? [];
   const seriesDeletions = value.deleteMajorGoals ?? [];
   const goalDeletions = value.deleteGoalIds ?? [];
+  const v2Inputs = value.v2Goals ?? [];
   if (!string(value.title) || !Array.isArray(seriesInputs) || !Array.isArray(goalInputs)
-    || !Array.isArray(seriesDeletions) || !Array.isArray(goalDeletions)) return fail('方案标题或目标列表无效。');
+    || !Array.isArray(seriesDeletions) || !Array.isArray(goalDeletions) || !Array.isArray(v2Inputs)) return fail('方案标题或目标列表无效。');
   if (seriesInputs.length + seriesDeletions.length > 12 || goalInputs.length + goalDeletions.length > 48
-    || ![seriesInputs, goalInputs, seriesDeletions, goalDeletions].some((items) => items.length)) return fail('方案目标数量无效。');
+    || v2Inputs.length > 12 || ![seriesInputs, goalInputs, seriesDeletions, goalDeletions, v2Inputs].some((items) => items.length)) return fail('方案目标数量无效。');
+  const v2Goals = v2Inputs.map((candidate) => {
+    try { assertGoalV2(candidate); }
+    catch (error) { return fail(`新版目标无效：${error instanceof Error ? error.message : '数据无效'}`); }
+    return candidate;
+  });
   const majorGoals = seriesInputs.map((item) => parseEntity(item, 'series'));
   const goals = goalInputs.map((item) => parseEntity(item, 'goal'));
   const deleteMajorGoals = seriesDeletions.map((item) => {
@@ -91,5 +98,5 @@ export function parseGoalSetupProposal(value: unknown): GoalSetupProposal {
   if (new Set(ids).size !== ids.length) return fail('同一对象不能重复修改或同时删除。');
   const majorRefs = new Set(majorGoals.map((item) => item.ref));
   for (const goal of goals) if (goal.majorGoalRef && !majorRefs.has(goal.majorGoalRef)) return fail(`阶段目标${goal.title}引用了未提供的系列ref。`);
-  return { title: value.title.trim(), majorGoals, goals, ...(deleteGoalIds.length ? { deleteGoalIds } : {}), ...(deleteMajorGoals.length ? { deleteMajorGoals } : {}) };
+  return { title: value.title.trim(), majorGoals, goals, ...(deleteGoalIds.length ? { deleteGoalIds } : {}), ...(deleteMajorGoals.length ? { deleteMajorGoals } : {}), ...(v2Goals.length ? { v2Goals } : {}) };
 }

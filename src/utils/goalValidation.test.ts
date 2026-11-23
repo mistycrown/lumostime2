@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import type { GoalV2 } from '../types';
+import { validateGoalV2 } from './goalValidation';
+
+const goal = (items: GoalV2['items']): GoalV2 => ({
+  id: 'goal', title: 'Goal', scopeId: 'scope', startDate: '2026-01-01', endDate: '2026-01-31', status: 'active',
+  items, adjustments: [], order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
+});
+
+describe('validateGoalV2', () => {
+  it('rejects invalid calendar dates and positive metric targets', () => {
+    expect(validateGoalV2({ ...goal([{ id: 'metric', title: 'Metric', kind: 'log_metric', metric: 'duration_raw', targetValue: 1, weight: 1, order: 0 }]), startDate: '2026-02-30' })).toContain('合法日历日');
+    expect(validateGoalV2(goal([{ id: 'metric', title: 'Metric', kind: 'log_metric', metric: 'duration_raw', targetValue: Number.POSITIVE_INFINITY, weight: 1, order: 0 }]))).toContain('有限正数');
+  });
+
+  it('rejects overlapping new limit phases but permits lossless migrated phases', () => {
+    const candidate = goal([{ id: 'limit', title: 'Limit', kind: 'log_metric', metric: 'duration_limit', targetValue: 3600, weight: 1, order: 0, checkpoints: [
+      { id: 'one', title: 'One', startDate: '2026-01-01', endDate: '2026-01-08', targetValue: 3600 },
+      { id: 'two', title: 'Two', startDate: '2026-01-08', endDate: '2026-01-12', targetValue: 3600 }
+    ] }]);
+    expect(validateGoalV2(candidate)).toContain('不能重叠');
+    expect(validateGoalV2(candidate, true)).toBeNull();
+  });
+
+  it('requires a bound parent todo, a valid habit rate and non-empty weighted milestones', () => {
+    expect(validateGoalV2(goal([{ id: 'todo', title: 'Todo', kind: 'todo_project', mode: 'bound_parent_todo', weight: 1, order: 0 }]))).toContain('父待办');
+    expect(validateGoalV2(goal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'habit', targetRate: 0, weight: 1, order: 0 }]))).toContain('达成率');
+    expect(validateGoalV2(goal([{ id: 'milestone', title: 'Milestone', kind: 'manual_milestone', inputType: 'stages', stages: [], weight: 1, order: 0 }]))).toContain('里程碑阶段');
+  });
+});

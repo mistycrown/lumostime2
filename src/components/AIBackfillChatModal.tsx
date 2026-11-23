@@ -521,7 +521,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   } = useReview();
   const { activeSessions } = useSession();
   const { rules: achievementRules, attributes: achievementAttributes, replaceRules: replaceAchievementRules, isReady: isAchievementReady } = useAchievement();
-  const { categories, scopes, goals, setGoals, majorGoals, setMajorGoals, handleUpdateCategories, handleUpdateScopes, isReady: isCategoryScopeReady } = useCategoryScope();
+  const { categories, scopes, goals, setGoals, goalsV2, setGoalsV2, majorGoals, setMajorGoals, handleUpdateCategories, handleUpdateScopes, isReady: isCategoryScopeReady } = useCategoryScope();
   const { todoUpdateContext, subtaskParentContext, logEditContext } = useAIBackfillChatContextData({
     categories,
     logs,
@@ -570,19 +570,19 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const { addToast } = useToast();
   const settings = useSettings();
   const { autoLinkRules, autoApplyAutoLinkRules, colorScheme, themeMode } = settings;
-  const settingsAssistantSnapshotRef = useRef({ settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, achievementAttributes, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady });
+  const settingsAssistantSnapshotRef = useRef({ settings, goals, goalsV2, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, achievementAttributes, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady });
   const sceneSetupCommands = useSceneSetupCommands({ categories, scopes, todos, todoCategories, autoLinkRules }, isDataReady && isCategoryScopeReady, checkTemplates, reviewTemplates);
-  settingsAssistantSnapshotRef.current = { settings, goals, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, achievementAttributes, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady };
+  settingsAssistantSnapshotRef.current = { settings, goals, goalsV2, majorGoals, scopes, categories, todos, todoCategories, autoLinkRules, achievementRules, achievementAttributes, checkTemplates, reviewTemplates, achievementReady: isAchievementReady && isReviewReady, ready: isDataReady && isCategoryScopeReady };
   const achievementSetupCommands = useAchievementSetupCommands(achievementRules, {
     activities: categories.flatMap((category) => category.activities.map((activity) => ({ id: activity.id, name: activity.name, isArchived: category.isArchived || activity.isArchived }))),
     scopes, todoCategories, attributes: achievementAttributes,
     checkCategories: checkTemplates.filter((item) => item.enabled && item.isDaily).map((item) => ({ id: item.title, name: item.title }))
   }, isDataReady && isCategoryScopeReady && isReviewReady && isAchievementReady, replaceAchievementRules);
   const goalSetupCommands = useGoalSetupCommands(
-    { goals, majorGoals },
+    { goals, majorGoals, goalsV2 },
     { scopes, categories, todoCategories },
     isDataReady && isCategoryScopeReady,
-    (next: GoalSetupState) => { setGoals(next.goals); setMajorGoals(next.majorGoals); }
+    (next: GoalSetupState) => { setGoals(next.goals); setMajorGoals(next.majorGoals); if (next.goalsV2) setGoalsV2(next.goalsV2); }
   );
   const activitySetupUsage = useMemo(() => ({ timeRecordCount: logs.length, activeTimerCount: activeSessions.length, timeRecordState: classifySettingsAssistantLogs(logs) }), [logs, activeSessions.length]);
   const activitySetupUsageRef = useRef(activitySetupUsage); activitySetupUsageRef.current = activitySetupUsage;

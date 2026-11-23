@@ -3,7 +3,7 @@ import type { GoalV2 } from '../types';
 import { mergeGoalV2Snapshots } from './goalSyncMerge';
 
 const goal = (id: string, updatedAt: string, patch: Partial<GoalV2> = {}): GoalV2 => ({
-  id, title: id, scopeId: 'life', startDate: '2026-01-01', endDate: '2026-12-31', status: 'active', items: [], adjustments: [], order: 0,
+  id, title: id, scopeId: 'life', startDate: '2026-01-01', endDate: '2026-12-31', status: 'active', items: [{ id: `item-${id}`, title: '推进项', kind: 'manual_milestone', inputType: 'boolean', isCompleted: false, weight: 1, order: 0 }], adjustments: [], order: 0,
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt, schemaVersion: 2, ...patch
 });
 

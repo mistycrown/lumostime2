@@ -7,6 +7,7 @@
  * @updated 2026-11-23: Adds deterministic per-ID v2 goal synchronization.
  */
 import type { GoalV2 } from '../types';
+import { validateGoalV2 } from './goalValidation';
 
 const timestamp = (value: string): number => {
   const parsed = Date.parse(value);
@@ -18,7 +19,7 @@ export const mergeGoalV2Snapshots = (local: GoalV2[], incoming: unknown[]): Goal
   incoming.forEach((candidate) => {
     if (!candidate || typeof candidate !== 'object') return;
     const goal = candidate as GoalV2;
-    if (goal.schemaVersion !== 2 || typeof goal.id !== 'string' || !goal.id) return;
+    if (goal.schemaVersion !== 2 || typeof goal.id !== 'string' || !goal.id || validateGoalV2(goal, true)) return;
     const current = merged.get(goal.id);
     if (!current || timestamp(goal.updatedAt || '') >= timestamp(current.updatedAt || '')) merged.set(goal.id, goal);
   });

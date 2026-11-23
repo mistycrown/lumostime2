@@ -49,6 +49,7 @@ export function GoalSetupSystemPreview({ preview }: { preview: GoalSetupPreview 
     {Boolean(preview.removed?.length) && <ul className="mb-3 border-t border-stone-200 py-2 text-xs text-red-700 dark:text-red-300">
       {preview.removed?.map((item) => <li key={`${item.kind}:${item.id}`} className="py-1">删除{item.kind === 'series' ? '系列' : '目标'}：{item.title}{item.keptChildren ? ' · 子目标保留为独立目标' : ''}</li>)}
     </ul>}
+    {preview.v2Goals?.length ? <section className="border-t border-stone-200 py-2" aria-label="新版目标容器"><h4 className="px-3 py-2 text-xs font-medium text-stone-500">新版目标容器</h4>{preview.v2Goals.map((goal) => <div key={goal.id} className="flex items-center justify-between px-3 py-2 text-sm"><span>{goal.title}</span><span className="text-xs text-stone-500">{goal.itemCount} 条推进项 · {goal.change === 'create' ? '新增' : '更新'}</span></div>)}</section> : null}
     {!seriesRows.length && !standaloneRows.length && !preview.removed?.length && <p className="py-4 text-sm text-stone-500">{showAll ? '当前没有目标。' : '暂无目标变更。'}</p>}
     {seriesRows.map((series) => <section className="border-t border-stone-200 py-2" key={series.id} data-goal-series={series.id}>
       <GoalRow item={series} />
