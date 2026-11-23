@@ -329,6 +329,7 @@ const AppContent: React.FC = () => {
     isAutoLinkOpen, setIsAutoLinkOpen,
     isSettingsOpen, setIsSettingsOpen,
     isSearchOpen, setIsSearchOpen,
+    setGoalV2DetailId,
     isFiltersOpen, setIsFiltersOpen,
     activeFilterId, setActiveFilterId,
     isDailyReviewOpen, setIsDailyReviewOpen,
@@ -412,7 +413,7 @@ const AppContent: React.FC = () => {
     setCurrentView(view);
   }, [currentView, defaultTimelineLayout, handleTimelineReselect, setCurrentView]);
 
-  const { categories, scopes, goals, majorGoals, setCategories, setScopes, setGoals, setMajorGoals, handleUpdateActivity } = useCategoryScope();
+  const { categories, scopes, goals, goalsV2, majorGoals, setCategories, setScopes, setGoals, setMajorGoals, handleUpdateActivity } = useCategoryScope();
   const [routines, setRoutines] = useState<Routine[]>(() => loadRoutines());
   const [activeRoutineRun, setActiveRoutineRun] = useState<ActiveRoutineRun | null>(() => loadActiveRoutineRun());
   const activeRoutineRunRef = useRef<ActiveRoutineRun | null>(activeRoutineRun);
@@ -1347,6 +1348,7 @@ const AppContent: React.FC = () => {
             todoCategories={normalizedTodoCategories}
             scopes={scopes}
             goals={goals}
+            goalsV2={goalsV2}
             dailyReviews={dailyReviews}
             weeklyReviews={weeklyReviews}
             monthlyReviews={monthlyReviews}
@@ -1359,6 +1361,11 @@ const AppContent: React.FC = () => {
             onSelectDailyReview={handleSelectDailyReviewWrapper}
             onSelectWeeklyReview={handleSelectWeeklyReviewWrapper}
             onSelectMonthlyReview={handleSelectMonthlyReviewWrapper}
+            onSelectGoal={(goal) => {
+              searchManager.handleCloseSearch();
+              setGoalV2DetailId(goal.id);
+              setCurrentView(AppView.GOALS);
+            }}
           />
         </React.Suspense>
       )}

@@ -1478,6 +1478,6 @@ export interface CustomStickerSetRecord {
   updatedAt: number;
 }
 
-export type SearchType = 'record' | 'category' | 'activity' | 'todo' | 'scope' | 'review';
+export type SearchType = 'record' | 'category' | 'activity' | 'todo' | 'scope' | 'review' | 'goal';
 
 

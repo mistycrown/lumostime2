@@ -122,7 +122,7 @@ export const useSyncManager = () => {
         isSyncing, setIsSyncing,
         manualSyncMode, dailyBackupEnabled, dailyBackupTime
     } = useSettings();
-    const { categories, setCategories, scopes, setScopes, goals, setGoals, majorGoals, setMajorGoals } = useCategoryScope();
+    const { categories, setCategories, scopes, setScopes, goals, setGoals, goalsV2, setGoalsV2, majorGoals, setMajorGoals } = useCategoryScope();
     const {
         reviewTemplates, setReviewTemplates,
         checkTemplates, setCheckTemplates,
@@ -244,6 +244,20 @@ export const useSyncManager = () => {
             if (hasField('nodeCategories')) setNodeCategories(data.nodeCategories ?? []);
             if (hasField('scopes')) setScopes(data.scopes);
             if (hasField('goals')) setGoals(data.goals);
+            if (data.goalSchemaVersion > 2) {
+                addToast('warning', '目标数据版本高于当前客户端，请升级后再同步目标');
+            } else if (hasField('goalsV2') && Array.isArray(data.goalsV2)) {
+                const incoming = data.goalsV2.filter((goal: any) => goal?.schemaVersion === 2);
+                const mergeGoalsV2 = (previous: typeof goalsV2) => {
+                    const merged = new Map(previous.map((goal) => [goal.id, goal]));
+                    incoming.forEach((goal: any) => {
+                        const local = merged.get(goal.id);
+                        if (!local || new Date(goal.updatedAt || 0).getTime() >= new Date(local.updatedAt || 0).getTime()) merged.set(goal.id, goal);
+                    });
+                    return [...merged.values()];
+                };
+                setGoalsV2(aiRestoreMode === 'replace' ? incoming : mergeGoalsV2);
+            }
             if (hasField('majorGoals')) setMajorGoals(data.majorGoals);
             if (hasField('autoLinkRules')) setAutoLinkRules(data.autoLinkRules);
             if (hasField('reviewTemplates')) setReviewTemplates(data.reviewTemplates);
@@ -395,7 +409,8 @@ export const useSyncManager = () => {
         const customColorGroup = customColorGroupService.getGroup();
 
         const localData = {
-            logs, nodes, nodeCategories, todos, categories, todoCategories, collections, collectionEntries, scopes, goals, majorGoals,
+            logs, nodes, nodeCategories, todos, categories, todoCategories, collections, collectionEntries, scopes, goals, goalsV2, majorGoals,
+            goalSchemaVersion: 2,
             autoLinkRules, reviewTemplates, checkTemplates, dailyReviews, weeklyReviews,
             monthlyReviews, onThisDayEntries, customNarrativeTemplates, userPersonalInfo, customStickerSets, customStickers, filters,
             memoirFilterConfig,
@@ -680,7 +695,7 @@ export const useSyncManager = () => {
     useEffect(() => {
         contentCheckRef.current?.request();
     }, [
-        logs, nodes, nodeCategories, todos, categories, todoCategories, collections, collectionEntries, scopes, goals, majorGoals,
+        logs, nodes, nodeCategories, todos, categories, todoCategories, collections, collectionEntries, scopes, goals, goalsV2, majorGoals,
         autoLinkRules, reviewTemplates, checkTemplates, dailyReviews, weeklyReviews, monthlyReviews,
         onThisDayEntries, customNarrativeTemplates, userPersonalInfo, customStickerSets, customStickers,
         filters, memoirFilterConfig, buildAchievementBackupPayload

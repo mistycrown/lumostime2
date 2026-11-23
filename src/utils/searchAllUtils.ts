@@ -15,6 +15,7 @@ import type {
   MonthlyReview,
   Scope,
   SearchType,
+  GoalV2,
   TodoCategory,
   TodoItem,
   WeeklyReview
@@ -60,6 +61,7 @@ export interface SearchAllResults {
   todos: SearchAllTodoResult[];
   scopes: Scope[];
   reviews: SearchAllReviewResult[];
+  goals: GoalV2[];
 }
 
 export interface SearchAllParams {
@@ -74,6 +76,7 @@ export interface SearchAllParams {
   dailyReviews: DailyReview[];
   weeklyReviews: WeeklyReview[];
   monthlyReviews: MonthlyReview[];
+  goalsV2?: GoalV2[];
 }
 
 const buildEmptyResults = (): SearchAllResults => ({
@@ -82,7 +85,8 @@ const buildEmptyResults = (): SearchAllResults => ({
   activities: [],
   todos: [],
   scopes: [],
-  reviews: []
+  reviews: [],
+  goals: []
 });
 
 const getSnippet = (text: string, query: string): string | undefined => {
@@ -157,7 +161,8 @@ export const runSearchAll = ({
   scopes,
   dailyReviews,
   weeklyReviews,
-  monthlyReviews
+  monthlyReviews,
+  goalsV2 = []
 }: SearchAllParams): SearchAllResults | null => {
   if (!query.trim()) {
     return null;
@@ -165,7 +170,7 @@ export const runSearchAll = ({
 
   const lowerQuery = query.toLowerCase().trim();
   const typesToSearch = searchMode === 'all'
-    ? ['record', 'category', 'activity', 'todo', 'scope', 'review'] as SearchType[]
+    ? ['record', 'category', 'activity', 'todo', 'scope', 'review', 'goal'] as SearchType[]
     : selectedTypes;
 
   const results = buildEmptyResults();
@@ -310,6 +315,17 @@ export const runSearchAll = ({
     });
   }
 
+  if (typesToSearch.includes('goal')) {
+    goalsV2.forEach((goal) => {
+      if (goal.deletedAt) return;
+      const itemMatch = goal.items.some((item) => item.title.toLowerCase().includes(lowerQuery)
+        || (item.kind === 'manual_milestone' && item.stages?.some((stage) => stage.title.toLowerCase().includes(lowerQuery))));
+      if (goal.title.toLowerCase().includes(lowerQuery) || goal.motivation?.toLowerCase().includes(lowerQuery) || itemMatch) {
+        results.goals.push(goal);
+      }
+    });
+  }
+
   return results;
 };
 
@@ -322,6 +338,7 @@ export const countSearchAllResults = (results: SearchAllResults | null): number 
       + results.todos.length
       + results.scopes.length
       + results.reviews.length
+      + results.goals.length
     )
     : 0
 );

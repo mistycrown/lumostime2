@@ -16,6 +16,7 @@ import {
   type Category,
   type DailyReview,
   type Goal,
+  type GoalV2,
   type Log,
   type MonthlyReview,
   type Scope,
@@ -37,6 +38,7 @@ interface SearchViewProps {
   todoCategories: TodoCategory[];
   scopes: Scope[];
   goals: Goal[];
+  goalsV2?: GoalV2[];
   dailyReviews: DailyReview[];
   weeklyReviews: WeeklyReview[];
   monthlyReviews: MonthlyReview[];
@@ -49,6 +51,7 @@ interface SearchViewProps {
   onSelectDailyReview: (date: string) => void;
   onSelectWeeklyReview: (id: string, weekStartDate: string) => void;
   onSelectMonthlyReview: (id: string, monthStr: string) => void;
+  onSelectGoal?: (goal: GoalV2) => void;
 }
 
 export const SearchView: React.FC<SearchViewProps> = ({
@@ -58,6 +61,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   todoCategories,
   scopes,
   goals,
+  goalsV2 = [],
   dailyReviews,
   weeklyReviews,
   monthlyReviews,
@@ -69,7 +73,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onSelectActivity,
   onSelectDailyReview,
   onSelectWeeklyReview,
-  onSelectMonthlyReview
+  onSelectMonthlyReview,
+  onSelectGoal
 }) => {
   const { isPrivacyMode } = usePrivacy();
   const {
@@ -100,19 +105,22 @@ export const SearchView: React.FC<SearchViewProps> = ({
     scopes,
     dailyReviews,
     weeklyReviews,
-    monthlyReviews
+    monthlyReviews,
+    goalsV2
   }), [
     categories,
     dailyReviews,
     logs,
     monthlyReviews,
+    goalsV2,
     query,
     scopes,
     searchMode,
     selectedTypes,
     todoCategories,
     todos,
-    weeklyReviews
+    weeklyReviews,
+    goalsV2
   ]);
 
   const totalResults = countSearchAllResults(searchResults);
@@ -187,6 +195,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 { type: 'activity' as const, label: '标签' },
                 { type: 'todo' as const, label: '待办' },
                 { type: 'scope' as const, label: '领域' }
+                ,{ type: 'goal' as const, label: '目标' }
               ].map(({ type, label }) => (
                 <button
                   key={type}
@@ -426,6 +435,13 @@ export const SearchView: React.FC<SearchViewProps> = ({
                     )}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {searchResults.goals.length > 0 && (
+              <div className="bg-white rounded-2xl overflow-hidden shadow-sm">
+                <div className="px-4 py-2 bg-stone-50 border-b border-stone-100"><span className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">目标 ({searchResults.goals.length})</span></div>
+                {searchResults.goals.map((goal, index) => <button key={goal.id} onClick={() => onSelectGoal?.(goal)} className={`w-full text-left px-4 py-3 hover:bg-stone-50 transition-colors ${index < searchResults.goals.length - 1 ? 'border-b border-stone-50' : ''}`}><div className="text-sm font-bold text-stone-800">{goal.title}</div><div className="mt-1 text-xs text-stone-500">{goal.motivation || goal.items.map((item) => item.title).join(' · ')}</div></button>)}
               </div>
             )}
 

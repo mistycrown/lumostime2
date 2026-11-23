@@ -2,6 +2,8 @@
 
 Update 2026-11-23: `GoalV2Editor` provides validated three-layer goal creation and editing for weighted log, todo, habit and milestone items.
 
+Update 2026-11-23: `SearchView` includes v2 goals, progress-item names and milestone-stage names in global search.
+
 Update 2026-11-23: Bottom and desktop navigation expose the independent v2 goal overview entry.
 
 Update 2026-11-22: `TodoScheduleAssignModal` hides the bottom navigation while open. Its `New` tab creates an unlinked `quick` todo in the reserved `小事` category, so category and activity-tag selection are omitted.

@@ -128,6 +128,8 @@ interface NavigationContextType {
     setSelectedCategoryId: (id: string | null) => void;
     selectedScopeId: string | null;
     setSelectedScopeId: (id: string | null) => void;
+    goalV2DetailId: string | null;
+    setGoalV2DetailId: (id: string | null) => void;
 
     // 编辑状态
     editingLog: Log | null;
@@ -310,6 +312,7 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({
     const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
     const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
     const [selectedScopeId, setSelectedScopeId] = useState<string | null>(null);
+    const [goalV2DetailId, setGoalV2DetailId] = useState<string | null>(null);
 
     useEffect(() => {
         if (!selectedScopeId) {
@@ -462,6 +465,8 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({
             setSelectedCategoryId,
             selectedScopeId,
             setSelectedScopeId,
+            goalV2DetailId,
+            setGoalV2DetailId,
             editingLog,
             setEditingLog,
             editingTodo,

@@ -1,5 +1,7 @@
 # Custom Hooks
 
+Update 2026-11-23: `useSyncManager` includes schema-versioned `goals_v2` snapshots and merges cloud goals by ID and `updatedAt`, retaining deletion tombstones.
+
 Update 2026-11-12: `useTimelineMultiDayScroll` synchronizes date, agenda and time scrollers, assigns native snap to the active gesture source, and rebases all bands together. Hour gutters no longer depend on its scroll-event updates.
 
 Update 2026-11-12: `useTimelineMultiDayDrop` clears active previews and rejects agenda/time drop targets while the multi-day workspace is read-only.
