@@ -1,5 +1,6 @@
 ﻿/**
  * @file dataRepository.ts
+ * @updated 2026-11-23: Reuses committed v2 goals when concurrent hydration wins the migration transaction.
  * @updated 2026-11-11: Exposes persisted-source flags so Dream excludes first-install samples.
  * @updated 2026-11-23: Backs up and conditionally migrates legacy goals to the v2 collection.
  * @updated 2026-11-08: Retries failed initialization and releases legacy copies after migration, retaining conflicting versions in IndexedDB.
@@ -461,14 +462,20 @@ export class DataRepository {
         { namespace: 'meta', key: GOAL_V2_MIGRATION_META_KEY, value: backup }
       ];
       if (this.repository.compareAndSetBatch) {
-        if (!await this.repository.compareAndSetBatch(expected, writes)) {
-          throw new Error('目标数据在迁移期间发生变化，未写入 goals_v2；请重新加载后重试。');
+        if (await this.repository.compareAndSetBatch(expected, writes)) {
+          resolvedGoalsV2 = migratedGoals;
+        } else {
+          // Another hydration or window may have committed the migration first.
+          resolvedGoalsV2 = await this.repository.getData<GoalV2[]>(REPOSITORY_KEYS.GOALS_V2);
+          if (resolvedGoalsV2 === null) {
+            throw new Error('目标数据在迁移期间发生变化，未写入 goals_v2；请重新加载后重试。');
+          }
         }
       } else {
         await this.repository.setMeta(GOAL_V2_MIGRATION_META_KEY, backup);
         await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, migratedGoals);
+        resolvedGoalsV2 = migratedGoals;
       }
-      resolvedGoalsV2 = migratedGoals;
     }
 
     console.info(

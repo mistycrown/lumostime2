@@ -1,5 +1,7 @@
 # Data repositories
 
+Update 2026-11-23: Concurrent category/scope hydration reads the committed `goals_v2` collection when another reader wins the migration transaction. Empty committed collections are valid; source conflicts without a committed v2 collection still reject, preserving legacy data and the atomic backup.
+
 Update 2026-11-23: `dataRepository.ts` creates a `goals_v2` collection on first category/scope hydration, writes a rollback snapshot of legacy goals, and uses a conditional batch when the storage backend supports it.
 
 Update 2026-11-09: `compareAndSetBatch(expected, writes)` compares data/meta values and commits writes in a single IndexedDB readwrite transaction, returning false on stale expectations. Storage operations retain serialization and backend recovery. Unsupported environments use the existing localStorage journal; its synchronous comparison is not a cross-window database transaction. The settings-assistant renderer verifies real IndexedDB success, stale rejection and rollback after a structured-clone failure.

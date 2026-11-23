@@ -1,5 +1,6 @@
 /**
  * @file dataRepository.test.ts
+ * @updated 2026-11-23: Covers concurrent goal migration readers and genuine source conflicts.
  * @updated 2026-11-08: Covers retrying initialization after a transient storage failure.
  * @updated 2026-10-07: Tests legacy category defaults and classification round-trips.
  * @input In-memory core repository snapshots
@@ -14,6 +15,7 @@ import {
 import { REVIEW_KEYS, USER_DATA_KEYS } from '../constants/storageKeys';
 import { DataRepository, REPOSITORY_KEYS } from './dataRepository';
 import { LOCAL_STORAGE_RECOVERY_META_KEY } from './storageRepository';
+import type { StorageWrite } from './storageRepository';
 
 type DataMap = Map<string, unknown>;
 
@@ -35,6 +37,19 @@ class InMemoryStorageRepository {
 
   async setMeta<T>(key: string, value: T): Promise<void> {
     this.meta.set(key, value);
+  }
+}
+
+class ConditionalInMemoryStorageRepository extends InMemoryStorageRepository {
+  async compareAndSetBatch(expected: StorageWrite[], writes: StorageWrite[]): Promise<boolean> {
+    for (const entry of expected) {
+      const values = entry.namespace === 'data' ? this.data : this.meta;
+      if (JSON.stringify(values.get(entry.key) ?? null) !== JSON.stringify(entry.value)) return false;
+    }
+    for (const entry of writes) {
+      (entry.namespace === 'data' ? this.data : this.meta).set(entry.key, entry.value);
+    }
+    return true;
   }
 }
 
@@ -313,6 +328,45 @@ describe('DataRepository', () => {
     expect(first.goalsV2[0].items).toHaveLength(1);
     expect(first.goalsV2[0].items[0].kind).toBe('log_metric');
     expect(await repository.getMeta('goal-v2-migration-backup')).toMatchObject({ schemaVersion: 1, goals: expect.any(Array), majorGoals: expect.any(Array) });
+  });
+
+  it.each([false, true])('hydrates concurrent goal migration readers (separate repository instances: %s)', async (separateInstances) => {
+    const storage = new ConditionalInMemoryStorageRepository();
+    const legacyGoals = [{ id: 'goal', title: 'Goal', scopeId: 'scope', metric: 'duration_raw', targetValue: 1, startDate: '2026-01-01', endDate: '2026-01-02', status: 'active' }];
+    storage.data.set(REPOSITORY_KEYS.GOALS, legacyGoals);
+    const adapter = createLegacyStorageAdapter(new Map()).adapter;
+    const firstReader = new DataRepository(storage, adapter);
+    const secondReader = separateInstances ? new DataRepository(storage, adapter) : firstReader;
+    await Promise.all([firstReader.initialize(), secondReader.initialize()]);
+    const snapshots = await Promise.all([firstReader.loadCategoryScopeSnapshot(), secondReader.loadCategoryScopeSnapshot()]);
+    expect(snapshots[0].goalsV2).toHaveLength(1);
+    expect(snapshots[1].goalsV2).toEqual(snapshots[0].goalsV2);
+    expect(storage.data.get(REPOSITORY_KEYS.GOALS_V2)).toEqual(snapshots[0].goalsV2);
+    expect(storage.meta.get('goal-v2-migration-backup')).toMatchObject({ goals: legacyGoals });
+  });
+
+  it('accepts an empty v2 collection committed by another migration reader', async () => {
+    const storage = new ConditionalInMemoryStorageRepository();
+    storage.data.set(REPOSITORY_KEYS.GOALS, []);
+    storage.data.set(REPOSITORY_KEYS.MAJOR_GOALS, []);
+    const repository = new DataRepository(storage, createLegacyStorageAdapter(new Map()).adapter);
+    const snapshots = await Promise.all([repository.loadCategoryScopeSnapshot(), repository.loadCategoryScopeSnapshot()]);
+    expect(snapshots.map((snapshot) => snapshot.goalsV2)).toEqual([[], []]);
+  });
+
+  it('rejects a changed legacy source without overwriting it or recording a stale backup', async () => {
+    const storage = new ConditionalInMemoryStorageRepository();
+    const changedGoals = [{ id: 'new-edit' }];
+    const compareAndSetBatch = storage.compareAndSetBatch.bind(storage);
+    vi.spyOn(storage, 'compareAndSetBatch').mockImplementationOnce(async (expected, writes) => {
+      storage.data.set(REPOSITORY_KEYS.GOALS, changedGoals);
+      return compareAndSetBatch(expected, writes);
+    });
+    const repository = new DataRepository(storage, createLegacyStorageAdapter(new Map()).adapter);
+    await expect(repository.loadCategoryScopeSnapshot()).rejects.toThrow('目标数据在迁移期间发生变化');
+    expect(storage.data.get(REPOSITORY_KEYS.GOALS)).toEqual(changedGoals);
+    expect(storage.data.has(REPOSITORY_KEYS.GOALS_V2)).toBe(false);
+    expect(storage.meta.has('goal-v2-migration-backup')).toBe(false);
   });
 
   it('hydrates archived achievement bottles and carryover meta for the seal-and-shatter flow', async () => {
