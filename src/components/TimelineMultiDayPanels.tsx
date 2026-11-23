@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayPanels.tsx
+ * @updated 2026-11-23: Hides the vertical scrollbar in agenda columns across WebView engines.
  * @updated 2026-11-20: Uses current completion for agenda titles and dated completion for occurrence controls.
  * @updated 2026-11-20: Masks task names in accessible completion labels.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
@@ -38,7 +39,7 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
   const { protectText } = usePrivacyText();
   const todayDateKey = getTodayDateKey();
   return (
-  <div data-overview-todos={dateKey} className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-y-none border-l border-stone-200/70 px-1.5 py-1 [scrollbar-width:none] dark:border-stone-700/80 md:px-2">
+  <div data-overview-todos={dateKey} className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-y-none border-l border-stone-200/70 px-1.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-stone-700/80 md:px-2">
     {entries.map(({ todo, badges, occurrenceDateKey }) => {
       const actionDateKey = occurrenceDateKey || dateKey;
       const completed = todo.isCompleted || badges.completed;
