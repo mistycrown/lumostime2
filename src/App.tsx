@@ -1504,6 +1504,7 @@ const AppContent: React.FC = () => {
               nodeCategories,
               scopes,
               goals,
+              goalsV2,
               majorGoals,
               autoLinkRules,
               reviewTemplates,

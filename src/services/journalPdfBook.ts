@@ -80,6 +80,29 @@ const writeYear = (w: JournalPdfWriter, year: number, days: JournalDay[]): void 
     });
     goals.filter((goal) => !majorIds.has(goal.id) && !('majorGoalId' in goal && goal.majorGoalId && goals.some((parent) => parent.id === goal.majorGoalId))).forEach((goal) => writeGoal(goal));
   }
+  const goalsV2 = model.goalsV2.filter(({ goal }) => goal.startDate.startsWith(String(year)) || goal.endDate.startsWith(String(year)) || (goal.startDate < `${year}-01-01` && goal.endDate > `${year}-12-31`));
+  if (journalHasPart(model.options, 'goals') && goalsV2.length) {
+    w.startPage(`${year} 目标推进`, `进度截至 ${model.options.endDate}`);
+    if (model.options.paperSize === 'a4') w.beginColumns(3);
+    goalsV2.forEach(({ goal, evaluation }) => {
+      w.ensure(90);
+      w.heading('目标容器');
+      writeJournalMarkdown(w, goal.title);
+      const outcome = goal.status === 'archived' ? goal.outcomeBeforeArchive || 'abandoned' : evaluation.status;
+      const state = outcome === 'completed' ? '已达成' : outcome === 'failed' ? '未完全达成' : outcome === 'abandoned' ? '主动放弃' : outcome === 'paused' ? '已暂停' : '进行中';
+      w.paragraph(`${goal.startDate} — ${goal.endDate} ${state} ${evaluation.progress.toFixed(1)}%`, 8, MUTED, 0, 'print');
+      w.rect(w.margin, w.y, w.contentWidth, 3, C.fill);
+      w.rect(w.margin, w.y, w.contentWidth * Math.max(0, Math.min(1, evaluation.progress / 100)), 3, ACCENT);
+      w.y += 12;
+      if (goal.motivation) writeJournalMarkdown(w, goal.motivation);
+      evaluation.items.forEach((itemResult) => {
+        const item = goal.items.find((candidate) => candidate.id === itemResult.itemId);
+        if (!item) return;
+        w.ensure(42);
+        w.paragraph(`${item.title} · ${itemResult.progress.toFixed(1)}%`, 8, ACCENT, 0, 'print');
+      });
+    });
+  }
   writeAnnualMood(w, year, days);
 };
 

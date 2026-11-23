@@ -15,7 +15,7 @@
  * @updated 2026-10-24: Groups settings switches by rendered page, keeping embedded reviews and daily content together.
  * @updated 2026-11-15: Adds optional weekly planned blocks and daily rich-record-only projection.
  */
-import type { Category, CheckItem, DailyReview, DataCollection, DataCollectionEntry, Goal, Log, MajorGoal, MonthlyReview, ReviewTemplate, Scope, TodoCategory, TodoItem, WeeklyReview } from '../types';
+import type { Category, CheckItem, CheckTemplate, DailyReview, DataCollection, DataCollectionEntry, Goal, GoalV2, Log, MajorGoal, MonthlyReview, ReviewTemplate, Scope, TodoCategory, TodoItem, WeeklyReview } from '../types';
 import { buildTodoDateEntryMap, formatDateKey, getStartOfWeek, parseDateKey, type TodoDateEntry } from './todoScheduleUtils';
 import { evaluateAutoCheck } from './autoCheckUtils';
 import { getCheckItemCountState } from './dailyCheckUtils';
@@ -27,6 +27,7 @@ import { getLogMatchedDetailTimelineKeywords, syncActivityKeywordsWithAttribute 
 import { getNormalizedScopeIds } from './scopeStatsUtils';
 import { journalLogFields, type JournalField } from './journalLogContent';
 import { TODO_SCHEDULE_BADGES } from './todoScheduleLabels';
+import { evaluateGoal, type GoalEvaluation } from './goalEvaluation';
 
 export const JOURNAL_SECTIONS = [
   { id: 'yearly', label: '年度回顾与目标' },
@@ -109,7 +110,9 @@ export interface JournalExportData {
   weeklyReviews: WeeklyReview[];
   monthlyReviews: MonthlyReview[];
   goals?: Goal[];
+  goalsV2?: GoalV2[];
   majorGoals?: MajorGoal[];
+  checkTemplates?: CheckTemplate[];
   collections?: DataCollection[];
   collectionEntries?: DataCollectionEntry[];
   reviewTemplates?: ReviewTemplate[];
@@ -147,6 +150,7 @@ export interface JournalModel {
   years: number[];
   weeks: string[];
   goals: (Goal | MajorGoal)[];
+  goalsV2: Array<{ goal: GoalV2; evaluation: GoalEvaluation }>;
   weeklyReviews: WeeklyReview[];
   monthlyReviews: MonthlyReview[];
   calendarStyle: { colorMode: 'category' | 'schedule'; colors: Record<TodoScheduleTypeColorKey, string>; categoryColors: Record<string, string> };
@@ -374,12 +378,23 @@ export const buildJournalModel = (data: JournalExportData, options: JournalExpor
   });
   const progressTodos = data.todos.filter((todo) => !todo.isCompleted || !todo.completedAt || Date.parse(todo.completedAt) < rangeEnd);
   const majorGoalIds = new Set((data.majorGoals || []).map((goal) => goal.id));
+  const goalEvaluationContext = {
+    logs: data.logs,
+    todos: data.todos,
+    categories: data.categories,
+    scopes: data.scopes,
+    todoCategories: data.todoCategories,
+    dailyReviews: data.dailyReviews,
+    checkTemplates: data.checkTemplates || []
+  };
   return {
     options: { ...options, sections: [...new Set(options.sections)] }, days,
     months: [...new Set(days.map((day) => day.date.slice(0, 7)))],
     years: [...new Set(days.map((day) => Number(day.date.slice(0, 4))))],
     weeks: [...new Set(days.map((day) => formatDateKey(getStartOfWeek(parseDateKey(day.date)!))))],
     goals: [...(data.majorGoals || []), ...(data.goals || [])].filter((goal) => goal.startDate <= options.endDate && goal.endDate >= options.startDate),
+    goalsV2: (data.goalsV2 || []).filter((goal) => !goal.deletedAt && goal.startDate <= options.endDate && goal.endDate >= options.startDate)
+      .map((goal) => ({ goal, evaluation: evaluateGoal(goal, goalEvaluationContext, new Date(`${options.endDate}T23:59:59`)) })),
     weeklyReviews: data.weeklyReviews.filter((review) => review.weekStartDate <= options.endDate && review.weekEndDate >= options.startDate).sort((a, b) => a.weekStartDate.localeCompare(b.weekStartDate)),
     monthlyReviews: data.monthlyReviews.filter((review) => review.monthStartDate <= options.endDate && review.monthEndDate >= options.startDate).sort((a, b) => a.monthStartDate.localeCompare(b.monthStartDate)),
     calendarStyle: {

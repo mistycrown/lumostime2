@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { JOURNAL_PAGE_GROUPS, JOURNAL_PART_GROUPS, journalPartsForPages, journalSectionsForParts, buildJournalModel, getJournalDataRange, getJournalDayPlans, getJournalQuickRange, parseJournalDateInput, journalCheckValue, journalTodoStatus, validateJournalOptions, type JournalExportData, type JournalExportOptions } from './journalExport';
-import type { DailyReview, Log, TodoItem } from '../types';
+import type { DailyReview, GoalV2, Log, TodoItem } from '../types';
 
 const options: JournalExportOptions = { startDate: '2026-10-19', endDate: '2026-10-25', sections: ['monthly', 'timeline'], paperSize: 'a4', includeCover: true, includeEmptyDays: false };
 const data = (patch: Partial<JournalExportData> = {}): JournalExportData => ({ logs: [], categories: [{ id: 'work', name: '工作', activities: [{ id: 'reading', name: '阅读' }] } as never], scopes: [], todos: [], todoCategories: [], dailyReviews: [], weeklyReviews: [], monthlyReviews: [], ...patch });
@@ -64,6 +64,18 @@ describe('journal date validation', () => {
 });
 
 describe('journal record projection', () => {
+  it('projects v2 goal containers with evaluated progress and archive outcome', () => {
+    const goal: GoalV2 = {
+      id: 'v2', title: '年度论文', scopeId: 'scope', startDate: '2026-01-01', endDate: '2026-12-31', status: 'archived', outcomeBeforeArchive: 'completed',
+      items: [{ id: 'milestone', title: '开题', kind: 'manual_milestone', inputType: 'boolean', isCompleted: true, weight: 1, order: 0 }], adjustments: [], order: 0,
+      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-12-31T00:00:00.000Z', archivedAt: '2026-12-31T00:00:00.000Z', schemaVersion: 2
+    };
+    const model = buildJournalModel(data({ goalsV2: [goal] }), { ...options, startDate: '2026-01-01', endDate: '2026-12-31' });
+    expect(model.goalsV2).toHaveLength(1);
+    expect(model.goalsV2[0].evaluation.progress).toBe(100);
+    expect(model.goalsV2[0].goal.outcomeBeforeArchive).toBe('completed');
+  });
+
   it('merges linked plan logs into a single readable calendar schedule entry', () => {
     const model = buildJournalModel(data({ todos: [{ id: 't', categoryId: 'c', title: '完成作业', isCompleted: false, scheduledDate: '2026-10-19' }], logs: [log('2026-10-19T09:00:00', '2026-10-19T10:00:00', { isPlanned: true, linkedTodoId: 't', title: '完成作业' })] }), options);
     const entries = getJournalDayPlans(model.days[0]);

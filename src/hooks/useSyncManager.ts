@@ -55,6 +55,7 @@ import { createCoalescedSyncCheck, createStorageChangeDetector } from '../utils/
 import { normalizeCheckTemplates, normalizeDailyReviews } from '../utils/checkItemNormalizer';
 import { AI_BACKUP_CHANGED_EVENT } from '../utils/aiBackupChange';
 import { normalizeFiltersOrder } from '../utils/filterUtils';
+import { mergeGoalV2Snapshots } from '../utils/goalSyncMerge';
 import {
     hashSyncContent, readSyncCheckpoint, writeSyncCheckpoint, serializeSyncContent,
     runSyncCycle, getRemoteVersion, readPendingUpload, writePendingUpload, clearPendingUpload
@@ -248,15 +249,7 @@ export const useSyncManager = () => {
                 addToast('warning', '目标数据版本高于当前客户端，请升级后再同步目标');
             } else if (hasField('goalsV2') && Array.isArray(data.goalsV2)) {
                 const incoming = data.goalsV2.filter((goal: any) => goal?.schemaVersion === 2);
-                const mergeGoalsV2 = (previous: typeof goalsV2) => {
-                    const merged = new Map(previous.map((goal) => [goal.id, goal]));
-                    incoming.forEach((goal: any) => {
-                        const local = merged.get(goal.id);
-                        if (!local || new Date(goal.updatedAt || 0).getTime() >= new Date(local.updatedAt || 0).getTime()) merged.set(goal.id, goal);
-                    });
-                    return [...merged.values()];
-                };
-                setGoalsV2(aiRestoreMode === 'replace' ? incoming : mergeGoalsV2);
+                setGoalsV2(aiRestoreMode === 'replace' ? incoming : (previous) => mergeGoalV2Snapshots(previous, data.goalsV2));
             }
             if (hasField('majorGoals')) setMajorGoals(data.majorGoals);
             if (hasField('autoLinkRules')) setAutoLinkRules(data.autoLinkRules);

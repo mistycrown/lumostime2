@@ -32,6 +32,8 @@ Update 2026-10-23: Journal PDF dates use eight-digit numeric text fields with ไป
 
 Update 2026-10-23: Data Management includes `JournalPdfExportPanel.tsx` above Excel export. It provides eight-digit inclusive dates, shortcuts, eight selectable content groups, A4 whole-book landscape/A5 portrait-spread labels, optional cover/empty dates and cancellable progress. Daily detail is selected by default. Annual plans receive current goals and major goals from Settings. Validation errors and export failures recover without changing application data.
 
+Update 2026-11-23: Annual plans also receive `goalsV2` and check templates so the PDF includes the unified three-layer goal structure.
+
 Update 2026-10-18: `FiltersSettingsView` and automatic daily-check configuration share `FilterExpressionInput`, keeping expression editing and AND/OR/exclusion guidance consistent.
 
 Update 2026-10-13: `DesktopWidgetSettingsView` refreshes its toggles when native widget restore or close broadcasts updated preferences.

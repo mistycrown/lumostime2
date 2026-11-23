@@ -14,7 +14,7 @@ import React, { useState, useRef } from 'react';
 import { ChevronLeft, Database, Download, Upload, Trash2, Cloud, FileSpreadsheet, ImageIcon, Search, RefreshCw, Package } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { ToastType } from '../../components/Toast';
-import { Log, Category, DailyReview, MonthlyReview, NodeCategory, NoteNode, DataCollection, DataCollectionEntry, TodoItem, TodoCategory, Scope, WeeklyReview } from '../../types';
+import { Log, Category, DailyReview, MonthlyReview, NodeCategory, NoteNode, DataCollection, DataCollectionEntry, TodoItem, TodoCategory, Scope, WeeklyReview, GoalV2, CheckTemplate } from '../../types';
 import { getStoredCustomStickerState } from '../../services/customStickerAssetService';
 import excelExportService from '../../services/excelExportService';
 import { imageService } from '../../services/imageService';
@@ -45,7 +45,9 @@ interface DataManagementViewProps {
     collections: DataCollection[];
     collectionEntries: DataCollectionEntry[];
     goals?: Goal[];
+    goalsV2?: GoalV2[];
     majorGoals?: MajorGoal[];
+    checkTemplates?: CheckTemplate[];
     reviewTemplates?: ReviewTemplate[];
     onCleanupCloudBackups: () => Promise<void>;
     onCheckCloudImageConsistency: () => Promise<string>;
@@ -73,7 +75,9 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     collections,
     collectionEntries,
     goals = [],
+    goalsV2 = [],
     majorGoals = [],
+    checkTemplates = [],
     reviewTemplates = [],
     onCleanupCloudBackups,
     onCheckCloudImageConsistency,
@@ -672,7 +676,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                 </div>
 
                 <JournalPdfExportPanel
-                    data={{ logs, categories, todos, todoCategories, scopes, dailyReviews, weeklyReviews, monthlyReviews, goals, majorGoals, collections, collectionEntries, reviewTemplates }}
+                    data={{ logs, categories, todos, todoCategories, scopes, dailyReviews, weeklyReviews, monthlyReviews, goals, goalsV2, majorGoals, checkTemplates, collections, collectionEntries, reviewTemplates }}
                     onToast={onToast}
                 />
 

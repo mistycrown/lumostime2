@@ -4,6 +4,8 @@ Update 2026-11-23: `GoalOverviewView` now opens v2 goal details, white-box item 
 
 Update 2026-11-23: `SearchView` can open a matching goal directly in the v2 goal workspace.
 
+Update 2026-11-23: `TimelineView` evaluates v2 goals through the shared engine for end-date nodes and opens the v2 detail workspace.
+
 Update 2026-11-23: `GoalOverviewView` provides the independent v2 goal workspace with status/scope filters and evaluator-backed item summaries.
 
 Update 2026-11-22: `TodoView` preserves the quick-todo kind and clears activity links when creating a schedule item from the `New` tab; the application hides bottom navigation while the schedule assignment modal is open.

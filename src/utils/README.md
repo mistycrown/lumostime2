@@ -2,6 +2,10 @@
 
 Update 2026-11-23: `goalEvaluation.ts` is the v2 pure goal engine for weighted log, todo, daily-check and milestone items; `goalMigration.ts` maps legacy series and phases into deterministic v2 containers without double-counting checkpoints.
 
+Update 2026-11-23: `journalExport.ts` carries v2 goals into journal models and evaluates each container through `evaluateGoal` for annual export output.
+
+Update 2026-11-23: `goalSyncMerge.ts` resolves cloud goal versions by container ID and `updatedAt`, retaining newer local tombstones.
+
 Update 2026-11-20: `privacyPlaceholder` generates numbered example text with the original Unicode character count and whitespace positions, including short names and multiline notes. It never changes business data or persistent storage.
 
 Update 2026-11-18: `aiTodoExecutionTagUtils` validates assistant tag arrays before task writes, accepts explicit clearing, and uses the existing deduplication and single-energy selection rules. Malformed replacements fail instead of silently clearing task labels.
