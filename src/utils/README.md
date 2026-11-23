@@ -2,6 +2,8 @@
 
 Update 2026-11-23: `goalAlertStorage.ts` validates and persists dismissed v2 goal alerts by goal, alert type and trigger key.
 
+Update 2026-11-23: `goalMerge.ts` consolidates same-scope v2 containers while retaining each progress item's explicit statistics window.
+
 Update 2026-11-23: `goalEvaluation.ts` is the v2 pure goal engine for weighted log, todo, daily-check and milestone items; `goalMigration.ts` maps legacy series and phases into deterministic v2 containers without double-counting checkpoints.
 
 Update 2026-11-23: `journalExport.ts` carries v2 goals into journal models and evaluates each container through `evaluateGoal` for annual export output.

@@ -8,6 +8,8 @@ Update 2026-11-23: Weekly and monthly reviews show active-goal progress incremen
 
 Update 2026-11-23: Scope index and scope detail goal sections include evaluator-backed v2 containers and open the independent goal workspace on selection.
 
+Update 2026-11-23: `GoalOverviewView` offers same-scope v2 goal merging while preserving each moved item's explicit date window.
+
 Update 2026-11-23: `SearchView` can open a matching goal directly in the v2 goal workspace.
 
 Update 2026-11-23: `TimelineView` evaluates v2 goals through the shared engine for end-date nodes and opens the v2 detail workspace.

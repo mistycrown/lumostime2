@@ -17,6 +17,7 @@ import { GoalV2Editor } from '../components/GoalV2Editor';
 import { ConfirmModal } from '../components/ConfirmModal';
 import type { GoalAlertRecord } from '../types';
 import { mergeGoalAlerts, readGoalAlerts, saveGoalAlerts } from '../utils/goalAlertStorage';
+import { mergeGoalContainers } from '../utils/goalMerge';
 
 type FilterStatus = 'active' | 'completed' | 'failed' | 'paused' | 'archived';
 
@@ -73,6 +74,9 @@ export const GoalOverviewView: React.FC = () => {
   const [groupByScope, setGroupByScope] = useState(true);
   const [editingGoal, setEditingGoal] = useState<GoalV2 | null | undefined>(undefined);
   const [pendingDelete, setPendingDelete] = useState<GoalV2 | null>(null);
+  const [mergeMode, setMergeMode] = useState(false);
+  const [mergeSelection, setMergeSelection] = useState<string[]>([]);
+  const [mergePrimaryId, setMergePrimaryId] = useState<string | null>(null);
   const [alertRecords, setAlertRecords] = useState<GoalAlertRecord[]>(() => readGoalAlerts(window.localStorage));
   const now = useMemo(() => new Date(), []);
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
@@ -94,6 +98,16 @@ export const GoalOverviewView: React.FC = () => {
       : record);
     setAlertRecords(next);
     saveGoalAlerts(next, window.localStorage);
+  };
+
+  const mergeGoals = () => {
+    const nowTimestamp = new Date().toISOString();
+    const result = mergeGoalContainers(goalsV2, mergeSelection, mergePrimaryId || '', nowTimestamp);
+    if (!result) return;
+    setGoalsV2(result.goals);
+    setMergeMode(false);
+    setMergeSelection([]);
+    setMergePrimaryId(null);
   };
   const filtered = rows.filter(({ goal, evaluation }) => evaluation.status === status && (scopeId === 'all' || goal.scopeId === scopeId));
   const groups = groupByScope
@@ -137,7 +151,7 @@ export const GoalOverviewView: React.FC = () => {
             <h1 className="mt-2 font-serif text-3xl font-semibold text-stone-900">目标总览</h1>
           </div>
           <div className="flex items-center gap-4 text-xs text-stone-500">
-            <button type="button" onClick={() => setEditingGoal(null)} className="bg-stone-900 px-3 py-2 text-white">+ 新建目标</button>
+            <div className="flex items-center gap-2"><button type="button" onClick={() => setEditingGoal(null)} className="bg-stone-900 px-3 py-2 text-white">+ 新建目标</button><button type="button" onClick={() => { setMergeMode((current) => !current); setMergeSelection([]); setMergePrimaryId(null); }} className="border border-stone-200 bg-white px-3 py-2 text-stone-600">{mergeMode ? '取消合并' : '合并旧目标'}</button></div>
             <button type="button" onClick={() => setGroupByScope(true)} className={groupByScope ? 'font-semibold text-stone-900' : ''}>按领域分组</button>
             <span className="text-stone-300">/</span>
             <button type="button" onClick={() => setGroupByScope(false)} className={!groupByScope ? 'font-semibold text-stone-900' : ''}>全部展开</button>
@@ -180,6 +194,15 @@ export const GoalOverviewView: React.FC = () => {
                   const remaining = Math.ceil((new Date(`${goal.endDate}T00:00:00`).getTime() - now.getTime()) / 86400000);
                   return (
                     <article key={goal.id} className="bg-white px-5 py-5 shadow-[0_1px_0_rgba(28,25,23,0.08)]">
+                      {mergeMode && <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-stone-500"><label className="flex items-center gap-2"><input type="checkbox" checked={mergeSelection.includes(goal.id)} onChange={(event) => {
+                        if (event.target.checked) {
+                          setMergeSelection((current) => current.includes(goal.id) ? current : [...current, goal.id]);
+                          if (!mergePrimaryId) setMergePrimaryId(goal.id);
+                          return;
+                        }
+                        setMergeSelection((current) => current.filter((id) => id !== goal.id));
+                        if (mergePrimaryId === goal.id) setMergePrimaryId(mergeSelection.find((id) => id !== goal.id) || null);
+                      }} />选择合并</label>{mergeSelection.includes(goal.id) && <label className="flex items-center gap-2"><input type="radio" name="goal-merge-primary" checked={mergePrimaryId === goal.id} onChange={() => setMergePrimaryId(goal.id)} />保留为主目标</label>}</div>}
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">
                           <h3 className="text-lg font-semibold text-stone-900">{goal.title}</h3>
@@ -206,6 +229,7 @@ export const GoalOverviewView: React.FC = () => {
           ))}
           {filtered.length === 0 && <p className="py-16 text-center text-sm text-stone-400">暂无符合条件的目标</p>}
         </div>
+        {mergeMode && <div className="sticky bottom-4 mt-6 flex items-center justify-between gap-3 bg-stone-900 px-4 py-3 text-sm text-white"><span>已选择 {mergeSelection.length} 个目标，仅可合并同一领域目标</span><button type="button" disabled={mergeSelection.length < 2 || new Set(goalsV2.filter((goal) => mergeSelection.includes(goal.id)).map((goal) => goal.scopeId)).size !== 1} onClick={mergeGoals} className="bg-white px-3 py-1.5 text-stone-900 disabled:opacity-40">合并推进项</button></div>}
       </div>
       {editingGoal !== undefined && <GoalV2Editor goal={editingGoal} scopes={scopes} categories={categories} todos={todos} todoCategories={todoCategories} checkTemplates={checkTemplates} logs={logs} onSave={saveGoal} onCancel={() => setEditingGoal(undefined)} />}
       {selected && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-stone-950/40 md:items-center md:p-6" role="dialog" aria-modal="true" aria-label="目标详情">
