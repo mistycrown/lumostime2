@@ -31,10 +31,12 @@ const itemIncrement = (item: GoalItem, goal: GoalV2, windowLogs: Log[], windowTo
   const result = evaluation.items.find((entry) => entry.itemId === item.id);
   if (!result) return '';
   if (item.kind === 'log_metric') {
-    if (item.metric === 'duration_limit') return `本期消耗 ${(result.current / 3600).toFixed(1)}h`;
+    const behind = (result.details.checkpoints || []).filter((checkpoint) => checkpoint.behind).map((checkpoint) => checkpoint.title);
+    const lagging = behind.length ? ` · 落后：${behind.join('、')}` : '';
+    if (item.metric === 'duration_limit') return `本期消耗 ${(result.current / 3600).toFixed(1)}h${lagging}`;
     const unit = item.metric.startsWith('duration_') ? 'h' : item.metric === 'attribute_sum' ? item.attributeConfig?.unit || '' : item.metric === 'frequency_days' ? '天' : '条';
     const amount = item.metric.startsWith('duration_') ? result.current / 3600 : result.current;
-    return `本期新增 ${Number(amount.toFixed(1))}${unit}`;
+    return `本期新增 ${Number(amount.toFixed(1))}${unit}${lagging}`;
   }
   if (item.kind === 'todo_project') {
     if (item.mode === 'filter_count') return `本期完成 ${result.current} 项`;
@@ -42,7 +44,12 @@ const itemIncrement = (item: GoalItem, goal: GoalV2, windowLogs: Log[], windowTo
     const completed = windowTodos.filter((todo) => ids.has(todo.id) && todo.isCompleted && todo.completedAt && new Date(todo.completedAt) >= periodStart && new Date(todo.completedAt) <= endDate).length;
     return `本期新增完成 ${completed} 项`;
   }
-  if (item.kind === 'habit_rate') return `本期打卡 ${result.current} 次`;
+  if (item.kind === 'habit_rate') {
+    const calendar = result.details.calendar || [];
+    const expected = calendar.filter((day) => day.expected && day.date >= dateKey(periodStart) && day.date <= dateKey(endDate)).length;
+    const completed = calendar.filter((day) => day.expected && day.completed && day.date >= dateKey(periodStart) && day.date <= dateKey(endDate)).length;
+    return `本期打卡 ${completed} / ${expected} 次 · 保持 ${expected ? Math.round(completed / expected * 100) : 0}%`;
+  }
   if (item.inputType === 'stages') {
     const stages = item.stages || [];
     const completed = stages.filter((stage) => stage.isCompleted && stage.completedAt && new Date(stage.completedAt) >= periodStart && new Date(stage.completedAt) <= endDate).length;

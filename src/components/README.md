@@ -1,6 +1,8 @@
 # Components Directory
 
-Update 2026-11-23: `GoalV2Editor` adds date presets, parent-todo search/category filtering, leaf-task previews, optional milestone due dates and adjustment reasons.
+Update 2026-11-23: `GoalV2Editor` adds date presets, parent-todo search/category filtering, leaf-task previews, optional milestone due dates, adjustment reasons and weekly/monthly checkpoint generation.
+
+Update 2026-11-23: Weekly/monthly goal review snapshots report period habit keep rates and behind-schedule checkpoints.
 
 Update 2026-11-23: `GoalV2Editor` provides validated three-layer goal creation and editing for weighted log, todo, habit and milestone items.
 
