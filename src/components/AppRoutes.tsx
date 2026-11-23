@@ -1177,6 +1177,11 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     categories={todoCategories}
                     activityCategories={categories}
                     scopes={scopes}
+                    goalsV2={goalsV2}
+                    onOpenGoalV2={(goalId) => {
+                        setGoalV2DetailId(goalId);
+                        setCurrentView(AppView.GOALS);
+                    }}
                     onToggleTodo={handleToggleTodo}
                     onEditTodo={openEditTodoModal}
                     onAddTodo={openAddTodoModal}

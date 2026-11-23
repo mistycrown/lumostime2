@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-23: Marks todos bound to active v2 goals and links their title badges to goal details.
  * @updated 2026-11-22: Creates schedule quick-add items as unlinked 小事 todos and reports the schedule modal state to app navigation.
  * @updated 2026-11-20: Strikes through week schedule titles using the task's current completion state.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
@@ -53,8 +54,8 @@
  */
 import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import { PrivacyText } from '../components/PrivacyText';
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Scope, TodoItem, TodoCategory, Category, AutoLinkRule, Log, TodoDuplicateOptions } from '../types';
+import React, { createContext, useContext, useState, useMemo, useRef, useEffect } from 'react';
+import { Scope, TodoItem, TodoCategory, Category, AutoLinkRule, Log, TodoDuplicateOptions, GoalV2 } from '../types';
 import { Ban, PlayCircle, Check, CheckCircle2, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, Diff, LayoutList, Rows, LayoutGrid, CalendarRange, Sparkles, SlidersHorizontal, CalendarDays, Flag, Repeat2, TrendingUp, ListTodo, CircleAlert, PanelRightOpen, Pin, ArrowLeftRight } from 'lucide-react';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import { useToast } from '../contexts/ToastContext';
@@ -108,6 +109,8 @@ import { useAIChatWindow } from '../contexts/AIChatWindowContext';
 import { UnreadCountBadge } from '../components/UnreadCountBadge';
 import { isQuickTodo } from '../utils/todoKindUtils';
 import { QUICK_ADD_TODO_PREFIX } from '../utils/quickAddTodo';
+
+const TodoGoalContext = createContext<{ links: Map<string, { id: string; title: string }>; onOpen?: (goalId: string) => void }>({ links: new Map() });
 import { isTodoCategoryArchived } from '../utils/archiveUtils';
 import { groupTodosByExecutionCategories } from '../utils/todoExecutionGrouping';
 import { useTodoExecutionLibrary } from '../hooks/useTodoExecutionLibrary';
@@ -130,6 +133,8 @@ interface TodoViewProps {
   categories: TodoCategory[];
   activityCategories: Category[];
   scopes: Scope[];
+  goalsV2?: GoalV2[];
+  onOpenGoalV2?: (goalId: string) => void;
   onToggleTodo: (id: string, occurrenceDateKey?: string) => void;
   onEditTodo: (todo: TodoItem) => void;
   onAddTodo: (categoryId: string, draft?: Partial<TodoItem>) => void;
@@ -153,6 +158,8 @@ const SwipeableTodoItem: React.FC<{
   categories: TodoCategory[];
   activityCategories: Category[];
   scopes: Scope[];
+  goalLink?: { id: string; title: string };
+  onOpenGoalV2?: (goalId: string) => void;
   onToggle: (id: string, occurrenceDateKey?: string) => void;
   onOpenDetail: (todo: TodoItem) => void;
   onOpenQuickActions: (todo: TodoItem, occurrenceDateKey?: string | null) => void;
@@ -177,6 +184,8 @@ const SwipeableTodoItem: React.FC<{
   categories,
   activityCategories,
   scopes,
+  goalLink,
+  onOpenGoalV2,
   onToggle,
   onOpenDetail,
   onOpenQuickActions,
@@ -197,6 +206,9 @@ const SwipeableTodoItem: React.FC<{
   compactDisplaySettings,
   backgroundIndex = 0
 }) => {
+  const goalContext = useContext(TodoGoalContext);
+  const resolvedGoalLink = goalLink || goalContext.links.get(todo.id);
+  const resolvedOpenGoal = onOpenGoalV2 || goalContext.onOpen;
   const cardBackground = useCardBackground(backgroundIndex, viewMode === 'loose');
   const occurrenceDateKey = requestedOccurrenceDateKey === null ? null : requestedOccurrenceDateKey
     || getDefaultTodoOccurrenceDateKey(todo, getTodayDateKey());
@@ -539,6 +551,7 @@ const SwipeableTodoItem: React.FC<{
                   <PrivacyText>{todo.title}</PrivacyText>
                 </span>
               )}
+              {resolvedGoalLink && <button type="button" data-todo-primary-ignore="true" title={`目标：${resolvedGoalLink.title}`} onClick={(event) => { event.stopPropagation(); resolvedOpenGoal?.(resolvedGoalLink.id); }} className="ml-2 inline-flex max-w-[9rem] items-center gap-1 align-middle text-[10px] font-medium text-stone-500 hover:text-stone-900"><Flag size={11} className="shrink-0" /><span className="truncate">{resolvedGoalLink.title}</span></button>}
             </div>
 
             {/* Progress Circle - Only in Compact Mode for Progress Tasks */}
@@ -1111,8 +1124,30 @@ const WeekTodoLineItem: React.FC<{
   );
 };
 
-export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [], multiDayActions }) => {
+export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, goalsV2 = [], onOpenGoalV2, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [], multiDayActions }) => {
   const { protectText } = usePrivacyText();
+  const goalLinkByTodoId = useMemo(() => {
+    const links = new Map<string, { id: string; title: string }>();
+    const parents = new Map(todos.flatMap((todo) => todo.parentTodoId ? [[todo.id, todo.parentTodoId] as const] : []));
+    const boundGoals = goalsV2.filter((goal) => !goal.deletedAt && goal.status === 'active').flatMap((goal) => goal.items
+      .flatMap((item) => item.kind === 'todo_project' && item.mode === 'bound_parent_todo' && item.parentTodoId
+        ? [{ goalId: goal.id, title: goal.title, parentId: item.parentTodoId }]
+        : []));
+    todos.forEach((todo) => {
+      let currentId = todo.id;
+      const visited = new Set<string>();
+      while (currentId && !visited.has(currentId)) {
+        visited.add(currentId);
+        const linked = boundGoals.find((goal) => goal.parentId === currentId);
+        if (linked) {
+          links.set(todo.id, { id: linked.goalId, title: linked.title });
+          break;
+        }
+        currentId = parents.get(currentId) || '';
+      }
+    });
+    return links;
+  }, [goalsV2, todos]);
   const showCalendarLunar = useCalendarLunarDisplay();
   const calendarNumberStyle = useCalendarNumberStyle();
   const normalizedTodoCategories = useMemo(() => ensureQuickTodoCategory(categories), [categories]);
@@ -2729,12 +2764,13 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
   }
 
   return (
-    <div 
-      className="flex h-full min-h-0 min-w-0 relative isolate"
-      style={{
-        backgroundColor: hasBackground ? 'transparent' : '#faf9f6'
-      }}
-    >
+    <TodoGoalContext.Provider value={{ links: goalLinkByTodoId, onOpen: onOpenGoalV2 }}>
+      <div
+        className="flex h-full min-h-0 min-w-0 relative isolate"
+        style={{
+          backgroundColor: hasBackground ? 'transparent' : '#faf9f6'
+        }}
+      >
       {desktopViewMenu}
       {/* 闁煎啿鏈▍娆撳炊閸撗冾暬閻?*/}
       {hasBackground && (
@@ -3373,6 +3409,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       {displaySettingsModalNode}
 
       {duplicateModalNode}
-    </div>
+      </div>
+    </TodoGoalContext.Provider>
   );
 };
