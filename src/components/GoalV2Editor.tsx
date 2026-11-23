@@ -35,6 +35,7 @@ const validDate = (digits: string): boolean => {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 };
 const asDate = (digits: string): string => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+const dateToDigits = (date: Date): string => `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
 const newId = (): string => crypto.randomUUID();
 const metricOptions: Array<{ value: GoalMetric; label: string }> = [
   { value: 'duration_raw', label: '投入时长（秒）' },
@@ -77,11 +78,22 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   const [durationInputModes, setDurationInputModes] = useState<Record<string, 'hours' | 'minutes'>>({});
   const [checkpointDateDrafts, setCheckpointDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
   const [stageDateDrafts, setStageDateDrafts] = useState<Record<string, string>>({});
+  const [todoQuery, setTodoQuery] = useState('');
+  const [todoCategoryId, setTodoCategoryId] = useState('all');
   const [error, setError] = useState('');
   const habits = useMemo(() => checkTemplates.flatMap((template) => template.enabled && template.isDaily
     ? template.items.filter((item) => item.enabled !== false).map((item) => ({ value: item.id, label: `${template.title} · ${item.content}` }))
     : []), [checkTemplates]);
   const rootTodos = todos.filter((todo) => !todo.parentTodoId && !todo.abandonedAt);
+  const filteredRootTodos = rootTodos.filter((todo) => (todoCategoryId === 'all' || todo.categoryId === todoCategoryId) && todo.title.toLocaleLowerCase().includes(todoQuery.trim().toLocaleLowerCase()));
+  const todoTree = (rootId: string): TodoItem[] => {
+    const visited = new Set([rootId]);
+    const descendants = (parentId: string): TodoItem[] => todos.filter((todo) => todo.parentTodoId === parentId && !visited.has(todo.id)).flatMap((todo) => { visited.add(todo.id); return [todo, ...descendants(todo.id)]; });
+    const children = descendants(rootId);
+    const childIds = new Set(children.filter((todo) => children.some((candidate) => candidate.parentTodoId === todo.id)).map((todo) => todo.id));
+    const leaves = children.filter((todo) => !childIds.has(todo.id) && !todo.abandonedAt);
+    return leaves.length ? leaves : [rootTodos.find((todo) => todo.id === rootId)].filter((todo): todo is TodoItem => Boolean(todo));
+  };
   const activityOptions = categories.flatMap((category) => category.activities.map((activity) => ({ value: activity.id, label: `${category.name} · ${activity.name}` })));
   const previewLogs = useMemo(() => filterCountableLogs(logs).filter((log) => {
     if (!scopeId || !log.scopeIds?.includes(scopeId) || !validDate(startDigits) || !validDate(endDigits) || endDigits < startDigits) return false;
@@ -142,6 +154,26 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     onSave(next);
   };
 
+  const setPreset = (period: 'week' | 'month' | 'quarter' | 'year') => {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    let end: Date;
+    if (period === 'week') {
+      const offset = (start.getDay() + 6) % 7;
+      start.setDate(start.getDate() - offset);
+      end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    } else if (period === 'month') end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+    else if (period === 'quarter') {
+      const quarterMonth = Math.floor(start.getMonth() / 3) * 3;
+      start.setMonth(quarterMonth, 1);
+      end = new Date(start.getFullYear(), quarterMonth + 3, 0);
+    } else {
+      start.setMonth(0, 1);
+      end = new Date(start.getFullYear(), 11, 31);
+    }
+    setStartDigits(dateToDigits(start));
+    setEndDigits(dateToDigits(end));
+  };
+
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center bg-stone-950/40 md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={goal ? '编辑目标' : '新建目标'}>
       <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto bg-stone-50 px-5 pb-6 pt-5 md:px-8">
@@ -154,6 +186,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
           <div><label className="mb-1 block text-xs text-stone-500">所属领域</label><CustomSelect value={scopeId} options={scopes.filter((scope) => !scope.isArchived).map((scope) => ({ value: scope.id, label: scope.name }))} onChange={setScopeId} ariaLabel="所属领域" /></div>
           <label className="text-xs text-stone-500">开始日期<input inputMode="numeric" maxLength={8} placeholder="YYYYMMDD" value={startDigits} onChange={(event) => setStartDigits(event.target.value.replace(/\D/g, '').slice(0, 8))} className={fieldClass} /></label>
           <label className="text-xs text-stone-500">结束日期<input inputMode="numeric" maxLength={8} placeholder="YYYYMMDD" value={endDigits} onChange={(event) => setEndDigits(event.target.value.replace(/\D/g, '').slice(0, 8))} className={fieldClass} /></label>
+          <div className="flex flex-wrap gap-2 md:col-span-2">{([{ key: 'week', label: '本周' }, { key: 'month', label: '本月' }, { key: 'quarter', label: '本季度' }, { key: 'year', label: '本年' }] as const).map((preset) => <button key={preset.key} type="button" onClick={() => setPreset(preset.key)} className="border-b border-stone-300 px-1 py-1 text-xs text-stone-500 hover:text-stone-900">{preset.label}</button>)}</div>
           <label className="text-xs text-stone-500 md:col-span-2">动机与成功标准<textarea value={motivation} onChange={(event) => setMotivation(event.target.value)} rows={2} className={`${fieldClass} resize-y`} /></label>
           {goal && <label className="text-xs text-stone-500 md:col-span-2">本次调整原因<input value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} className={fieldClass} /></label>}
         </section>
@@ -185,7 +218,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
                 </div>
                 <div className="md:col-span-2"><div className="flex items-center justify-between"><span className="text-[11px] text-stone-400">分段检查点</span><button type="button" onClick={() => updateItem(item.id, { checkpoints: [...(item.checkpoints || []), { id: newId(), title: `阶段 ${(item.checkpoints || []).length + 1}`, startDate: startDigits.length === 8 ? asDate(startDigits) : '', endDate: endDigits.length === 8 ? asDate(endDigits) : '', targetValue: item.targetValue }] })} className="text-xs text-stone-500">+ 添加阶段</button></div>{item.checkpoints?.map((checkpoint) => <div key={checkpoint.id} className="mt-2 grid gap-2 md:grid-cols-[1fr_100px_100px_100px_auto]"><input value={checkpoint.title} onChange={(event) => updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, title: event.target.value } : entry) })} className={fieldClass} placeholder="阶段名称" /><input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.start ?? dateDigits(checkpoint.startDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], start: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, startDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="开始 YYYYMMDD" /><input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.end ?? dateDigits(checkpoint.endDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], end: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, endDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="结束 YYYYMMDD" /><input type="number" min="0.01" step="any" value={checkpoint.targetValue} onChange={(event) => updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, targetValue: Number(event.target.value) } : entry) })} className={fieldClass} /><button type="button" aria-label="删除阶段" onClick={() => updateItem(item.id, { checkpoints: item.checkpoints?.filter((entry) => entry.id !== checkpoint.id) })} className="text-stone-400">×</button></div>)}</div>
               </div>}
-              {item.kind === 'todo_project' && <div className="mt-3 grid gap-3 md:grid-cols-2"><CustomSelect value={item.mode} options={[{ value: 'bound_parent_todo', label: '绑定父待办' }, { value: 'filter_count', label: '筛选已完成待办数' }]} onChange={(mode) => updateItem(item.id, mode === 'bound_parent_todo' ? { mode: 'bound_parent_todo', parentTodoId: undefined } : { mode: 'filter_count', targetValue: item.targetValue || 1 })} ariaLabel="任务项目模式" />{item.mode === 'bound_parent_todo' ? <CustomSelect value={item.parentTodoId || ''} options={rootTodos.map((todo) => ({ value: todo.id, label: `${todo.title} · ${todoCategories.find((category) => category.id === todo.categoryId)?.name || '未分类'}` }))} onChange={(parentTodoId) => updateItem(item.id, { parentTodoId })} ariaLabel="绑定父待办" placeholder="选择父待办" /> : <label className="text-[11px] text-stone-400">目标完成数<input type="number" min="1" value={item.targetValue || ''} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>}</div>}
+              {item.kind === 'todo_project' && <div className="mt-3 space-y-3"><div className="grid gap-3 md:grid-cols-2"><CustomSelect value={item.mode} options={[{ value: 'bound_parent_todo', label: '绑定父待办' }, { value: 'filter_count', label: '筛选已完成待办数' }]} onChange={(mode) => updateItem(item.id, mode === 'bound_parent_todo' ? { mode: 'bound_parent_todo', parentTodoId: undefined } : { mode: 'filter_count', targetValue: item.targetValue || 1 })} ariaLabel="任务项目模式" />{item.mode === 'bound_parent_todo' ? <><input value={todoQuery} onChange={(event) => setTodoQuery(event.target.value)} placeholder="搜索父待办" className={fieldClass} /><CustomSelect value={todoCategoryId} options={[{ value: 'all', label: '全部分类' }, ...todoCategories.map((category) => ({ value: category.id, label: category.name }))]} onChange={setTodoCategoryId} ariaLabel="待办分类" /><CustomSelect value={item.parentTodoId || ''} options={filteredRootTodos.map((todo) => ({ value: todo.id, label: `${todo.title} · ${todoCategories.find((category) => category.id === todo.categoryId)?.name || '未分类'}` }))} onChange={(parentTodoId) => updateItem(item.id, { parentTodoId })} ariaLabel="绑定父待办" placeholder="选择父待办" /></> : <label className="text-[11px] text-stone-400">目标完成数<input type="number" min="1" value={item.targetValue || ''} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>}</div>{item.mode === 'bound_parent_todo' && item.parentTodoId && <p className="text-xs text-stone-500">当前叶任务 {(() => { const leaves = todoTree(item.parentTodoId); return `${leaves.filter((todo) => todo.isCompleted).length} / ${leaves.length}`; })()}</p>}</div>}
               {item.kind === 'habit_rate' && <div className="mt-3 grid gap-3 md:grid-cols-2"><CustomSelect value={item.habitId} options={habits} onChange={(habitId) => updateItem(item.id, { habitId })} ariaLabel="绑定日课" placeholder="选择日课" /><label className="text-[11px] text-stone-400">目标保持率（%）<input type="number" min="1" max="100" value={Math.round(item.targetRate * 100)} onChange={(event) => updateItem(item.id, { targetRate: Number(event.target.value) / 100 })} className={fieldClass} /></label></div>}
               {item.kind === 'manual_milestone' && <div className="mt-3 space-y-3"><CustomSelect value={item.inputType} options={[{ value: 'boolean', label: '单次勾选' }, { value: 'numeric', label: '数值推进' }, { value: 'stages', label: '多阶段勾选' }]} onChange={(inputType) => updateItem(item.id, inputType === 'boolean' ? { inputType: 'boolean', isCompleted: false } : inputType === 'numeric' ? { inputType: 'numeric', startValue: 0, currentValue: 0, targetValue: 1 } : { inputType: 'stages', stages: [{ id: newId(), title: '', isCompleted: false, weight: 1 }] })} ariaLabel="里程碑形态" />{item.inputType === 'numeric' && <div className="grid grid-cols-3 gap-3">{(['startValue', 'currentValue', 'targetValue'] as const).map((key) => <label key={key} className="text-[11px] text-stone-400">{{ startValue: '起始值', currentValue: '当前值', targetValue: '目标值' }[key]}<input type="number" step="any" value={item[key] ?? 0} onChange={(event) => updateItem(item.id, { [key]: Number(event.target.value) })} className={fieldClass} /></label>)}</div>}{item.inputType === 'stages' && <div className="space-y-2">{item.stages?.map((stage) => <div key={stage.id} className="grid grid-cols-[auto_1fr_110px_80px_auto] items-center gap-2"><input type="checkbox" checked={stage.isCompleted} onChange={(event) => updateStage(item.id, stage.id, { isCompleted: event.target.checked, completedAt: event.target.checked ? new Date().toISOString() : undefined })} aria-label={`完成${stage.title || '阶段'}`} /><input value={stage.title} onChange={(event) => updateStage(item.id, stage.id, { title: event.target.value })} placeholder="阶段名称" className={fieldClass} /><input inputMode="numeric" maxLength={8} placeholder="预期 YYYYMMDD" value={stageDateDrafts[stage.id] ?? dateDigits(stage.dueDate || '')} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setStageDateDrafts((previous) => ({ ...previous, [stage.id]: digits })); updateStage(item.id, stage.id, { dueDate: validDate(digits) ? asDate(digits) : undefined }); }} className={fieldClass} /><input type="number" min="0.01" step="any" aria-label="阶段权重" value={stage.weight} onChange={(event) => updateStage(item.id, stage.id, { weight: Number(event.target.value) })} className={fieldClass} /><button type="button" aria-label="删除阶段" onClick={() => updateItem(item.id, { stages: item.stages?.filter((entry) => entry.id !== stage.id) })} className="text-stone-400">×</button></div>)}<button type="button" onClick={() => updateItem(item.id, { stages: [...(item.stages || []), { id: newId(), title: '', isCompleted: false, weight: 1 }] })} className="text-xs text-stone-500">+ 添加阶段</button></div>}</div>}
             </article>)}
