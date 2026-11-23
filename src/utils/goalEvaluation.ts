@@ -274,13 +274,14 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
   let completed = 0;
   const habitTemplate = context.checkTemplates?.flatMap((template) => template.items).find((entry) => entry.id === item.habitId);
   const repeatRule = habitTemplate?.repeatRule;
+  const dayOrdinal = (date: Date): number => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
   const shouldCount = (date: Date): boolean => {
     if (!repeatRule || repeatRule.frequency === 'daily') return true;
     const weekdays = repeatRule.weekdays?.length ? repeatRule.weekdays : [date.getDay()];
     if (!weekdays.includes(date.getDay())) return false;
     const interval = Math.max(1, repeatRule.interval || 1);
     const anchor = new Date(window.start);
-    return Math.floor(Math.floor((date.getTime() - anchor.getTime()) / 86400000) / 7) % interval === 0;
+    return Math.floor((dayOrdinal(date) - dayOrdinal(anchor)) / 7) % interval === 0;
   };
   for (const date = new Date(start); date.getTime() < end.getTime(); date.setDate(date.getDate() + 1)) {
     if (!shouldCount(date)) continue;
@@ -303,7 +304,7 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
     const didComplete = reviews.find((entry) => entry.date === dateKey)?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted) || false;
     return { date: dateKey, expected: expectedDay, completed: expectedDay && didComplete };
   });
-  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0, calendar } };
+  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, notStarted: now.getTime() < window.start, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0, calendar } };
 };
 
 const evaluateMilestone = (item: Extract<GoalItem, { kind: 'manual_milestone' }>): GoalItemEvaluation => {

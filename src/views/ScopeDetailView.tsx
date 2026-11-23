@@ -354,13 +354,13 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
 
                                 {/* Description */}
                                 <div>
-                                    <label className="mb-2 block text-sm font-semibold text-stone-600">描述</label>
+                                    <label className="mb-2 block text-sm font-semibold text-stone-600">生活愿景</label>
                                     <textarea
                                         value={scope.description || ''}
                                         onChange={(event) => setScope(prev => ({ ...prev, description: event.target.value }))}
                                         className="min-h-[100px] w-full resize-none rounded-lg border border-stone-200 bg-stone-50 px-3.5 py-3 text-[13px] text-stone-800 outline-none transition-colors focus:border-stone-400"
                                         rows={3}
-                                        placeholder="简要描述这个领域..."
+                                        placeholder="描述你想在这块领域长期维持的状态"
                                     />
                                 </div>
 
@@ -954,7 +954,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
                     </button>
                 </h1>
                 {scope.description && (
-                    <span className="text-stone-400 text-sm font-medium ml-1 mt-1 block">
+                    <span className="text-stone-400 text-sm font-medium ml-1 mt-1 block" aria-label="生活愿景">
                         {scope.description}
                     </span>
                 )}

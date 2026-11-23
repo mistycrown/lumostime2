@@ -26,8 +26,8 @@ interface GoalReviewOverviewProps {
 
 const dateKey = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-const itemIncrement = (item: GoalItem, goal: GoalV2, windowLogs: Log[], windowTodos: TodoItem[], windowReviews: DailyReview[], scopes: Scope[], todoCategories: TodoCategory[], checkTemplates: CheckTemplate[], periodStart: Date, endDate: Date): string => {
-  const evaluation = evaluateGoal(goal, { logs: windowLogs, todos: windowTodos, scopes, todoCategories, dailyReviews: windowReviews, checkTemplates }, endDate);
+const itemIncrement = (item: GoalItem, goal: GoalV2, windowLogs: Log[], windowTodos: TodoItem[], allTodos: TodoItem[], windowReviews: DailyReview[], scopes: Scope[], todoCategories: TodoCategory[], checkTemplates: CheckTemplate[], periodStart: Date, endDate: Date): string => {
+  const evaluation = evaluateGoal(goal, { logs: windowLogs, todos: item.kind === 'todo_project' && item.mode === 'filter_count' ? windowTodos : allTodos, scopes, todoCategories, dailyReviews: windowReviews, checkTemplates }, endDate);
   const result = evaluation.items.find((entry) => entry.itemId === item.id);
   if (!result) return '';
   if (item.kind === 'log_metric') {
@@ -64,7 +64,7 @@ export const GoalReviewOverview: React.FC<GoalReviewOverviewProps> = ({ goals, l
     const windowTodos = todos.filter((todo) => todo.completedAt && todo.completedAt >= `${from}T00:00:00` && todo.completedAt <= `${to}T23:59:59.999`);
     const windowReviews = dailyReviews.filter((review) => review.date >= from && review.date <= to);
     return goals.filter((goal) => !goal.deletedAt && goal.status === 'active').map((goal) => {
-      const results = goal.items.map((item) => ({ item, summary: itemIncrement(item, goal, windowLogs, todos, windowReviews, scopes, todoCategories, checkTemplates, start, end) }));
+      const results = goal.items.map((item) => ({ item, summary: itemIncrement(item, goal, windowLogs, windowTodos, todos, windowReviews, scopes, todoCategories, checkTemplates, start, end) }));
       return { goal, rows: results.filter((row) => row.summary) };
     }).filter(({ rows }) => rows.length > 0);
   }, [checkTemplates, dailyReviews, endDate, goals, logs, scopes, startDate, todoCategories, todos]);

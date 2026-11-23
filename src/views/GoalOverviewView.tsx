@@ -77,6 +77,7 @@ export const GoalOverviewView: React.FC = () => {
   const [mergeMode, setMergeMode] = useState(false);
   const [mergeSelection, setMergeSelection] = useState<string[]>([]);
   const [mergePrimaryId, setMergePrimaryId] = useState<string | null>(null);
+  const [expandedSummaries, setExpandedSummaries] = useState<Set<string>>(() => new Set());
   const [alertRecords, setAlertRecords] = useState<GoalAlertRecord[]>(() => readGoalAlerts(window.localStorage));
   const now = useMemo(() => new Date(), []);
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
@@ -181,6 +182,11 @@ export const GoalOverviewView: React.FC = () => {
             <button key={scope.id} type="button" onClick={() => setScopeId(scope.id)} className={`px-3 py-1.5 text-xs ${scopeId === scope.id ? 'bg-stone-200 text-stone-900' : 'bg-white text-stone-500'}`}>{scope.name}</button>
           ))}
         </div>
+        {status === 'archived' && <div className="mb-5 flex flex-wrap gap-6 border-y border-stone-200 py-3 text-xs text-stone-500">
+          <span>已达成 {rows.filter(({ goal }) => goal.status === 'archived' && goal.outcomeBeforeArchive === 'completed').length}</span>
+          <span>未完全达成 {rows.filter(({ goal }) => goal.status === 'archived' && goal.outcomeBeforeArchive === 'failed').length}</span>
+          <span>主动放弃 {rows.filter(({ goal }) => goal.status === 'archived' && goal.outcomeBeforeArchive === 'abandoned').length}</span>
+        </div>}
 
         {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-6 divide-y divide-amber-200 border-y border-amber-200 bg-amber-50/70">
           {visibleAlerts.map((alert) => {
@@ -226,12 +232,17 @@ export const GoalOverviewView: React.FC = () => {
                       </div>
                       <div className="mt-4 h-1.5 bg-stone-100"><div className="h-full bg-stone-800 transition-all" style={{ width: `${evaluation.progress}%` }} /></div>
                       <div className="mt-4 divide-y divide-stone-100">
-                        {evaluation.items.map((item) => (
+                        {evaluation.items.slice(0, expandedSummaries.has(goal.id) || evaluation.items.length <= 4 ? evaluation.items.length : 3).map((item) => (
                           <div key={item.itemId} className="flex items-center justify-between gap-4 py-2.5 text-sm">
                             <div className="flex min-w-0 items-center gap-2"><span className="text-[10px] uppercase tracking-wider text-stone-400">{itemLabel(item.kind)}</span><span className="truncate text-stone-700">{goal.items.find((candidate) => candidate.id === item.itemId)?.title}</span></div>
                             <span className="shrink-0 font-mono text-xs text-stone-500">{formatValue(item)} · {item.progress.toFixed(0)}%</span>
                           </div>
                         ))}
+                        {evaluation.items.length > 4 && <button type="button" onClick={() => setExpandedSummaries((current) => {
+                          const next = new Set(current);
+                          if (next.has(goal.id)) next.delete(goal.id); else next.add(goal.id);
+                          return next;
+                        })} className="py-2 text-xs text-stone-500">{expandedSummaries.has(goal.id) ? '收起' : `展开其余 ${evaluation.items.length - 3} 项`}</button>}
                       </div>
                     </article>
                   );
@@ -253,7 +264,7 @@ export const GoalOverviewView: React.FC = () => {
           <div className="flex items-center gap-4 border-b border-stone-200 py-4"><div className="h-1.5 flex-1 bg-stone-200"><div className="h-full bg-stone-800" style={{ width: `${selected.evaluation.progress}%` }} /></div><strong className="font-mono text-sm">{selected.evaluation.progress.toFixed(1)}%</strong></div>
           <div className="divide-y divide-stone-200">{selected.evaluation.items.map((result) => {
             const item = selected.goal.items.find((candidate) => candidate.id === result.itemId)!;
-            const details = result.details as { matchedLogIds?: string[]; records?: Array<{ logId: string; overlapSeconds: number; weightedSeconds: number; attributeValue?: number; attributeValueState?: string }>; stages?: Array<{ id: string; title: string; used: number; targetValue: number; score: number; ratio: number; weight?: number; state?: string }>; currentStageId?: string; waterLevel?: number; waterState?: string; parentTodoFound?: boolean; leafTodoIds?: string[]; abandonedTodoIds?: string[]; investedSeconds?: number; expected?: number; keepRate?: number; calendar?: Array<{ date: string; expected: boolean; completed: boolean }> };
+            const details = result.details as { matchedLogIds?: string[]; records?: Array<{ logId: string; overlapSeconds: number; weightedSeconds: number; attributeValue?: number; attributeValueState?: string }>; stages?: Array<{ id: string; title: string; used: number; targetValue: number; score: number; ratio: number; weight?: number; state?: string }>; currentStageId?: string; waterLevel?: number; waterState?: string; parentTodoFound?: boolean; leafTodoIds?: string[]; abandonedTodoIds?: string[]; investedSeconds?: number; expected?: number; notStarted?: boolean; keepRate?: number; calendar?: Array<{ date: string; expected: boolean; completed: boolean }> };
             const linkedLogs = logs.filter((log) => details.matchedLogIds?.includes(log.id));
             const leafTodos = todos.filter((todo) => details.leafTodoIds?.includes(todo.id));
             return <article key={result.itemId} className="py-5">
@@ -261,7 +272,7 @@ export const GoalOverviewView: React.FC = () => {
               <p className="mt-2 text-xs text-stone-500">{formatValue(result)} · 权重 {item.weight}</p>
               {result.kind === 'log_metric' && item.kind === 'log_metric' && <div className="mt-3 space-y-2">{item.metric === 'duration_limit' && <p className="text-xs text-stone-500">当前阶段消耗水位 {(details.waterLevel || 0) * 100 < 100 ? `${((details.waterLevel || 0) * 100).toFixed(0)}%` : `${((details.waterLevel || 0) * 100).toFixed(0)}% · ${details.waterState === 'over_limit' ? '已超标，正在扣分' : '预警'}`}</p>}{details.stages?.map((stage) => <p key={stage.id} className="flex justify-between border-l-2 border-stone-300 pl-3 text-xs text-stone-500"><span>{stage.title}{stage.id === details.currentStageId ? ' · 当前阶段' : ''}</span><span>{(stage.used / 3600).toFixed(1)}h / {(stage.targetValue / 3600).toFixed(1)}h · {stage.score.toFixed(1)}%</span></p>)}{linkedLogs.map((log) => { const record = details.records?.find((entry) => entry.logId === log.id); const value = item.metric === 'attribute_sum' ? `${record?.attributeValue ?? 0}${item.attributeConfig?.unit || ''}` : item.metric === 'duration_weighted' ? `${((record?.weightedSeconds || 0) / 3600).toFixed(2)}h` : item.metric === 'record_count' ? '1 条' : item.metric === 'frequency_days' ? '活跃日' : `${((record?.overlapSeconds ?? log.duration) / 3600).toFixed(2)}h`; return <p key={log.id} className="flex justify-between text-xs text-stone-500"><span>{new Date(log.startTime).toLocaleString()} · {log.title || '记录'}</span><span>{value}{!log.focusScore && item.metric === 'duration_weighted' ? ' · 缺少专注度，计为 0' : record?.attributeValueState !== 'valid' && item.metric === 'attribute_sum' ? ' · 未填数值' : ''}</span></p>; })}</div>}
               {result.kind === 'todo_project' && item.kind === 'todo_project' && (!details.parentTodoFound && item.mode === 'bound_parent_todo' ? <p className="mt-3 text-xs text-amber-700">关联父待办已删除 · 可在编辑中重新绑定</p> : <div className="mt-3 space-y-1"><p className="mb-2 text-xs text-stone-500">已投入 {((details.investedSeconds || 0) / 3600).toFixed(1)} 小时</p>{leafTodos.map((todo) => <p key={todo.id} className={`text-xs ${todo.isCompleted ? 'text-stone-400 line-through' : 'text-stone-600'}`}>{todo.isCompleted ? '✓' : '○'} {todo.title}</p>)}{details.abandonedTodoIds?.map((id) => <p key={id} className="text-xs text-stone-300">排除已放弃任务 · {todos.find((todo) => todo.id === id)?.title || id}</p>)}</div>)}
-              {result.kind === 'habit_rate' && item.kind === 'habit_rate' && <div className="mt-3"><p className="text-xs text-stone-500">周期 {result.current}/{result.target} 次 · 截至今日保持率 {((details.keepRate || 0) * 100).toFixed(0)}% · 应打卡 {details.expected} 次</p><div className="mt-2 flex flex-wrap gap-1">{details.calendar?.map((day) => <span key={day.date} title={`${day.date}${day.expected ? '' : ' · 非计划日'}`} className={`h-4 w-4 ${day.completed ? 'bg-stone-800' : day.expected ? 'bg-stone-200' : 'bg-stone-100'}`} />)}</div></div>}
+              {result.kind === 'habit_rate' && item.kind === 'habit_rate' && <div className="mt-3"><p className="text-xs text-stone-500">周期 {result.current}/{result.target} 次 · {details.notStarted ? '未开始' : `截至今日保持率 ${((details.keepRate || 0) * 100).toFixed(0)}%`} · 应打卡 {details.expected} 次</p><div className="mt-2 flex flex-wrap gap-1">{details.calendar?.map((day) => <span key={day.date} title={`${day.date}${day.expected ? '' : ' · 非计划日'}`} className={`h-4 w-4 ${day.completed ? 'bg-stone-800' : day.expected ? 'bg-stone-200' : 'bg-stone-100'}`} />)}</div></div>}
               {result.kind === 'manual_milestone' && item.kind === 'manual_milestone' && item.inputType === 'boolean' && <label className="mt-3 flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={item.isCompleted === true} onChange={(event) => updateGoalItem(selected.goal, item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: event.target.checked, logs: [...(current.logs || []), { id: crypto.randomUUID(), updatedAt: new Date().toISOString(), value: event.target.checked }] } : current, '更新里程碑状态')} />已完成</label>}
               {result.kind === 'manual_milestone' && item.kind === 'manual_milestone' && item.inputType === 'numeric' && <label className="mt-3 block max-w-xs text-xs text-stone-500">当前值<input key={`${item.id}-${selected.goal.updatedAt}`} type="number" defaultValue={item.currentValue ?? 0} onBlur={(event) => {
                 const value = Number(event.target.value);
