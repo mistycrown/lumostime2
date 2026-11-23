@@ -3,7 +3,7 @@
  * @input Organizer checkpoint and dated source inventory
  * @output Clickable coverage calendar and digit-only historical range controls
  * @updated 2026-11-18: Uses an open date grid, flat range highlights and independent coverage dots.
- * @updated 2026-11-23: Marks incomplete checkpoint coverage as an exception rather than normal pending work.
+ * @updated 2026-11-23: Keeps incomplete work pending; organizer commits coverage only after a complete run.
  * @updated 2026-11-22: Enlarges coverage dots for quick scanning.
  * @updated 2026-11-11: Lets start and end dates be chosen from coverage days.
  */
@@ -21,12 +21,6 @@ const parse = (value: string) => {
   const date = new Date(`${iso}T12:00:00`);
   return Number.isFinite(date.getTime()) && localDate(date) === iso ? iso : undefined;
 };
-type DayCoverage = { total: number; processed: number };
-export const getMemoryCoverageState = (item?: DayCoverage): '无材料' | '已整理' | '待整理' | '整理异常' => {
-  if (!item) return '无材料';
-  if (item.processed === item.total) return '已整理';
-  return item.processed > 0 ? '整理异常' : '待整理';
-};
 export function AIBackfillChatMemoryCoverage({ theme, refreshKey, busy, onOrganize }: {
   theme: MemoryTheme; refreshKey: number; busy: boolean; onOrganize: (range: MemoryEvidenceRange) => void;
 }) {
@@ -43,7 +37,6 @@ export function AIBackfillChatMemoryCoverage({ theme, refreshKey, busy, onOrgani
   const endDate = parse(end);
   const organizedColor = '#7d9475';
   const pendingColor = '#b69a62';
-  const exceptionColor = '#b6534a';
   const rangeColor = `color-mix(in srgb, ${theme.textPrimary} 6%, transparent)`;
   const chooseDate = (date: string) => {
     const value = date.replace(/-/g, '');
@@ -66,18 +59,18 @@ export function AIBackfillChatMemoryCoverage({ theme, refreshKey, busy, onOrgani
       <label className="text-xs" style={{ color: theme.textMuted }}>结束 YYYYMMDD<input aria-label="整理结束日期" inputMode="numeric" maxLength={8} value={end} onFocus={() => setPicking('end')} onClick={() => setPicking('end')} onChange={event => { setEnd(digits(event.target.value)); setError(''); }} className="mt-1 w-full border-0 border-b bg-transparent py-2 text-base tabular-nums tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-500" style={{ color: theme.textPrimary, borderColor: picking === 'end' ? theme.textSecondary : theme.panelBorder }} /></label>
     </div>
     <div className="mt-6 grid grid-cols-7 gap-y-1" aria-label="六周整理覆盖情况">
-      {dates.map((date, index) => { const item = byDate.get(date); const state = getMemoryCoverageState(item);
+      {dates.map((date, index) => { const item = byDate.get(date); const state = !item ? '无材料' : item.processed === item.total ? '已整理' : '待整理';
         const selected = date === startDate || date === endDate;
         const inRange = Boolean(startDate && endDate && date >= startDate && date <= endDate);
-        const dotColor = state === '已整理' ? organizedColor : state === '整理异常' ? exceptionColor : pendingColor;
-        const stateDetail = item && state === '整理异常' ? `（只完成 ${item.processed}/${item.total}，仍有材料未整理）` : '';
+        const dotColor = state === '已整理' ? organizedColor : pendingColor;
+        const stateDetail = item && state === '待整理' && item.processed > 0 ? `（进度 ${item.processed}/${item.total}）` : '';
         return <button type="button" key={date} data-date={date} aria-pressed={selected} title={`${date} · ${state}${item ? ` ${item.processed}/${item.total}${stateDetail}` : ''}`} aria-label={`选择${picking === 'start' ? '开始' : '结束'}日期 ${date} · ${state}`} onClick={() => chooseDate(date)} className={`relative flex h-12 items-center justify-center border-0 bg-transparent pb-2 text-xs tabular-nums transition-colors hover:bg-stone-400/10 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500 ${date === startDate || index % 7 === 0 ? 'rounded-l-lg' : ''} ${date === endDate || index % 7 === 6 ? 'rounded-r-lg' : ''}`}
           style={{ backgroundColor: inRange ? rangeColor : undefined, color: item || inRange || selected ? theme.textPrimary : theme.textMuted }}>
           <span className="flex h-8 w-8 items-center justify-center rounded-full" style={selected ? { backgroundColor: theme.textPrimary, color: theme.panelBg } : undefined}>{date === dates[0] || date.endsWith('-01') ? date.slice(5).replace('-', '/') : date.slice(-2)}</span>
           {item && <span aria-hidden="true" className="absolute bottom-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: dotColor, border: `1px solid ${dotColor}` }} />}
         </button>; })}
     </div>
-    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[11px]" style={{ color: theme.textMuted }}><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: organizedColor }} />已整理</span><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: pendingColor }} />待整理</span><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: exceptionColor }} />整理异常</span><span>无圆点：当天无材料</span></div>
+    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[11px]" style={{ color: theme.textMuted }}><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: organizedColor }} />已整理</span><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: pendingColor }} />待整理</span><span>无圆点：当天无材料</span></div>
     {error && <p role="alert" className="mt-2 text-xs" style={{ color: theme.dangerText }}>{error}</p>}
     <button type="button" disabled={busy} className={`${control} mt-3`} onClick={() => {
       const startDate = parse(start); const endDate = parse(end);

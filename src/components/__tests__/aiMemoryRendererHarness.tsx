@@ -1,9 +1,8 @@
-/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Captures the flat coverage calendar in light and dark themes and checks live background refresh. @updated 2026-11-22: Exercises debug capture, viewer opening, independent cache cleanup and configured cadence. @updated 2026-11-23: Checks partial checkpoints are reported as exceptions. */
+/** @file aiMemoryRendererHarness.tsx @input Synthetic isolated memory @output Real UI CRUD/theme/mobile smoke @updated 2026-11-18: Captures the flat coverage calendar in light and dark themes and checks live background refresh. @updated 2026-11-22: Exercises debug capture, viewer opening, independent cache cleanup and configured cadence. @updated 2026-11-23: Confirms the calendar shows only complete or pending coverage. */
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AIBackfillChatSettingsOverlay } from '../ai-chat/AIBackfillChatSettingsOverlay';
 import { AIBackfillChatMemorySettingsSection } from '../ai-chat/AIBackfillChatMemorySettingsSection';
-import { getMemoryCoverageState } from '../ai-chat/AIBackfillChatMemoryCoverage';
 import { AIBackfillChatActiveReminders } from '../ai-chat/AIBackfillChatActiveReminders';
 import { AIBackfillChatDebugSettings } from '../ai-chat/AIBackfillChatDebugSettings';
 import { AIChatDebugViewerOverlay } from '../ai-chat/AIBackfillChatOverlays';
@@ -136,9 +135,7 @@ async function run() {
   const calendarDays = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="六周整理覆盖情况"] button[data-date]')];
   check(calendarDays.length === 42, 'six weeks of selectable dates');
   check(!document.body.textContent?.includes('部分整理'), 'calendar removes partial organization as a normal status');
-  check(getMemoryCoverageState({ processed: 0, total: 2 }) === '待整理'
-    && getMemoryCoverageState({ processed: 2, total: 2 }) === '已整理'
-    && getMemoryCoverageState({ processed: 1, total: 2 }) === '整理异常', 'incomplete processed coverage is explicitly an exception');
+  check(!document.body.textContent?.includes('整理异常'), 'calendar does not expose partial progress as a user-facing status');
   document.querySelector<HTMLInputElement>('input[aria-label="整理开始日期"]')!.click(); await pause();
   calendarDays[28].click(); await pause();
   check(document.querySelector<HTMLInputElement>('input[aria-label="整理开始日期"]')?.value === calendarDays[28].dataset.date?.replace(/-/g, ''), 'calendar picks start date');

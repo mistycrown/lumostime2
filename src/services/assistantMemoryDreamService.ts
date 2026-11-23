@@ -108,6 +108,7 @@ export const assistantMemoryDreamService = {
     renew();
     const renewal = setInterval(renew, 60000);
     const processed: Record<string, string> = JSON.parse(localStorage.getItem(CHECKPOINT) || '{}');
+    const pendingCheckpoint = { ...processed };
     const runProcessed: Record<string, string> = range ? {} : processed;
     const asOf = Date.now();
     const batchLimit = maxBatches ?? Number.POSITIVE_INFINITY;
@@ -167,12 +168,9 @@ export const assistantMemoryDreamService = {
         onProgress?.({ phase: 'applying', batchIndex: index + 1, batchTotal: progressBatchTotal, evidenceCount: run.processedEvidenceCount || 0, message: `正在写入第 ${index + 1} 批记忆` });
         const applied = assistantMemoryLibraryService.applyOperations(operations, { actor: 'dream', epoch: library.epoch, operationId: `${run.id}:${index}` });
         run.changes.push(...applied.changes); run.conflicts.push(...applied.conflicts);
-        // Persist the actual change log before acknowledging evidence. Retry-safe operation IDs are retained.
-        this.saveRun(run);
-        for (const ref of refs) processed[ref.id] = ref.version;
+        for (const ref of refs) pendingCheckpoint[ref.id] = ref.version;
         for (const ref of refs) runProcessed[ref.id] = ref.version;
         run.evidenceDates = [...new Set([...(run.evidenceDates || []), ...refs.map(ref => evidenceLocalDate(ref.occurredAt))])].sort();
-        localStorage.setItem(CHECKPOINT, JSON.stringify(processed));
         if (!batch.hasMore) break;
       }
       // Inactivity is a state transition, not a new fact. It needs no model call.
@@ -186,9 +184,15 @@ export const assistantMemoryDreamService = {
         run.changes.push(...applied.changes); run.conflicts.push(...applied.conflicts);
         if (run.status === 'no_evidence' && applied.changes.length) run.status = 'completed';
       }
+      localStorage.setItem(CHECKPOINT, JSON.stringify(pendingCheckpoint));
     } catch (error) {
       run.status = 'failed';
       run.error = error instanceof Error ? error.message : '整理失败';
+      if (run.changes.length && run.libraryEpoch) {
+        const rollback = assistantMemoryLibraryService.revertChanges({ changes: run.changes, conflicts: [], epoch: run.libraryEpoch });
+        if (rollback.conflicts.length) run.error += `；部分记忆回滚失败：${rollback.conflicts.join('；')}`;
+        run.changes = [];
+      }
       const debug = (error as { debug?: import('./aiService').AIDebugExchange } | null)?.debug;
       if (debugMode && debug) run.debugExchanges = [...(run.debugExchanges || []), debug];
     } finally {

@@ -202,6 +202,22 @@ it('continues across all evidence batches by default and resumes when explicitly
   await service.organizeMemory({ reason: 'manual', maxBatches: 1 });
   expect(aiService.requestStructuredJsonWithDebug).toHaveBeenCalledTimes(8);
 });
+it('does not leave checkpoint or memory changes from an incomplete multi-batch run', async () => {
+  vi.mocked(collectAllMemoryEvidence).mockResolvedValue([item]);
+  vi.mocked(evidence.collectMemoryEvidence)
+    .mockResolvedValueOnce({ items: [item], hasMore: true })
+    .mockResolvedValueOnce({ items: [{ ...item, id: 'second-source' }], hasMore: false });
+  vi.mocked(aiService.requestStructuredJsonWithDebug)
+    .mockResolvedValueOnce({ result: { operations: [{ type: 'create', folderId: 'events', content: '第一批记忆', sourceIds: [item.id] }] } } as any)
+    .mockRejectedValueOnce(new Error('第二批模型调用失败'));
+
+  const run = await service.organizeMemory({ reason: 'manual' });
+
+  expect(run.status).toBe('failed');
+  expect(run.changes).toEqual([]);
+  expect(library.getLibrary().entries.filter(entry => !entry.deletedAt)).toEqual([]);
+  expect(await service.getCoverage()).toEqual([{ date: '2026-11-10', total: 1, processed: 0 }]);
+});
 it('shares the lease between manual and scheduled runs and aborts disabled maintenance', async () => {
   let resolve!: (value: any) => void;
   vi.mocked(aiService.requestStructuredJsonWithDebug).mockImplementationOnce(() => new Promise(r => { resolve = r; }));
