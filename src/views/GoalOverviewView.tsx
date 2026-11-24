@@ -3,7 +3,7 @@
  * @input Persisted goals, scopes and source data
  * @output Scope-grouped goal list and full-page goal detail navigation
  * @pos View (Original Scope Entry)
- * @updated 2026-11-24: Places the usage hint beside the first goal and removes overview top spacer and add button.
+ * @updated 2026-11-24: Places the usage hint beside the first goal, removes overview top spacer and add button, and always shows every progress item.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import type { GoalAlertRecord, GoalItem, GoalV2 } from '../types';
@@ -31,7 +31,6 @@ export const GoalOverviewView: React.FC = () => {
   const [editingGoal, setEditingGoal] = useState<GoalV2 | undefined>(undefined);
   const [editingItemId, setEditingItemId] = useState<string | undefined>(undefined);
   const [pendingDelete, setPendingDelete] = useState<GoalV2 | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [alerts, setAlerts] = useState(() => readGoalAlerts(window.localStorage));
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60000); return () => window.clearInterval(timer); }, []);
@@ -97,7 +96,7 @@ export const GoalOverviewView: React.FC = () => {
         <div className="space-y-7">{groups.map((group) => <section key={group.id}><h2 className="mb-2 text-[11px] font-semibold tracking-widest text-stone-400">{group.name}</h2><div className="divide-y divide-stone-200">{group.rows.map(({ goal, evaluation }) => <article key={goal.id} className="py-4">
           <div className="flex items-start justify-between gap-4"><div className="flex min-w-0 items-start gap-1"><div className="min-w-0"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="flex items-center gap-1 text-left"><h3 className="flex gap-2 text-base font-semibold leading-7 text-stone-700"><span className="font-normal text-stone-400" aria-hidden="true">◌</span>{goal.title}</h3></button><p className="ml-5 mt-1 text-[11px] text-stone-400">{goal.endDate} · {goal.status === 'archived' && goal.outcomeBeforeArchive ? outcomeNames[goal.outcomeBeforeArchive] : statusNames[evaluation.status]}</p></div>{goal.id === firstGoalId && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="mt-1 p-1" />}</div><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="shrink-0 pt-1 font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</button></div>
           <div className="ml-5 mt-3 h-0.5 bg-stone-200"><div className="h-full bg-stone-500" style={{ width: `${evaluation.progress}%` }} /></div>
-          <div className="ml-5 mt-3 space-y-2">{evaluation.items.slice(0, expanded.has(goal.id) || evaluation.items.length <= 4 ? evaluation.items.length : 3).map((result) => { const item = goal.items.find((candidate) => candidate.id === result.itemId); return <div key={result.itemId} className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500"><span>{item?.title}</span><span className="font-mono text-[11px]">{formatSummary(item, result)}</span></div>; })}{evaluation.items.length > 4 && <button type="button" onClick={() => setExpanded((previous) => { const next = new Set(previous); if (next.has(goal.id)) next.delete(goal.id); else next.add(goal.id); return next; })} className="text-[11px] text-stone-400">{expanded.has(goal.id) ? '收起' : `展开其余 ${evaluation.items.length - 3} 项`}</button>}</div>
+          <div className="ml-5 mt-3 space-y-2">{evaluation.items.map((result) => { const item = goal.items.find((candidate) => candidate.id === result.itemId); return <div key={result.itemId} className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500"><span>{item?.title}</span><span className="font-mono text-[11px]">{formatSummary(item, result)}</span></div>; })}</div>
         </article>)}</div></section>)}</div>
         {!rows.length && <p className="py-20 text-center text-sm text-stone-400">暂无目标</p>}
       </div>

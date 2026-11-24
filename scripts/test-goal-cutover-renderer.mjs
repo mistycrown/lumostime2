@@ -114,6 +114,7 @@ const run = async (win, origin, outputDirectory) => {
   await clickLabel('Goals', '.desktop-view-choice');
   await until('Boolean(document.querySelector("#goals-content"))');
   check(await evaluate('!document.querySelector("#goals-content button[aria-label=新建目标]") && Boolean(document.querySelector("#goals-content article h3")?.parentElement?.parentElement?.parentElement.querySelector("[aria-label=查看使用提示]"))'), 'Goal overview has no add button and places its hint beside the first goal title');
+  check(await evaluate('!document.querySelector("#goals-content").textContent.includes("展开其余") && !document.querySelector("#goals-content").textContent.includes("收起")'), 'Goal overview has no progress-item collapse controls');
   await clickLabel('查看使用提示');
   await until('Boolean(document.querySelector("[role=dialog]"))');
   check(await evaluate('document.querySelector("[role=dialog]").textContent.includes("新版目标功能使用说明") && document.querySelector("[role=dialog]").textContent.includes("支持两种形态") && !document.querySelector("[role=dialog]").textContent.includes("数值推进")'), 'Approved guide is available on overview');
