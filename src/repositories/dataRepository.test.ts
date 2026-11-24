@@ -16,6 +16,7 @@ import { REVIEW_KEYS, USER_DATA_KEYS } from '../constants/storageKeys';
 import { DataRepository, REPOSITORY_KEYS } from './dataRepository';
 import { LOCAL_STORAGE_RECOVERY_META_KEY } from './storageRepository';
 import type { StorageWrite } from './storageRepository';
+import type { GoalV2 } from '../types';
 
 type DataMap = Map<string, unknown>;
 
@@ -382,6 +383,22 @@ describe('DataRepository', () => {
     await expect(repository.saveMajorGoals([])).rejects.toThrow('仅作回滚');
     expect(storage.data.get(REPOSITORY_KEYS.GOALS)).toEqual(oldGoals);
     expect((await repository.loadCategoryScopeSnapshot()).goalsV2).toEqual([]);
+  });
+
+  it('drops retired goal and milestone edit histories when hydrating v2 goals', async () => {
+    const storage = new InMemoryStorageRepository();
+    const legacyHistory = {
+      id: 'goal', title: 'Goal', scopeId: 'scope', startDate: '2026-01-01', endDate: '2026-01-02', status: 'active',
+      items: [{ id: 'milestone', title: 'Milestone', kind: 'manual_milestone', inputType: 'boolean', weight: 1, order: 0, logs: [{ id: 'history', updatedAt: '2026-01-01T00:00:00Z', value: true }] }],
+      adjustments: [{ id: 'adjustment', type: 'change_target', summary: 'retired' }], order: 0,
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', schemaVersion: 2
+    } as unknown as GoalV2;
+    storage.data.set(REPOSITORY_KEYS.GOALS_V2, [legacyHistory]);
+
+    const snapshot = await new DataRepository(storage, createLegacyStorageAdapter(new Map()).adapter).loadCategoryScopeSnapshot();
+
+    expect(snapshot.goalsV2[0]).not.toHaveProperty('adjustments');
+    expect(snapshot.goalsV2[0].items[0]).not.toHaveProperty('logs');
   });
 
   it('hydrates archived achievement bottles and carryover meta for the seal-and-shatter flow', async () => {

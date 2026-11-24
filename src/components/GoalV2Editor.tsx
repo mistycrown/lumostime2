@@ -8,7 +8,8 @@
  * @updated 2026-11-23: Adds matching-log previews and decimal-hour duration input.
  * @updated 2026-11-23: Adds period presets, todo search/filter previews and checkpoint generation.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, X } from 'lucide-react';
 import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
@@ -74,6 +75,17 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   const [todoCategoryId, setTodoCategoryId] = useState('all');
   const [error, setError] = useState('');
   const visibleItems = focusItemId ? items.filter((item) => item.id === focusItemId) : items;
+  const editingItem = visibleItems[0];
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCancel]);
   const habits = useMemo(() => checkTemplates.flatMap((template) => template.enabled && template.isDaily
     ? template.items.filter((item) => item.enabled !== false).map((item) => ({ value: item.id, label: `${template.title} · ${item.content}` }))
     : []), [checkTemplates]);
@@ -188,11 +200,12 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-stone-950/40 md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={goal ? '编辑目标' : '新建目标'}>
-      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto bg-stone-50 px-5 pb-6 pt-5 md:px-8">
-        <header className="flex items-center justify-between border-b border-stone-200 pb-4">
-          <div className="flex items-center gap-3"><h2 className="font-serif text-2xl font-semibold text-stone-900">{focusItemId ? '编辑推进项' : goal ? '编辑目标' : '新建目标'}</h2></div>
-          <button type="button" onClick={onCancel} className="px-2 py-1 text-sm text-stone-500" aria-label="关闭">关闭</button>
+    <div className="record-detail-modal-backdrop fixed inset-0 z-[220] flex animate-fadeIn items-end justify-center bg-stone-900/40 pb-[env(safe-area-inset-bottom)] md:items-center md:pb-0" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+      <div className="record-detail-modal relative flex h-[85vh] w-full animate-slideUp flex-col overflow-hidden rounded-t-[2rem] bg-[#faf9f6] shadow-2xl md:h-auto md:max-h-[85vh] md:max-w-2xl md:rounded-3xl" role="dialog" aria-modal="true" aria-label={focusItemId ? `编辑推进项：${editingItem?.title || ''}` : goal ? '编辑目标' : '新建目标'} onMouseDown={(event) => event.stopPropagation()}>
+        <header className="record-detail-modal-header flex shrink-0 items-center justify-between border-b border-stone-100 bg-white/50 p-5 md:p-6">
+          <button type="button" onClick={onCancel} className="-ml-2 rounded-full p-2 text-stone-500 transition-colors hover:bg-stone-100" aria-label="关闭"><X size={22} /></button>
+          <div className="flex min-w-0 flex-col items-center text-center"><h2 className="truncate font-serif text-lg font-semibold text-stone-900">{focusItemId ? '编辑推进项' : goal ? '编辑目标' : '新建目标'}</h2>{focusItemId && <span className="mt-0.5 max-w-48 truncate text-[11px] text-stone-400">{editingItem?.title}</span>}</div>
+          <button type="button" onClick={save} className="-mr-2 rounded-full p-2 text-stone-700 transition-colors hover:bg-stone-100" aria-label={focusItemId ? '保存推进项' : '保存目标'}><Check size={21} strokeWidth={2.4} /></button>
         </header>
         {!focusItemId && <section className="grid gap-4 border-b border-stone-200 py-5 md:grid-cols-2">
           <label className="text-xs text-stone-500">目标名称<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass} /></label>
@@ -202,7 +215,8 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
           <div className="flex flex-wrap gap-2 md:col-span-2">{([{ key: 'week', label: '本周' }, { key: 'month', label: '本月' }, { key: 'quarter', label: '本季度' }, { key: 'year', label: '本年' }] as const).map((preset) => <button key={preset.key} type="button" onClick={() => setPreset(preset.key)} className="border-b border-stone-300 px-1 py-1 text-xs text-stone-500 hover:text-stone-900">{preset.label}</button>)}</div>
           <label className="text-xs text-stone-500 md:col-span-2">动机与成功标准<textarea value={motivation} onChange={(event) => setMotivation(event.target.value)} rows={2} className={`${fieldClass} resize-y`} /></label>
         </section>}
-        <section className="py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 no-scrollbar">
+        <section className="py-2">
           <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold text-stone-800">推进项 <span className="font-normal text-stone-400">{focusItemId ? 1 : items.length}</span></h3>{!focusItemId && <div className="flex flex-wrap gap-2">{(['log_metric', 'todo_project', 'habit_rate', 'manual_milestone'] as const).map((kind) => <button key={kind} type="button" onClick={() => setItems((previous) => [...previous, makeItem(kind, previous.length)])} className="border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-600 hover:text-stone-900">+ {kind === 'log_metric' ? '记录统计' : kind === 'todo_project' ? '任务项目' : kind === 'habit_rate' ? '日课达成' : '手动里程碑'}</button>)}</div>}</div>
           <div className="mt-4 divide-y divide-stone-200">
             {visibleItems.map((item) => <article key={item.id} className="py-4">
@@ -240,8 +254,8 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
             {!items.length && <p className="py-8 text-center text-sm text-stone-400">选择一种推进项开始配置</p>}
           </div>
         </section>
-        {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
-        <footer className="flex justify-end gap-2 border-t border-stone-200 pt-4"><button type="button" onClick={onCancel} className="px-4 py-2 text-sm text-stone-500">取消</button><button type="button" onClick={save} className="bg-stone-900 px-4 py-2 text-sm text-white">保存目标</button></footer>
+        {error && <p role="alert" className="mb-3 mt-4 text-sm text-red-700">{error}</p>}
+        </div>
       </div>
     </div>
   );

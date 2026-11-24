@@ -20,6 +20,33 @@ describe('evaluateGoal', () => {
     const goal = makeGoal([metric('hours', { startDate: '2026-01-02', endDate: '2026-01-02' })], ['2026-01-02', '2026-01-02']);
     const result = evaluateGoal(goal, { todos: [], logs: [log('overnight', '2026-01-01T23:00:00', '2026-01-02T01:00:00', 7200)] }, new Date('2026-01-02T12:00:00'));
     expect(result.items[0].current).toBe(3600);
+    expect(result.items[0].details.buckets?.reduce((sum, bucket) => sum + bucket.value, 0)).toBe(3600);
+    expect(result.items[0].details.matchedRecordCount).toBe(1);
+    expect('records' in result.items[0].details).toBe(false);
+  });
+
+  it('returns bounded period aggregates rather than retaining one detail row per log', () => {
+    const start = new Date('2026-01-01T10:00:00').getTime();
+    const logs = Array.from({ length: 120 }, (_, index) => ({
+      id: `log-${index}`,
+      activityId: 'activity',
+      categoryId: 'category',
+      startTime: start + index * 86400000,
+      endTime: start + index * 86400000 + 1800000,
+      duration: 1800,
+      scopeIds: ['scope']
+    }));
+    const goal = makeGoal([metric('hours')], ['2026-01-01', '2026-04-30']);
+    const result = evaluateGoal(goal, { todos: [], logs }, new Date('2026-04-30T12:00:00'));
+    const detail = result.items[0].details;
+
+    expect(result.items[0].current).toBe(120 * 1800);
+    expect(detail.matchedRecordCount).toBe(120);
+    expect(detail.activeDays).toBe(120);
+    expect(detail.buckets).toHaveLength(12);
+    expect(detail.buckets?.reduce((sum, bucket) => sum + bucket.value, 0)).toBe(result.items[0].current);
+    expect(detail).not.toHaveProperty('records');
+    expect(detail).not.toHaveProperty('matchedLogIds');
   });
 
   it('does not sum overlapping positive checkpoints into the total', () => {

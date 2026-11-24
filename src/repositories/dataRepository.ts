@@ -67,7 +67,14 @@ import { validateGoalV2 } from '../utils/goalValidation';
 
 const normalizeGoalV2 = (goal: GoalV2): GoalV2 => {
   const { adjustments: _retired, ...normalized } = goal as GoalV2 & { adjustments?: unknown };
-  return normalized;
+  return {
+    ...normalized,
+    items: normalized.items.map((item) => {
+      if (item.kind !== 'manual_milestone') return item;
+      const { logs: _retiredLogs, ...milestone } = item as typeof item & { logs?: unknown };
+      return milestone;
+    })
+  };
 };
 import { normalizeAchievementRedemptionRecordFunding, normalizeAchievementStarValue } from '../utils/achievementUtils';
 import { LOCAL_STORAGE_RECOVERY_META_KEY, storageRepository, StorageRepository, type StorageWrite } from './storageRepository';

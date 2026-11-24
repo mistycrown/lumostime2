@@ -2,6 +2,8 @@
 
 Update 2026-11-24: `GoalV2Editor` supports only boolean and staged manual milestones. Duration targets use decimal hours. Goal usage guidance appears only on the overview through `FeatureHint`. The frontend demo handoff is in `docs/design/goal-frontend-demo-brief.md`.
 
+Update 2026-11-24: `MainLayout` reads and clears `goalV2DetailId` from `NavigationContext`, so the shared return button and the goal-detail route use the same owner state.
+
 Update 2026-11-24: `ScopeGoalList` is shared by the scope index and detail screens so both render only evaluator-backed v2 goal containers.
 
 Update 2026-11-23: `GoalV2Editor` adds date presets, parent-todo search/category filtering, leaf-task previews, optional milestone due dates and weekly/monthly checkpoint generation.
@@ -669,5 +671,7 @@ Components for theme and appearance customization.
 - Update 2026-11-15: `AIBackfillChatModal.tsx` classifies initial logs locally and supplies an aggregate new-user profile without sending log text. Personal records and the confirmation/undo workflow remain intact.
 
 - Update 2026-11-16: `AIBackfillChatModal.tsx` connects the activity migration adapter. Referenced tag moves/merges show historical/filter impacts and require a manual checkbox before applying or undoing; chat confirmation cannot bypass approval. The isolated renderer harness covers persisted migration, reload, undo and private-snapshot exclusion on desktop/mobile.
+
+- Update 2026-11-24: Goal detail edits the container in its Details tab, presents source progress as bounded visual summaries, and keeps per-item editing in the AddLogModal bottom-sheet pattern. The goal back action clears the selected detail before search-return handling; milestone completion remains current state and is not stored as an edit history.
 
 - Update 2026-11-16: The first settings-assistant request shows a local first-use keep/clear dialog for default tags plus empty/initial logs. Foreground AI waits for the choice, persistence and refreshed application state; closing or a cleanup failure does not call AI. Keeping examples sends the complete retained tags, scopes, tasks and goals as current context; clearing them leaves naturally empty collections. The isolated renderer covers both choices, dismissal, failure/retry and persisted decisions on desktop/mobile.

@@ -88,7 +88,7 @@ export const GoalOverviewView: React.FC = () => {
     return item.target === undefined ? value(item.current) : `${value(item.current)} / ${value(item.target)}`;
   };
   return <>
-    {selected ? <GoalDetailView key={selected.goal.id} goal={selected.goal} evaluation={selected.evaluation} scopeName={scopes.find((scope) => scope.id === selected.goal.scopeId)?.name || '未关联领域'} logs={logs} todos={todos} onEdit={() => { setEditingItemId(undefined); setEditingGoal(selected.goal); }} onEditItem={(itemId) => { setEditingItemId(itemId); setEditingGoal(selected.goal); }} onDelete={() => setPendingDelete(selected.goal)} onArchive={() => {
+    {selected ? <GoalDetailView key={selected.goal.id} goal={selected.goal} evaluation={selected.evaluation} scopeName={scopes.find((scope) => scope.id === selected.goal.scopeId)?.name || '未关联领域'} scopes={scopes} todos={todos} onEditItem={(itemId) => { setEditingItemId(itemId); setEditingGoal(selected.goal); }} onUpdateGoal={(patch) => updateGoal(selected.goal, patch)} onDelete={() => setPendingDelete(selected.goal)} onArchive={() => {
       const outcome = selected.evaluation.status === 'completed' || selected.evaluation.status === 'failed' ? selected.evaluation.status : 'abandoned';
       updateGoal(selected.goal, { status: 'archived', archivedAt: new Date().toISOString(), outcomeBeforeArchive: outcome });
     }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-5 md:px-10 md:pt-8">

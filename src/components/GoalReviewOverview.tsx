@@ -55,8 +55,7 @@ const itemIncrement = (item: GoalItem, goal: GoalV2, windowLogs: Log[], windowTo
     const completed = stages.filter((stage) => stage.isCompleted && stage.completedAt && new Date(stage.completedAt) >= periodStart && new Date(stage.completedAt) <= endDate).length;
     return `本期完成 ${completed} 个阶段`;
   }
-  const changed = (item.logs || []).filter((entry) => new Date(entry.updatedAt) >= periodStart && new Date(entry.updatedAt) <= endDate).length;
-  return changed ? `本期更新 ${changed} 次` : '本期暂无更新';
+  return item.isCompleted ? '当前已完成' : '当前未完成';
 };
 
 export const GoalReviewOverview: React.FC<GoalReviewOverviewProps> = ({ goals, logs, todos, scopes, todoCategories, dailyReviews, checkTemplates, startDate, endDate, periodLabel }) => {

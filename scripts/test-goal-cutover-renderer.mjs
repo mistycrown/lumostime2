@@ -3,7 +3,7 @@
  * @input Production web build and synthetic legacy goal collections.
  * @output Isolated Electron migration, reload and scope navigation assertions.
  * @pos Renderer smoke runner
- * @updated 2026-11-24: Checks the approved overview guide, two milestone forms and lossless legacy migration.
+ * @updated 2026-11-24: Checks inline goal editing, AddLogModal-style item editing, summary progress charts and back navigation.
  */
 import { createServer } from 'node:http';
 import { readFile, mkdtemp, writeFile } from 'node:fs/promises';
@@ -31,6 +31,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const run = async (win, origin, outputDirectory) => {
   const fs = require('node:fs/promises');
   const path = require('node:path');
+  win.webContents.on('console-message', details => { if (details.level === 'error') console.error(`[renderer:error] ${details.message}`); });
   const evaluate = source => win.webContents.executeJavaScript(source);
   const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
   const check = (value, message) => { if (!value) throw new Error(message); };
@@ -52,7 +53,9 @@ const run = async (win, origin, outputDirectory) => {
     const date = new Date(); const today = date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
     const series = { id:'probe-series', title:'Migration single goal', scopeId:'probe-scope', metric:'duration_raw', targetValue:3600, startDate:today, endDate:today, status:'active', createdAt:'2026-01-01T00:00:00.000Z', updatedAt:'2026-01-01T00:00:00.000Z' };
     const phase = { id:'probe-phase', title:'Checkpoint only', scopeId:'probe-scope', majorGoalId:'probe-series', metric:'duration_raw', targetValue:1800, startDate:today, endDate:today, status:'active' };
-    const values = { categories:[], scopes:[{ id:'probe-scope', name:'Migration scope', icon:'', description:'Migration smoke test', order:0, themeColor:'#607060' }], goals:[phase], majorGoals:[series], logs:[], todos:[], todoCategories:[], dailyReviews:[] };
+    const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+    const logs = Array.from({ length:40 }, (_, index) => ({ id:'synthetic-log-' + index, activityId:'probe-activity', categoryId:'probe-category', title:'Synthetic record ' + index, scopeIds:['probe-scope'], startTime:dayStart.getTime() + index * 180000, endTime:dayStart.getTime() + index * 180000 + 60000, duration:60 }));
+    const values = { categories:[], scopes:[{ id:'probe-scope', name:'Migration scope', icon:'', description:'Migration smoke test', order:0, themeColor:'#607060' }], goals:[phase], majorGoals:[series], logs, todos:[], todoCategories:[], dailyReviews:[] };
     Object.entries(values).forEach(([key,value]) => store.put({key,value}));
     await new Promise((resolve,reject) => { transaction.oncomplete = resolve; transaction.onabort = () => reject(transaction.error); });
     db.close();
@@ -76,13 +79,38 @@ const run = async (win, origin, outputDirectory) => {
   await clickLabel('Migration single goal');
   await until('Boolean(document.querySelector("#goal-detail-content"))');
   await clickLabel('推进项');
-  check(await evaluate('document.querySelector("#goal-detail-content").textContent.includes("Checkpoint only")'), 'Phase preserved as a checkpoint');
+  check(await evaluate('[...document.querySelectorAll("#goal-detail-content [role=img]")].some(node => node.getAttribute("aria-label").includes("1 个阶段完成度"))'), 'Legacy phase remains represented in checkpoint progress');
+  check(await evaluate('document.querySelector("#goal-detail-content").textContent.includes("汇总 40 条记录") && !document.querySelector("#goal-detail-content").textContent.includes("Synthetic record") && document.querySelectorAll("[aria-label*=周期分段累计数据] > div").length === 1'), 'Many logs render as one period aggregate rather than individual rows');
   check(await evaluate('[...document.querySelectorAll("#goal-detail-content [role=tab]")].map(node => node.textContent.trim()).join("|") === "细节|推进项|完成统计曲线"'), 'Independent detail tabs are present');
   check(await evaluate('!document.querySelector("#goal-detail-content button[aria-label=查看使用提示]")'), 'Detail has no repeated hints');
   check(await evaluate('!document.querySelector(".mobile-navigation")'), 'Bottom navigation is hidden in goal detail');
   await clickLabel('完成统计曲线');
-  check(await evaluate('Boolean(document.querySelector("#goal-detail-content [role=img][aria-label*=完成]"))'), 'Detail exposes the progress chart');
+  check(await evaluate('Boolean(document.querySelector("#goal-detail-content [role=img][aria-label*=贡献分布]"))'), 'Detail exposes the contribution chart');
   await fs.writeFile(path.join(outputDirectory, 'goal-detail-desktop.png'), (await win.webContents.capturePage()).toPNG());
+  await clickLabel('返回');
+  await until('!document.querySelector("#goal-detail-content") && Boolean(document.querySelector("#goals-content"))');
+  await clickLabel('Migration single goal');
+  await until('Boolean(document.querySelector("#goal-detail-content"))');
+  await clickLabel('细节');
+  await clickLabel('编辑');
+  check(await evaluate('Boolean(document.querySelector("#goal-detail-content input")) && !document.querySelector("#goal-detail-content [role=dialog]")'), 'Goal container edits inline in the Details tab');
+  await evaluate(`(() => { const input = document.querySelector('#goal-detail-content input'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Unsaved draft'); input.dispatchEvent(new Event('input', { bubbles:true })); })()`);
+  await clickLabel('取消');
+  check(await evaluate('document.querySelector("#goal-detail-content h1").textContent.includes("Migration single goal") && !document.querySelector("#goal-detail-content h1").textContent.includes("Unsaved draft")'), 'Cancel discards the inline goal draft');
+  await clickLabel('编辑');
+  await evaluate(`(() => { const input = document.querySelector('#goal-detail-content input'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Migration single goal updated'); input.dispatchEvent(new Event('input', { bubbles:true })); })()`);
+  await clickLabel('保存细节');
+  await until('document.querySelector("#goal-detail-content h1").textContent.includes("Migration single goal updated")');
+  await win.setSize(390, 844);
+  await delay(300);
+  await clickLabel('推进项');
+  await clickLabel('编辑推进项：Migration single goal');
+  check(await evaluate('Boolean(document.querySelector(".record-detail-modal-backdrop [role=dialog]")) && document.querySelector(".record-detail-modal-backdrop").classList.contains("animate-fadeIn") && document.querySelector(".record-detail-modal").classList.contains("animate-slideUp")'), 'Item editing uses the AddLogModal sheet treatment');
+  check(await evaluate('!document.querySelector(".record-detail-modal").textContent.includes("符合记录")'), 'Item editor does not render log rows');
+  await fs.writeFile(path.join(outputDirectory, 'goal-item-editor-mobile.png'), (await win.webContents.capturePage()).toPNG());
+  await clickLabel('关闭', '[role=dialog] button');
+  await clickLabel('返回');
+  await until('!document.querySelector("#goal-detail-content") && Boolean(document.querySelector("#goals-content"))');
   await win.reload();
   await until('Boolean(document.querySelector(".app-workspace"))');
   await clickLabel('索引', '.desktop-nav-item');
@@ -115,7 +143,7 @@ const run = async (win, origin, outputDirectory) => {
   await win.webContents.insertCSS('@font-face{font-family:VerifiedChinese;src:local("Microsoft YaHei")}body,.font-serif{font-family:VerifiedChinese,"Microsoft YaHei",serif!important}');
   check(await evaluate('document.fonts.load("16px VerifiedChinese", "目标领域").then(() => document.fonts.check("16px VerifiedChinese", "目标领域"))'), 'Verified Chinese font');
   await fs.writeFile(path.join(outputDirectory, 'scope-cutover.png'), (await win.webContents.capturePage()).toPNG());
-  console.log(JSON.stringify({ passed: ['Legacy series migrated with its checkpoint', 'One scope row and shared detail navigation', 'Mobile goals view has one title', 'Approved guide appears only on the overview', 'Milestone editor offers boolean and stages only', 'Reload preserves authoritative collection', 'Legacy rollback snapshots retained'], screenshots: ['scope-cutover.png', 'goal-detail-desktop.png', 'goal-overview-mobile.png', 'goal-usage-guide.png', 'goal-milestone-options.png'].map(name => path.join(outputDirectory, name)) }, null, 2));
+  console.log(JSON.stringify({ passed: ['Legacy series migrated with its checkpoint', 'Goal Details edits save and cancel inline', 'Goal item editing uses the AddLogModal sheet', 'Many logs appear only as bounded period aggregates', 'Goal back navigation returns to the overview', 'Contribution chart renders', 'One scope row and shared detail navigation', 'Mobile goals view has one title', 'Approved guide appears only on the overview', 'Milestone editor offers boolean and stages only', 'Reload preserves authoritative collection', 'Legacy rollback snapshots retained'], screenshots: ['scope-cutover.png', 'goal-detail-desktop.png', 'goal-item-editor-mobile.png', 'goal-overview-mobile.png', 'goal-usage-guide.png', 'goal-milestone-options.png'].map(name => path.join(outputDirectory, name)) }, null, 2));
 };
 
 await writeFile(path.join(directory, 'main.cjs'), `

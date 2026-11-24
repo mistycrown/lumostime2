@@ -66,6 +66,7 @@
  * @updated 2026-04-17: Added achievement filter-duration rules with inline filter expressions.
  * @updated 2026-04-18: Expanded widget session metadata to match the slot-based widget model, including shortcut slots.
  * @updated 2026-08-10: Replaced the cross-midnight sleep rule with nightEarliestStart so split sleep records use the bedtime segment.
+ * @updated 2026-11-24: Manual milestone state contains only its current completion value and stages, without edit history.
  *
  * Note: update this header comment and the folder README when changing this file.
  */
@@ -389,7 +390,6 @@ export interface ManualMilestoneGoalItem extends GoalItemBase {
   inputType: 'boolean' | 'stages';
   isCompleted?: boolean;
   stages?: MilestoneStage[];
-  logs?: Array<{ id: string; updatedAt: string; value: boolean | string; note?: string }>;
 }
 
 export type GoalItem = LogMetricGoalItem | TodoProjectGoalItem | HabitRateGoalItem | ManualMilestoneGoalItem;

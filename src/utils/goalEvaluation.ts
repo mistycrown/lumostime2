@@ -5,6 +5,7 @@
  * @pos Utility (Goal Engine)
  * @description Pure v2 goal evaluation. All date windows are local-calendar half-open ranges.
  * @updated 2026-11-24: Evaluates only boolean and staged manual milestones.
+ * @updated 2026-11-24: Returns bounded period buckets and aggregate counts instead of per-log detail copies.
  */
 import {
   Category,
@@ -41,8 +42,10 @@ export interface GoalItemEvaluation {
 }
 
 export interface GoalItemDetails {
-  matchedLogIds?: string[];
-  records?: Array<{ logId: string; startTime: number; endTime: number; overlapSeconds: number; focusScore?: number; weightedSeconds: number; attributeValue?: number; attributeValueState?: string }>;
+  matchedRecordCount?: number;
+  activeDays?: number;
+  missingAttributeValueCount?: number;
+  buckets?: Array<{ startDate: string; value: number }>;
   stages?: Array<GoalMetricCheckpoint & { used: number; score: number; weight: number; ratio: number; state: string }>;
   checkpoints?: Array<GoalMetricCheckpoint & { current: number; progress: number; isCurrent: boolean; behind: boolean }>;
   overlappingCheckpoints?: boolean;
@@ -154,17 +157,83 @@ const attributeValueState = (log: Log, attributeId: string): 'valid' | 'missing'
   return Number.isFinite(Number(value.value)) ? 'valid' : 'invalid';
 };
 
-const activeDays = (rows: Array<{ log: Log; overlap: number }>, window: DateWindow): number => {
-  const days = new Set<string>();
-  for (const { log } of rows) {
-    const start = Math.max(log.startTime, window.start);
-    const end = Math.min(log.endTime, window.end);
-    for (let cursor = new Date(start); cursor.getTime() < end;) {
-      days.add(localDateKey(cursor.getTime()));
-      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+const buildMetricSummary = (
+  rows: Array<{ log: Log; overlap: number }>,
+  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  window: DateWindow
+): { currentValue: number; matchedRecordCount: number; activeDays: number; missingAttributeValueCount: number; buckets: Array<{ startDate: string; value: number }> } => {
+  const firstDay = new Date(window.start);
+  const lastDay = new Date(window.end - 1);
+  const ordinal = (date: Date) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  const startOrdinal = ordinal(firstDay);
+  const dayCount = Math.max(1, ordinal(lastDay) - startOrdinal + 1);
+  const bucketSize = Math.max(1, Math.ceil(dayCount / 12));
+  const buckets = Array.from({ length: Math.ceil(dayCount / bucketSize) }, (_, index) => ({
+    startDate: localDateKey(new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate() + index * bucketSize).getTime()),
+    value: 0,
+    days: new Set<number>()
+  }));
+  const days = new Set<number>();
+  let matchedRecordCount = 0;
+  let missingAttributeValueCount = 0;
+  let currentValue = 0;
+
+  for (const { log, overlap } of rows) {
+    const isCountMetric = item.metric === 'record_count' || item.metric === 'attribute_sum';
+    if (isCountMetric && (log.startTime < window.start || log.startTime >= window.end)) continue;
+    if (item.metric === 'attribute_sum' && (!item.attributeConfig || log.activityId !== item.attributeConfig.activityId)) continue;
+    matchedRecordCount += 1;
+
+    if (isCountMetric) {
+      const date = new Date(log.startTime);
+      const day = ordinal(date);
+      const bucket = buckets[Math.floor((day - startOrdinal) / bucketSize)];
+      if (!bucket) continue;
+      days.add(day);
+      bucket.days.add(day);
+      if (item.metric === 'record_count') {
+        bucket.value += 1;
+        currentValue += 1;
+      }
+      else if (item.attributeConfig) {
+        if (attributeValueState(log, item.attributeConfig.attributeId) !== 'valid') missingAttributeValueCount += 1;
+        const value = attributeNumber(log, item.attributeConfig.attributeId);
+        bucket.value += value;
+        currentValue += value;
+      }
+      continue;
+    }
+
+    const clippedStart = Math.max(log.startTime, window.start);
+    const clippedEnd = Math.min(log.endTime, window.end);
+    for (let cursor = clippedStart; cursor < clippedEnd;) {
+      const date = new Date(cursor);
+      const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+      const dayEnd = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+      const overlapSeconds = Math.max(0, Math.min(clippedEnd, dayEnd) - Math.max(clippedStart, dayStart)) / 1000;
+      const day = ordinal(date);
+      const bucket = buckets[Math.floor((day - startOrdinal) / bucketSize)];
+      if (bucket) {
+        days.add(day);
+        bucket.days.add(day);
+        if (item.metric === 'frequency_days') bucket.value = bucket.days.size;
+        else {
+          const weightedOverlap = overlapSeconds * (item.metric === 'duration_weighted' ? (log.focusScore || 0) / 5 : 1);
+          bucket.value += weightedOverlap;
+          currentValue += weightedOverlap;
+        }
+      }
+      cursor = Math.min(clippedEnd, dayEnd);
     }
   }
-  return days.size;
+
+  return {
+    matchedRecordCount,
+    currentValue: item.metric === 'frequency_days' ? days.size : currentValue,
+    activeDays: days.size,
+    missingAttributeValueCount,
+    buckets: buckets.map(({ startDate, value, days: _days }) => ({ startDate, value }))
+  };
 };
 
 const evaluateLogMetric = (
@@ -175,6 +244,7 @@ const evaluateLogMetric = (
 ): GoalItemEvaluation => {
   const window = resolveWindow(goal, item.startDate, item.endDate);
   const rows = relevantLogs(goal, item, context, window);
+  const summary = buildMetricSummary(rows, item, window);
   if (item.metric === 'duration_limit') {
     const stages: GoalMetricCheckpoint[] = item.checkpoints?.length
       ? item.checkpoints
@@ -213,20 +283,12 @@ const evaluateLogMetric = (
         stages: stageResults, currentStageId: currentStage?.id, waterLevel: currentStage?.ratio || 0,
         waterState: currentStage && currentStage.ratio > 1 ? 'over_limit' : currentStage && currentStage.ratio >= 0.8 ? 'warning' : 'normal',
         overlappingCheckpoints: stages.some((left, i) => stages.slice(i + 1).some((right) => left.startDate <= right.endDate && right.startDate <= left.endDate)),
-        matchedLogIds: rows.map(({ log }) => log.id),
-        records: rows.map(({ log, overlap }) => ({ logId: log.id, startTime: log.startTime, endTime: log.endTime, overlapSeconds: overlap, focusScore: log.focusScore, weightedSeconds: overlap * ((log.focusScore || 0) / 5) }))
+        ...summary
       }
     };
   }
 
-  let current = 0;
-  if (item.metric === 'duration_raw') current = rows.reduce((sum, row) => sum + row.overlap, 0);
-  if (item.metric === 'duration_weighted') current = rows.reduce((sum, row) => sum + row.overlap * ((row.log.focusScore || 0) / 5), 0);
-  if (item.metric === 'frequency_days') current = activeDays(rows, window);
-  if (item.metric === 'record_count') current = rows.filter((row) => row.log.startTime >= window.start && row.log.startTime < window.end).length;
-  if (item.metric === 'attribute_sum' && item.attributeConfig) current = rows
-    .filter((row) => row.log.activityId === item.attributeConfig?.activityId && row.log.startTime >= window.start && row.log.startTime < window.end)
-    .reduce((sum, row) => sum + attributeNumber(row.log, item.attributeConfig!.attributeId), 0);
+  const current = summary.currentValue;
   const target = item.targetValue;
   return {
     itemId: item.id,
@@ -241,20 +303,7 @@ const evaluateLogMetric = (
         const elapsed = Math.max(0, Math.min(1, (now.getTime() - range.start) / (range.end - range.start)));
         return { ...checkpoint, current: result.current, progress: result.progress, isCurrent: now.getTime() >= range.start && now.getTime() < range.end, behind: result.progress < elapsed * 100 };
       }),
-      matchedLogIds: rows.filter(({ log }) => (item.metric !== 'record_count' && item.metric !== 'attribute_sum' || log.startTime >= window.start && log.startTime < window.end) && (item.metric !== 'attribute_sum' || log.activityId === item.attributeConfig?.activityId)).map(({ log }) => log.id),
-      records: rows
-        .filter((row) => item.metric !== 'record_count' && item.metric !== 'attribute_sum' || row.log.startTime >= window.start && row.log.startTime < window.end)
-        .filter((row) => item.metric !== 'attribute_sum' || row.log.activityId === item.attributeConfig?.activityId)
-        .map((row) => ({
-          logId: row.log.id,
-          startTime: row.log.startTime,
-          endTime: row.log.endTime,
-          overlapSeconds: row.overlap,
-          focusScore: row.log.focusScore,
-          weightedSeconds: row.overlap * ((row.log.focusScore || 0) / 5),
-          attributeValue: item.metric === 'attribute_sum' && item.attributeConfig ? attributeNumber(row.log, item.attributeConfig.attributeId) : undefined,
-          attributeValueState: item.metric === 'attribute_sum' && item.attributeConfig ? attributeValueState(row.log, item.attributeConfig.attributeId) : undefined
-        }))
+      ...summary
     }
   };
 };

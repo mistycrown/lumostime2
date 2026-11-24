@@ -111,7 +111,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         isGoalBatchManaging,
         isTagsManaging, setIsTagsManaging,
         isScopeManaging, setIsScopeManaging,
-        selectedTagId, selectedCategoryId, selectedScopeId, goalV2DetailId,
+        selectedTagId, selectedCategoryId, selectedScopeId, goalV2DetailId, setGoalV2DetailId,
         isJournalMode, setIsJournalMode,
         returnToSearch, setReturnToSearch,
         previousView, setPreviousView,
@@ -124,6 +124,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     const {
         setScopes, setGoals, setCategories
     } = useCategoryScope();
+
+    const handleBackFromGoal = () => {
+        setGoalV2DetailId(null);
+        if (returnToSearch) {
+            setIsSearchOpen(true);
+            setReturnToSearch(false);
+        }
+    };
     const {
         setReviewTemplates, setCheckTemplates,
         setDailyReviews, setWeeklyReviews, setMonthlyReviews
@@ -260,6 +268,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                 isAchievementOpen) && (
                                     <button
                                         onClick={() => {
+                                            if (currentView === AppView.SCOPE && goalV2DetailId) {
+                                                handleBackFromGoal();
+                                                return;
+                                            }
+
                                             if (returnToSearch) {
                                                 // Re-open Search
                                                 setIsSearchOpen(true);
@@ -275,7 +288,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                                 else if (isMonthlyReviewOpen) handleCloseMonthlyReview();
                                                 else if (isAchievementOpen) setIsAchievementOpen(false);
                                                 else if (currentView === AppView.STATS) setCurrentView(AppView.TIMELINE);
-                                                else if (currentView === AppView.SCOPE && goalV2DetailId) setGoalV2DetailId(null);
+                                                else if (currentView === AppView.SCOPE && goalV2DetailId) handleBackFromGoal();
                                                 else if (selectedScopeId) handleBackFromScope();
                                                 else handleBackFromTag();
                                                 return;
@@ -332,7 +345,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                                     setCurrentView(AppView.TIMELINE);
                                                 }
                                             } else if (currentView === AppView.SCOPE && goalV2DetailId) {
-                                                setGoalV2DetailId(null);
+                                                handleBackFromGoal();
                                             } else if (selectedScopeId) {
                                                 handleBackFromScope();
                                             } else {
