@@ -14,6 +14,7 @@
  * @updated 2026-07-22: Preserve native line breaks while editing single-choice option lists.
  * @updated 2026-08-12: Unified software and Android hardware back handling so nested workflow pages return to their immediate parent before Settings.
  * @updated 2026-09-08: Added routine-style tag, domain, and TODO associations to start-record options.
+ * @updated 2026-11-24: Sort apps that already have a binding or tag rule before unconfigured apps.
  */
 import { BufferedTextarea } from '../components/BufferedTextarea';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -300,14 +301,35 @@ export const AppAwarenessSettingsView: React.FC<Props> = ({ onBack, categories, 
 
   const presetTemplates = appAwarenessTemplates.filter((template) => template.isPreset);
   const customTemplates = appAwarenessTemplates.filter((template) => !template.isPreset);
-  const filteredApps = installedApps.filter((app) => {
-    if (!searchQuery.trim()) {
-      return true;
-    }
+  const configuredPackages = useMemo(() => {
+    const packages = new Set(appAwarenessBindings.map((binding) => binding.packageName));
+    Object.entries(appRules).forEach(([packageName, activityId]) => {
+      if (activityId) {
+        packages.add(packageName);
+      }
+    });
+    return packages;
+  }, [appAwarenessBindings, appRules]);
 
+  const filteredApps = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return app.label.toLowerCase().includes(query) || app.packageName.toLowerCase().includes(query);
-  });
+    return installedApps
+      .filter((app) => {
+        if (!query) {
+          return true;
+        }
+
+        return app.label.toLowerCase().includes(query) || app.packageName.toLowerCase().includes(query);
+      })
+      .sort((left, right) => {
+        const isConfiguredLeft = configuredPackages.has(left.packageName);
+        const isConfiguredRight = configuredPackages.has(right.packageName);
+        if (isConfiguredLeft !== isConfiguredRight) {
+          return isConfiguredLeft ? -1 : 1;
+        }
+        return left.label.localeCompare(right.label, 'zh-CN');
+      });
+  }, [installedApps, searchQuery, configuredPackages]);
 
   const buildStepFieldDraftKey = (stepId: string, field: string): string => `${stepId}:${field}`;
 
