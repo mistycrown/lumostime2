@@ -1,5 +1,6 @@
 /**
  * @file ActivityAttributeManager.tsx
+ * @updated 2026-11-24: Centers the icon-only add-attribute button so the Plus icon stays aligned.
  * @input Activity custom attribute definitions, usage checks, and delete callbacks.
  * @output Attribute create, rename, move, delete, archive, restore, keyword-source, and option management.
  * @pos Activity detail settings component
@@ -191,7 +192,7 @@ export const ActivityAttributeManager: React.FC<ActivityAttributeManagerProps> =
             {ATTRIBUTE_TYPES.map((type) => <button key={type.value} type="button" onClick={() => { setNewType(type.value); setIsTypeMenuOpen(false); }} className={`w-full whitespace-nowrap rounded-md px-3 py-2 text-left text-xs transition-colors ${newType === type.value ? 'bg-stone-100 text-stone-900 font-medium' : 'text-stone-500 hover:bg-stone-50'}`} role="option" aria-selected={newType === type.value}>{type.label}</button>)}
           </div>}
         </div>
-        <button type="button" onClick={addAttribute} disabled={!newName.trim()} className="h-full w-10 rounded-lg bg-stone-900 text-white transition-opacity disabled:opacity-35" title={'\u6dfb\u52a0\u5c5e\u6027'}><Plus size={18} /></button>
+        <button type="button" onClick={addAttribute} disabled={!newName.trim()} className="inline-flex h-full w-10 items-center justify-center rounded-lg bg-stone-900 text-white transition-opacity disabled:opacity-35" title={'\u6dfb\u52a0\u5c5e\u6027'}><Plus size={18} /></button>
       </div>
 
       <div className="space-y-4">

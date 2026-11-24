@@ -4,6 +4,7 @@
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-19: Identifies the scope for its saved timeline calendar mode.
  * @updated 2026-11-24: Uses v2 goal containers as the only goal source in the scope detail tab.
+ * @updated 2026-11-24: Centers the icon-only keyword add button so the Plus icon stays aligned.
  * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Adds independently persisted record-duration/note statistic cards.
  * @updated 2026-08-06: Added archive and restore control for domains.
@@ -474,7 +475,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
                                             }
                                         }}
                                         disabled={!newKeyword.trim()}
-                                        className="h-11 w-11 shrink-0 rounded-lg bg-stone-800 text-white transition-colors hover:bg-stone-700 disabled:opacity-50 disabled:hover:bg-stone-800"
+                                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-stone-800 text-white transition-colors hover:bg-stone-700 disabled:opacity-50 disabled:hover:bg-stone-800"
                                     >
                                         <Plus size={18} />
                                     </button>
