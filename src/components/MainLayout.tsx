@@ -172,9 +172,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         if (currentView === AppView.REVIEW) {
             return isJournalMode ? 'Memoir' : 'Chronicle';
         }
-        if (currentView === AppView.SCOPE) {
-            return '目标';
-        }
+        if (currentView === AppView.SCOPE) return '目标';
         if (currentView === AppView.STATS) {
             return statsTitle;
         }
@@ -196,7 +194,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     const hideDesktopHeader = !hasReviewSubpage && (
         currentView === AppView.RECORD || currentView === AppView.SCENE || currentView === AppView.TODO
         || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId && !selectedScopeId)
-        || (currentView === AppView.SCOPE && !selectedScopeId)
     );
 
     return (
@@ -219,7 +216,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             )}
 
             {/* Top Header Bar */}
-            {!isSettingsOpen && (currentView !== AppView.SCOPE || hasReviewSubpage) && currentView !== AppView.DAILY_CHECKS && currentView !== AppView.DAILY_CHECK_DETAIL && (currentView !== AppView.TIMELINE || isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen || isAchievementOpen) && !isStatsFullScreen &&
+            {!isSettingsOpen && currentView !== AppView.DAILY_CHECKS && currentView !== AppView.DAILY_CHECK_DETAIL && (currentView !== AppView.TIMELINE || isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen || isAchievementOpen) && !isStatsFullScreen &&
                 !isTodoModalOpen &&
                 !(currentView === AppView.TODO && isTodoManaging) &&
                 !(currentView === AppView.TODO && isTodoScheduleMode && !hasReviewSubpage) &&
@@ -251,6 +248,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                             )}
                             {/* Show Back button if in Tag Detail, Category Detail, Scope Detail, Stats, or Daily/Weekly/Monthly Review */}
                             {((currentView === AppView.TAGS && (selectedTagId || selectedCategoryId || selectedScopeId)) ||
+                                (currentView === AppView.SCOPE && goalV2DetailId) ||
                                 currentView === AppView.STATS ||
                                 isDailyNewspaperOpen ||
                                 isWeeklyNewspaperOpen ||
@@ -277,6 +275,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                                 else if (isMonthlyReviewOpen) handleCloseMonthlyReview();
                                                 else if (isAchievementOpen) setIsAchievementOpen(false);
                                                 else if (currentView === AppView.STATS) setCurrentView(AppView.TIMELINE);
+                                                else if (currentView === AppView.SCOPE && goalV2DetailId) setGoalV2DetailId(null);
                                                 else if (selectedScopeId) handleBackFromScope();
                                                 else handleBackFromTag();
                                                 return;
@@ -332,6 +331,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                                 } else {
                                                     setCurrentView(AppView.TIMELINE);
                                                 }
+                                            } else if (currentView === AppView.SCOPE && goalV2DetailId) {
+                                                setGoalV2DetailId(null);
                                             } else if (selectedScopeId) {
                                                 handleBackFromScope();
                                             } else {

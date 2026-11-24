@@ -12,7 +12,7 @@ export function createGoalExamples(now = new Date()): GoalV2[] {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 17 + offset);
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   };
-  const base = { startDate: day(0), endDate: day(27), status: 'active' as const, adjustments: [], createdAt: now.toISOString(), updatedAt: now.toISOString(), schemaVersion: 2 as const };
+  const base = { startDate: day(0), endDate: day(27), status: 'active' as const, createdAt: now.toISOString(), updatedAt: now.toISOString(), schemaVersion: 2 as const };
   return [
     {
       ...base, id: 'example-goal-project-v2', title: '完成论文初稿', scopeId: 's2', order: 0,

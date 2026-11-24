@@ -4,7 +4,7 @@ import { validateGoalV2 } from './goalValidation';
 
 const goal = (items: GoalV2['items']): GoalV2 => ({
   id: 'goal', title: 'Goal', scopeId: 'scope', startDate: '2026-01-01', endDate: '2026-01-31', status: 'active',
-  items, adjustments: [], order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
+  items, order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
 });
 
 describe('validateGoalV2', () => {

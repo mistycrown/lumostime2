@@ -73,7 +73,7 @@ describe('journal record projection', () => {
   it('projects v2 goal containers with evaluated progress and archive outcome', () => {
     const goal: GoalV2 = {
       id: 'v2', title: '年度论文', scopeId: 'scope', startDate: '2026-01-01', endDate: '2026-12-31', status: 'archived', outcomeBeforeArchive: 'completed',
-      items: [{ id: 'milestone', title: '开题', kind: 'manual_milestone', inputType: 'boolean', isCompleted: true, weight: 1, order: 0 }], adjustments: [], order: 0,
+      items: [{ id: 'milestone', title: '开题', kind: 'manual_milestone', inputType: 'boolean', isCompleted: true, weight: 1, order: 0 }], order: 0,
       createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-12-31T00:00:00.000Z', archivedAt: '2026-12-31T00:00:00.000Z', schemaVersion: 2
     };
     const model = buildJournalModel(data({ goalsV2: [goal] }), { ...options, startDate: '2026-01-01', endDate: '2026-12-31' });

@@ -331,7 +331,7 @@ const AppContent: React.FC = () => {
     isAutoLinkOpen, setIsAutoLinkOpen,
     isSettingsOpen, setIsSettingsOpen,
     isSearchOpen, setIsSearchOpen,
-    setGoalV2DetailId,
+    goalV2DetailId, setGoalV2DetailId,
     isFiltersOpen, setIsFiltersOpen,
     activeFilterId, setActiveFilterId,
     isDailyReviewOpen, setIsDailyReviewOpen,
@@ -1179,6 +1179,7 @@ const AppContent: React.FC = () => {
           !selectedTagId &&
           !selectedCategoryId &&
           !selectedScopeId &&
+          !(currentView === AppView.SCOPE && goalV2DetailId) &&
           currentView !== 'STATS' &&
           currentView !== AppView.DAILY_CHECKS &&
           currentView !== AppView.DAILY_CHECK_DETAIL &&

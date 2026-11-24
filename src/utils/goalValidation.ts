@@ -21,7 +21,7 @@ const range = (start: unknown, end: unknown) => isGoalCalendarDate(start) && isG
 export function validateGoalV2(value: unknown, allowLegacyOverlap = false): string | null {
   if (!object(value) || value.schemaVersion !== 2 || !text(value.id) || !text(value.title) || !text(value.scopeId)) return '请填写目标名称和所属领域';
   if (!range(value.startDate, value.endDate)) return '起止日期必须是合法日历日，结束不能早于开始';
-  if (!['active', 'completed', 'failed', 'paused', 'archived'].includes(String(value.status)) || !Array.isArray(value.adjustments) || !text(value.createdAt) || !text(value.updatedAt) || !finite(value.order)) return '目标状态或元数据无效';
+  if (!['active', 'completed', 'failed', 'paused', 'archived'].includes(String(value.status)) || !text(value.createdAt) || !text(value.updatedAt) || !finite(value.order)) return '目标状态或元数据无效';
   if (!Array.isArray(value.items) || !value.items.length || value.items.length > 100) return '目标须包含 1 至 100 条推进项';
   const ids = new Set<string>();
   for (const item of value.items) {

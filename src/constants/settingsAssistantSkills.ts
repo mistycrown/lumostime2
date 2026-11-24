@@ -135,15 +135,15 @@ export const GOAL_BREAKDOWN_SKILL = {
     ...SETTINGS_ASSISTANT_INSTRUCTION_POLICY,
     '先读取 goals.structure 和 scopes.catalog。目标已迁移到 schemaVersion=2，唯一业务结构为目标容器与其 items 推进项。',
     '仅使用 v2Goals 提案；不要写 majorGoals、goals、majorGoalRef 或旧删除字段。旧集合仅为只读回滚快照。旧系列已迁移为一个容器内的一条推进项，阶段在该项 checkpoints 中。',
-    '容器必须保留 scopeId、起止日期、status、adjustments、order、createdAt、updatedAt、schemaVersion=2。推进项可为 log_metric、todo_project、habit_rate、manual_milestone。',
-    '更改已有目标须保留未指定字段、推进项、统计窗口和调整历史；先读取真实ID和现有内容，生成完整目标的预览，用户确认后原子写入并支持撤销。',
+    '容器必须保留 scopeId、起止日期、status、order、createdAt、updatedAt、schemaVersion=2。推进项可为 log_metric、todo_project、habit_rate、manual_milestone。',
+    '更改已有目标须保留未指定字段、推进项和统计窗口；先读取真实ID和现有内容，生成完整目标的预览，用户确认后原子写入并支持撤销。',
     '仅按用户指定的时间、数值和里程碑设置；缺少必要字段时先询问。时长目标存秒，日课 targetRate 为 0.01 至 1，权重与目标值必须大于0。'
   ],
   schema: {
     kind: 'goal_proposal',
     proposal: {
       title: '完成博士论文的阶段拆解',
-      v2Goals: [{ id: '新建时生成唯一ID', title: '完成博士论文', scopeId: '从领域目录读取的真实ID', startDate: '2026-11-10', endDate: '2027-06-30', status: 'active', schemaVersion: 2, items: [{ id: 'writing', title: '论文写作投入', kind: 'log_metric', metric: 'duration_raw', targetValue: 360000, weight: 1, order: 0 }], adjustments: [], order: 1, createdAt: 'ISO 时间', updatedAt: 'ISO 时间' }]
+      v2Goals: [{ id: '新建时生成唯一ID', title: '完成博士论文', scopeId: '从领域目录读取的真实ID', startDate: '2026-11-10', endDate: '2027-06-30', status: 'active', schemaVersion: 2, items: [{ id: 'writing', title: '论文写作投入', kind: 'log_metric', metric: 'duration_raw', targetValue: 360000, weight: 1, order: 0 }], order: 1, createdAt: 'ISO 时间', updatedAt: 'ISO 时间' }]
     }
   },
   constraints: '仅使用 v2Goals，容器与推进项ID必须唯一。所有领域、待办、日课和活动属性引用必须来自真实目录。'

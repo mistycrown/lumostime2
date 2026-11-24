@@ -116,7 +116,6 @@ const makeContainer = (
     failedAt: status === 'failed' ? now.toISOString() : undefined,
     archivedAt: status === 'archived' ? now.toISOString() : undefined,
     items: [item],
-    adjustments: [],
     order,
     createdAt,
     updatedAt: 'updatedAt' in source ? source.updatedAt : now.toISOString(),

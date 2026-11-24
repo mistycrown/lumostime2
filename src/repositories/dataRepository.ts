@@ -1,6 +1,6 @@
 ﻿/**
  * @file dataRepository.ts
- * @updated 2026-11-24: Retries legacy goal migration after a source edit races the conditional write.
+ * @updated 2026-11-24: Retries legacy goal migration after a source edit races the conditional write and strips retired history data.
  * @updated 2026-11-11: Exposes persisted-source flags so Dream excludes first-install samples.
  * @updated 2026-11-23: Backs up and conditionally migrates legacy goals to the v2 collection.
  * @updated 2026-11-08: Retries failed initialization and releases legacy copies after migration, retaining conflicting versions in IndexedDB.
@@ -64,6 +64,11 @@ import { normalizeDailyReviews, normalizeMonthlyReviews, normalizeWeeklyReviews 
 import { migrateLegacyGoals } from '../utils/goalMigration';
 import { createGoalExamples } from '../constants/goalExamples';
 import { validateGoalV2 } from '../utils/goalValidation';
+
+const normalizeGoalV2 = (goal: GoalV2): GoalV2 => {
+  const { adjustments: _retired, ...normalized } = goal as GoalV2 & { adjustments?: unknown };
+  return normalized;
+};
 import { normalizeAchievementRedemptionRecordFunding, normalizeAchievementStarValue } from '../utils/achievementUtils';
 import { LOCAL_STORAGE_RECOVERY_META_KEY, storageRepository, StorageRepository, type StorageWrite } from './storageRepository';
 import { FeishuAutoSyncStore, publishFeishuEvent, FEISHU_DATA_SAVED_EVENT } from '../services/feishuAutoSyncStore';
@@ -494,7 +499,7 @@ export class DataRepository {
       scopes: scopes ?? SCOPES,
       goals: goals ?? INITIAL_GOALS,
       majorGoals: majorGoals ?? [],
-      goalsV2: resolvedGoalsV2
+      goalsV2: resolvedGoalsV2.map(normalizeGoalV2)
     };
   }
 
@@ -665,9 +670,10 @@ export class DataRepository {
 
   async saveGoalsV2(goals: GoalV2[]): Promise<void> {
     await this.initialize();
-    const invalid = goals.find((goal) => validateGoalV2(goal, true));
+    const normalized = goals.map(normalizeGoalV2);
+    const invalid = normalized.find((goal) => validateGoalV2(goal, true));
     if (invalid) throw new Error(`无法保存无效目标：${invalid.title || invalid.id}`);
-    await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, goals);
+    await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, normalized);
   }
 
   async saveMajorGoals(majorGoals: MajorGoal[]): Promise<void> {

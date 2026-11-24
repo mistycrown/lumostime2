@@ -326,16 +326,6 @@ export interface MajorGoal {
 export type GoalV2Status = 'active' | 'completed' | 'failed' | 'paused' | 'archived';
 export type GoalMetric = 'duration_raw' | 'duration_weighted' | 'frequency_days' | 'record_count' | 'attribute_sum' | 'duration_limit';
 
-export interface GoalAdjustment {
-  id: string;
-  createdAt: string;
-  type: 'extend_deadline' | 'change_target' | 'change_items' | 'pause' | 'resume' | 'reopen' | 'complete' | 'archive';
-  summary: string;
-  reason?: string;
-  beforeSnapshot?: Record<string, unknown>;
-  afterSnapshot?: Record<string, unknown>;
-}
-
 export interface GoalItemBase {
   id: string;
   title: string;
@@ -420,7 +410,6 @@ export interface GoalV2 {
   archivedAt?: string;
   outcomeBeforeArchive?: 'completed' | 'failed' | 'abandoned';
   items: GoalItem[];
-  adjustments: GoalAdjustment[];
   order: number;
   createdAt: string;
   updatedAt: string;

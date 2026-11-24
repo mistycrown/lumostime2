@@ -1,12 +1,12 @@
 /**
  * @file GoalV2Editor.tsx
- * @updated 2026-11-24: Exposes independent item windows and numeric milestone units with strict draft validation.
+ * @updated 2026-11-24: Uses decimal-hour targets only and removes adjustment history editing.
  * @input A v2 goal draft and the available scope, activity, todo, and habit data
  * @output Validated v2 goal container with one or more weighted progress items
  * @pos Component (Goal Editor)
  * @description Edits the three-layer goal model using digit-only local dates.
- * @updated 2026-11-23: Adds matching-log previews and decimal-hour/minute duration input.
- * @updated 2026-11-23: Adds period presets, todo search/filter previews, checkpoint generation and adjustment reasons.
+ * @updated 2026-11-23: Adds matching-log previews and decimal-hour duration input.
+ * @updated 2026-11-23: Adds period presets, todo search/filter previews and checkpoint generation.
  */
 import React, { useMemo, useState } from 'react';
 import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log } from '../types';
@@ -14,8 +14,6 @@ import { CustomSelect } from './CustomSelect';
 import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { validateGoalV2 } from '../utils/goalValidation';
-import { FeatureHint } from './FeatureHint';
-import { GOAL_CONTAINER_HINT, GOAL_ITEM_HINTS } from '../constants/goalHints';
 
 interface GoalV2EditorProps {
   goal: GoalV2 | null;
@@ -25,6 +23,7 @@ interface GoalV2EditorProps {
   todoCategories: TodoCategory[];
   checkTemplates: CheckTemplate[];
   logs: Log[];
+  focusItemId?: string;
   onSave: (goal: GoalV2) => void;
   onCancel: () => void;
 }
@@ -69,7 +68,7 @@ const targetSignature = (item: GoalItem): string => {
 };
 
 const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none focus:border-stone-500';
-export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, categories, todos, todoCategories, checkTemplates, logs, onSave, onCancel }) => {
+export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, categories, todos, todoCategories, checkTemplates, logs, focusItemId, onSave, onCancel }) => {
   const today = new Date();
   const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const [title, setTitle] = useState(goal?.title || '');
@@ -77,15 +76,14 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   const [startDigits, setStartDigits] = useState(dateDigits(goal?.startDate || todayString));
   const [endDigits, setEndDigits] = useState(dateDigits(goal?.endDate || todayString));
   const [motivation, setMotivation] = useState(goal?.motivation || '');
-  const [adjustmentReason, setAdjustmentReason] = useState('');
   const [items, setItems] = useState<GoalItem[]>(goal?.items || []);
-  const [durationInputModes, setDurationInputModes] = useState<Record<string, 'hours' | 'minutes'>>({});
   const [checkpointDateDrafts, setCheckpointDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
   const [itemDateDrafts, setItemDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
   const [stageDateDrafts, setStageDateDrafts] = useState<Record<string, string>>({});
   const [todoQuery, setTodoQuery] = useState('');
   const [todoCategoryId, setTodoCategoryId] = useState('all');
   const [error, setError] = useState('');
+  const visibleItems = focusItemId ? items.filter((item) => item.id === focusItemId) : items;
   const habits = useMemo(() => checkTemplates.flatMap((template) => template.enabled && template.isDaily
     ? template.items.filter((item) => item.enabled !== false).map((item) => ({ value: item.id, label: `${template.title} · ${item.content}` }))
     : []), [checkTemplates]);
@@ -164,7 +162,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     if (invalidItemDate || invalidCheckpointDate || invalidStageDate) return setError('请填写有效的 8 位日期');
     const now = new Date().toISOString();
     const next: GoalV2 = {
-      ...(goal || { id: newId(), status: 'active' as const, createdAt: now, adjustments: [], order: Date.now(), schemaVersion: 2 as const }),
+      ...(goal || { id: newId(), status: 'active' as const, createdAt: now, order: Date.now(), schemaVersion: 2 as const }),
       title: title.trim(), scopeId, startDate, endDate, motivation: motivation.trim() || undefined,
       items: items.map((item, index) => {
         if (item.kind === 'manual_milestone') return { ...item, order: index };
@@ -174,19 +172,6 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
           endDate: draft?.end !== undefined ? (draft.end ? asDate(draft.end) : undefined) : item.endDate };
       }), updatedAt: now, schemaVersion: 2
     };
-    if (goal) {
-      const datesChanged = goal.startDate !== startDate || goal.endDate !== endDate;
-      const itemsChanged = JSON.stringify(goal.items) !== JSON.stringify(next.items);
-      const targetChanged = goal.title !== next.title || goal.motivation !== next.motivation || items.some((item) => {
-        const previous = goal.items.find((candidate) => candidate.id === item.id);
-        return previous !== undefined && targetSignature(previous) !== targetSignature(item);
-      });
-      if (datesChanged || itemsChanged || targetChanged) {
-        const type = goal.status === 'paused' ? 'change_items' : datesChanged && endDate > goal.endDate ? 'extend_deadline' : targetChanged ? 'change_target' : 'change_items';
-        const summary = datesChanged ? `周期由 ${goal.startDate} 至 ${goal.endDate} 调整为 ${startDate} 至 ${endDate}` : targetChanged ? '调整目标成功标准或目标值' : '更新推进项配置';
-        next.adjustments = [...goal.adjustments, { id: newId(), createdAt: now, type, summary, reason: adjustmentReason.trim() || undefined, beforeSnapshot: { title: goal.title, motivation: goal.motivation, startDate: goal.startDate, endDate: goal.endDate, items: goal.items }, afterSnapshot: { title: next.title, motivation: next.motivation, startDate, endDate, items: next.items } }];
-      }
-    }
     const validationError = validateGoalV2(next);
     if (validationError) return setError(validationError);
     onSave(next);
@@ -216,32 +201,31 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     <div className="fixed inset-0 z-[120] flex items-end justify-center bg-stone-950/40 md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={goal ? '编辑目标' : '新建目标'}>
       <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto bg-stone-50 px-5 pb-6 pt-5 md:px-8">
         <header className="flex items-center justify-between border-b border-stone-200 pb-4">
-          <div className="flex items-center gap-3"><h2 className="font-serif text-2xl font-semibold text-stone-900">{goal ? '编辑目标' : '新建目标'}</h2><FeatureHint hintId="goal-editor" title="目标字段" message={GOAL_CONTAINER_HINT} /></div>
+          <div className="flex items-center gap-3"><h2 className="font-serif text-2xl font-semibold text-stone-900">{focusItemId ? '编辑推进项' : goal ? '编辑目标' : '新建目标'}</h2></div>
           <button type="button" onClick={onCancel} className="px-2 py-1 text-sm text-stone-500" aria-label="关闭">关闭</button>
         </header>
-        <section className="grid gap-4 border-b border-stone-200 py-5 md:grid-cols-2">
+        {!focusItemId && <section className="grid gap-4 border-b border-stone-200 py-5 md:grid-cols-2">
           <label className="text-xs text-stone-500">目标名称<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass} /></label>
           <div><label className="mb-1 block text-xs text-stone-500">所属领域</label><CustomSelect value={scopeId} options={scopes.filter((scope) => !scope.isArchived).map((scope) => ({ value: scope.id, label: scope.name }))} onChange={setScopeId} ariaLabel="所属领域" /></div>
           <label className="text-xs text-stone-500">开始日期<input inputMode="numeric" maxLength={8} placeholder="YYYYMMDD" value={startDigits} onChange={(event) => setStartDigits(event.target.value.replace(/\D/g, '').slice(0, 8))} className={fieldClass} /></label>
           <label className="text-xs text-stone-500">结束日期<input inputMode="numeric" maxLength={8} placeholder="YYYYMMDD" value={endDigits} onChange={(event) => setEndDigits(event.target.value.replace(/\D/g, '').slice(0, 8))} className={fieldClass} /></label>
           <div className="flex flex-wrap gap-2 md:col-span-2">{([{ key: 'week', label: '本周' }, { key: 'month', label: '本月' }, { key: 'quarter', label: '本季度' }, { key: 'year', label: '本年' }] as const).map((preset) => <button key={preset.key} type="button" onClick={() => setPreset(preset.key)} className="border-b border-stone-300 px-1 py-1 text-xs text-stone-500 hover:text-stone-900">{preset.label}</button>)}</div>
           <label className="text-xs text-stone-500 md:col-span-2">动机与成功标准<textarea value={motivation} onChange={(event) => setMotivation(event.target.value)} rows={2} className={`${fieldClass} resize-y`} /></label>
-          {goal && <label className="text-xs text-stone-500 md:col-span-2">本次调整原因<input value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} className={fieldClass} /></label>}
-        </section>
+        </section>}
         <section className="py-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold text-stone-800">推进项 <span className="font-normal text-stone-400">{items.length}</span></h3><div className="flex flex-wrap gap-2">{(['log_metric', 'todo_project', 'habit_rate', 'manual_milestone'] as const).map((kind) => <button key={kind} type="button" onClick={() => setItems((previous) => [...previous, makeItem(kind, previous.length)])} className="border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-600 hover:text-stone-900">+ {kind === 'log_metric' ? '记录统计' : kind === 'todo_project' ? '任务项目' : kind === 'habit_rate' ? '日课达成' : '手动里程碑'}</button>)}</div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold text-stone-800">推进项 <span className="font-normal text-stone-400">{focusItemId ? 1 : items.length}</span></h3>{!focusItemId && <div className="flex flex-wrap gap-2">{(['log_metric', 'todo_project', 'habit_rate', 'manual_milestone'] as const).map((kind) => <button key={kind} type="button" onClick={() => setItems((previous) => [...previous, makeItem(kind, previous.length)])} className="border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-600 hover:text-stone-900">+ {kind === 'log_metric' ? '记录统计' : kind === 'todo_project' ? '任务项目' : kind === 'habit_rate' ? '日课达成' : '手动里程碑'}</button>)}</div>}</div>
           <div className="mt-4 divide-y divide-stone-200">
-            {items.map((item) => <article key={item.id} className="py-4">
-              <div className="mb-2 flex items-center gap-2 text-[11px] text-stone-400"><span>{item.kind === 'log_metric' ? '记录统计' : item.kind === 'todo_project' ? '任务项目' : item.kind === 'habit_rate' ? '日课达成' : '手动里程碑'}</span><FeatureHint hintId={`goal-editor-${item.kind}`} title="推进项字段" message={GOAL_ITEM_HINTS[item.kind]} /></div>
+            {visibleItems.map((item) => <article key={item.id} className="py-4">
+              <div className="mb-2 flex items-center gap-2 text-[11px] text-stone-400"><span>{item.kind === 'log_metric' ? '记录统计' : item.kind === 'todo_project' ? '任务项目' : item.kind === 'habit_rate' ? '日课达成' : '手动里程碑'}</span></div>
               <div className="grid gap-3 md:grid-cols-[1fr_110px_auto]">
                 <input aria-label="推进项名称" placeholder="推进项名称" value={item.title} onChange={(event) => updateItem(item.id, { title: event.target.value })} className={fieldClass} />
                 <label className="text-[11px] text-stone-400">权重<input type="number" min="0.01" step="0.1" value={item.weight} onChange={(event) => updateItem(item.id, { weight: Number(event.target.value) })} className={fieldClass} /></label>
-                <button type="button" onClick={() => setItems((previous) => previous.filter((candidate) => candidate.id !== item.id))} className="text-xs text-stone-400 hover:text-red-700">移除</button>
+                {!focusItemId && <button type="button" onClick={() => setItems((previous) => previous.filter((candidate) => candidate.id !== item.id))} className="text-xs text-stone-400 hover:text-red-700">移除</button>}
               </div>
               {item.kind !== 'manual_milestone' && <details className="mt-3"><summary className="cursor-pointer text-xs text-stone-500">独立统计区间（可选）</summary><div className="mt-2 grid grid-cols-2 gap-3">{(['start', 'end'] as const).map((edge) => <label key={edge} className="text-[11px] text-stone-400">{edge === 'start' ? '开始日期' : '结束日期'}<input inputMode="numeric" maxLength={8} placeholder="留空继承目标周期" value={itemDateDrafts[item.id]?.[edge] ?? dateDigits((edge === 'start' ? item.startDate : item.endDate) || '')} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setItemDateDrafts((previous) => ({ ...previous, [item.id]: { ...previous[item.id], [edge]: digits } })); }} className={fieldClass} /></label>)}</div></details>}
               {item.kind === 'log_metric' && <div className="mt-3 grid gap-3 md:grid-cols-2">
                 <CustomSelect value={item.metric} options={metricOptions} onChange={(value) => updateItem(item.id, { metric: value as GoalMetric })} ariaLabel="记录指标" />
-                <label className="text-[11px] text-stone-400">{item.metric.includes('duration') ? '目标时长' : '目标值'}{item.metric.includes('duration') && <span className="ml-2 inline-flex border border-stone-200"><button type="button" onClick={() => setDurationInputModes((previous) => ({ ...previous, [item.id]: 'hours' }))} className={`px-2 py-1 ${durationInputModes[item.id] !== 'minutes' ? 'bg-stone-800 text-white' : 'text-stone-500'}`}>小时</button><button type="button" onClick={() => setDurationInputModes((previous) => ({ ...previous, [item.id]: 'minutes' }))} className={`px-2 py-1 ${durationInputModes[item.id] === 'minutes' ? 'bg-stone-800 text-white' : 'text-stone-500'}`}>分钟</button></span>}<input type="number" min="0.01" step="any" value={item.metric.includes('duration') ? item.targetValue / (durationInputModes[item.id] === 'minutes' ? 60 : 3600) : item.targetValue} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) * (item.metric.includes('duration') ? durationInputModes[item.id] === 'minutes' ? 60 : 3600 : 1) })} className={fieldClass} /></label>
+                <label className="text-[11px] text-stone-400">{item.metric.includes('duration') ? '目标时长（小时）' : '目标值'}<input type="number" min="0.01" step="any" value={item.metric.includes('duration') ? item.targetValue / 3600 : item.targetValue} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) * (item.metric.includes('duration') ? 3600 : 1) })} className={fieldClass} /></label>
                 {item.metric === 'attribute_sum' && <><CustomSelect value={item.attributeConfig?.activityId || ''} options={activityOptions} onChange={(activityId) => {
                   const activity = categories.flatMap((category) => category.activities).find((entry) => entry.id === activityId);
                   const attribute = activity?.attributes?.find((entry) => entry.valueType === 'number' || entry.type === 'number');

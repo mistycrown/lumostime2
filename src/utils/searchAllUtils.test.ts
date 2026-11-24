@@ -71,7 +71,7 @@ const search = (query: string) => runSearchAll({
 const goal: GoalV2 = {
   id: 'goal-1', title: '完成论文', scopeId: 'scope-1', motivation: '研究方向', startDate: '2026-01-01', endDate: '2026-12-31',
   status: 'active', items: [{ id: 'item-1', title: '阅读文献', kind: 'manual_milestone', inputType: 'stages', weight: 1, order: 0, stages: [{ id: 'stage-1', title: '完成开题', weight: 1, isCompleted: false }] }],
-  adjustments: [], order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
+  order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
 };
 
 const searchGoal = (query: string, candidate = goal) => runSearchAll({

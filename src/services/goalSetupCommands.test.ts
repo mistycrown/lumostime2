@@ -50,7 +50,7 @@ describe('goal setup commands', () => {
     const v2Goal: GoalV2 = {
       id: 'goal-v2', title: '完成论文', scopeId: 'life', startDate: '2026-01-01', endDate: '2026-12-31', status: 'active',
       items: [{ id: 'writing', title: '写作投入', kind: 'log_metric', metric: 'duration_raw', targetValue: 36000, weight: 1, order: 0 }, { id: 'defense', title: '答辩', kind: 'manual_milestone', inputType: 'boolean', isCompleted: false, weight: 1, order: 1 }],
-      adjustments: [], order: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
+      order: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
     };
     const plan = await h.commands.prepare({ title: '新建新版目标', v2Goals: [v2Goal] });
     expect(plan.preview.v2Goals).toEqual([{ id: 'goal-v2', title: '完成论文', scopeId: 'life', itemCount: 2, change: 'create' }]);

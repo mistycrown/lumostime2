@@ -4,7 +4,7 @@ import { evaluateGoal } from './goalEvaluation';
 
 const makeGoal = (items: GoalV2['items'], dates = ['2026-01-01', '2026-01-28']): GoalV2 => ({
   id: 'goal', title: 'Test', scopeId: 'scope', startDate: dates[0], endDate: dates[1], status: 'active',
-  items, adjustments: [], order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
+  items, order: 0, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', schemaVersion: 2
 });
 
 const metric = (id: string, overrides: Partial<Extract<GoalV2['items'][number], { kind: 'log_metric' }>> = {}) => ({
