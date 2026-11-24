@@ -1,9 +1,9 @@
 /**
  * @file GoalDetailView.tsx
  * @input Goal container, unified evaluation and source data
- * @output Independent goal detail with inline container editing and aggregated item visuals
+ * @output Independent goal detail with always-editable container fields and aggregated item visuals
  * @pos View (Goal Detail)
- * @updated 2026-11-24: Keeps goal edits in Details and summarizes source data instead of listing logs.
+ * @updated 2026-11-24: Keeps goal fields directly editable in Details and summarizes source data instead of listing logs.
  */
 import React, { useState } from 'react';
 import { Pencil } from 'lucide-react';
@@ -112,7 +112,7 @@ const GoalDetailsEditor: React.FC<{
   const endDigits = dateDigits(draft.endDate);
   return <div className="divide-y divide-stone-200">
     <div className="grid gap-x-8 gap-y-5 py-5 sm:grid-cols-2">
-      <label className="text-xs text-stone-500 sm:col-span-2">目标名称<input autoFocus value={draft.title} onChange={(event) => onChange({ title: event.target.value })} className={fieldClass} /></label>
+      <label className="text-xs text-stone-500 sm:col-span-2">目标名称<input value={draft.title} onChange={(event) => onChange({ title: event.target.value })} className={fieldClass} /></label>
       <div><label className="mb-1 block text-xs text-stone-500">所属领域</label><CustomSelect value={draft.scopeId} options={scopes.filter((scope) => !scope.isArchived).map((scope) => ({ value: scope.id, label: scope.name }))} onChange={(scopeId) => onChange({ scopeId })} ariaLabel="所属领域" /></div>
       <div className="hidden sm:block" />
       <label className="text-xs text-stone-500">开始日期<input inputMode="numeric" autoComplete="off" maxLength={8} placeholder="YYYYMMDD" value={startDigits} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); onChange({ startDate: digits }); }} className={fieldClass} /></label>
@@ -125,7 +125,6 @@ const GoalDetailsEditor: React.FC<{
 
 export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, scopes, todos, onEditItem, onUpdateGoal, onDelete, onArchive, onUpdateItem, onToggleTodo }) => {
   const [tab, setTab] = useState<Tab>('细节');
-  const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [draft, setDraft] = useState<GoalDetailDraft>({ title: goal.title, scopeId: goal.scopeId, startDate: goal.startDate, endDate: goal.endDate, motivation: goal.motivation || '' });
   const [detailsError, setDetailsError] = useState('');
   const [expandedTodoItems, setExpandedTodoItems] = useState<Set<string>>(() => new Set());
@@ -154,22 +153,15 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     const startDate = calendarDate(startDigits);
     const endDate = calendarDate(endDigits);
     if (endDate < startDate) return setDetailsError('结束日期不能早于开始日期');
-    onUpdateGoal({ title: draft.title.trim(), scopeId: draft.scopeId, startDate, endDate, motivation: draft.motivation.trim() || undefined });
-    setIsEditingDetails(false);
+    const normalizedDraft = { title: draft.title.trim(), scopeId: draft.scopeId, startDate, endDate, motivation: draft.motivation.trim() || '' };
+    onUpdateGoal({ ...normalizedDraft, motivation: normalizedDraft.motivation || undefined });
+    setDraft(normalizedDraft);
     setDetailsError('');
   };
 
-  const beginDetailsEdit = () => {
+  const resetDetails = () => {
     setDraft({ title: goal.title, scopeId: goal.scopeId, startDate: goal.startDate, endDate: goal.endDate, motivation: goal.motivation || '' });
     setDetailsError('');
-    setIsEditingDetails(true);
-    setTab('细节');
-  };
-
-  const cancelDetailsEdit = () => {
-    setDraft({ title: goal.title, scopeId: goal.scopeId, startDate: goal.startDate, endDate: goal.endDate, motivation: goal.motivation || '' });
-    setDetailsError('');
-    setIsEditingDetails(false);
   };
 
   const renderTodoSummary = (item: Extract<GoalItem, { kind: 'todo_project' }>, result: GoalItemEvaluation) => {
@@ -233,15 +225,10 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     <div className="mb-8 flex gap-6 overflow-x-auto border-b border-stone-200 no-scrollbar" role="tablist" aria-label="目标详情分组">{tabs.map((value) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`whitespace-nowrap pb-3 text-sm font-serif transition-colors ${tab === value ? 'border-b-2 border-stone-900 font-bold text-stone-900' : 'text-stone-400 hover:text-stone-600'}`}>{value}</button>)}</div>
 
     {tab === '细节' && <section role="tabpanel" className="max-w-3xl">
-      <div className="mb-7 flex items-end justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">01 / Identity</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">基本信息</h2></div>{!isEditingDetails && <button type="button" onClick={beginDetailsEdit} className="inline-flex items-center gap-2 px-2 py-2 text-xs text-stone-500 hover:text-stone-900"><Pencil size={14} />编辑</button>}</div>
-      {isEditingDetails ? <>
-        <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />
-        <div className="flex justify-end gap-5 border-t border-stone-200 py-5 text-xs"><button type="button" onClick={cancelDetailsEdit} className="text-stone-500">取消</button><button type="button" onClick={saveDetails} className="font-semibold text-stone-900">保存细节</button></div>
-      </> : <div className="divide-y divide-stone-200">
-        <dl className="grid grid-cols-[minmax(6rem,9rem)_1fr] gap-y-5 py-5 text-sm"><dt className="text-stone-400">所属领域</dt><dd className="text-stone-700">{scopeName}</dd><dt className="text-stone-400">起止日期</dt><dd className="text-stone-700">{goal.startDate} – {goal.endDate}</dd><dt className="text-stone-400">状态</dt><dd className="text-stone-700">{{ active: '进行中', completed: '已达成', failed: '未完全达成', paused: '已暂停', archived: '已归档' }[goal.status]}</dd><dt className="text-stone-400">动机与成功标准</dt><dd className="whitespace-pre-wrap leading-7 text-stone-600">{goal.motivation || '未填写'}</dd></dl>
-        <div className="flex items-center gap-4 py-5"><ProgressRing progress={evaluation.progress} label="目标总进度" size={64} /><div className="min-w-0 flex-1"><div className="mb-2 flex justify-between text-xs text-stone-500"><span>总体完成度</span><span>{evaluation.progress.toFixed(1)}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-stone-200"><div className="h-full rounded-full bg-stone-600 transition-[width]" style={{ width: `${evaluation.progress}%` }} /></div></div></div>
-        <div className="flex flex-wrap gap-x-6 gap-y-3 py-6 text-xs text-stone-500">{goal.status !== 'archived' && <button type="button" onClick={onArchive}>归档目标</button>}<button type="button" onClick={onDelete} className="text-stone-400">删除目标</button></div>
-      </div>}
+      <div className="mb-4"><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">01 / Identity</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">基本信息</h2></div>
+      <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />
+      <div className="flex items-center justify-between gap-5 border-t border-stone-200 py-5 text-xs"><div className="flex flex-wrap gap-x-6 gap-y-3 text-stone-500">{goal.status !== 'archived' && <button type="button" onClick={onArchive}>归档目标</button>}<button type="button" onClick={onDelete} className="text-stone-400">删除目标</button></div><div className="flex shrink-0 gap-5"><button type="button" onClick={resetDetails} className="text-stone-500">重置</button><button type="button" onClick={saveDetails} className="font-semibold text-stone-900">保存细节</button></div></div>
+      <div className="flex items-center gap-4 border-t border-stone-200 py-5"><ProgressRing progress={evaluation.progress} label="目标总进度" size={64} /><div className="min-w-0 flex-1"><div className="mb-2 flex justify-between text-xs text-stone-500"><span>总体完成度</span><span>{evaluation.progress.toFixed(1)}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-stone-200"><div className="h-full rounded-full bg-stone-600 transition-[width]" style={{ width: `${evaluation.progress}%` }} /></div></div></div>
     </section>}
 
     {tab === '推进项' && <section role="tabpanel" className="divide-y divide-stone-200">{itemResults.map(({ item, result }, index) => <article key={item.id} className="py-6">

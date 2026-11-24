@@ -91,13 +91,10 @@ const run = async (win, origin, outputDirectory) => {
   await until('!document.querySelector("#goal-detail-content") && Boolean(document.querySelector("#goals-content"))');
   await clickLabel('Migration single goal');
   await until('Boolean(document.querySelector("#goal-detail-content"))');
-  await clickLabel('细节');
-  await clickLabel('编辑');
-  check(await evaluate('Boolean(document.querySelector("#goal-detail-content input")) && !document.querySelector("#goal-detail-content [role=dialog]")'), 'Goal container edits inline in the Details tab');
+  check(await evaluate('Boolean(document.querySelector("#goal-detail-content input")) && ![...document.querySelectorAll("#goal-detail-content button")].some(button => button.textContent.trim() === "编辑")'), 'Goal Details opens directly in edit mode');
   await evaluate(`(() => { const input = document.querySelector('#goal-detail-content input'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Unsaved draft'); input.dispatchEvent(new Event('input', { bubbles:true })); })()`);
-  await clickLabel('取消');
-  check(await evaluate('document.querySelector("#goal-detail-content h1").textContent.includes("Migration single goal") && !document.querySelector("#goal-detail-content h1").textContent.includes("Unsaved draft")'), 'Cancel discards the inline goal draft');
-  await clickLabel('编辑');
+  await clickLabel('重置');
+  check(await evaluate('document.querySelector("#goal-detail-content input").value === "Migration single goal"'), 'Reset discards the unsaved goal draft');
   await evaluate(`(() => { const input = document.querySelector('#goal-detail-content input'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Migration single goal updated'); input.dispatchEvent(new Event('input', { bubbles:true })); })()`);
   await clickLabel('保存细节');
   await until('document.querySelector("#goal-detail-content h1").textContent.includes("Migration single goal updated")');
@@ -116,19 +113,13 @@ const run = async (win, origin, outputDirectory) => {
   await clickLabel('索引', '.desktop-nav-item');
   await clickLabel('Goals', '.desktop-view-choice');
   await until('Boolean(document.querySelector("#goals-content"))');
+  check(await evaluate('!document.querySelector("#goals-content button[aria-label=新建目标]") && Boolean(document.querySelector("#goals-content article h3")?.parentElement?.parentElement?.parentElement.querySelector("[aria-label=查看使用提示]"))'), 'Goal overview has no add button and places its hint beside the first goal title');
   await clickLabel('查看使用提示');
   await until('Boolean(document.querySelector("[role=dialog]"))');
   check(await evaluate('document.querySelector("[role=dialog]").textContent.includes("新版目标功能使用说明") && document.querySelector("[role=dialog]").textContent.includes("支持两种形态") && !document.querySelector("[role=dialog]").textContent.includes("数值推进")'), 'Approved guide is available on overview');
   await fs.writeFile(path.join(outputDirectory, 'goal-usage-guide.png'), (await win.webContents.capturePage()).toPNG());
   await clickLabel('好的', '[role=dialog] button');
-  await clickLabel('新建目标');
-  await clickLabel('+ 手动里程碑');
-  await clickLabel('里程碑形态');
-  check(await evaluate('[...document.querySelectorAll("[role=option]")].map(node => node.textContent.trim()).join("|") === "单次勾选|多阶段勾选"'), 'Milestone editor offers only two forms');
-  await fs.writeFile(path.join(outputDirectory, 'goal-milestone-options.png'), (await win.webContents.capturePage()).toPNG());
-  await clickLabel('多阶段勾选', '[role=option]');
-  check(await evaluate('Boolean(document.querySelector("[placeholder=阶段名称]")) && !document.querySelector("[role=dialog]").textContent.includes("数值推进")'), 'Staged milestones remain editable without numeric controls');
-  await clickLabel('关闭', '[role=dialog] button');
+  check(await evaluate('document.querySelector("#goals-content").className.includes("pt-2")'), 'Goal overview starts close to the shared page header');
   await win.reload();
   await until('Boolean(document.querySelector(".app-workspace"))');
   await clickLabel('索引', '.desktop-nav-item');
@@ -143,7 +134,7 @@ const run = async (win, origin, outputDirectory) => {
   await win.webContents.insertCSS('@font-face{font-family:VerifiedChinese;src:local("Microsoft YaHei")}body,.font-serif{font-family:VerifiedChinese,"Microsoft YaHei",serif!important}');
   check(await evaluate('document.fonts.load("16px VerifiedChinese", "目标领域").then(() => document.fonts.check("16px VerifiedChinese", "目标领域"))'), 'Verified Chinese font');
   await fs.writeFile(path.join(outputDirectory, 'scope-cutover.png'), (await win.webContents.capturePage()).toPNG());
-  console.log(JSON.stringify({ passed: ['Legacy series migrated with its checkpoint', 'Goal Details edits save and cancel inline', 'Goal item editing uses the AddLogModal sheet', 'Many logs appear only as bounded period aggregates', 'Goal back navigation returns to the overview', 'Contribution chart renders', 'One scope row and shared detail navigation', 'Mobile goals view has one title', 'Approved guide appears only on the overview', 'Milestone editor offers boolean and stages only', 'Reload preserves authoritative collection', 'Legacy rollback snapshots retained'], screenshots: ['scope-cutover.png', 'goal-detail-desktop.png', 'goal-item-editor-mobile.png', 'goal-overview-mobile.png', 'goal-usage-guide.png', 'goal-milestone-options.png'].map(name => path.join(outputDirectory, name)) }, null, 2));
+  console.log(JSON.stringify({ passed: ['Legacy series migrated with its checkpoint', 'Goal Details always opens in edit mode and saves', 'Goal item editing uses the AddLogModal sheet', 'Many logs appear only as bounded period aggregates', 'Goal back navigation returns to the overview', 'Contribution chart renders', 'Goal overview removes the add button and top padding', 'The usage hint sits by the first goal title', 'One scope row and shared detail navigation', 'Mobile goals view has one title', 'Reload preserves authoritative collection', 'Legacy rollback snapshots retained'], screenshots: ['scope-cutover.png', 'goal-detail-desktop.png', 'goal-item-editor-mobile.png', 'goal-overview-mobile.png', 'goal-usage-guide.png'].map(name => path.join(outputDirectory, name)) }, null, 2));
 };
 
 await writeFile(path.join(directory, 'main.cjs'), `

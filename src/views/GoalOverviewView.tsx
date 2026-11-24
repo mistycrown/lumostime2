@@ -3,10 +3,9 @@
  * @input Persisted goals, scopes and source data
  * @output Scope-grouped goal list and full-page goal detail navigation
  * @pos View (Original Scope Entry)
- * @updated 2026-11-24: Centralizes the approved usage guide and removes numeric milestone summaries.
+ * @updated 2026-11-24: Places the usage hint beside the first goal and removes overview top spacer and add button.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
 import type { GoalAlertRecord, GoalItem, GoalV2 } from '../types';
 import { useCategoryScope } from '../contexts/CategoryScopeContext';
 import { useData } from '../contexts/DataContext';
@@ -29,7 +28,7 @@ export const GoalOverviewView: React.FC = () => {
   const { logs, todos, setTodos, todoCategories } = useData();
   const { dailyReviews, checkTemplates } = useReview();
   const { goalV2DetailId: selectedGoalId, setGoalV2DetailId: setSelectedGoalId } = useNavigation();
-  const [editingGoal, setEditingGoal] = useState<GoalV2 | null | undefined>(undefined);
+  const [editingGoal, setEditingGoal] = useState<GoalV2 | undefined>(undefined);
   const [editingItemId, setEditingItemId] = useState<string | undefined>(undefined);
   const [pendingDelete, setPendingDelete] = useState<GoalV2 | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -71,6 +70,7 @@ export const GoalOverviewView: React.FC = () => {
   };
   const selected = rows.find(({ goal }) => goal.id === selectedGoalId);
   const groups = [...new Set([...scopes.map((scope) => scope.id), ...rows.map(({ goal }) => goal.scopeId)])].map((id) => ({ id, name: scopes.find((scope) => scope.id === id)?.name || '未关联领域', rows: rows.filter(({ goal }) => goal.scopeId === id) })).filter((group) => group.rows.length);
+  const firstGoalId = groups[0]?.rows[0]?.goal.id;
   const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setEditingGoal(undefined); setEditingItemId(undefined); };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
     const timestamp = new Date().toISOString();
@@ -91,12 +91,11 @@ export const GoalOverviewView: React.FC = () => {
     {selected ? <GoalDetailView key={selected.goal.id} goal={selected.goal} evaluation={selected.evaluation} scopeName={scopes.find((scope) => scope.id === selected.goal.scopeId)?.name || '未关联领域'} scopes={scopes} todos={todos} onEditItem={(itemId) => { setEditingItemId(itemId); setEditingGoal(selected.goal); }} onUpdateGoal={(patch) => updateGoal(selected.goal, patch)} onDelete={() => setPendingDelete(selected.goal)} onArchive={() => {
       const outcome = selected.evaluation.status === 'completed' || selected.evaluation.status === 'failed' ? selected.evaluation.status : 'abandoned';
       updateGoal(selected.goal, { status: 'archived', archivedAt: new Date().toISOString(), outcomeBeforeArchive: outcome });
-    }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-5 md:px-10 md:pt-8">
+    }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-2 md:px-10 md:pt-3">
       <div className="mx-auto max-w-4xl">
-        <header className="mb-5 flex items-center justify-end border-b border-stone-200 pb-3"><div className="flex items-center gap-3"><FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} /><button type="button" onClick={() => setEditingGoal(null)} aria-label="新建目标" className="p-2 text-stone-600 hover:text-stone-900"><Plus size={21} /></button></div></header>
         {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-7 divide-y divide-stone-200 border-b border-stone-200">{visibleAlerts.map((alert) => { const goal = rows.find(({ goal }) => goal.id === alert.goalId)?.goal; if (!goal) return null; return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-start justify-between gap-4 py-3 text-xs leading-6 text-stone-500"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">◌ {goal.title} · {alert.alertType === 'expiring_soon' ? `${goal.endDate} 到期` : alert.alertType === 'limit_exceeded' ? '当前阶段超标扣分' : statusNames[alert.alertType]}</button><button type="button" onClick={() => dismissAlert(alert)} aria-label={`关闭${goal.title}提醒`} className="shrink-0 text-stone-400">×</button></div>; })}</section>}
-        <div className="space-y-9">{groups.map((group) => <section key={group.id}><h2 className="mb-2 text-[11px] font-semibold tracking-widest text-stone-400">{group.name}</h2><div className="divide-y divide-stone-200">{group.rows.map(({ goal, evaluation }) => <article key={goal.id} className="py-5">
-          <button type="button" onClick={() => setSelectedGoalId(goal.id)} className="flex w-full items-start justify-between gap-4 text-left"><div className="min-w-0"><h3 className="flex gap-2 text-base font-semibold leading-7 text-stone-700"><span className="font-normal text-stone-400" aria-hidden="true">◌</span>{goal.title}</h3><p className="ml-5 mt-1 text-[11px] text-stone-400">{goal.endDate} · {goal.status === 'archived' && goal.outcomeBeforeArchive ? outcomeNames[goal.outcomeBeforeArchive] : statusNames[evaluation.status]}</p></div><span className="pt-1 font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</span></button>
+        <div className="space-y-7">{groups.map((group) => <section key={group.id}><h2 className="mb-2 text-[11px] font-semibold tracking-widest text-stone-400">{group.name}</h2><div className="divide-y divide-stone-200">{group.rows.map(({ goal, evaluation }) => <article key={goal.id} className="py-4">
+          <div className="flex items-start justify-between gap-4"><div className="flex min-w-0 items-start gap-1"><div className="min-w-0"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="flex items-center gap-1 text-left"><h3 className="flex gap-2 text-base font-semibold leading-7 text-stone-700"><span className="font-normal text-stone-400" aria-hidden="true">◌</span>{goal.title}</h3></button><p className="ml-5 mt-1 text-[11px] text-stone-400">{goal.endDate} · {goal.status === 'archived' && goal.outcomeBeforeArchive ? outcomeNames[goal.outcomeBeforeArchive] : statusNames[evaluation.status]}</p></div>{goal.id === firstGoalId && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="mt-1 p-1" />}</div><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="shrink-0 pt-1 font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</button></div>
           <div className="ml-5 mt-3 h-0.5 bg-stone-200"><div className="h-full bg-stone-500" style={{ width: `${evaluation.progress}%` }} /></div>
           <div className="ml-5 mt-3 space-y-2">{evaluation.items.slice(0, expanded.has(goal.id) || evaluation.items.length <= 4 ? evaluation.items.length : 3).map((result) => { const item = goal.items.find((candidate) => candidate.id === result.itemId); return <div key={result.itemId} className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500"><span>{item?.title}</span><span className="font-mono text-[11px]">{formatSummary(item, result)}</span></div>; })}{evaluation.items.length > 4 && <button type="button" onClick={() => setExpanded((previous) => { const next = new Set(previous); if (next.has(goal.id)) next.delete(goal.id); else next.add(goal.id); return next; })} className="text-[11px] text-stone-400">{expanded.has(goal.id) ? '收起' : `展开其余 ${evaluation.items.length - 3} 项`}</button>}</div>
         </article>)}</div></section>)}</div>
