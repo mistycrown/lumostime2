@@ -1,5 +1,6 @@
 /**
  * @file NavigationContext.tsx
+ * @updated 2026-11-24: Clears tag-index detail state when entering the reused goal route.
  * @updated 2026-10-09: Adds the personal dictionary settings submenu.
  * @updated 2026-10-06: Added the node directory settings submenu.
  * @updated 2026-10-02: Added the Feishu calendar test settings submenu.
@@ -253,6 +254,13 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({
 
     // Wrapper for setting view to handle default preferences
     const handleSetCurrentView = (view: AppView) => {
+        if (view === AppView.SCOPE) {
+            setSelectedScopeId(null);
+            setSelectedTagId(null);
+            setSelectedCategoryId(null);
+            setIsScopeManaging(false);
+            setIsTagsManaging(false);
+        }
         // Handle Archive Page Preference (Reset to default on entry)
         if (view === AppView.REVIEW) {
             setIsJournalMode(defaultArchiveView === 'MEMOIR');

@@ -18,8 +18,8 @@ const initial = (): GoalSetupState => ({
 const proposal = { title: '新计划', majorGoals: [{ ref: 'series', title: '年度学习', scopeId: 'life', metric: 'duration_raw', targetValue: 72000, startDate: '2026-01-01', endDate: '2026-12-31' }], goals: [{ ref: 'child', title: '读完一本书', scopeId: 'life', metric: 'duration_raw', targetValue: 72000, startDate: '2026-01-01', endDate: '2026-12-31', majorGoalRef: 'series' }] };
 const catalogs = { scopes: [{ id: 'life', name: '生活' }], categories: [], todoCategories: [] };
 
-function setup() {
-  const initialState = initial(); let state = structuredClone(initialState);
+function setup(initialState: GoalSetupState = initial()) {
+  let state = structuredClone(initialState);
   const data = new Map<string, unknown>([['goals', initialState.goals], ['majorGoals', initialState.majorGoals]]);
   const meta = new Map<string, unknown>();
   const persistence: GoalSetupPersistence = {
@@ -39,6 +39,12 @@ function setup() {
 }
 
 describe('goal setup commands', () => {
+  it('refuses old-format edits after migration', async () => {
+    const h = setup({ ...initial(), goalsV2: [] });
+    await expect(h.commands.prepare(proposal)).rejects.toThrow('目标已迁移');
+    await expect(h.commands.prepare({ title: '旧目标修改', goals: [{ id: 'old', targetValue: 123 }] })).rejects.toThrow('目标已迁移');
+    expect(h.data.get('goals')).toEqual(initial().goals);
+  });
   it('previews, atomically confirms and undoes a v2 multi-source goal proposal', async () => {
     const h = setup();
     const v2Goal: GoalV2 = {

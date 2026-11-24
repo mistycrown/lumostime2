@@ -1022,12 +1022,11 @@ export enum AppView {
   DAILY_CHECKS = 'DAILY_CHECKS',
   DAILY_CHECK_DETAIL = 'DAILY_CHECK_DETAIL',
   TAGS = 'TAGS',
-  SCOPE = 'SCOPE', // NEW
+  SCOPE = 'SCOPE', // Goals occupy the original scope entry; scope data lives in Tags.
   REVIEW = 'REVIEW', // NEW: Review Hub
   TODO = 'TODO',
   SETTINGS = 'SETTINGS',
   SCENE = 'SCENE', // NEW: Scene View
-  GOALS = 'GOALS', // v2 goal overview
 }
 
 

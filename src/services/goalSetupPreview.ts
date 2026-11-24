@@ -115,6 +115,9 @@ export function buildGoalSetupPreview(next: GoalSetupState, original: GoalSetupS
 
 export async function buildGoalSetupPlan(state: GoalSetupState, raw: unknown, catalogs: GoalSetupCatalogs): Promise<GoalSetupPlan> {
   const proposal = parseGoalSetupProposal(raw);
+  if (state.goalsV2 !== undefined && (proposal.goals.length || proposal.majorGoals.length || proposal.deleteGoalIds?.length || proposal.deleteMajorGoals?.length)) {
+    throw new Error('目标已迁移，请生成 v2Goals 目标容器方案；旧目标与系列仅作回滚保留。');
+  }
   const before = structuredClone(state);
   const next = structuredClone(state);
   const scopes = new Map(catalogs.scopes.filter((scope) => !scope.isArchived).map((scope) => [scope.id, scope]));

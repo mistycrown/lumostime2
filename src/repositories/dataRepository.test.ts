@@ -354,19 +354,34 @@ describe('DataRepository', () => {
     expect(snapshots.map((snapshot) => snapshot.goalsV2)).toEqual([[], []]);
   });
 
-  it('rejects a changed legacy source without overwriting it or recording a stale backup', async () => {
+  it('retries migration with the latest legacy source when an edit races its first conditional write', async () => {
     const storage = new ConditionalInMemoryStorageRepository();
-    const changedGoals = [{ id: 'new-edit' }];
+    const originalGoals = [{ id: 'original', title: 'Original', scopeId: 'scope', metric: 'duration_raw', targetValue: 1, startDate: '2026-01-01', endDate: '2026-01-02', status: 'active' }];
+    const changedGoals = [{ id: 'new-edit', title: 'Edited', scopeId: 'scope', metric: 'duration_raw', targetValue: 2, startDate: '2026-01-01', endDate: '2026-01-02', status: 'active' }];
+    storage.data.set(REPOSITORY_KEYS.GOALS, originalGoals);
     const compareAndSetBatch = storage.compareAndSetBatch.bind(storage);
     vi.spyOn(storage, 'compareAndSetBatch').mockImplementationOnce(async (expected, writes) => {
       storage.data.set(REPOSITORY_KEYS.GOALS, changedGoals);
       return compareAndSetBatch(expected, writes);
     });
     const repository = new DataRepository(storage, createLegacyStorageAdapter(new Map()).adapter);
-    await expect(repository.loadCategoryScopeSnapshot()).rejects.toThrow('目标数据在迁移期间发生变化');
+    const snapshot = await repository.loadCategoryScopeSnapshot();
+    expect(snapshot.goalsV2[0].title).toBe('Edited');
     expect(storage.data.get(REPOSITORY_KEYS.GOALS)).toEqual(changedGoals);
-    expect(storage.data.has(REPOSITORY_KEYS.GOALS_V2)).toBe(false);
-    expect(storage.meta.has('goal-v2-migration-backup')).toBe(false);
+    expect(storage.data.get(REPOSITORY_KEYS.GOALS_V2)).toEqual(snapshot.goalsV2);
+    expect(storage.meta.get('goal-v2-migration-backup')).toMatchObject({ goals: changedGoals });
+  });
+
+  it('keeps migrated legacy collections read-only even when v2 is empty', async () => {
+    const storage = new ConditionalInMemoryStorageRepository();
+    storage.data.set(REPOSITORY_KEYS.GOALS_V2, []);
+    const oldGoals = [{ id: 'rollback' }];
+    storage.data.set(REPOSITORY_KEYS.GOALS, oldGoals);
+    const repository = new DataRepository(storage, createLegacyStorageAdapter(new Map()).adapter);
+    await expect(repository.saveGoals([])).rejects.toThrow('仅作回滚');
+    await expect(repository.saveMajorGoals([])).rejects.toThrow('仅作回滚');
+    expect(storage.data.get(REPOSITORY_KEYS.GOALS)).toEqual(oldGoals);
+    expect((await repository.loadCategoryScopeSnapshot()).goalsV2).toEqual([]);
   });
 
   it('hydrates archived achievement bottles and carryover meta for the seal-and-shatter flow', async () => {

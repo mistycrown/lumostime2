@@ -76,6 +76,9 @@ export function createGoalSetupCommands(options: GoalSetupCommandOptions) {
       const plan = await load(id);
       if (plan.status === 'applied') return { plan, status: 'applied', message: '此目标方案已保存。' };
       if (plan.status !== 'pending') throw new Error('当前目标方案不能确认。');
+      if (plan.baseState.goalsV2 !== undefined && (!same(plan.baseState.goals, plan.nextState.goals) || !same(plan.baseState.majorGoals, plan.nextState.majorGoals))) {
+        throw new Error('目标已迁移，旧结构方案不能保存，请重新生成目标容器方案。');
+      }
       if (!options.ready()) throw new Error('目标数据尚未加载完成，未保存。');
       if (goalCatalogRevision(options.getCatalogs()) !== plan.catalogRevision) throw new Error('领域或筛选目录已变化，请重新生成方案。');
       const live = structuredClone(options.getState());
@@ -94,8 +97,10 @@ export function createGoalSetupCommands(options: GoalSetupCommandOptions) {
         { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: storedGoalsV2 }
       ];
       const writes: StorageWrite[] = [
-        { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: plan.nextState.goals },
-        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.nextState.majorGoals },
+        ...(plan.baseState.goalsV2 === undefined ? [
+          { namespace: 'data' as const, key: REPOSITORY_KEYS.GOALS, value: plan.nextState.goals },
+          { namespace: 'data' as const, key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.nextState.majorGoals }
+        ] : []),
         { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: plan.nextState.goalsV2 ?? storedGoalsV2 },
         { namespace: 'meta', key: key(id), value: after }
       ];
@@ -125,8 +130,10 @@ export function createGoalSetupCommands(options: GoalSetupCommandOptions) {
       if (!same(storedGoals, plan.nextState.goals) || !same(storedMajorGoals, plan.nextState.majorGoals)) throw new Error('已保存的目标数据与方案不一致，未撤销。');
       if (!same(storedGoalsV2 ?? [], plan.nextState.goalsV2 ?? [])) throw new Error('已保存的新版目标与方案不一致，未撤销。');
       const writes: StorageWrite[] = [
-        { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: plan.baseState.goals },
-        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.baseState.majorGoals },
+        ...(plan.baseState.goalsV2 === undefined ? [
+          { namespace: 'data' as const, key: REPOSITORY_KEYS.GOALS, value: plan.baseState.goals },
+          { namespace: 'data' as const, key: REPOSITORY_KEYS.MAJOR_GOALS, value: plan.baseState.majorGoals }
+        ] : []),
         { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: plan.baseState.goalsV2 ?? null },
         { namespace: 'meta', key: key(id), value: after }
       ];

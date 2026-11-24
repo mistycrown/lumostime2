@@ -1,5 +1,6 @@
 /**
  * @file useSearchManager.ts
+ * @updated 2026-11-24: Opens scope data details under the combined tag index.
  * @input NavigationContext (search modal state, search origin state, view navigation states)
  * @output Search Control (handleOpenSearch, handleCloseSearch), Navigation (handleSelectSearchScope, handleSelectSearchCategory, handleSelectSearchActivity), Wrapper Functions (handleSelectSearchLogWrapper, handleSelectSearchTodoWrapper)
  * @pos Hook (Data Manager)
@@ -58,11 +59,14 @@ export const useSearchManager = () => {
     const handleSelectSearchScope = (scope: { id: string }) => {
         setReturnToSearch(true);
         setIsSearchOpen(false);
-        setCurrentView(AppView.SCOPE);
+        setCurrentView(AppView.TAGS);
+        setSelectedTagId(null);
+        setSelectedCategoryId(null);
         setSelectedScopeId(scope.id);
     };
 
     const handleSelectSearchCategory = (category: Category) => {
+        setSelectedScopeId(null);
         setReturnToSearch(true);
         setIsSearchOpen(false);
         setCurrentView(AppView.TAGS);
@@ -71,6 +75,7 @@ export const useSearchManager = () => {
     };
 
     const handleSelectSearchActivity = (activity: { id: string }, categoryId: string) => {
+        setSelectedScopeId(null);
         setReturnToSearch(true);
         setIsSearchOpen(false);
         setCurrentView(AppView.TAGS);

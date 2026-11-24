@@ -166,7 +166,7 @@ export function readSettingsAssistantContext(
     if (request.moduleId === 'goals.structure') {
       const snapshot = getSnapshot();
       if (!snapshot.ready) return settingsAssistantResult(source, [], { status: 'not_ready', error: '应用数据尚未加载完成。' });
-      if (snapshot.goalsV2?.length) {
+      if (snapshot.goalsV2 !== undefined) {
         const scopeNames = new Map(snapshot.scopes.map((scope) => [scope.id, scope.name]));
         const items = snapshot.goalsV2.filter((goal) => !goal.deletedAt && (!request.id || goal.id === request.id) && matches(request.query, goal.title, goal.motivation, scopeNames.get(goal.scopeId))).map((goal) => ({
           kind: 'goal_v2', id: goal.id, title: goal.title, scopeId: goal.scopeId, scopeName: scopeNames.get(goal.scopeId) || '未找到领域', startDate: goal.startDate, endDate: goal.endDate, status: goal.status, motivation: goal.motivation, schemaVersion: goal.schemaVersion,

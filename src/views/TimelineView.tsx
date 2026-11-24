@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-24: Uses migrated goal containers as the only displayed goal source.
  * @updated 2026-11-22: Excludes the Bento split workspace from system long screenshots.
  * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @updated 2026-11-18: Adds daily timeline image sharing with two paper templates beside the text export.
@@ -86,7 +87,6 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { CollapsibleText } from '../components/CollapsibleText';
 import { NodeText } from '../components/NodeText';
-import { calculateGoalProgress } from '../utils/goalUtils';
 import { evaluateGoal } from '../utils/goalEvaluation';
 import { GalleryView } from '../components/GalleryView';
 import { getTimelineExportLogs } from '../utils/timelineShare';
@@ -1132,31 +1132,6 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
         });
     }, [todos, currentDate]);
 
-    // 计算当天到期的目标及其状态
-    const goalsExpiredToday = useMemo(() => {
-        const todayStr = currentDate.toISOString().split('T')[0];
-        
-        return goals.filter(goal => {
-            // 显示所有状态的目标（包括已归档）
-            // 检查是否是今天到期
-            return goal.endDate === todayStr;
-        }).map(goal => {
-            const { current, target, percentage } = calculateGoalProgress(goal, logs, todos);
-            const isLimitGoal = goal.metric === 'duration_limit';
-            
-            // 判断成功或失败
-            const isSuccess = isLimitGoal 
-                ? percentage < 100  // 负向目标：进度 < 100% 为成功
-                : percentage >= 100; // 正向目标：进度 >= 100% 为成功
-            
-            return {
-                goal,
-                isSuccess,
-                progress: { current, target, percentage }
-            };
-        });
-    }, [goals, logs, todos, currentDate]);
-
     const goalsV2ExpiredToday = useMemo(() => {
         const todayStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
         const context = { logs, todos, categories, scopes, todoCategories, dailyReviews, checkTemplates };
@@ -1272,7 +1247,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
             ids.push('completed-todos');
         }
 
-        if (goalsExpiredToday.length > 0 || goalsV2ExpiredToday.length > 0) {
+        if (goalsV2ExpiredToday.length > 0) {
             ids.push('expired-goals');
         }
 
@@ -1307,7 +1282,6 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
         return ids;
     }, [
         completedTodosToday.length,
-        goalsExpiredToday.length,
         goalsV2ExpiredToday.length,
         shouldShowReviewNode,
         onOpenDailyReview,
@@ -1930,7 +1904,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                     )}
 
                     {/* Goals Expired Today Node */}
-                    {(goalsExpiredToday.length > 0 || goalsV2ExpiredToday.length > 0) && (
+                    {goalsV2ExpiredToday.length > 0 && (
                         <div className="relative pl-8 mt-6 animate-in slide-in-from-bottom-2 duration-500">
                             {/* Time Marker */}
                             <div className="absolute -left-[60px] top-0.5 w-[45px] text-right">
@@ -1953,24 +1927,6 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
 
                             {/* Content - 显示目标列表 */}
                             <div className="space-y-1.5" style={{ paddingTop: '2px' }}>
-                                {goalsExpiredToday.map(({ goal, isSuccess }) => {
-                                    return (
-                                        <button
-                                            key={goal.id}
-                                            onClick={() => {
-                                                // 打开目标详情
-                                                if (onNavigateToGoal) {
-                                                    onNavigateToGoal(goal);
-                                                }
-                                            }}
-                                            className="block text-left hover:bg-stone-50 rounded-lg transition-colors w-full group"
-                                        >
-                                            <span className="text-xs text-stone-600 group-hover:text-stone-900 leading-snug">
-                                                {isSuccess ? '✓ ' : '✗ '}{goal.title}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
                                 {goalsV2ExpiredToday.map(({ goal, evaluation }) => (
                                     <button key={goal.id} onClick={() => onNavigateToGoalV2?.(goal)} className="block w-full rounded-lg text-left transition-colors hover:bg-stone-50 group">
                                         <span className="text-xs leading-snug text-stone-600 group-hover:text-stone-900">{evaluation.status === 'completed' ? '✓ ' : '✗ '}{goal.title} · {evaluation.progress.toFixed(0)}%</span>

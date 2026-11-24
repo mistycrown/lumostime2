@@ -56,6 +56,7 @@ import { normalizeCheckTemplates, normalizeDailyReviews } from '../utils/checkIt
 import { AI_BACKUP_CHANGED_EVENT } from '../utils/aiBackupChange';
 import { normalizeFiltersOrder } from '../utils/filterUtils';
 import { mergeGoalV2Snapshots } from '../utils/goalSyncMerge';
+import { addMissingMigratedGoals, resolveMigratedGoals } from '../utils/goalMigration';
 import {
     hashSyncContent, readSyncCheckpoint, writeSyncCheckpoint, serializeSyncContent,
     runSyncCycle, getRemoteVersion, readPendingUpload, writePendingUpload, clearPendingUpload
@@ -244,14 +245,24 @@ export const useSyncManager = () => {
             if (hasField('nodes')) setNodes(data.nodes ?? []);
             if (hasField('nodeCategories')) setNodeCategories(data.nodeCategories ?? []);
             if (hasField('scopes')) setScopes(data.scopes);
-            if (hasField('goals')) setGoals(data.goals);
             if (data.goalSchemaVersion > 2) {
                 addToast('warning', '目标数据版本高于当前客户端，请升级后再同步目标');
             } else if (hasField('goalsV2') && Array.isArray(data.goalsV2)) {
                 const incoming = data.goalsV2.filter((goal: any) => goal?.schemaVersion === 2);
                 setGoalsV2(aiRestoreMode === 'replace' ? incoming : (previous) => mergeGoalV2Snapshots(previous, data.goalsV2));
+            } else if (Array.isArray(data.goals) || Array.isArray(data.majorGoals)) {
+                const migrated = resolveMigratedGoals({
+                    goals: Array.isArray(data.goals) ? data.goals : [],
+                    majorGoals: Array.isArray(data.majorGoals) ? data.majorGoals : [],
+                    context: {
+                        logs: data.logs ?? logs, todos: data.todos ?? todos,
+                        categories: data.categories ?? categories, scopes: data.scopes ?? scopes,
+                        todoCategories: data.todoCategories ?? todoCategories,
+                        dailyReviews: normalizeDailyReviews(data.dailyReviews ?? dailyReviews)
+                    }
+                });
+                setGoalsV2(aiRestoreMode === 'replace' ? migrated : (previous) => addMissingMigratedGoals(previous, migrated));
             }
-            if (hasField('majorGoals')) setMajorGoals(data.majorGoals);
             if (hasField('autoLinkRules')) setAutoLinkRules(data.autoLinkRules);
             if (hasField('reviewTemplates')) setReviewTemplates(data.reviewTemplates);
             if (hasField('checkTemplates')) setCheckTemplates(normalizeCheckTemplates(data.checkTemplates));

@@ -108,7 +108,7 @@ describe('MainLayout shared title bar', () => {
   it.each([
     { currentView: AppView.TAGS, selectedTagId: 'tag' },
     { currentView: AppView.TAGS, selectedCategoryId: 'category' },
-    { currentView: AppView.SCOPE, selectedScopeId: 'scope' }
+    { currentView: AppView.TAGS, selectedScopeId: 'scope' }
   ])('keeps index detail headers on the standard surface: %j', (navigation) => {
     state.navigation = navigation;
     expect(renderLayout()).not.toContain('transparent-title-bar-active');

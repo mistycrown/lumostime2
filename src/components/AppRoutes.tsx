@@ -2,6 +2,8 @@
  * @updated 2026-11-23: Routes the v2 goal overview as an independent application view.
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
+ * @updated 2026-11-24: Uses the original scope route for goals and moves scope data into Tags.
+ * @updated 2026-11-24: Routes scope goal management exclusively to the migrated workspace.
  * @updated 2026-11-15: Passes share feedback to individual daily-check details.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Routes the multi-day workspace through Todo with shared record, plan and review actions.
@@ -38,7 +40,7 @@ import { toggleTodoCompletion } from '../utils/todoOccurrenceUtils';
 import { getDefaultTodoOccurrenceDateKey } from '../utils/todoScheduleUtils';
 import { getTimelineReviewPeriod } from '../utils/timelineMultiDayLayout';
 import React from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, SlidersHorizontal } from 'lucide-react';
 import { AppView, Category, DailyReview, WeeklyReview, MonthlyReview, Log, TodoItem, TodoCategory, TodoDuplicateOptions, ActiveRoutineRun, Routine } from '../types';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useData } from '../contexts/DataContext';
@@ -952,7 +954,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     }}
                     onNavigateToGoalV2={(goal) => {
                         setGoalV2DetailId(goal.id);
-                        setCurrentView(AppView.GOALS);
+                        setCurrentView(AppView.SCOPE);
                     }}
                     dailyReview={dailyReviews.find(r => r.date === getLocalDateStr(currentDate))}
                     dailyReviews={dailyReviews}
@@ -1110,6 +1112,49 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                 />
             );
         case AppView.TAGS:
+            if (selectedScopeId) {
+                const selectedScope = scopes.find(s => s.id === selectedScopeId);
+                if (!selectedScope) return null;
+                return (
+                    <ScopeDetailView
+                        key={selectedScope.id}
+                        scope={selectedScope}
+                        logs={logs}
+                        categories={categories}
+                        todos={todos}
+                        onManageGoals={() => setCurrentView(AppView.SCOPE)}
+                        dailyReviews={dailyReviews}
+                        checkTemplates={checkTemplates}
+                        goalsV2={goalsV2}
+                        scopes={scopes}
+                        todoCategories={todoCategories}
+                        onBack={() => setSelectedScopeId(null)}
+                        onUpdate={(updatedScope) => {
+                            setScopes(prev => prev.map(s => s.id === updatedScope.id ? updatedScope : s));
+                        }}
+                        onEditLog={openEditModal}
+                        onOpenGoalV2={(goal) => {
+                            setSelectedScopeId(null);
+                            setGoalV2DetailId(goal.id);
+                            setCurrentView(AppView.SCOPE);
+                        }}
+                        onEditTodo={openEditTodoModal}
+                        onToggleTodo={handleToggleTodo}
+                    />
+                );
+            }
+            if (isScopeManaging) {
+                return (
+                    <ScopeManageView
+                        scopes={scopes}
+                        logs={logs}
+                        activeSessions={activeSessions}
+                        onUpdate={(updatedScopes) => setScopes(updatedScopes)}
+                        onApplyScopeChanges={applyScopeBatchChanges}
+                        onBack={() => setIsScopeManaging(false)}
+                    />
+                );
+            }
             if (selectedTagId) {
                 return (
                     <TagDetailView
@@ -1152,7 +1197,12 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     onPreviewActivityMigration={previewActivityMigration}
                     onApplyTagBatchChanges={applyTagBatchChanges}
                     isManaging={isTagsManaging}
+                    onStartManaging={() => setIsTagsManaging(true)}
                     onStopManaging={() => setIsTagsManaging(false)}
+                    scopeContent={<>
+                        <div className="mb-4 flex items-center justify-between px-2"><h2 className="text-[10px] font-bold tracking-widest text-stone-400">领域数据</h2><button type="button" onClick={() => setIsScopeManaging(true)} aria-label="批量管理领域" title="批量管理领域" className="p-1 text-stone-400 hover:text-stone-700"><SlidersHorizontal size={16} /></button></div>
+                        <ScopeView embedded scopes={scopes} logs={logs} todos={todos} onScopeClick={setSelectedScopeId} onManageClick={() => setIsScopeManaging(true)} />
+                    </>}
                 />
             );
         case AppView.TODO:
@@ -1180,7 +1230,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     goalsV2={goalsV2}
                     onOpenGoalV2={(goalId) => {
                         setGoalV2DetailId(goalId);
-                        setCurrentView(AppView.GOALS);
+                        setCurrentView(AppView.SCOPE);
                     }}
                     onToggleTodo={handleToggleTodo}
                     onEditTodo={openEditTodoModal}
@@ -1207,86 +1257,6 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                 />
             );
         case AppView.SCOPE:
-            if (selectedScopeId) {
-                const selectedScope = scopes.find(s => s.id === selectedScopeId);
-                if (!selectedScope) return null;
-                return (
-                    <ScopeDetailView
-                        key={selectedScope.id}
-                        scope={selectedScope}
-                        logs={logs}
-                        categories={categories}
-                        todos={todos}
-                        goals={goals}
-                        goalsV2={goalsV2}
-                        majorGoals={majorGoals}
-                        scopes={scopes}
-                        todoCategories={todoCategories}
-                        onBack={() => setSelectedScopeId(null)}
-                        onUpdate={(updatedScope) => {
-                            setScopes(prev => prev.map(s => s.id === updatedScope.id ? updatedScope : s));
-                        }}
-                        onEditLog={openEditModal}
-                        onEditGoal={handleEditGoal}
-                        onDeleteGoal={handleDeleteGoal}
-                        onArchiveGoal={handleArchiveGoal}
-                        onAddGoal={(majorGoal) => handleAddGoal(selectedScope.id, undefined, majorGoal?.id)}
-                        onAddMajorGoal={() => {
-                            onOpenMajorGoalEditor(selectedScope.id);
-                        }}
-                        onEditMajorGoal={(majorGoal) => {
-                            onOpenMajorGoalEditor(selectedScope.id, majorGoal);
-                        }}
-                        onDeleteMajorGoal={deleteMajorGoal}
-                        onArchiveMajorGoal={archiveMajorGoal}
-                        onBatchUpdateGoals={(nextMajorGoals, nextGoals) => {
-                            setMajorGoals(nextMajorGoals);
-                            setGoals(nextGoals);
-                        }}
-                        onOpenGoalV2={(goal) => {
-                            setGoalV2DetailId(goal.id);
-                            setCurrentView(AppView.GOALS);
-                        }}
-                        onEditTodo={openEditTodoModal}
-                        onToggleTodo={handleToggleTodo}
-                    />
-                );
-            }
-            if (isScopeManaging) {
-                return (
-                    <ScopeManageView
-                        scopes={scopes}
-                        logs={logs}
-                        activeSessions={activeSessions}
-                        onUpdate={(updatedScopes) => setScopes(updatedScopes)}
-                        onApplyScopeChanges={applyScopeBatchChanges}
-                        onBack={() => setIsScopeManaging(false)}
-                    />
-                );
-            }
-            return (
-                <ScopeView
-                    scopes={scopes}
-                    logs={logs}
-                    goals={goals}
-                    majorGoals={majorGoals}
-                    goalsV2={goalsV2}
-                    todos={todos}
-                    categories={categories}
-                    todoCategories={todoCategories}
-                    onScopeClick={(id) => setSelectedScopeId(id)}
-                    onManageClick={() => setIsScopeManaging(true)}
-                    onArchiveGoal={handleArchiveGoal}
-                    onExtendGoal={handleExtendGoal}
-                    onIncreaseGoalTarget={handleIncreaseGoalTarget}
-                    onAddGoal={handleAddGoal}
-                    onOpenGoalV2={(goal) => {
-                        setGoalV2DetailId(goal.id);
-                        setCurrentView(AppView.GOALS);
-                    }}
-                />
-            );
-        case AppView.GOALS:
             return <GoalOverviewView />;
         default:
             return null;

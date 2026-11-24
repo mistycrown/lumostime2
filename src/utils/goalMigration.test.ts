@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Goal, MajorGoal } from '../types';
-import { migrateLegacyGoals } from './goalMigration';
+import { addMissingMigratedGoals, migrateLegacyGoals, resolveMigratedGoals } from './goalMigration';
 
 const series: MajorGoal = {
   id: 'series', title: 'Writing', scopeId: 'scope', metric: 'duration_raw', targetValue: 10000,
@@ -13,6 +13,18 @@ const phase = (id: string, startDate: string, endDate: string): Goal => ({
 });
 
 describe('migrateLegacyGoals', () => {
+  it('respects an explicit empty v2 collection instead of resurrecting rollback goals', () => {
+    expect(resolveMigratedGoals({ goalsV2: [], goals: [], majorGoals: [series] })).toEqual([]);
+    expect(resolveMigratedGoals({ goals: [], majorGoals: [series] })).toHaveLength(1);
+  });
+
+  it('adds missing legacy containers without overwriting edited or deleted migrated goals', () => {
+    const migrated = migrateLegacyGoals({ goals: [], majorGoals: [series] });
+    const deleted = { ...migrated[0], deletedAt: '2026-11-24T00:00:00.000Z', title: 'User edit' };
+    expect(addMissingMigratedGoals([deleted], migrated)).toEqual([deleted]);
+    expect(addMissingMigratedGoals([], migrated)).toEqual(migrated);
+    expect(addMissingMigratedGoals(migrated, migrated)).toEqual(migrated);
+  });
   it('keeps a major goal as one container and its phases as checkpoints', () => {
     const input = { goals: [phase('p1', '2026-01-02', '2026-01-07'), phase('p2', '2026-01-08', '2026-01-14'), phase('p3', '2026-01-15', '2026-01-21')], majorGoals: [series], now: new Date('2026-01-01T00:00:00.000Z') };
     const [goal] = migrateLegacyGoals(input);

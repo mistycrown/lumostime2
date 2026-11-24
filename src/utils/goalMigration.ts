@@ -4,7 +4,7 @@
  * @output Deterministic v2 goal containers preserving legacy phases as checkpoints
  * @pos Utility (Data Migration)
  * @description Converts legacy metric goals without turning phase targets into parallel progress dimensions.
- * @updated 2026-11-23: Adds deterministic legacy-to-v2 goal migration.
+ * @updated 2026-11-24: Resolves legacy imports while preserving explicit v2 collections and local tombstones.
  */
 import { Goal, GoalV2, GoalMetricCheckpoint, MajorGoal } from '../types';
 import { evaluateGoal, GoalEvaluationContext } from './goalEvaluation';
@@ -152,4 +152,13 @@ export const migrateLegacyGoals = ({ goals, majorGoals, now = new Date(), contex
   });
 
   return migrated;
+};
+
+// An explicitly stored empty v2 collection must never resurrect rollback data.
+export const resolveMigratedGoals = ({ goalsV2, ...legacy }: LegacyMigrationInput & { goalsV2?: GoalV2[] | null }): GoalV2[] =>
+  goalsV2 ?? migrateLegacyGoals(legacy);
+
+export const addMissingMigratedGoals = (current: GoalV2[], migrated: GoalV2[]): GoalV2[] => {
+  const existingIds = new Set(current.map((goal) => goal.id));
+  return [...current, ...migrated.filter((goal) => !existingIds.has(goal.id))];
 };

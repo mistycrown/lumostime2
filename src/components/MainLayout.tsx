@@ -1,5 +1,6 @@
 /**
  * @file MainLayout.tsx
+ * @updated 2026-11-24: Keeps goals in the original scope slot and management inside each tag-index group.
  * @updated 2026-11-12: Isolates review subpage headers from primary-page transparency and planner header visibility.
  * @updated 2026-11-12: Hides the shared quick-sync button while the achievement bottle is open.
  * @updated 2026-11-09: Hides desktop root headers and moves index management into the rail menu.
@@ -110,7 +111,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         isGoalBatchManaging,
         isTagsManaging, setIsTagsManaging,
         isScopeManaging, setIsScopeManaging,
-        selectedTagId, selectedCategoryId, selectedScopeId,
+        selectedTagId, selectedCategoryId, selectedScopeId, goalV2DetailId,
         isJournalMode, setIsJournalMode,
         returnToSearch, setReturnToSearch,
         previousView, setPreviousView,
@@ -163,16 +164,16 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         if (isMonthlyReviewOpen) return 'Monthly Review';
         if (isAchievementOpen) return '成就瓶';
         if (currentView === AppView.TAGS) {
+            if (selectedScopeId) return '领域详情';
             if (selectedTagId) return '标签详情';
             if (selectedCategoryId) return '分类详情';
-            return 'Tags';
+            return 'Index';
         }
         if (currentView === AppView.REVIEW) {
             return isJournalMode ? 'Memoir' : 'Chronicle';
         }
         if (currentView === AppView.SCOPE) {
-            if (selectedScopeId) return '领域详情';
-            return 'Scopes';
+            return '目标';
         }
         if (currentView === AppView.STATS) {
             return statsTitle;
@@ -186,7 +187,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         || currentView === AppView.SCENE
         || (currentView === AppView.TODO && !isTodoScheduleMode)
         || currentView === AppView.REVIEW
-        || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId)
+        || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId && !selectedScopeId)
         || (currentView === AppView.SCOPE && !selectedScopeId));
     const shouldUseTransparentTitleBar = customAppearanceEnabled && isTransparentNavigation && supportsTransparentTitleBar;
     const shouldUseTransparentIndexSurface = shouldUseTransparentTitleBar
@@ -194,7 +195,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         && (currentView === AppView.TAGS || currentView === AppView.SCOPE);
     const hideDesktopHeader = !hasReviewSubpage && (
         currentView === AppView.RECORD || currentView === AppView.SCENE || currentView === AppView.TODO
-        || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId)
+        || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId && !selectedScopeId)
         || (currentView === AppView.SCOPE && !selectedScopeId)
     );
 
@@ -218,12 +219,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             )}
 
             {/* Top Header Bar */}
-            {!isSettingsOpen && currentView !== AppView.DAILY_CHECKS && currentView !== AppView.DAILY_CHECK_DETAIL && (currentView !== AppView.TIMELINE || isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen || isAchievementOpen) && !isStatsFullScreen &&
+            {!isSettingsOpen && (currentView !== AppView.SCOPE || hasReviewSubpage) && currentView !== AppView.DAILY_CHECKS && currentView !== AppView.DAILY_CHECK_DETAIL && (currentView !== AppView.TIMELINE || isDailyReviewOpen || isDailyNewspaperOpen || isWeeklyNewspaperOpen || isMonthlyNewspaperOpen || isOnThisDayOpen || isWeeklyReviewOpen || isMonthlyReviewOpen || isAchievementOpen) && !isStatsFullScreen &&
                 !isTodoModalOpen &&
                 !(currentView === AppView.TODO && isTodoManaging) &&
                 !(currentView === AppView.TODO && isTodoScheduleMode && !hasReviewSubpage) &&
                 !(currentView === AppView.TAGS && isTagsManaging) &&
-                !(currentView === AppView.SCOPE && isScopeManaging) &&
+                !(currentView === AppView.TAGS && isScopeManaging) &&
                 !(currentView === AppView.SCOPE && isGoalBatchManaging) &&
                 // Hide header for REVIEW view (Memoir/Chronicle use their own headers) UNLESS a modal review is open
                 (currentView !== AppView.REVIEW || hasReviewSubpage) && (
@@ -249,8 +250,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                 </button>
                             )}
                             {/* Show Back button if in Tag Detail, Category Detail, Scope Detail, Stats, or Daily/Weekly/Monthly Review */}
-                            {((currentView === AppView.TAGS && (selectedTagId || selectedCategoryId)) ||
-                                (currentView === AppView.SCOPE && selectedScopeId) ||
+                            {((currentView === AppView.TAGS && (selectedTagId || selectedCategoryId || selectedScopeId)) ||
                                 currentView === AppView.STATS ||
                                 isDailyNewspaperOpen ||
                                 isWeeklyNewspaperOpen ||
@@ -277,7 +277,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                                 else if (isMonthlyReviewOpen) handleCloseMonthlyReview();
                                                 else if (isAchievementOpen) setIsAchievementOpen(false);
                                                 else if (currentView === AppView.STATS) setCurrentView(AppView.TIMELINE);
-                                                else if (currentView === AppView.SCOPE) handleBackFromScope();
+                                                else if (selectedScopeId) handleBackFromScope();
                                                 else handleBackFromTag();
                                                 return;
                                             }
@@ -332,13 +332,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                                 } else {
                                                     setCurrentView(AppView.TIMELINE);
                                                 }
-                                            } else if (currentView === AppView.SCOPE) {
+                                            } else if (selectedScopeId) {
                                                 handleBackFromScope();
                                             } else {
                                                 handleBackFromTag();
                                             }
                                         }}
                                         className="text-stone-400 hover:text-stone-600"
+                                        aria-label="返回"
                                     >
                                         <ChevronLeft size={24} />
                                     </button>
@@ -363,20 +364,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                             >
                                 <Settings2 size={20} />
                             </button>
-                        ) : currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId && !isTagsManaging ? (
-                            <button
-                                onClick={() => setIsTagsManaging(true)}
-                                className="w-8 flex justify-end text-stone-400 hover:text-stone-600 transition-colors"
-                            >
-                                <Settings2 size={20} />
-                            </button>
-                        ) : currentView === AppView.SCOPE && !selectedScopeId && !isScopeManaging ? (
-                            <button
-                                onClick={() => setIsScopeManaging(true)}
-                                className="w-8 flex justify-end text-stone-400 hover:text-stone-600 transition-colors"
-                            >
-                                <Settings2 size={20} />
-                            </button>
                         ) : currentView === AppView.STATS ? (
                             <button
                                 onClick={() => setIsStatsFullScreen(true)}
@@ -396,11 +383,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
                 {/* Global Floating Action Button for Tags/Scope Toggle */}
                 {(currentView === AppView.TAGS || currentView === AppView.SCOPE) &&
-                    !selectedTagId && !selectedCategoryId && !selectedScopeId && !isTodoModalOpen && (
+                    !selectedTagId && !selectedCategoryId && !selectedScopeId && !goalV2DetailId && !isTagsManaging && !isScopeManaging && !isTodoModalOpen && (
                         <FloatingButton
                             className="mobile-only-control"
                             onClick={() => setCurrentView(currentView === AppView.TAGS ? AppView.SCOPE : AppView.TAGS)}
-                            ariaLabel={currentView === AppView.TAGS ? "Switch to Scope" : "Switch to Tags"}
+                            ariaLabel={currentView === AppView.TAGS ? '切换到目标' : '切换到标签'}
                         >
                             <UIIcon 
                                 type={currentView === AppView.TAGS ? "scope" : "tags"}
@@ -427,11 +414,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
                 {/* Full Screen Settings Overlay - Moved to App.tsx */}
             </main>
-            {(currentView === AppView.TAGS || currentView === AppView.SCOPE) && !selectedTagId && !selectedCategoryId && !selectedScopeId && (
+            {(currentView === AppView.TAGS || currentView === AppView.SCOPE) && !selectedTagId && !selectedCategoryId && !selectedScopeId && !goalV2DetailId && (
                 <DesktopViewMenu label="索引视图" items={[
-                    { id: 'tags', visibilityKey: 'index:tags', label: '标签', icon: Tag, active: currentView === AppView.TAGS, onClick: () => setCurrentView(AppView.TAGS) },
-                    { id: 'scopes', visibilityKey: 'index:scopes', label: '领域', icon: Target, active: currentView === AppView.SCOPE, onClick: () => setCurrentView(AppView.SCOPE) },
-                    { id: 'manage', label: currentView === AppView.TAGS ? '批量管理标签' : '批量管理领域', icon: Settings2, onClick: () => currentView === AppView.TAGS ? setIsTagsManaging(true) : setIsScopeManaging(true) }
+                    { id: 'tags', visibilityKey: 'index:tags', label: 'Index', icon: Tag, active: currentView === AppView.TAGS, onClick: () => setCurrentView(AppView.TAGS) },
+                    { id: 'scopes', visibilityKey: 'index:scopes', label: 'Goals', icon: Target, active: currentView === AppView.SCOPE, onClick: () => setCurrentView(AppView.SCOPE) }
                 ]} />
             )}
             {currentView === AppView.REVIEW && !hasReviewSubpage && (

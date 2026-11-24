@@ -3,7 +3,7 @@
  * @file ScopeDetailView.tsx
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-19: Identifies the scope for its saved timeline calendar mode.
- * @updated 2026-11-23: Includes evaluator-backed v2 goals in the scope goal tab.
+ * @updated 2026-11-24: Uses v2 goal containers as the only goal source in the scope detail tab.
  * @updated 2026-11-08: Constrains desktop detail content to a comfortable reading measure.
  * @updated 2026-10-06: Adds independently persisted record-duration/note statistic cards.
  * @updated 2026-08-06: Added archive and restore control for domains.
@@ -11,7 +11,7 @@
  * @input Scope Data, Logs, Associated Todos/Goals/MajorGoals
  * @output Updated Scope, Managed Goals/MajorGoals/Keywords
  * @pos View (Detail Page)
- * @description A comprehensive detail view for a specific Scope (Domain). Features a heatmap, keyword analysis, note template management, matrix chart (Tags vs Time), and management of associated Goals, Major Goals, and Todos. The Goals tab displays both major goals (with their phase goals) and independent goals.
+ * @description A comprehensive detail view for a specific Scope (Domain). Features a heatmap, keyword analysis, note template management, matrix chart (Tags vs Time), and management of associated Goals, Major Goals, and Todos. The Goals tab uses migrated v2 containers and opens the shared goal workspace.
  * @updated 2026-06-13: Reused the shared hierarchical associated-todo list so subtasks render under parent todos in the association tab.
  * @updated 2026-08-09: Planned timeline blocks are excluded from scope detail statistics.
  * 
@@ -20,23 +20,16 @@
 import { PrivacyText } from '../components/PrivacyText';
 import { useBufferedRecord } from '../hooks/useBufferedRecord';
 import React, { useMemo, useState } from 'react';
-import { Scope, Log, Category, TodoItem, TodoCategory, Goal, MajorGoal, GoalV2 } from '../types';
+import { Scope, Log, Category, TodoItem, TodoCategory, GoalV2, DailyReview, CheckTemplate } from '../types';
 import { CalendarWidget } from '../components/CalendarWidget';
 import { MatrixAnalysisChart } from '../components/MatrixAnalysisChart';
 import { DateRangeFilter, RangeType } from '../components/DateRangeFilter';
-import { ArrowUpDown, Check, Save, Zap, Clock, BarChart2, Archive, ArchiveRestore, Plus, X, ChevronDown } from 'lucide-react';
+import { Check, Save, Zap, Clock, BarChart2, Archive, ArchiveRestore, Plus, X, ChevronDown } from 'lucide-react';
 import { COLOR_OPTIONS } from '../constants';
-import { GoalCard } from '../components/GoalCard';
-import { MajorGoalCard } from '../components/MajorGoalCard';
 import { DetailTimelineCard } from '../components/DetailTimelineCard';
 import { UIIconSelector } from '../components/UIIconSelector';
 import { useSettings } from '../contexts/SettingsContext';
 import { IconRenderer } from '../components/IconRenderer';
-import { useGoalStatus } from '../hooks/useGoalStatus';
-import { calculateGoalProgress } from '../utils/goalUtils';
-import { applyMajorGoalInheritance } from '../utils/goalInheritanceUtils';
-import { GoalBatchManageView } from './GoalBatchManageView';
-import { useNavigation } from '../contexts/NavigationContext';
 import { useCustomColors } from '../hooks/useCustomColors';
 import { isStoredColorSelected } from '../utils/colorUtils';
 import { getColorHexForCharts } from '../utils/colorAdapterUtils';
@@ -45,32 +38,24 @@ import { NoteTemplateManager } from '../components/NoteTemplateManager';
 import { AssociatedTodoList } from '../components/AssociatedTodoList';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { RecordStatistics } from '../components/RecordStatistics';
-import { evaluateGoal } from '../utils/goalEvaluation';
+import { ScopeGoalList } from '../components/ScopeGoalList';
 
 interface ScopeDetailViewProps {
     scope: Scope;
     logs: Log[];
     categories: Category[];
     todos: TodoItem[];
-    goals: Goal[];
-    majorGoals: MajorGoal[];
     goalsV2?: GoalV2[];
     scopes?: Scope[];
     todoCategories?: TodoCategory[];
     onBack: () => void;
     onUpdate: (scope: Scope) => void;
     onEditLog?: (log: Log) => void;
-    onEditGoal?: (goal: Goal) => void;
     onEditTodo?: (todo: TodoItem) => void;
     onToggleTodo?: (id: string) => void;
-    onDeleteGoal?: (goalId: string) => void;
-    onArchiveGoal?: (goalId: string) => void;
-    onAddGoal?: (majorGoal?: MajorGoal) => void;
-    onAddMajorGoal?: () => void;
-    onEditMajorGoal?: (majorGoal: MajorGoal) => void;
-    onDeleteMajorGoal?: (majorGoalId: string) => void;
-    onArchiveMajorGoal?: (majorGoalId: string) => void;
-    onBatchUpdateGoals?: (majorGoals: MajorGoal[], goals: Goal[]) => void;
+    onManageGoals: () => void;
+    dailyReviews?: DailyReview[];
+    checkTemplates?: CheckTemplate[];
     onOpenGoalV2?: (goal: GoalV2) => void;
 }
 
@@ -79,29 +64,20 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
     logs,
     categories,
     todos,
-    goals,
-    majorGoals,
     goalsV2 = [],
     scopes = [],
     todoCategories = [],
     onBack,
     onUpdate,
     onEditLog,
-    onEditGoal,
     onEditTodo,
     onToggleTodo,
-    onDeleteGoal,
-    onArchiveGoal,
-    onAddGoal,
-    onAddMajorGoal,
-    onEditMajorGoal,
-    onDeleteMajorGoal,
-    onArchiveMajorGoal,
-    onBatchUpdateGoals,
+    onManageGoals,
+    dailyReviews = [],
+    checkTemplates = [],
     onOpenGoalV2
 }) => {
     const customColors = useCustomColors();
-    const { isGoalBatchManaging, setIsGoalBatchManaging } = useNavigation();
     const [activeTab, setActiveTab] = useState('时间线');
     const scopeDraft = useBufferedRecord(initialScope, onUpdate);
     const scope = scopeDraft.value;
@@ -109,7 +85,6 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
         scopeDraft.update(typeof next === 'function' ? next(scope) : next);
     };
     const [displayDate, setDisplayDate] = useState(new Date());
-    const [showArchived, setShowArchived] = useState(false); // 是否显示归档目标
     const [newKeyword, setNewKeyword] = useState(''); // 添加关键字输入
     
     // 获取当前 UI 图标主题
@@ -171,11 +146,6 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
         const name = val.slice(firstChar.length).trim();
         // If user deletes everything, we might have empty icon and empty name
         setScope(prev => ({ ...prev, icon, name }));
-    };
-
-    // 处理归档目标
-    const handleArchiveGoal = (goalId: string) => {
-        onArchiveGoal?.(goalId);
     };
 
     const handleToggleArchive = () => {
@@ -654,266 +624,14 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
                     />
                 );
             case '目标':
-                // 分离目标系列
-                const activeMajorGoals = majorGoals
-                    .filter(mg => mg.scopeId === scope.id && mg.status !== 'archived')
-                    .sort((a, b) => {
-                        const orderA = typeof a.order === 'number' ? a.order : Number.POSITIVE_INFINITY;
-                        const orderB = typeof b.order === 'number' ? b.order : Number.POSITIVE_INFINITY;
-                        const diff = orderA - orderB;
-                        if (diff !== 0) return diff;
-                        return (a.createdAt || '').localeCompare(b.createdAt || '');
-                    });
-                const archivedMajorGoals = majorGoals.filter(mg =>
-                    mg.scopeId === scope.id && mg.status === 'archived'
-                );
-                
-                // 阶段目标：运行时继承目标系列的类型/筛选器，保证“阶段目标读取不到目标系列属性”时不丢信息
-                const inheritedGoals = goals.map(g => {
-                    if (!g.majorGoalId) return g;
-                    const mg = majorGoals.find(m => m.id === g.majorGoalId);
-                    if (!mg) return g;
-                    return applyMajorGoalInheritance(g, mg);
-                });
-
-                // 分离独立目标（没有 majorGoalId 的目标）
-                const activeGoals = inheritedGoals
-                    .filter(g => g.scopeId === scope.id && g.status !== 'archived' && !g.majorGoalId)
-                    .sort((a, b) => {
-                        const orderA = typeof a.order === 'number' ? a.order : Number.POSITIVE_INFINITY;
-                        const orderB = typeof b.order === 'number' ? b.order : Number.POSITIVE_INFINITY;
-                        const diff = orderA - orderB;
-                        if (diff !== 0) return diff;
-                        return a.startDate.localeCompare(b.startDate);
-                    });
-                const archivedGoals = inheritedGoals.filter(g =>
-                    g.scopeId === scope.id && g.status === 'archived' && !g.majorGoalId
-                );
-                
-                // 计算归档目标的成功和失败数量
-                const archivedStats = archivedGoals.reduce((acc, goal) => {
-                    const { current, target, percentage } = calculateGoalProgress(goal, logs, todos, categories, scopes, todoCategories);
-                    const isLimitGoal = goal.metric === 'duration_limit';
-                    
-                    // 判断成功或失败
-                    const isSuccess = isLimitGoal 
-                        ? percentage < 100  // 负向目标：进度 < 100% 为成功
-                        : percentage >= 100; // 正向目标：进度 >= 100% 为成功
-                    
-                    if (isSuccess) {
-                        acc.success++;
-                    } else {
-                        acc.failed++;
-                    }
-                    return acc;
-                }, { success: 0, failed: 0 });
-                
-                const archivedCount = archivedGoals.length + archivedMajorGoals.length;
-                const v2Goals = goalsV2.filter((goal) => goal.scopeId === scope.id && !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, { logs, todos, categories, scopes, todoCategories }, new Date()) }));
-                const hasAnyGoals = v2Goals.length > 0 || activeGoals.length > 0 || activeMajorGoals.length > 0 || archivedCount > 0;
-
                 return (
-                    <div className="max-w-3xl mx-auto">
-                        {v2Goals.length > 0 && <section className="mb-8 border-b border-stone-200 pb-6">
-                            <div className="mb-4 flex items-center justify-between"><h3 className="text-xs font-bold uppercase tracking-widest text-stone-500">新版目标</h3><span className="text-[10px] text-stone-400">统一进度</span></div>
-                            <div className="space-y-3">{v2Goals.map(({ goal, evaluation }) => <button key={goal.id} type="button" onClick={() => onOpenGoalV2?.(goal)} className="block w-full text-left">
-                                <div className="flex items-center justify-between gap-3 text-sm"><span className="truncate text-stone-800">{goal.title}</span><span className="font-mono text-xs text-stone-500">{evaluation.progress.toFixed(1)}%</span></div>
-                                <div className="mt-2 h-1.5 bg-stone-100"><div className="h-full bg-stone-800" style={{ width: `${evaluation.progress}%` }} /></div>
-                            </button>)}</div>
-                        </section>}
-                        {/* 空状态 */}
-                        {!hasAnyGoals ? (
-                            <div className="py-16 text-center">
-                                <p className="text-stone-400 mb-6 text-sm">还没有设置目标</p>
-                                <div className="flex gap-3 justify-center">
-                                    {onAddMajorGoal && (
-                                        <button
-                                            onClick={onAddMajorGoal}
-                                            className="px-6 py-2 text-stone-700 hover:text-stone-900 transition-colors text-sm font-medium border-b-2 border-stone-300 hover:border-stone-900"
-                                        >
-                                            创建目标系列
-                                        </button>
-                                    )}
-                                    {onAddGoal && (
-                                        <button
-                                            onClick={() => onAddGoal()}
-                                            className="px-6 py-2 text-stone-700 hover:text-stone-900 transition-colors text-sm font-medium border-b-2 border-stone-300 hover:border-stone-900"
-                                        >
-                                            创建独立目标
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        ) : (
-                            <>
-                                {/* 目标系列列表 */}
-                                {activeMajorGoals.length > 0 && (
-                                    <div>
-                                        <div className="flex items-center gap-3 mb-4 pb-2 border-b border-stone-300">
-                                            <h3 className="text-xs font-bold text-stone-500 uppercase tracking-widest">
-                                                目标系列
-                                            </h3>
-                                        </div>
-                                        <div>
-                                            {activeMajorGoals.map(majorGoal => (
-                                                <MajorGoalCard
-                                                    key={majorGoal.id}
-                                                    majorGoal={majorGoal}
-                                                    goals={inheritedGoals.filter(g => g.majorGoalId === majorGoal.id)}
-                                                    logs={logs}
-                                                    todos={todos}
-                                                    categories={categories}
-                                                    scopes={scopes}
-                                                    todoCategories={todoCategories}
-                                                    onEdit={onEditMajorGoal}
-                                                    onDelete={onDeleteMajorGoal}
-                                                    onArchive={onArchiveMajorGoal}
-                                                    onAddChildGoal={(majorGoalId) => {
-                                                        if (onAddGoal) {
-                                                            const targetMajorGoal = majorGoals.find(mg => mg.id === majorGoalId);
-                                                            if (targetMajorGoal) {
-                                                                onAddGoal(targetMajorGoal);
-                                                            }
-                                                        }
-                                                    }}
-                                                    onEditChildGoal={onEditGoal}
-                                                />
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                                
-                                {/* 独立目标列表 */}
-                                {activeGoals.length > 0 && (
-                                    <div className={activeMajorGoals.length > 0 ? 'mt-8' : ''}>
-                                        {activeMajorGoals.length > 0 && (
-                                            <div className="flex items-center gap-3 mb-4 pb-2 border-b border-stone-300">
-                                                <h3 className="text-xs font-bold text-stone-500 uppercase tracking-widest">
-                                                    独立目标
-                                                </h3>
-                                            </div>
-                                        )}
-                                        <div>
-                                            {activeGoals.map(goal => (
-                                                <GoalCard
-                                                    key={goal.id}
-                                                    goal={goal}
-                                                    logs={logs}
-                                                    todos={todos}
-                                                    categories={categories}
-                                                    scopes={scopes}
-                                                    todoCategories={todoCategories}
-                                                    onEdit={onEditGoal}
-                                                    onDelete={onDeleteGoal}
-                                                    onArchive={handleArchiveGoal}
-                                                />
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                                
-                                {/* 添加新目标按钮 */}
-                                <div className="flex gap-4 mt-8 pt-4 border-t border-dashed border-stone-200">
-                                    {onBatchUpdateGoals && (
-                                        <button
-                                            onClick={() => setIsGoalBatchManaging(true)}
-                                            className="flex-1 py-2 text-stone-500 hover:text-stone-900 transition-colors text-xs font-medium uppercase tracking-wider flex items-center justify-center gap-1"
-                                        >
-                                            <ArrowUpDown size={14} />
-                                            批量管理
-                                        </button>
-                                    )}
-                                    {onAddMajorGoal && (
-                                        <button
-                                            onClick={onAddMajorGoal}
-                                            className="flex-1 py-2 text-stone-500 hover:text-stone-900 transition-colors text-xs font-medium uppercase tracking-wider flex items-center justify-center gap-1"
-                                        >
-                                            <Plus size={14} />
-                                            添加目标系列
-                                        </button>
-                                    )}
-                                    {onAddGoal && (
-                                        <button
-                                            onClick={() => onAddGoal()}
-                                            className="flex-1 py-2 text-stone-500 hover:text-stone-900 transition-colors text-xs font-medium uppercase tracking-wider flex items-center justify-center gap-1"
-                                        >
-                                            <Plus size={14} />
-                                            添加独立目标
-                                        </button>
-                                    )}
-                                </div>
-
-                                {/* 显示归档 Toggle */}
-                                {archivedCount > 0 && (
-                                    <div className="flex items-center justify-between py-4 mt-6 border-t border-stone-200">
-                                        <div className="flex items-center gap-3">
-                                            <Archive size={14} className="text-stone-400" />
-                                            <span className="text-xs text-stone-600 font-medium uppercase tracking-wider">
-                                                归档目标
-                                            </span>
-                                            <span className="text-[10px] text-stone-400 font-mono">
-                                                {archivedMajorGoals.length + archivedGoals.length}
-                                            </span>
-                                        </div>
-                                        <button
-                                            onClick={() => setShowArchived(!showArchived)}
-                                            className={`w-10 h-5 rounded-full p-0.5 transition-colors ${showArchived ? 'bg-stone-900' : 'bg-stone-200'}`}
-                                        >
-                                            <div
-                                                className={`w-4 h-4 rounded-full bg-white transition-transform ${showArchived ? 'translate-x-5' : ''}`}
-                                            />
-                                        </button>
-                                    </div>
-                                )}
-
-                                {/* 归档目标列表 */}
-                                {showArchived && (
-                                    <div className="mt-4">
-                                        {archivedMajorGoals.map(majorGoal => (
-                                            <MajorGoalCard
-                                                key={majorGoal.id}
-                                                majorGoal={majorGoal}
-                                                goals={inheritedGoals.filter(g => g.majorGoalId === majorGoal.id)}
-                                                logs={logs}
-                                                todos={todos}
-                                                categories={categories}
-                                                scopes={scopes}
-                                                todoCategories={todoCategories}
-                                                onEdit={onEditMajorGoal}
-                                                onDelete={onDeleteMajorGoal}
-                                                onArchive={onArchiveMajorGoal}
-                                                onAddChildGoal={(majorGoalId) => {
-                                                    // 传递 majorGoalId 给 onAddGoal
-                                                    if (onAddGoal) {
-                                                        // 需要找到对应的 majorGoal 对象
-                                                        const targetMajorGoal = majorGoals.find(mg => mg.id === majorGoalId);
-                                                        if (targetMajorGoal) {
-                                                            onAddGoal(targetMajorGoal);
-                                                        }
-                                                    }
-                                                }}
-                                                onEditChildGoal={onEditGoal}
-                                            />
-                                        ))}
-                                        {archivedGoals.map(goal => (
-                                            <GoalCard
-                                                key={goal.id}
-                                                goal={goal}
-                                                logs={logs}
-                                                todos={todos}
-                                                categories={categories}
-                                                scopes={scopes}
-                                                todoCategories={todoCategories}
-                                                onEdit={onEditGoal}
-                                                onDelete={onDeleteGoal}
-                                                onArchive={handleArchiveGoal}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </div>
+                    <section className="max-w-3xl mx-auto">
+                        <div className="mb-5 flex items-center justify-between">
+                            <h3 className="text-xs font-bold tracking-widest text-stone-500">目标</h3>
+                            <button type="button" onClick={onManageGoals} className="text-xs text-stone-600 underline underline-offset-4">管理目标</button>
+                        </div>
+                        <ScopeGoalList goals={goalsV2} scopeId={scope.id} context={{ logs, todos, categories, scopes, todoCategories, dailyReviews, checkTemplates }} onOpenGoal={onOpenGoalV2} includeArchived />
+                    </section>
                 );
 
             default:
@@ -921,18 +639,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
         }
     };
 
-    return isGoalBatchManaging ? (
-        <GoalBatchManageView
-            scopeId={scope.id}
-            goals={goals}
-            majorGoals={majorGoals}
-            onBack={() => setIsGoalBatchManaging(false)}
-            onSave={(nextMajorGoals, nextGoals) => {
-                onBatchUpdateGoals?.(nextMajorGoals, nextGoals);
-                setIsGoalBatchManaging(false);
-            }}
-        />
-    ) : (
+    return (
         <div className="desktop-reading-page h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-7 pt-4">
             {/* Header */}
             <div className="mb-6">

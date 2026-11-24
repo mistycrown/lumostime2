@@ -9,9 +9,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { JOURNAL_PAGE_GROUPS, JOURNAL_PART_GROUPS, journalPartsForPages, journalSectionsForParts, buildJournalModel, getJournalDataRange, getJournalDayPlans, getJournalQuickRange, parseJournalDateInput, journalCheckValue, journalTodoStatus, validateJournalOptions, type JournalExportData, type JournalExportOptions } from './journalExport';
-import type { DailyReview, GoalV2, Log, TodoItem } from '../types';
+import type { DailyReview, Goal, GoalV2, Log, TodoItem } from '../types';
 
 const options: JournalExportOptions = { startDate: '2026-10-19', endDate: '2026-10-25', sections: ['monthly', 'timeline'], paperSize: 'a4', includeCover: true, includeEmptyDays: false };
+
+it('migrates legacy-only PDF input but respects an explicitly empty authoritative collection', () => {
+  const legacy: Goal = { id: 'legacy', title: 'Legacy', scopeId: 's', metric: 'duration_raw', targetValue: 3600, startDate: options.startDate, endDate: options.endDate, status: 'active' };
+  expect(buildJournalModel(data({ goals: [legacy] }), options).goalsV2).toHaveLength(1);
+  expect(buildJournalModel(data({ goals: [legacy], goalsV2: [] }), options).goalsV2).toEqual([]);
+});
 const data = (patch: Partial<JournalExportData> = {}): JournalExportData => ({ logs: [], categories: [{ id: 'work', name: '工作', activities: [{ id: 'reading', name: '阅读' }] } as never], scopes: [], todos: [], todoCategories: [], dailyReviews: [], weeklyReviews: [], monthlyReviews: [], ...patch });
 const log = (start: string, end: string, patch: Partial<Log> = {}): Log => ({ id: 'log', activityId: 'reading', categoryId: 'work', startTime: new Date(start).getTime(), endTime: new Date(end).getTime(), duration: (new Date(end).getTime() - new Date(start).getTime()) / 1000, ...patch });
 const review = (date: string, patch: Partial<DailyReview> = {}): DailyReview => ({ id: date, date, createdAt: 0, updatedAt: 0, answers: [], ...patch });

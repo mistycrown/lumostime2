@@ -1,5 +1,6 @@
 /**
  * @file ScopeManageView.tsx
+ * @updated 2026-11-24: Provides labeled save/cancel actions for the scope-data group's manager.
  * @input Scope List
  * @output Created/Updated/Archived Scopes
  * @pos View (Settings Sub-page)
@@ -147,6 +148,7 @@ export const ScopeManageView: React.FC<ScopeManageViewProps> = ({
             {/* Header */}
             <div className="h-14 flex items-center justify-between px-5 bg-[#fdfbf7] border-b border-stone-100 sticky top-0 z-20">
                 <button
+                    aria-label="取消领域管理"
                     onClick={onBack}
                     className="p-2 -ml-2 text-stone-400 hover:text-stone-600 transition-colors"
                 >
@@ -154,6 +156,7 @@ export const ScopeManageView: React.FC<ScopeManageViewProps> = ({
                 </button>
                 <h1 className="font-serif font-bold text-lg text-stone-800">Scope Management</h1>
                 <button
+                    aria-label="保存领域管理"
                     onClick={handleSave}
                     className="p-2 -mr-2 text-stone-400 hover:text-stone-600 transition-colors"
                 >

@@ -1,5 +1,6 @@
 /**
  * @file TagsView.tsx
+ * @updated 2026-11-24: Groups tag and scope data with separate inline management entries.
  * @updated 2026-11-08: Arranges desktop category groups in two independent columns.
  * @updated 2026-08-06: Added archived tag index section and active-tag filtering.
  * @input Categories, Logs
@@ -15,7 +16,7 @@
  */
 import React, { useState, useMemo } from 'react';
 import { Log, Category } from '../types';
-import { ChevronDown, ChevronRight, Settings2, Archive } from 'lucide-react';
+import { ChevronDown, ChevronRight, Settings2, Archive, SlidersHorizontal } from 'lucide-react';
 import { BatchManageView } from './BatchManageView';
 import { IconRenderer } from '../components/IconRenderer';
 import { isActivityArchived, isCategoryArchived } from '../utils/archiveUtils';
@@ -33,9 +34,11 @@ interface TagsViewProps {
    onApplyTagBatchChanges?: (categories: Category[], migrations: Array<{ sourceActivityId: string; targetActivityId: string }>) => Promise<ActivityMigrationImpact[]>;
    isManaging: boolean;
    onStopManaging: () => void;
+   onStartManaging?: () => void;
+   scopeContent?: React.ReactNode;
 }
 
-export const TagsView: React.FC<TagsViewProps> = ({ logs, onSelectTag, onSelectCategory, categories, onUpdateCategories, onPreviewActivityMigration, onApplyTagBatchChanges, isManaging, onStopManaging }) => {
+export const TagsView: React.FC<TagsViewProps> = ({ logs, onSelectTag, onSelectCategory, categories, onUpdateCategories, onPreviewActivityMigration, onApplyTagBatchChanges, isManaging, onStopManaging, onStartManaging, scopeContent }) => {
    const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
    const [isArchivedExpanded, setIsArchivedExpanded] = useState(false);
 
@@ -96,9 +99,11 @@ export const TagsView: React.FC<TagsViewProps> = ({ logs, onSelectTag, onSelectC
          className="relative isolate h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-4 pt-4"
          id="tags-content"
       >
+         <h1 className="mb-7 hidden px-2 font-serif text-2xl font-semibold text-stone-700 md:block">Index</h1>
          <div className="flex justify-between items-center px-2 mb-4 text-[10px] text-stone-400 font-bold uppercase tracking-widest">
-            <span>Main Categories</span>
+            <h2>标签数据</h2>
             <div className="flex items-center gap-3">
+               {onStartManaging && <button type="button" onClick={onStartManaging} aria-label="批量管理标签" title="批量管理标签" className="p-1 text-stone-400 hover:text-stone-700"><SlidersHorizontal size={16} /></button>}
                <button
                   onClick={() => {
                      if (expandedCategories.size === activeCategories.length) {
@@ -252,6 +257,7 @@ export const TagsView: React.FC<TagsViewProps> = ({ logs, onSelectTag, onSelectC
                </div>}
             </div>
          )}
+         {scopeContent && <section aria-label="领域数据" className="mt-8 border-t border-stone-200 pt-6">{scopeContent}</section>}
       </div>
    );
 };

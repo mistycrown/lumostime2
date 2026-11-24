@@ -3,6 +3,7 @@
  * @updated 2026-11-10: Keeps the wide-screen custom-filter surface offset from the persistent navigation rail.
  * @updated 2026-10-04: Key focus editors by session identity to commit and reset note drafts.
  * @file App.tsx
+ * @updated 2026-11-24: Includes migrated goals in backups, resets and clearing.
  * @updated 2026-11-22: Hides bottom navigation while the todo schedule assignment modal is open.
  * @updated 2026-11-12: Routes mobile Timeline reselection directly through the shared three-layout cycle.
  * @updated 2026-11-10: Includes multi-day view in the repeated Timeline navigation cycle.
@@ -97,6 +98,7 @@ import { TimerFloating } from './components/TimerFloating';
 import { AddLogModal } from './components/AddLogModal';
 import { TodoDetailModal } from './components/TodoDetailModal';
 import { GoalEditor } from './components/GoalEditor';
+import { createGoalExamples } from './constants/goalExamples';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ReferenceDeleteModal } from './components/ReferenceDeleteModal';
 import { getTodoReferenceDeleteTargets } from './utils/referenceDeleteTargets';
@@ -413,7 +415,7 @@ const AppContent: React.FC = () => {
     setCurrentView(view);
   }, [currentView, defaultTimelineLayout, handleTimelineReselect, setCurrentView]);
 
-  const { categories, scopes, goals, goalsV2, majorGoals, setCategories, setScopes, setGoals, setMajorGoals, handleUpdateActivity } = useCategoryScope();
+  const { categories, scopes, goals, goalsV2, setGoalsV2, majorGoals, setCategories, setScopes, setGoals, setMajorGoals, handleUpdateActivity } = useCategoryScope();
   const [routines, setRoutines] = useState<Routine[]>(() => loadRoutines());
   const [activeRoutineRun, setActiveRoutineRun] = useState<ActiveRoutineRun | null>(() => loadActiveRoutineRun());
   const activeRoutineRunRef = useRef<ActiveRoutineRun | null>(activeRoutineRun);
@@ -492,7 +494,7 @@ const AppContent: React.FC = () => {
     const customColorGroup = customColorGroupService.getGroup();
     
     const data = {
-      logs, nodes, nodeCategories, todos, categories, todoCategories, collections, collectionEntries, scopes, goals, majorGoals,
+      logs, nodes, nodeCategories, todos, categories, todoCategories, collections, collectionEntries, scopes, goals, goalsV2, goalSchemaVersion: 2, majorGoals,
       autoLinkRules, reviewTemplates, checkTemplates, dailyReviews, weeklyReviews,
       monthlyReviews, onThisDayEntries, customNarrativeTemplates, userPersonalInfo, customStickerSets, customStickers, filters,
       memoirFilterConfig,
@@ -1364,7 +1366,7 @@ const AppContent: React.FC = () => {
             onSelectGoal={(goal) => {
               searchManager.handleCloseSearch();
               setGoalV2DetailId(goal.id);
-              setCurrentView(AppView.GOALS);
+              setCurrentView(AppView.SCOPE);
             }}
           />
         </React.Suspense>
@@ -1419,6 +1421,7 @@ const AppContent: React.FC = () => {
               setCategories(CATEGORIES);
               setScopes(SCOPES);
               setTodoCategories(MOCK_TODO_CATEGORIES);
+              setGoalsV2(createGoalExamples());
               setGoals(INITIAL_GOALS);
               setMajorGoals([]);
               setReviewTemplates(DEFAULT_REVIEW_TEMPLATES);
@@ -1448,6 +1451,7 @@ const AppContent: React.FC = () => {
               setNodes([]);
               setNodeCategories([]);
               setTodos([]);
+              setGoalsV2([]);
               setGoals([]);
               setMajorGoals([]);
               setScopes([]);

@@ -72,7 +72,7 @@ let savedScope: Scope = { id: 'scope', name: '阅读领域', icon: '域', isArch
 const ScopeProbe = () => {
   const [scope, setScope] = useState(savedScope);
   return <ScopeDetailView scope={scope} onUpdate={(next) => { savedScope = next; setScope(next); }}
-    logs={logs} categories={categories} todos={[]} goals={[]} majorGoals={[]} onBack={() => undefined} />;
+    logs={logs} categories={categories} todos={[]} goalsV2={[]} onManageGoals={() => undefined} onBack={() => undefined} />;
 };
 let savedCategory = categories[0];
 const CategoryProbe = () => {

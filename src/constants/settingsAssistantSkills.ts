@@ -26,7 +26,7 @@ import { SCENE_NAVIGATION_TARGETS, SCENE_REVIEW_OFFSETS } from '../services/scen
 export const SETTINGS_ASSISTANT_SKILLS = [
   { id: 'activity_system', title: '活动与关联体系', available: true, description: '按明确指令调整标签、领域、待办及关联，预览确认后保存。' },
   { id: 'time_blocks', title: '时间块场景', available: true, description: '按用户指定的分组、时段、卡片和切换规则调整场景。' },
-  { id: 'goal_breakdown', title: '目标设置', available: true, description: '按用户指定的系列、子目标、数值、时间和统计条件设置目标。' },
+  { id: 'goal_breakdown', title: '目标设置', available: true, description: '按用户指定的目标、推进项、数值、时间和统计条件设置目标。' },
   { id: 'achievement_rules', title: '成就瓶规则', available: true, description: '按用户指定的对象、统计单位和光点数调整规则，确认后保存并重算。' }
 ] as const;
 
@@ -133,28 +133,20 @@ export const GOAL_BREAKDOWN_SKILL = {
   id: 'goal_breakdown', version: 2, title: '目标设置',
   workflow: [
     ...SETTINGS_ASSISTANT_INSTRUCTION_POLICY,
-    '按用户指定的目标系列和子目标设置。仅给出大目标或要求“帮我拆解”时，询问具体子目标、时间、数值、领域及指标中缺少的必要项；不自行拆阶段、分配额度或推测截止日期。',
-    '先读取goals.structure。可按ID或名称查看；用系列ID可读到其子目标。新增/指定领域时读取scopes.catalog，更改筛选时读取setup.structure的对应类型。',
-    '目标系列是 MajorGoal，阶段目标是 Goal。系列和阶段目标必须使用同一领域与统计指标；阶段目标按时间顺序拆解，整体时间覆盖系列目标。',
-    '统计指标只使用 duration_raw、duration_weighted、duration_limit、task_count、frequency_days、record_count。三种时长目标值单位为秒；频率单位为天；其余单位为次数。不能把小时数直接填入时长 targetValue。',
-    'startDate/endDate 使用 YYYY-MM-DD，startDate 不晚于 endDate。指标目标值必须大于0。切换指标时必须明确新目标值。统计筛选仅使用用户指定条件。',
-    'filterActivityIds 必须使用 setup.structure 中存在且未归档的活动 ID；filterTodoCategories 和 filterTodoCategorySource 必须使用真实待办分类 ID。不得用名称代替 ID。filterExpression 只在用户确认具体规则含义后设置。',
-    '已有对象用真实id和变更字段，例如goals:[{id:"真实ID",targetValue:18000}]即可修改为5小时。新增用唯一ref并提供必填字段，新阶段目标可继承所属系列的领域、指标和筛选。motivation可设置目标动机，description用于系列描述。空字符串可清除文字，筛选ID用空数组清除。',
-    '归档和恢复分别用status=archived/active，仅适用于已有对象。系列归档或恢复会同步其阶段目标。移动阶段归属用真实majorGoalId，解除关联用majorGoalId=null；新系列可用majorGoalRef。不能设定已完成、未达成或进度。',
-    '明确删除某个目标时使用deleteGoalIds。删除系列用deleteMajorGoals:[{id:"真实系列ID",deleteChildren:true或false}]，同时删子目标或将子目标保留为独立目标必须由用户明确决定。助手预览显示受影响对象。',
-    '系列筛选或指标变更可能影响所有阶段目标，必须将继承后的结果一并展示。任何不匹配的阶段目标都先询问具体处理方式，不能自行调整或静默覆盖。',
-    '新版目标使用 v2Goals 字段：每个目标容器至少包含一个 log_metric、todo_project、habit_rate 或 manual_milestone 推进项，必须保留 schemaVersion=2、scopeId、起止日期、status、adjustments 和元数据。更新已有目标时保留未指定的推进项与调整历史，先生成预览，用户确认后才原子写入并可撤销。'
+    '先读取 goals.structure 和 scopes.catalog。目标已迁移到 schemaVersion=2，唯一业务结构为目标容器与其 items 推进项。',
+    '仅使用 v2Goals 提案；不要写 majorGoals、goals、majorGoalRef 或旧删除字段。旧集合仅为只读回滚快照。旧系列已迁移为一个容器内的一条推进项，阶段在该项 checkpoints 中。',
+    '容器必须保留 scopeId、起止日期、status、adjustments、order、createdAt、updatedAt、schemaVersion=2。推进项可为 log_metric、todo_project、habit_rate、manual_milestone。',
+    '更改已有目标须保留未指定字段、推进项、统计窗口和调整历史；先读取真实ID和现有内容，生成完整目标的预览，用户确认后原子写入并支持撤销。',
+    '仅按用户指定的时间、数值和里程碑设置；缺少必要字段时先询问。时长目标存秒，日课 targetRate 为 0.01 至 1，权重与目标值必须大于0。'
   ],
   schema: {
     kind: 'goal_proposal',
     proposal: {
       title: '完成博士论文的阶段拆解',
-      majorGoals: [{ ref: 'thesis', title: '完成博士论文', scopeId: '从领域目录读取的ID', metric: 'duration_raw', targetValue: 360000, startDate: '2026-11-10', endDate: '2027-06-30' }],
-      goals: [{ ref: 'chapter', title: '完成第三章', scopeId: '从领域目录读取的ID', metric: 'duration_raw', targetValue: 72000, startDate: '2026-11-10', endDate: '2026-12-31', majorGoalRef: 'thesis' }],
       v2Goals: [{ id: '新建时生成唯一ID', title: '完成博士论文', scopeId: '从领域目录读取的真实ID', startDate: '2026-11-10', endDate: '2027-06-30', status: 'active', schemaVersion: 2, items: [{ id: 'writing', title: '论文写作投入', kind: 'log_metric', metric: 'duration_raw', targetValue: 360000, weight: 1, order: 0 }], adjustments: [], order: 1, createdAt: 'ISO 时间', updatedAt: 'ISO 时间' }]
     }
   },
-  constraints: 'majorGoals 最多12项，goals 最多48项，单方案对象总数最多60。ID/ref 必须符合已读取结构；同一系列的阶段目标需与系列领域和指标一致。'
+  constraints: '仅使用 v2Goals，容器与推进项ID必须唯一。所有领域、待办、日课和活动属性引用必须来自真实目录。'
 };
 
 export const ACHIEVEMENT_RULES_SKILL = {

@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('./imageService', () => ({ imageService: { getImageUrl: vi.fn() } }));
 import { DEFAULT_CHECK_TEMPLATES, INITIAL_GOALS, INITIAL_LOGS } from '../constants';
+import { createGoalExamples } from '../constants/goalExamples';
 import { REVIEW_KEYS } from '../constants/storageKeys';
 import { normalizeCheckTemplates } from '../utils/checkItemNormalizer';
 import { defaultActivitySetupState } from './__tests__/activitySetupFixtures';
@@ -38,6 +39,18 @@ const fixture = () => {
 };
 
 describe('settings assistant first-use choice', () => {
+  it('clears untouched v2 examples but preserves personalized goals and their scope dependencies', async () => {
+    const h = fixture();
+    const examples = createGoalExamples(new Date(2026, 10, 24));
+    const personalized = { ...examples[0], id: 'personal-goal', title: '我的论文计划' };
+    h.state.goalsV2 = [...examples, personalized];
+    h.records.set('data:goals_v2', structuredClone(h.state.goalsV2));
+    h.dependencies.push({ kind: 'data', key: 'goals_v2', label: '目标', value: structuredClone(h.state.goalsV2) });
+    await h.commands.choose('clear');
+    expect(h.state.goalsV2).toEqual([personalized]);
+    expect(h.records.get('data:goals_v2')).toEqual([personalized]);
+    expect(h.state.scopes.some((scope) => scope.id === personalized.scopeId)).toBe(true);
+  });
   it('only inspects by default, then records keep without modifying example data', async () => {
     const h = fixture(); const original = structuredClone(h.state);
     expect(await h.commands.loadChoice()).toBeNull();

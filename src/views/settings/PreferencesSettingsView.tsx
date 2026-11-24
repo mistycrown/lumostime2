@@ -188,7 +188,7 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
         { key: 'record:tags', label: '活动' }, { key: 'record:scenes', label: '场景' },
         { key: 'todo:list', label: '列表' }, { key: 'todo:week', label: '周视图' }, { key: 'todo:bento', label: '八宫格' }, { key: 'todo:month', label: '月视图' }, { key: 'todo:multi-day', label: '多日视图' },
         { key: 'timeline:timeline', label: '时间线' }, { key: 'timeline:schedule', label: 'bento' }, { key: 'timeline:todo', label: '待办栏' }, { key: 'timeline:color', label: '快速着色' },
-        { key: 'index:tags', label: '标签' }, { key: 'index:scopes', label: '领域' },
+        { key: 'index:tags', label: '标签' }, { key: 'index:scopes', label: '目标' },
         { key: 'review:chronicle', label: 'chronicle' }, { key: 'review:memoir', label: 'memoir' }
     ];
     const desktopShortcutOptions: Array<{ key: DesktopShortcutKey; label: string }> = [
@@ -1035,7 +1035,7 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
                                         {defaultView === 'REVIEW' && '档案'}
                                         {defaultView === 'TAGS' && '索引'}
                                         {defaultView === 'STATS' && '统计页'}
-                                        {defaultView === 'SCOPE' && '领域'}
+                                        {defaultView === 'SCOPE' && '目标'}
                                     </span>
                                     <ChevronDown
                                         size={14}
@@ -1162,7 +1162,7 @@ export const PreferencesSettingsView: React.FC<PreferencesSettingsViewProps> = (
                                             : 'text-stone-400 hover:text-stone-600'
                                     }`}
                                 >
-                                    Scopes
+                                    目标
                                 </button>
                             </div>
                         </div>

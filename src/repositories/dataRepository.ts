@@ -1,6 +1,6 @@
 ﻿/**
  * @file dataRepository.ts
- * @updated 2026-11-23: Reuses committed v2 goals when concurrent hydration wins the migration transaction.
+ * @updated 2026-11-24: Retries legacy goal migration after a source edit races the conditional write.
  * @updated 2026-11-11: Exposes persisted-source flags so Dream excludes first-install samples.
  * @updated 2026-11-23: Backs up and conditionally migrates legacy goals to the v2 collection.
  * @updated 2026-11-08: Retries failed initialization and releases legacy copies after migration, retaining conflicting versions in IndexedDB.
@@ -62,6 +62,7 @@ import {
 } from '../types';
 import { normalizeDailyReviews, normalizeMonthlyReviews, normalizeWeeklyReviews } from '../utils/checkItemNormalizer';
 import { migrateLegacyGoals } from '../utils/goalMigration';
+import { createGoalExamples } from '../constants/goalExamples';
 import { validateGoalV2 } from '../utils/goalValidation';
 import { normalizeAchievementRedemptionRecordFunding, normalizeAchievementStarValue } from '../utils/achievementUtils';
 import { LOCAL_STORAGE_RECOVERY_META_KEY, storageRepository, StorageRepository, type StorageWrite } from './storageRepository';
@@ -431,50 +432,56 @@ export class DataRepository {
 
     let resolvedGoalsV2 = goalsV2;
     if (resolvedGoalsV2 === null) {
-      const legacyGoals = goals ?? INITIAL_GOALS;
-      const legacyMajorGoals = majorGoals ?? [];
-      const backup: GoalV2MigrationBackup = {
-        schemaVersion: 1,
-        createdAt: new Date().toISOString(),
-        goals: legacyGoals,
-        majorGoals: legacyMajorGoals
+      const migrationContext = {
+        logs: logs ?? INITIAL_LOGS,
+        todos: todos ?? INITIAL_TODOS,
+        categories: categories ?? CATEGORIES,
+        scopes: scopes ?? SCOPES,
+        todoCategories: todoCategories ?? MOCK_TODO_CATEGORIES,
+        dailyReviews: normalizeDailyReviews(storedDailyReviews ?? INITIAL_DAILY_REVIEWS)
       };
-      const migratedGoals = migrateLegacyGoals({
-        goals: legacyGoals,
-        majorGoals: legacyMajorGoals,
-        context: {
-          logs: logs ?? INITIAL_LOGS,
-          todos: todos ?? INITIAL_TODOS,
-          categories: categories ?? CATEGORIES,
-          scopes: scopes ?? SCOPES,
-          todoCategories: todoCategories ?? MOCK_TODO_CATEGORIES,
-          dailyReviews: normalizeDailyReviews(storedDailyReviews ?? INITIAL_DAILY_REVIEWS)
+      // A source edit can arrive between the initial parallel read and the
+      // conditional migration write. Re-read and retry so startup converges
+      // on the latest legacy snapshot instead of failing hydration.
+      for (let attempt = 0; attempt < 3 && resolvedGoalsV2 === null; attempt += 1) {
+        const storedLegacyGoals = attempt === 0 ? goals : await this.repository.getData<Goal[]>(REPOSITORY_KEYS.GOALS);
+        const storedLegacyMajorGoals = attempt === 0 ? majorGoals : await this.repository.getData<MajorGoal[]>(REPOSITORY_KEYS.MAJOR_GOALS);
+        const legacyGoals = storedLegacyGoals ?? INITIAL_GOALS;
+        const legacyMajorGoals = storedLegacyMajorGoals ?? [];
+        const backup: GoalV2MigrationBackup = {
+          schemaVersion: 1,
+          createdAt: new Date().toISOString(),
+          goals: legacyGoals,
+          majorGoals: legacyMajorGoals
+        };
+        const isNewInstall = storedLegacyGoals === null && storedLegacyMajorGoals === null && categories === null && scopes === null;
+        const migratedGoals = isNewInstall ? createGoalExamples() : migrateLegacyGoals({ goals: legacyGoals, majorGoals: legacyMajorGoals, context: migrationContext });
+        const expected: StorageWrite[] = [
+          { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: null },
+          { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: storedLegacyGoals },
+          { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: storedLegacyMajorGoals },
+          { namespace: 'meta', key: GOAL_V2_MIGRATION_META_KEY, value: null }
+        ];
+        const writes: StorageWrite[] = [
+          { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: migratedGoals },
+          { namespace: 'meta', key: GOAL_V2_MIGRATION_META_KEY, value: backup }
+        ];
+        if (!this.repository.compareAndSetBatch) {
+          await this.repository.setMeta(GOAL_V2_MIGRATION_META_KEY, backup);
+          await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, migratedGoals);
+          resolvedGoalsV2 = migratedGoals;
+          break;
         }
-      });
-      const expected: StorageWrite[] = [
-        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: null },
-        { namespace: 'data', key: REPOSITORY_KEYS.GOALS, value: goals },
-        { namespace: 'data', key: REPOSITORY_KEYS.MAJOR_GOALS, value: majorGoals },
-        { namespace: 'meta', key: GOAL_V2_MIGRATION_META_KEY, value: null }
-      ];
-      const writes: StorageWrite[] = [
-        { namespace: 'data', key: REPOSITORY_KEYS.GOALS_V2, value: migratedGoals },
-        { namespace: 'meta', key: GOAL_V2_MIGRATION_META_KEY, value: backup }
-      ];
-      if (this.repository.compareAndSetBatch) {
         if (await this.repository.compareAndSetBatch(expected, writes)) {
           resolvedGoalsV2 = migratedGoals;
-        } else {
-          // Another hydration or window may have committed the migration first.
-          resolvedGoalsV2 = await this.repository.getData<GoalV2[]>(REPOSITORY_KEYS.GOALS_V2);
-          if (resolvedGoalsV2 === null) {
-            throw new Error('目标数据在迁移期间发生变化，未写入 goals_v2；请重新加载后重试。');
-          }
+          break;
         }
-      } else {
-        await this.repository.setMeta(GOAL_V2_MIGRATION_META_KEY, backup);
-        await this.repository.setData(REPOSITORY_KEYS.GOALS_V2, migratedGoals);
-        resolvedGoalsV2 = migratedGoals;
+        // Another reader may have completed the migration while this reader
+        // was writing. Reuse its committed value when available.
+        resolvedGoalsV2 = await this.repository.getData<GoalV2[]>(REPOSITORY_KEYS.GOALS_V2);
+      }
+      if (resolvedGoalsV2 === null) {
+        throw new Error('目标数据在迁移期间持续变化，未写入 goals_v2；请稍后重试。');
       }
     }
 
@@ -650,6 +657,9 @@ export class DataRepository {
 
   async saveGoals(goals: Goal[]): Promise<void> {
     await this.initialize();
+    if (await this.repository.getData(REPOSITORY_KEYS.GOALS_V2) !== null) {
+      throw new Error('旧目标已迁移，仅作回滚保留，请使用目标容器。');
+    }
     await this.repository.setData(REPOSITORY_KEYS.GOALS, goals);
   }
 
@@ -662,6 +672,9 @@ export class DataRepository {
 
   async saveMajorGoals(majorGoals: MajorGoal[]): Promise<void> {
     await this.initialize();
+    if (await this.repository.getData(REPOSITORY_KEYS.GOALS_V2) !== null) {
+      throw new Error('旧目标系列已迁移，仅作回滚保留，请使用目标容器。');
+    }
     await this.repository.setData(REPOSITORY_KEYS.MAJOR_GOALS, majorGoals);
   }
 

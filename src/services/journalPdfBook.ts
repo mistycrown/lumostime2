@@ -1,5 +1,6 @@
 /**
  * @file journalPdfBook.ts
+ * @updated 2026-11-24: Uses migrated goal containers as the only displayed goal source.
  * @input Date-bounded journal model and measured writer
  * @output Annual front matter followed by interleaved month/week/day journal pages
  * @pos Service (Journal book composition)
@@ -13,8 +14,6 @@
  * @updated 2026-11-15: Restricts optional daily details to rich records and skips dates with no matching records.
  */
 import { JOURNAL_COLORS as C } from './journalPdfTheme';
-import type { Goal, MajorGoal } from '../types';
-import { formatGoalValue } from '../utils/goalUtils';
 import { getJournalDailyDetail, getJournalDayPlans, journalHasPart, shiftJournalDate, type JournalDay, type JournalPart } from '../utils/journalExport';
 import { dateLabel, rangeLabel, stats, writeCheckMatrix, writePlans, type JournalPdfProgress, type JournalPdfWriter } from './journalPdfLayout';
 import { journalReviewLines, writeJournalCalendar, type JournalReview } from './journalPdfOverview';
@@ -51,34 +50,6 @@ const writeYear = (w: JournalPdfWriter, year: number, days: JournalDay[]): void 
       if (review?.cite) writeJournalMarkdown(w, review.cite);
       if (review?.summary) writeJournalMarkdown(w, review.summary);
     }
-  }
-  const goals = journalHasPart(model.options, 'goals') ? model.goals.filter((goal) => goal.startDate <= `${year}-12-31` && goal.endDate >= `${year}-01-01`) : [];
-  if (goals.length) {
-    w.startPage(`${year} 目标与子目标`, `进度截至 ${model.options.endDate}`);
-    if (model.options.paperSize === 'a4') w.beginColumns(3);
-    const writeGoal = (goal: Goal | MajorGoal, child = false) => {
-      w.ensure(85);
-      w.heading(child ? '子目标' : '目标');
-      writeJournalMarkdown(w, goal.title);
-      const state = goal.status === 'completed' ? '已完成' : goal.status === 'archived' ? '已归档' : goal.status === 'failed' ? '未达成' : '进行中';
-      w.paragraph(`${goal.startDate} — ${goal.endDate} ${state}`, 8, MUTED, 0, 'print');
-      const progress = model.goalProgress[goal.id];
-      if (progress) {
-        w.ensure(38);
-        w.paragraph(`${formatGoalValue(progress.current, goal.metric)} / ${formatGoalValue(progress.target, goal.metric)} ${progress.percentage.toFixed(0)}%`, 9, ACCENT, 0, 'print');
-        w.rect(w.margin, w.y, w.contentWidth, 3, C.fill);
-        w.rect(w.margin, w.y, w.contentWidth * Math.max(0, Math.min(1, progress.percentage / 100)), 3, ACCENT);
-        w.y += 12;
-      }
-      if (goal.motivation) writeJournalMarkdown(w, goal.motivation);
-      if ('description' in goal && goal.description) writeJournalMarkdown(w, goal.description);
-    };
-    const majorIds = new Set(model.majorGoalIds);
-    goals.filter((goal) => majorIds.has(goal.id)).forEach((major) => {
-      writeGoal(major);
-      goals.filter((goal) => 'majorGoalId' in goal && goal.majorGoalId === major.id).forEach((goal) => writeGoal(goal, true));
-    });
-    goals.filter((goal) => !majorIds.has(goal.id) && !('majorGoalId' in goal && goal.majorGoalId && goals.some((parent) => parent.id === goal.majorGoalId))).forEach((goal) => writeGoal(goal));
   }
   const goalsV2 = model.goalsV2.filter(({ goal }) => goal.startDate.startsWith(String(year)) || goal.endDate.startsWith(String(year)) || (goal.startDate < `${year}-01-01` && goal.endDate > `${year}-12-31`));
   if (journalHasPart(model.options, 'goals') && goalsV2.length) {

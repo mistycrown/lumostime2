@@ -1,6 +1,6 @@
 /**
  * @file constants.ts
- * @updated 2026-11-23: Adds the independent v2 goal overview route title.
+ * @updated 2026-11-24: Reuses the scope entry for goals and adds a numeric reading attribute to examples.
  * @input None
  * @output Static Data (Colors, Categories, Initial States, Templates)
  * @pos Global Configuration & Static Data
@@ -10,6 +10,7 @@
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
 import { Category, Log, AppView, TodoCategory, TodoItem, Scope, Goal, ReviewTemplate, DailyReview, NarrativeTemplate, CheckTemplate } from './types';
+import { createGoalExampleReviews } from './constants/goalExampleReviews';
 
 // --- Default User Personal Info ---
 export const DEFAULT_USER_PERSONAL_INFO = `我是一名正在攻读博士学位的研究生，我对AI技术充满热情。我相信持续学习和自我反思的力量，希望成为一个既有深度又有广度的学者。`;
@@ -89,7 +90,8 @@ export const CATEGORIES: Category[] = [
     activities: [
       { id: 'meeting', name: '上课开会', icon: '🏫', color: 'bg-emerald-100 text-emerald-700', heatmapMin: 0, heatmapMax: 240 },
       { id: 'self_study', name: '网课自学', icon: '💻', color: 'bg-teal-100 text-teal-700', heatmapMin: 0, heatmapMax: 240 },
-      { id: 'reading', name: '书籍文献', icon: '📖', color: 'bg-green-100 text-green-700', heatmapMin: 0, heatmapMax: 240 },
+      { id: 'reading', name: '书籍文献', icon: '📖', color: 'bg-green-100 text-green-700', heatmapMin: 0, heatmapMax: 240,
+        attributes: [{ id: 'reading-pages', name: '阅读页数', type: 'number', valueType: 'number', unit: '页', order: 0, createdAt: 0, updatedAt: 0 }] },
       { id: 'coding', name: '代码编程', icon: '👾', color: 'bg-cyan-100 text-cyan-700', heatmapMin: 0, heatmapMax: 240 },
       { id: 'writing', name: '论文写作', icon: '✒️', color: 'bg-lime-100 text-lime-700', heatmapMin: 0, heatmapMax: 240 },
     ]
@@ -243,11 +245,15 @@ export const INITIAL_TODOS: TodoItem[] = [
     defaultScopeIds: ['s2'], // 博士课题
     note: '实验数据分析部分'
   },
+  { id: 't_thesis_outline', parentTodoId: 't_thesis_1', categoryId: 'thesis', title: '确认章节提纲', isCompleted: true, completedAt: new Date(NOW - DAY_MS).toISOString(), defaultScopeIds: ['s2'] },
+  { id: 't_thesis_draft', parentTodoId: 't_thesis_1', categoryId: 'thesis', title: '撰写分析初稿', isCompleted: false, defaultScopeIds: ['s2'] },
+  { id: 't_thesis_extra', parentTodoId: 't_thesis_1', categoryId: 'thesis', title: '已取消的补充实验', isCompleted: false, abandonedAt: new Date(NOW - DAY_MS).toISOString(), defaultScopeIds: ['s2'] },
   {
     id: 't_thesis_2',
     categoryId: 'thesis',
     title: '整理文献综述',
-    isCompleted: false,
+    isCompleted: true,
+    completedAt: new Date(NOW - DAY_MS).toISOString(),
     linkedCategoryId: 'study',
     linkedActivityId: 'reading',
     defaultScopeIds: ['s1'], // 专业输入
@@ -344,6 +350,11 @@ export const INITIAL_TODOS: TodoItem[] = [
 ];
 
 export const INITIAL_LOGS: Log[] = [
+  { id: 'l_goal_reading_1', activityId: 'reading', categoryId: 'study', scopeIds: ['s1'], linkedTodoId: 't_thesis_2', startTime: new Date(NOW - 5 * DAY_MS).setHours(9, 0, 0, 0), endTime: new Date(NOW - 5 * DAY_MS).setHours(11, 0, 0, 0), duration: 7200, focusScore: 4, attributeValues: [{ attributeId: 'reading-pages', value: 45 }], note: '核心文献精读，整理研究方法对比。' },
+  { id: 'l_goal_reading_2', activityId: 'reading', categoryId: 'study', scopeIds: ['s1'], linkedTodoId: 't_thesis_2', startTime: new Date(NOW - DAY_MS).setHours(8, 0, 0, 0), endTime: new Date(NOW - DAY_MS).setHours(9, 30, 0, 0), duration: 5400, focusScore: 5, attributeValues: [{ attributeId: 'reading-pages', value: 30 }], note: '补充文献综述，梳理最近五年的研究脉络。' },
+  { id: 'l_goal_limit_1', activityId: 'surf', categoryId: 'eros', scopeIds: ['s4'], startTime: new Date(NOW - 14 * DAY_MS).setHours(18, 0, 0, 0), endTime: new Date(NOW - 14 * DAY_MS).setHours(22, 0, 0, 0), duration: 14400, note: '周末浏览社区和资讯。' },
+  { id: 'l_goal_limit_2', activityId: 'surf', categoryId: 'eros', scopeIds: ['s4'], startTime: new Date(NOW - 7 * DAY_MS).setHours(16, 0, 0, 0), endTime: new Date(NOW - 7 * DAY_MS).setHours(22, 0, 0, 0), duration: 21600, note: '连续刷资讯超出了原定安排，下周减少推荐流。' },
+  { id: 'l_goal_limit_3', activityId: 'surf', categoryId: 'eros', scopeIds: ['s4'], startTime: new Date(NOW - DAY_MS).setHours(19, 0, 0, 0), endTime: new Date(NOW - DAY_MS).setHours(21, 30, 0, 0), duration: 9000, note: '本周浏览时间有所控制。' },
   // ==================== TODAY (Dec 7) ====================
   {
     id: 'l_today_1',
@@ -460,6 +471,7 @@ export const INITIAL_LOGS: Log[] = [
     startTime: new Date(NOW - 3 * DAY_MS).setHours(20, 0, 0, 0), endTime: new Date(NOW - 3 * DAY_MS).setHours(21, 30, 0, 0),
     duration: 1.5 * 3600,
     scopeIds: ['s1'],
+    attributeValues: [{ attributeId: 'reading-pages', value: 35 }],
     focusScore: 3
   },
 
@@ -598,12 +610,11 @@ export const VIEW_TITLES: Record<AppView, string> = {
   [AppView.DAILY_CHECKS]: '日课总览',
   [AppView.DAILY_CHECK_DETAIL]: '日课详情',
   [AppView.TAGS]: '标签管理',
-  [AppView.SCOPE]: '领域',
+  [AppView.SCOPE]: '目标',
   [AppView.TODO]: 'TODO',
   [AppView.REVIEW]: 'Chronicle',
   [AppView.SETTINGS]: '设置',
   [AppView.SCENE]: '场景',
-  [AppView.GOALS]: '目标总览',
 };
 
 // ========== Daily Review Templates (每日回顾模板) ==========
@@ -758,7 +769,7 @@ export const DEFAULT_REVIEW_TEMPLATES: ReviewTemplate[] = [
   }
 ];
 
-export const INITIAL_DAILY_REVIEWS: DailyReview[] = [];
+export const INITIAL_DAILY_REVIEWS: DailyReview[] = createGoalExampleReviews(INITIAL_LOGS);
 
 // ========== Check Templates (日课模板) ==========
 

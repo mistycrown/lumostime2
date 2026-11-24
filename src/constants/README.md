@@ -1,6 +1,6 @@
 # Constants Directory
 
-Update 2026-11-23: `VIEW_TITLES` includes the independent v2 goal workspace route.
+Update 2026-11-24: `goalExamples.ts` ships editable multi-source v2 examples backed by real default logs, todo children and derived daily reviews; `goalHints.ts` keeps field guidance in the shared `FeatureHint` component.
 
 Update 2026-11-18: Settings profile v11 accepts an optional scene proposal reply. The scene skill demonstrates an edit addressed by existing IDs that supplies only the two changed time boundaries.
 

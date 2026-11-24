@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-24: `ScopeGoalList` is shared by the scope index and detail screens so both render only evaluator-backed v2 goal containers.
+
 Update 2026-11-23: `GoalV2Editor` adds date presets, parent-todo search/category filtering, leaf-task previews, optional milestone due dates, adjustment reasons and weekly/monthly checkpoint generation.
 
 Update 2026-11-23: Weekly/monthly goal review snapshots report period habit keep rates and behind-schedule checkpoints.
@@ -16,7 +18,7 @@ Update 2026-11-23: `SearchView` includes v2 goals, progress-item names and miles
 
 Update 2026-11-23: `GoalV2Editor` edits checkpoint windows with digit-only dates and validates positive targets plus non-overlapping limit phases before saving.
 
-Update 2026-11-23: Bottom and desktop navigation expose the independent v2 goal overview entry.
+Update 2026-11-24: Goals reuse the original domain navigation slot. Tags and domains share the Index page, with icon-only batch-management controls; the Goals submenu opens the grouped overview and standalone tabbed details.
 
 Update 2026-11-22: `TodoScheduleAssignModal` hides the bottom navigation while open. Its `New` tab creates an unlinked `quick` todo in the reserved `小事` category, so category and activity-tag selection are omitted.
 

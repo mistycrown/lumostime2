@@ -1,6 +1,6 @@
 /**
  * @file CategoryScopeContext.tsx
- * @updated 2026-11-23: Hydrates and persists the v2 goal collection alongside legacy goals.
+ * @updated 2026-11-24: Persists only v2 goals; legacy collections remain rollback snapshots.
  * @updated 2026-11-09: Refreshes running timers when confirmed setup changes only an activity's UI icon.
  * @description Manages categories, scopes, and legacy/v2 goal collections with async repository hydration and persistence.
  * @updated 2026-08-11: Reports failed category and goal hydration through the bootstrap recovery screen.
@@ -143,15 +143,7 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
     });
   }, [canPersist, isReady, scopes]);
 
-  useEffect(() => {
-    if (!isReady || !canPersist) {
-      return;
-    }
 
-    void dataRepository.saveGoals(goals).catch((error) => {
-      console.error('[CategoryScopeContext] Failed to persist goals', error);
-    });
-  }, [canPersist, isReady, goals]);
 
   useEffect(() => {
     if (!isReady || !canPersist) return;
@@ -160,15 +152,7 @@ export const CategoryScopeProvider: React.FC<CategoryScopeProviderProps> = ({
     });
   }, [canPersist, goalsV2, isReady]);
 
-  useEffect(() => {
-    if (!isReady || !canPersist) {
-      return;
-    }
 
-    void dataRepository.saveMajorGoals(majorGoals).catch((error) => {
-      console.error('[CategoryScopeContext] Failed to persist major goals', error);
-    });
-  }, [canPersist, isReady, majorGoals]);
 
   useEffect(() => {
     if (!isReady || !canPersist || isHydratingRef.current || !isTimestampTrackingReadyRef.current) {

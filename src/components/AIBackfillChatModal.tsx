@@ -588,11 +588,12 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
   const activitySetupUsageRef = useRef(activitySetupUsage); activitySetupUsageRef.current = activitySetupUsage;
   const activitySetupProfile = useMemo(() => isDataReady && isCategoryScopeReady ? getActivitySetupProfile(categories, activitySetupUsage) : undefined, [isDataReady, isCategoryScopeReady, categories, activitySetupUsage]);
   const activitySetupMigration = useActivitySetupMigration();
-  const initialDataRef = useRef({ logs, goals, categories, scopes, todos, todoCategories, autoLinkRules, checkTemplates, activeTimerCount: activeSessions.length });
-  initialDataRef.current = { logs, goals, categories, scopes, todos, todoCategories, autoLinkRules, checkTemplates, activeTimerCount: activeSessions.length };
+  const initialDataRef = useRef({ logs, goals, goalsV2, categories, scopes, todos, todoCategories, autoLinkRules, checkTemplates, activeTimerCount: activeSessions.length });
+  initialDataRef.current = { logs, goals, goalsV2, categories, scopes, todos, todoCategories, autoLinkRules, checkTemplates, activeTimerCount: activeSessions.length };
   const applyInitialDataRef = useRef<(next: SettingsAssistantInitialState) => void>(() => undefined);
   applyInitialDataRef.current = (next) => {
     setLogs(next.logs); setTodos(next.todos); setTodoCategories(next.todoCategories); setGoals(next.goals);
+    if (next.goalsV2 !== undefined) setGoalsV2(next.goalsV2);
     setCheckTemplates(next.checkTemplates);
     handleUpdateCategories(next.categories); handleUpdateScopes(next.scopes);
   };

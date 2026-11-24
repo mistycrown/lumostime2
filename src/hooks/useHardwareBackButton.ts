@@ -60,6 +60,7 @@ export const useHardwareBackButton = () => {
         selectedTagId, setSelectedTagId,
         selectedCategoryId, setSelectedCategoryId,
         selectedScopeId, setSelectedScopeId,
+        goalV2DetailId, setGoalV2DetailId,
         returnToSearch, setReturnToSearch
     } = useNavigation();
 
@@ -265,6 +266,10 @@ export const useHardwareBackButton = () => {
                 handleBackFromTag();
                 return;
             }
+            if (currentView === AppView.SCOPE && goalV2DetailId) {
+                setGoalV2DetailId(null);
+                return;
+            }
             if (currentView === AppView.SCOPE && selectedScopeId) {
                 handleBackFromScope();
                 return;
@@ -284,7 +289,7 @@ export const useHardwareBackButton = () => {
         isSettingsOpen, isAutoLinkOpen, isSearchOpen, isFiltersOpen, isExportViewOpen, isGalleryViewOpen, isShareViewOpen, focusDetailSessionId, isAddModalOpen, isTodoModalOpen,
         isDailyNewspaperOpen, isWeeklyNewspaperOpen, isMonthlyNewspaperOpen, isDailyReviewOpen, isOnThisDayOpen, isWeeklyReviewOpen, isMonthlyReviewOpen, isAchievementOpen,
         isStatsFullScreen, isTodoManaging, isTagsManaging, isScopeManaging,
-        currentView, selectedTagId, selectedCategoryId, selectedScopeId, settingsSubmenu, settingsSubmenuBackCloses, isSearchOpenedFromSettings, activeFilterId,
+        currentView, selectedTagId, selectedCategoryId, selectedScopeId, goalV2DetailId, setGoalV2DetailId, settingsSubmenu, settingsSubmenuBackCloses, isSearchOpenedFromSettings, activeFilterId,
         dailyCheckDetailId, previousView, dailyChecksReturnTarget
     ]);
 };

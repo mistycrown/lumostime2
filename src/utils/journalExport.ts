@@ -20,6 +20,7 @@ import { buildTodoDateEntryMap, formatDateKey, getStartOfWeek, parseDateKey, typ
 import { evaluateAutoCheck } from './autoCheckUtils';
 import { getCheckItemCountState } from './dailyCheckUtils';
 import { calculateGoalProgress } from './goalUtils';
+import { resolveMigratedGoals } from './goalMigration';
 import { calculateMajorGoalProgress } from './majorGoalUtils';
 import { getColorHexForCharts } from './colorAdapterUtils';
 import { DEFAULT_TODO_SCHEDULE_TYPE_COLORS, type TodoScheduleTypeColorKey } from '../services/todoScheduleColorService';
@@ -299,7 +300,7 @@ export const getJournalDataRange = (data: JournalExportData, today = new Date())
     Object.keys(todo.occurrenceCompletions || {}).forEach(add);
     if (todo.completedAt) addTimestamp(Date.parse(todo.completedAt));
   });
-  [...(data.goals || []), ...(data.majorGoals || [])].forEach((goal) => { add(goal.startDate); add(goal.endDate); });
+  (data.goalsV2 !== undefined ? data.goalsV2.filter((goal) => !goal.deletedAt) : [...(data.goals || []), ...(data.majorGoals || [])]).forEach((goal) => { add(goal.startDate); add(goal.endDate); });
   keys.sort();
   return { startDate: keys[0], endDate: keys[keys.length - 1] };
 };
@@ -393,7 +394,8 @@ export const buildJournalModel = (data: JournalExportData, options: JournalExpor
     years: [...new Set(days.map((day) => Number(day.date.slice(0, 4))))],
     weeks: [...new Set(days.map((day) => formatDateKey(getStartOfWeek(parseDateKey(day.date)!))))],
     goals: [...(data.majorGoals || []), ...(data.goals || [])].filter((goal) => goal.startDate <= options.endDate && goal.endDate >= options.startDate),
-    goalsV2: (data.goalsV2 || []).filter((goal) => !goal.deletedAt && goal.startDate <= options.endDate && goal.endDate >= options.startDate)
+    goalsV2: resolveMigratedGoals({ goalsV2: data.goalsV2, goals: data.goals || [], majorGoals: data.majorGoals || [], context: goalEvaluationContext })
+      .filter((goal) => !goal.deletedAt && goal.startDate <= options.endDate && goal.endDate >= options.startDate)
       .map((goal) => ({ goal, evaluation: evaluateGoal(goal, goalEvaluationContext, new Date(`${options.endDate}T23:59:59`)) })),
     weeklyReviews: data.weeklyReviews.filter((review) => review.weekStartDate <= options.endDate && review.weekEndDate >= options.startDate).sort((a, b) => a.weekStartDate.localeCompare(b.weekStartDate)),
     monthlyReviews: data.monthlyReviews.filter((review) => review.monthStartDate <= options.endDate && review.monthEndDate >= options.startDate).sort((a, b) => a.monthStartDate.localeCompare(b.monthStartDate)),

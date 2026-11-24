@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-24: Scope pages no longer show legacy goal collections beside migrated v2 containers; the shared scope goal list is the only goal presentation there.
+
 Update 2026-11-23: `GoalOverviewView` shows expiring, completed, failed and over-limit reminders with persisted dismissal keyed to the active trigger.
 
 Update 2026-11-23: `GoalOverviewView` now opens v2 goal details, white-box item evidence, adjustment history and lifecycle actions, with soft deletion and milestone updates.
@@ -8,7 +10,7 @@ Update 2026-11-23: Weekly and monthly reviews show active-goal progress incremen
 
 Update 2026-11-23: Scope index and scope detail goal sections include evaluator-backed v2 containers and open the independent goal workspace on selection.
 
-Update 2026-11-23: `GoalOverviewView` offers same-scope v2 goal merging while preserving each moved item's explicit date window.
+Update 2026-11-24: `GoalOverviewView` is the original Scope-route goal workspace: goals are always listed by domain, and each goal opens a standalone tabbed detail page. The former merge workflow is intentionally absent.
 
 Update 2026-11-23: Todo rows show an active v2 goal badge for bound parent projects and link directly to goal details.
 
@@ -22,7 +24,7 @@ Update 2026-11-23: `TimelineView` evaluates v2 goals through the shared engine f
 
 Update 2026-11-23: `GoalOverviewView` renders evaluator white-box records, limit water warnings, todo investment/abandonment evidence and habit day cells.
 
-Update 2026-11-23: `GoalOverviewView` provides the independent v2 goal workspace with status/scope filters and evaluator-backed item summaries.
+Update 2026-11-24: The goal overview no longer has domain filters or layout switches; it renders every non-deleted goal grouped by domain and keeps the mobile surface to one page title.
 
 Update 2026-11-22: `TodoView` preserves the quick-todo kind and clears activity links when creating a schedule item from the `New` tab; the application hides bottom navigation while the schedule assignment modal is open.
 

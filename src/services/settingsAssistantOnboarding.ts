@@ -1,12 +1,14 @@
 /**
  * @file settingsAssistantOnboarding.ts
+ * @updated 2026-11-24: Clears untouched v2 goal examples atomically while preserving edited examples.
  * @input Hydrated first-use state, dependency snapshots and conditional storage
  * @output Explicit keep/clear decisions and verified seed-only cleanup before AI requests
  * @pos Service (Settings Assistant Onboarding)
  * @updated 2026-11-16: Protects personalized objects/references and commits the decision with seed removal.
  */
 import { CATEGORIES, DEFAULT_CHECK_TEMPLATES, INITIAL_GOALS, MOCK_TODO_CATEGORIES, SCOPES } from '../constants';
-import type { CheckTemplate, Goal, Log } from '../types';
+import type { CheckTemplate, Goal, GoalV2, Log } from '../types';
+import { isUnmodifiedGoalExample } from '../constants/goalExamples';
 import { REVIEW_KEYS } from '../constants/storageKeys';
 import { normalizeCheckTemplates } from '../utils/checkItemNormalizer';
 import type { ActivitySetupMigrationEntry, ActivitySetupState } from '../types/activitySetup';
@@ -18,8 +20,9 @@ import { classifySettingsAssistantLogs, isInitialSettingsTodo, matchesInitialSet
 import { parseFilterExpression } from '../utils/filterUtils';
 
 export const SETTINGS_ASSISTANT_ONBOARDING_KEY = 'settings-assistant:onboarding-v1';
-export type SettingsAssistantInitialState = ActivitySetupState & { logs: Log[]; goals: Goal[]; checkTemplates: CheckTemplate[]; activeTimerCount: number };
-const keys = ['categories', 'scopes', 'todoCategories', 'todos', 'logs', 'goals'] as const;
+export type SettingsAssistantInitialState = ActivitySetupState & { logs: Log[]; goals: Goal[]; goalsV2?: GoalV2[]; checkTemplates: CheckTemplate[]; activeTimerCount: number };
+const keys = ['categories', 'scopes', 'todoCategories', 'todos', 'logs', 'goals', 'goalsV2'] as const;
+const repositoryKey = (key: typeof keys[number]) => key === 'goalsV2' ? 'goals_v2' : key;
 const canonical = (value: unknown) => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
@@ -35,6 +38,7 @@ export function buildSettingsAssistantSeedCleanup(state: SettingsAssistantInitia
   next.logs = [];
   next.todos = state.todos.filter((item) => !isInitialSettingsTodo(item));
   next.goals = state.goals.filter((item) => !INITIAL_GOALS.some((seed) => matchesInitialSettingsItem(item, seed)));
+  if (state.goalsV2 !== undefined) next.goalsV2 = state.goalsV2.filter((goal) => !isUnmodifiedGoalExample(goal));
   const refs = { activity: new Set<string>(), category: new Set<string>(), scope: new Set<string>(), todo: new Set<string>(), todoCategory: new Set<string>(), log: new Set<string>(), checkCategory: new Set<string>() };
   const seedChecks = normalizeCheckTemplates(DEFAULT_CHECK_TEMPLATES);
   const tagWords = new Set<string>(); const scopeWords = new Set<string>(); const todoWords = new Set<string>();
@@ -62,7 +66,7 @@ export function buildSettingsAssistantSeedCleanup(state: SettingsAssistantInitia
       collect(item);
     }
   };
-  for (const entry of dependencies) if (!(entry.kind === 'data' && keys.some((key) => key === entry.key))) {
+  for (const entry of dependencies) if (!(entry.kind === 'data' && keys.some((key) => repositoryKey(key) === entry.key && state[key] !== undefined))) {
     if (entry.key === REVIEW_KEYS.CHECK_TEMPLATES) continue;
     if (entry.key === 'appRules' && record(entry.value)) Object.values(entry.value).forEach((id) => add('activity', id));
     else if (entry.key === 'lumostime_timepal_filter_activities') add('activity', entry.value);
@@ -78,7 +82,7 @@ export function buildSettingsAssistantSeedCleanup(state: SettingsAssistantInitia
     size = referenceSize();
     next.todos = state.todos.filter((item) => !isInitialSettingsTodo(item) || refs.todo.has(item.id) || named(item.title, todoWords));
     next.logs = state.logs.filter((item) => refs.log.has(item.id));
-    collect(next.todos); collect(next.logs); collect(next.goals);
+    collect(next.todos); collect(next.logs); collect(next.goals); collect(next.goalsV2);
     next.checkTemplates = state.checkTemplates.filter((item) => refs.checkCategory.has(item.title) || !seedChecks.some((seed) => matchesInitialSettingsItem(normalizeCheckTemplates([item])[0], seed)));
     collect(next.checkTemplates);
     next.categories = state.categories.flatMap((category) => {
@@ -91,7 +95,7 @@ export function buildSettingsAssistantSeedCleanup(state: SettingsAssistantInitia
     collect(next.scopes);
   }
   next.todoCategories = state.todoCategories.filter((item) => refs.todoCategory.has(item.id) || named(item.name, todoWords) || !MOCK_TODO_CATEGORIES.some((seed) => matchesInitialSettingsItem(item, seed)));
-  const counts = keys.map((key) => ({ key, count: state[key].length - next[key].length })).filter((item) => item.count > 0);
+  const counts = keys.map((key) => ({ key, count: (state[key]?.length ?? 0) - (next[key]?.length ?? 0) })).filter((item) => item.count > 0);
   return { next, counts };
 }
 
@@ -126,12 +130,14 @@ export function createSettingsAssistantOnboarding(options: {
       const writes: StorageWrite[] = [{ namespace: 'meta', key: SETTINGS_ASSISTANT_ONBOARDING_KEY, value: 'clear' }];
       const rollback: StorageWrite[] = [{ namespace: 'meta', key: SETTINGS_ASSISTANT_ONBOARDING_KEY, value: previousChoice }];
       for (const key of keys) {
-        const stored = await repository.getData(key);
+        if (before[key] === undefined) continue;
+        const storageKey = repositoryKey(key);
+        const stored = await repository.getData(storageKey);
         if (stored !== null && !same(stored, before[key])) throw new Error('数据正在保存或已变化，请稍后重新选择。');
-        expected.push({ namespace: 'data', key, value: stored });
-        if (!same(before[key], next[key])) { writes.push({ namespace: 'data', key, value: next[key] }); rollback.push({ namespace: 'data', key, value: stored }); }
+        expected.push({ namespace: 'data', key: storageKey, value: stored });
+        if (!same(before[key], next[key])) { writes.push({ namespace: 'data', key: storageKey, value: next[key] }); rollback.push({ namespace: 'data', key: storageKey, value: stored }); }
       }
-      for (const entry of dependencies.filter((item) => item.kind === 'data' && !keys.some((key) => key === item.key))) {
+      for (const entry of dependencies.filter((item) => item.kind === 'data' && !keys.some((key) => repositoryKey(key) === item.key && before[key] !== undefined))) {
         const stored = await repository.getData(entry.key);
         if (stored !== null && !same(stored, entry.value)) throw new Error('关联数据已变化，未清空示例，请稍后重新选择。');
         expected.push({ namespace: 'data', key: entry.key, value: stored });

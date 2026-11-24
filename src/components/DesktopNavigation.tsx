@@ -1,6 +1,6 @@
 /**
  * @file DesktopNavigation.tsx
- * @updated 2026-11-23: Adds direct navigation to the independent goal workspace.
+ * @updated 2026-11-24: Reuses the original scope/index destination for goals instead of adding a primary entry.
  * @updated 2026-11-09: Provides global desktop tool shortcuts without the redundant scope shortcut.
  * @updated 2026-11-09: Applies independent desktop primary and shortcut visibility preferences.
  * @updated 2026-11-10: Keeps desktop navigation switchable over detail surfaces and adds direct collection, achievement and daily-check routes.
@@ -116,11 +116,6 @@ export const DesktopNavigation: React.FC<DesktopNavigationProps> = ({ collapsed 
       </button>
       </div>
       <nav id="desktop-primary-navigation" className="desktop-nav-items" aria-label="主导航">
-        <button type="button" className="desktop-nav-item" title="目标" aria-label="目标" aria-current={isActive(AppView.GOALS) ? 'page' : undefined}
-          onClick={() => openView(AppView.GOALS)}>
-          <Target size={18} strokeWidth={1.5} aria-hidden="true" />
-          <span>目标</span><span className="desktop-nav-english" aria-hidden="true">Goals</span>
-        </button>
         {items.map(({ view, label, english, icon: Icon }) => (
           <button key={view} type="button" className="desktop-nav-item" title={label} aria-label={label} aria-current={isActive(view) ? 'page' : undefined}
             onClick={() => openView(view)}>
