@@ -1,6 +1,6 @@
 # Constants Directory
 
-Update 2026-11-24: `goalExamples.ts` ships editable multi-source v2 examples backed by real default logs, todo children and derived daily reviews; `goalHints.ts` keeps field guidance in the shared `FeatureHint` component.
+Update 2026-11-24: `goalExamples.ts` ships multi-source v2 examples with boolean and staged manual milestones, backed by default logs, todo children and daily reviews. `goalHints.ts` contains the user-approved overview guide; per-item hints are removed. `scripts/export-goal-demo-data.mjs` exports synthetic design fixtures using the production evaluator.
 
 Update 2026-11-18: Settings profile v11 accepts an optional scene proposal reply. The scene skill demonstrates an edit addressed by existing IDs that supplies only the two changed time boundaries.
 

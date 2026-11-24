@@ -19,7 +19,7 @@ describe('goal examples', () => {
     const items = examples.flatMap((goal) => goal.items);
     expect(new Set(items.map((item) => item.kind)).size).toBe(4);
     expect(new Set(items.flatMap((item) => item.kind === 'log_metric' ? [item.metric] : [])).size).toBe(6);
-    expect(new Set(items.flatMap((item) => item.kind === 'manual_milestone' ? [item.inputType] : [])).size).toBe(3);
+    expect(new Set(items.flatMap((item) => item.kind === 'manual_milestone' ? [item.inputType] : []))).toEqual(new Set(['stages', 'boolean']));
     const result = evaluateGoal(examples[0], { logs: INITIAL_LOGS, todos: INITIAL_TODOS, categories: CATEGORIES, scopes: SCOPES, todoCategories: MOCK_TODO_CATEGORIES, checkTemplates: DEFAULT_CHECK_TEMPLATES, dailyReviews: INITIAL_DAILY_REVIEWS }, now);
     expect(result.items.find((item) => item.itemId === 'example-project')?.progress).toBe(50);
     expect(result.items.find((item) => item.itemId === 'example-stages')?.progress).toBe(50);

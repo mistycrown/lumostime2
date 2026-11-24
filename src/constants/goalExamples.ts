@@ -3,7 +3,7 @@
  * @input Reference date for a four-week example cycle
  * @output Editable v2 examples covering every progress source and milestone shape
  * @pos Constants (Goal Examples)
- * @updated 2026-11-24: Replaces legacy-only onboarding goals with multi-source examples.
+ * @updated 2026-11-24: Shows multi-source data with boolean and staged milestones only.
  */
 import type { GoalV2 } from '../types';
 
@@ -43,12 +43,17 @@ export function createGoalExamples(now = new Date()): GoalV2[] {
     },
     {
       ...base, id: 'example-goal-balance-v2', title: '留出专注生活的空间', scopeId: 's4', order: 2,
-      motivation: '减少无目的上网，把空闲时间留给学习和工具实践。每周上网休闲控制在 5 小时内，月底完成 10 篇笔记与一次复盘。',
+      motivation: '减少无目的上网，把空闲时间留给学习和工具实践。每周上网休闲控制在 5 小时内，月底整理一份学习笔记集并完成一次复盘。',
       items: [
         { id: 'example-limit', title: '每周上网休闲不超过 5 小时', kind: 'log_metric', metric: 'duration_limit', targetValue: 72000, filterExpression: '#网上冲浪', weight: 1, order: 0,
           checkpoints: [0, 1, 2, 3].map((index) => ({ id: `example-limit-week-${index}`, title: `第 ${index + 1} 周`, startDate: day(index * 7), endDate: day(index * 7 + 6), targetValue: 18000, weight: 1 })) },
-        { id: 'example-number', title: '完成 10 篇学习笔记', kind: 'manual_milestone', inputType: 'numeric', startValue: 0, currentValue: 4, targetValue: 10, unit: '篇', weight: 1, order: 1,
-          logs: [{ id: 'example-number-update', updatedAt: now.toISOString(), value: 4, note: '本次整理完成 4 篇。' }] },
+        { id: 'example-notes', title: '整理学习笔记集', kind: 'manual_milestone', inputType: 'stages', weight: 1, order: 1,
+          stages: [
+            { id: 'example-notes-topics', title: '确定笔记选题', weight: 1, isCompleted: true, dueDate: day(6) },
+            { id: 'example-notes-sort', title: '整理已有素材', weight: 1, isCompleted: true, dueDate: day(13) },
+            { id: 'example-notes-write', title: '完成笔记写作', weight: 2, isCompleted: false, dueDate: day(20) },
+            { id: 'example-notes-publish', title: '校对并汇总成集', weight: 1, isCompleted: false, dueDate: day(27) }
+          ] },
         { id: 'example-confirm', title: '完成月末复盘', kind: 'manual_milestone', inputType: 'boolean', isCompleted: false, weight: 1, order: 2 }
       ]
     }

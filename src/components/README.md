@@ -1,8 +1,10 @@
 # Components Directory
 
+Update 2026-11-24: `GoalV2Editor` supports only boolean and staged manual milestones. Duration targets use decimal hours. Goal usage guidance appears only on the overview through `FeatureHint`. The frontend demo handoff is in `docs/design/goal-frontend-demo-brief.md`.
+
 Update 2026-11-24: `ScopeGoalList` is shared by the scope index and detail screens so both render only evaluator-backed v2 goal containers.
 
-Update 2026-11-23: `GoalV2Editor` adds date presets, parent-todo search/category filtering, leaf-task previews, optional milestone due dates, adjustment reasons and weekly/monthly checkpoint generation.
+Update 2026-11-23: `GoalV2Editor` adds date presets, parent-todo search/category filtering, leaf-task previews, optional milestone due dates and weekly/monthly checkpoint generation.
 
 Update 2026-11-23: Weekly/monthly goal review snapshots report period habit keep rates and behind-schedule checkpoints.
 

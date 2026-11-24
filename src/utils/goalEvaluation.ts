@@ -4,7 +4,7 @@
  * @output One authoritative progress and lifecycle result for a v2 goal
  * @pos Utility (Goal Engine)
  * @description Pure v2 goal evaluation. All date windows are local-calendar half-open ranges.
- * @updated 2026-11-23: Adds weekly habit cadence evaluation alongside weighted items, clipped logs and limit-stage scoring.
+ * @updated 2026-11-24: Evaluates only boolean and staged manual milestones.
  */
 import {
   Category,
@@ -362,20 +362,13 @@ const evaluateMilestone = (item: Extract<GoalItem, { kind: 'manual_milestone' }>
   if (item.inputType === 'boolean') {
     progress = item.isCompleted ? 100 : 0;
     current = item.isCompleted ? 1 : 0;
-  } else if (item.inputType === 'numeric') {
-    const start = item.startValue || 0;
-    const currentValue = item.currentValue ?? start;
-    const target = item.targetValue ?? start;
-    const delta = target - start;
-    progress = delta === 0 ? (currentValue === target ? 100 : 0) : (delta > 0 ? ((currentValue - start) / delta) * 100 : ((start - currentValue) / (start - target)) * 100);
-    current = currentValue;
   } else {
     const stages = item.stages || [];
     const totalWeight = stages.reduce((sum, stage) => sum + stage.weight, 0);
     current = stages.filter((stage) => stage.isCompleted).length;
     progress = totalWeight > 0 ? (stages.filter((stage) => stage.isCompleted).reduce((sum, stage) => sum + stage.weight, 0) / totalWeight) * 100 : 0;
   }
-  return { itemId: item.id, kind: item.kind, progress: clamp(progress), current, target: item.inputType === 'stages' ? item.stages?.length : item.inputType === 'boolean' ? 1 : item.targetValue, details: {} };
+  return { itemId: item.id, kind: item.kind, progress: clamp(progress), current, target: item.inputType === 'stages' ? item.stages?.length : 1, details: {} };
 };
 
 export const evaluateGoal = (goal: GoalV2, context: GoalEvaluationContext, now: Date = new Date()): GoalEvaluation => {

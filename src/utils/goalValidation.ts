@@ -3,7 +3,7 @@
  * @input Untrusted goal containers from editors, AI proposals or synchronization
  * @output Shared calendar and goal validation at data boundaries
  * @pos Utility (Goal Validation)
- * @updated 2026-11-23: Enforces v2 item invariants without changing migrated overlapping stages.
+ * @updated 2026-11-24: Rejects removed numeric milestone forms at persistence and AI boundaries.
  */
 import type { GoalV2 } from '../types';
 
@@ -40,9 +40,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
       if (!text(item.habitId) || !finite(item.targetRate) || item.targetRate < 0.01 || item.targetRate > 1) return '请选择日课，目标达成率须为 1% 至 100%';
     } else if (item.kind === 'manual_milestone') {
       if (item.inputType === 'boolean') { if (item.isCompleted !== undefined && typeof item.isCompleted !== 'boolean') return '勾选状态无效'; }
-      else if (item.inputType === 'numeric') {
-        if (!finite(item.startValue) || item.currentValue !== undefined && !finite(item.currentValue) || !finite(item.targetValue) || item.startValue === item.targetValue) return '数值必须有限，起始值与目标值不能相同';
-      } else if (item.inputType === 'stages') {
+      else if (item.inputType === 'stages') {
         if (!Array.isArray(item.stages) || !item.stages.length || item.stages.some((stage) => !object(stage) || !text(stage.id) || !text(stage.title) || !positive(stage.weight) || typeof stage.isCompleted !== 'boolean' || stage.dueDate !== undefined && !isGoalCalendarDate(stage.dueDate))) return '里程碑阶段须有名称、正数权重和合法预期日期';
         if (new Set(item.stages.map((stage) => stage.id)).size !== item.stages.length) return '里程碑阶段 ID 不能重复';
       } else return '里程碑形态无效';

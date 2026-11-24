@@ -3,7 +3,7 @@
  * @input Production web build and synthetic legacy goal collections.
  * @output Isolated Electron migration, reload and scope navigation assertions.
  * @pos Renderer smoke runner
- * @updated 2026-11-24: Checks reused navigation, data groups, example editing and lossless migration.
+ * @updated 2026-11-24: Checks the approved overview guide, two milestone forms and lossless legacy migration.
  */
 import { createServer } from 'node:http';
 import { readFile, mkdtemp, writeFile } from 'node:fs/promises';
@@ -90,8 +90,17 @@ const run = async (win, origin, outputDirectory) => {
   await until('Boolean(document.querySelector("#goals-content"))');
   await clickLabel('查看使用提示');
   await until('Boolean(document.querySelector("[role=dialog]"))');
-  check(await evaluate('document.querySelector("[role=dialog]").textContent.includes("每个目标归属一个领域")'), 'In-app goal field hint is available on overview');
+  check(await evaluate('document.querySelector("[role=dialog]").textContent.includes("新版目标功能使用说明") && document.querySelector("[role=dialog]").textContent.includes("支持两种形态") && !document.querySelector("[role=dialog]").textContent.includes("数值推进")'), 'Approved guide is available on overview');
+  await fs.writeFile(path.join(outputDirectory, 'goal-usage-guide.png'), (await win.webContents.capturePage()).toPNG());
   await clickLabel('好的', '[role=dialog] button');
+  await clickLabel('新建目标');
+  await clickLabel('+ 手动里程碑');
+  await clickLabel('里程碑形态');
+  check(await evaluate('[...document.querySelectorAll("[role=option]")].map(node => node.textContent.trim()).join("|") === "单次勾选|多阶段勾选"'), 'Milestone editor offers only two forms');
+  await fs.writeFile(path.join(outputDirectory, 'goal-milestone-options.png'), (await win.webContents.capturePage()).toPNG());
+  await clickLabel('多阶段勾选', '[role=option]');
+  check(await evaluate('Boolean(document.querySelector("[placeholder=阶段名称]")) && !document.querySelector("[role=dialog]").textContent.includes("数值推进")'), 'Staged milestones remain editable without numeric controls');
+  await clickLabel('关闭', '[role=dialog] button');
   await win.reload();
   await until('Boolean(document.querySelector(".app-workspace"))');
   await clickLabel('索引', '.desktop-nav-item');
@@ -106,7 +115,7 @@ const run = async (win, origin, outputDirectory) => {
   await win.webContents.insertCSS('@font-face{font-family:VerifiedChinese;src:local("Microsoft YaHei")}body,.font-serif{font-family:VerifiedChinese,"Microsoft YaHei",serif!important}');
   check(await evaluate('document.fonts.load("16px VerifiedChinese", "目标领域").then(() => document.fonts.check("16px VerifiedChinese", "目标领域"))'), 'Verified Chinese font');
   await fs.writeFile(path.join(outputDirectory, 'scope-cutover.png'), (await win.webContents.capturePage()).toPNG());
-  console.log(JSON.stringify({ passed: ['Legacy series migrated with its checkpoint', 'One scope row and shared detail navigation', 'Mobile goals view has one title', 'Reload preserves authoritative collection', 'Legacy rollback snapshots retained'], screenshots: ['scope-cutover.png', 'goal-detail-desktop.png', 'goal-overview-mobile.png'].map(name => path.join(outputDirectory, name)) }, null, 2));
+  console.log(JSON.stringify({ passed: ['Legacy series migrated with its checkpoint', 'One scope row and shared detail navigation', 'Mobile goals view has one title', 'Approved guide appears only on the overview', 'Milestone editor offers boolean and stages only', 'Reload preserves authoritative collection', 'Legacy rollback snapshots retained'], screenshots: ['scope-cutover.png', 'goal-detail-desktop.png', 'goal-overview-mobile.png', 'goal-usage-guide.png', 'goal-milestone-options.png'].map(name => path.join(outputDirectory, name)) }, null, 2));
 };
 
 await writeFile(path.join(directory, 'main.cjs'), `

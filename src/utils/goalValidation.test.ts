@@ -8,6 +8,11 @@ const goal = (items: GoalV2['items']): GoalV2 => ({
 });
 
 describe('validateGoalV2', () => {
+  it('rejects removed numeric milestones at the data boundary', () => {
+    const candidate = { ...goal([]), items: [{ id: 'removed', title: 'Removed', kind: 'manual_milestone', inputType: 'numeric', startValue: 0, currentValue: 4, targetValue: 10, weight: 1, order: 0 }] };
+    expect(validateGoalV2(candidate)).toBe('里程碑形态无效');
+  });
+
   it('rejects invalid calendar dates and positive metric targets', () => {
     expect(validateGoalV2({ ...goal([{ id: 'metric', title: 'Metric', kind: 'log_metric', metric: 'duration_raw', targetValue: 1, weight: 1, order: 0 }]), startDate: '2026-02-30' })).toContain('合法日历日');
     expect(validateGoalV2(goal([{ id: 'metric', title: 'Metric', kind: 'log_metric', metric: 'duration_raw', targetValue: Number.POSITIVE_INFINITY, weight: 1, order: 0 }]))).toContain('有限正数');

@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantContext.ts
+ * @updated 2026-11-24: Exposes only boolean and staged milestone configuration in goal context.
  * @updated 2026-11-18: Projects enabled attribute choices and rule experience effects without notes or balances.
  * @updated 2026-11-18: Projects editable scene card fields and safe linked-target names and IDs.
  * @updated 2026-11-15: Omits built-in onboarding examples from new users' personal context.
@@ -178,7 +179,7 @@ export function readSettingsAssistantContext(
                 ? { mode: item.mode, parentTodoId: item.parentTodoId, targetValue: item.targetValue, filterExpression: item.filterExpression }
                 : item.kind === 'habit_rate'
                   ? { habitId: item.habitId, targetRate: item.targetRate }
-                  : { inputType: item.inputType, startValue: item.startValue, currentValue: item.currentValue, targetValue: item.targetValue, unit: item.unit, stages: item.stages?.map((stage) => ({ id: stage.id, title: stage.title, weight: stage.weight, dueDate: stage.dueDate })) })
+                  : { inputType: item.inputType, isCompleted: item.isCompleted, stages: item.stages?.map((stage) => ({ id: stage.id, title: stage.title, weight: stage.weight, dueDate: stage.dueDate })) })
           }))
         }));
         return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };

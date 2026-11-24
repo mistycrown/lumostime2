@@ -1,10 +1,12 @@
 # Views Layer
 
+Update 2026-11-24: The goal overview uses the approved guide titled “新版目标功能使用说明”. Goal detail has details, items and progress-chart tabs with no bottom navigation. Manual milestones expose only boolean and stage checkboxes. See `docs/design/goal-frontend-demo-brief.md` for the current data and interaction contract.
+
 Update 2026-11-24: Scope pages no longer show legacy goal collections beside migrated v2 containers; the shared scope goal list is the only goal presentation there.
 
 Update 2026-11-23: `GoalOverviewView` shows expiring, completed, failed and over-limit reminders with persisted dismissal keyed to the active trigger.
 
-Update 2026-11-23: `GoalOverviewView` now opens v2 goal details, white-box item evidence, adjustment history and lifecycle actions, with soft deletion and milestone updates.
+Update 2026-11-23: `GoalOverviewView` opens v2 goal details and white-box item evidence, with soft deletion and milestone updates. Goal adjustment history has since been removed.
 
 Update 2026-11-23: Weekly and monthly reviews show active-goal progress increments for the selected period.
 

@@ -1,0 +1,2463 @@
+{
+  "meta": {
+    "description": "Synthetic built-in data plus named UI edge cases. No user data.",
+    "schemaVersion": 2,
+    "now": "2026-11-24T04:00:00.000Z",
+    "timeZone": "Asia/Shanghai",
+    "recommendedInitialGoalIds": [
+      "example-goal-project-v2",
+      "example-goal-reading-v2",
+      "example-goal-balance-v2"
+    ]
+  },
+  "guide": {
+    "title": "新版目标功能使用说明",
+    "message": "一、三层结构\n\n领域\n用来写长期想维持的状态，设定期望的生活愿景，不设截止日期。\n\n目标\n归属于某一个领域，代表一个有明确起止日期的阶段性结果。目标本身不再绑定某一种固定的统计方式，它的总进度由下面挂载的各项内容共同算出。\n\n推进项\n挂在目标下面的具体衡量条目。同一个目标里，可以同时放入时间统计、待办项目、日课打卡和手动里程碑。\n\n二、四种推进项\n1. 记录统计项：用时间记录自动算进度\n记录统计项会自动抓取目标所属领域内的时间记录来计算进度。\n\n记录统计项支持六种衡量方式：\n投入时长：累计符合条件的时间记录总时长，\n“三个月累计写作 120.5 小时”\n\n有效时长：把每条记录的时长按专注度评分进行折算后再累加。\n\n活跃天数：统计有符合条件记录的天数，同一天记多条只算一天\n“三个月内累计运动 60 天”\n\n记录条数：统计符合条件的记录总次数，不区分单次时长“本月完成 20 次复盘记录”\n\n数值累加：给活动标签配置数值型属性并设好单位（例如在「跑步」标签下加一个「公里」属性），平时记录时间时填上数字，系统自动累加总和\n“累计跑步 150 公里”\n\n时长上限：用来约束某类行为的时间消耗\n“四周内每周刷短视频不超过 5 小时”\n\n阶段分段功能：周期较长的记录统计项，可以在内部切出多个分段检查点\n3 个月跑 150 公里，按月拆成每月 50 公里\n\n2. 任务项目项：用待办清单追踪完成度\n任务项目项直接与待办模块打通，提供两种统计方式：\n\n绑定父待办：从待办列表里选一个父待办绑进目标，系统按它下面所有未放弃的子待办完成比例来算进度。\n\n按条件统计已完成待办：设定目标时间段内要完成的待办总数，并通过待办分类或筛选条件限定范围\n“本月完成 15 条「论文修改」分类下的待办”\n\n3. 日课达成项：用打卡记录衡量坚持度\n选一条你正在坚持的日课绑进目标，并设定这段时间希望达到的完成率。系统会根据这条日课的重复规则，先算出整个目标周期内一共应当打卡多少次，再按设定比例换算出需要达标的总次数。\n\n卡片上会同时展示两个数字：\n\n周期累计进度：用区间内已经打卡的次数除以总达标次数。\n\n截至今日保持率：用截至今天的实际打卡次数除以截至今天的应打卡次数。\n\n4. 手动里程碑：记录算不出来的关键成果\n有些阶段性成果没法靠时间长短或零散待办来衡量，可以直接用手动里程碑记录。支持两种形态：\n\n单次勾选：适合一步到位的结果，完成后直接打勾记 100%（例如“通过驾照考试”“提交终稿”）。\n\n多阶段勾选：把一个大结果拆成几个关键节点逐一勾选（例如论文的“开题 → 初稿 → 盲审 → 答辩”）。你可以给每个节点标上预期完成日期，也能给更重要的节点调高权重，系统会按已完成节点的权重占比自动算出这项里程碑的进度。"
+  },
+  "categories": [
+    {
+      "id": "life",
+      "name": "生活",
+      "icon": "🏠",
+      "themeColor": "text-amber-600",
+      "activities": [
+        {
+          "id": "commute",
+          "name": "通勤",
+          "icon": "🚇",
+          "color": "bg-amber-100 text-amber-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "meal",
+          "name": "饮食",
+          "icon": "🍱",
+          "color": "bg-orange-100 text-orange-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "housework",
+          "name": "家务",
+          "icon": "🧹",
+          "color": "bg-yellow-100 text-yellow-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "hygiene",
+          "name": "洗护",
+          "icon": "🚿",
+          "color": "bg-amber-50 text-amber-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "shopping",
+          "name": "购物",
+          "icon": "🛒",
+          "color": "bg-yellow-50 text-yellow-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "chores",
+          "name": "杂务",
+          "icon": "🧾",
+          "color": "bg-orange-50 text-orange-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        }
+      ]
+    },
+    {
+      "id": "sleep",
+      "name": "睡眠",
+      "icon": "💤",
+      "themeColor": "text-stone-600",
+      "activities": [
+        {
+          "id": "sleep_act",
+          "name": "睡觉",
+          "icon": "🛌",
+          "color": "bg-stone-100 text-stone-700",
+          "heatmapMin": 300,
+          "heatmapMax": 660
+        },
+        {
+          "id": "nap",
+          "name": "小憩",
+          "icon": "🔋",
+          "color": "bg-stone-50 text-stone-600",
+          "heatmapMin": 0,
+          "heatmapMax": 60
+        }
+      ]
+    },
+    {
+      "id": "study",
+      "name": "学习",
+      "icon": "🎓",
+      "themeColor": "text-emerald-600",
+      "enableFocusScore": true,
+      "activities": [
+        {
+          "id": "meeting",
+          "name": "上课开会",
+          "icon": "🏫",
+          "color": "bg-emerald-100 text-emerald-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "self_study",
+          "name": "网课自学",
+          "icon": "💻",
+          "color": "bg-teal-100 text-teal-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "reading",
+          "name": "书籍文献",
+          "icon": "📖",
+          "color": "bg-green-100 text-green-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240,
+          "attributes": [
+            {
+              "id": "reading-pages",
+              "name": "阅读页数",
+              "type": "number",
+              "valueType": "number",
+              "unit": "页",
+              "order": 0,
+              "createdAt": 0,
+              "updatedAt": 0
+            }
+          ]
+        },
+        {
+          "id": "coding",
+          "name": "代码编程",
+          "icon": "👾",
+          "color": "bg-cyan-100 text-cyan-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "writing",
+          "name": "论文写作",
+          "icon": "✒️",
+          "color": "bg-lime-100 text-lime-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        }
+      ]
+    },
+    {
+      "id": "self",
+      "name": "与自己",
+      "icon": "🪞",
+      "themeColor": "text-purple-600",
+      "activities": [
+        {
+          "id": "journal",
+          "name": "日记复盘",
+          "icon": "🧠",
+          "color": "bg-purple-100 text-purple-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "organize",
+          "name": "整理收集",
+          "icon": "🗂️",
+          "color": "bg-fuchsia-100 text-fuchsia-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "dev",
+          "name": "工具开发",
+          "icon": "⚙️",
+          "color": "bg-violet-100 text-violet-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "workout",
+          "name": "运动健身",
+          "icon": "🏃",
+          "color": "bg-purple-50 text-purple-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        }
+      ]
+    },
+    {
+      "id": "others",
+      "name": "与他人",
+      "icon": "🤝",
+      "themeColor": "text-blue-600",
+      "activities": [
+        {
+          "id": "part_time",
+          "name": "兼职工作",
+          "icon": "💰",
+          "color": "bg-blue-100 text-blue-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "social",
+          "name": "社会织网",
+          "icon": "🕸️",
+          "color": "bg-sky-100 text-sky-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        }
+      ]
+    },
+    {
+      "id": "explore",
+      "name": "探索世界",
+      "icon": "🧭",
+      "themeColor": "text-cyan-600",
+      "activities": [
+        {
+          "id": "design",
+          "name": "设计",
+          "icon": "🎨",
+          "color": "bg-cyan-100 text-cyan-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "music",
+          "name": "音乐",
+          "icon": "🎵",
+          "color": "bg-sky-50 text-sky-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "craft",
+          "name": "手工",
+          "icon": "🧶",
+          "color": "bg-blue-50 text-blue-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "calligraphy",
+          "name": "书法",
+          "icon": "🖌️",
+          "color": "bg-indigo-50 text-indigo-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        }
+      ]
+    },
+    {
+      "id": "eros",
+      "name": "爱欲再生产",
+      "icon": "🎡",
+      "themeColor": "text-red-600",
+      "activities": [
+        {
+          "id": "chat",
+          "name": "闲聊瞎扯",
+          "icon": "🍵",
+          "color": "bg-red-100 text-red-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "surf",
+          "name": "网上冲浪",
+          "icon": "🏄",
+          "color": "bg-rose-100 text-rose-700",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "watch",
+          "name": "看文看剧",
+          "icon": "🍿",
+          "color": "bg-red-50 text-red-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "game",
+          "name": "玩玩游戏",
+          "icon": "🎮",
+          "color": "bg-rose-50 text-rose-600",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        },
+        {
+          "id": "chaos",
+          "name": "不可名状",
+          "icon": "🔮",
+          "color": "bg-red-200 text-red-800",
+          "heatmapMin": 0,
+          "heatmapMax": 240
+        }
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "id": "s1",
+      "name": "专业输入",
+      "icon": "🚩",
+      "description": "关于科研学术的专业训练。",
+      "isArchived": false,
+      "order": 0,
+      "enableFocusScore": true,
+      "themeColor": "text-green-600"
+    },
+    {
+      "id": "s2",
+      "name": "博士课题",
+      "icon": "🏛️",
+      "description": "完成毕业论文，获得博士学位。",
+      "isArchived": false,
+      "order": 1,
+      "enableFocusScore": true,
+      "themeColor": "text-blue-600"
+    },
+    {
+      "id": "s3",
+      "name": "博雅通识",
+      "icon": "🦉",
+      "description": "扩宽知识边界，探索发现新知。",
+      "isArchived": false,
+      "order": 2,
+      "enableFocusScore": true,
+      "themeColor": "text-orange-600"
+    },
+    {
+      "id": "s4",
+      "name": "AI玩具",
+      "icon": "⚡️",
+      "description": "掌握AI工具，提高效率。",
+      "isArchived": false,
+      "order": 3,
+      "enableFocusScore": true,
+      "themeColor": "text-pink-600"
+    }
+  ],
+  "logs": [
+    {
+      "id": "l_goal_reading_1",
+      "activityId": "reading",
+      "categoryId": "study",
+      "scopeIds": [
+        "s1"
+      ],
+      "linkedTodoId": "t_thesis_2",
+      "startTime": 1795050000000,
+      "endTime": 1795057200000,
+      "duration": 7200,
+      "focusScore": 4,
+      "attributeValues": [
+        {
+          "attributeId": "reading-pages",
+          "value": 45
+        }
+      ],
+      "note": "核心文献精读，整理研究方法对比。"
+    },
+    {
+      "id": "l_goal_reading_2",
+      "activityId": "reading",
+      "categoryId": "study",
+      "scopeIds": [
+        "s1"
+      ],
+      "linkedTodoId": "t_thesis_2",
+      "startTime": 1795392000000,
+      "endTime": 1795397400000,
+      "duration": 5400,
+      "focusScore": 5,
+      "attributeValues": [
+        {
+          "attributeId": "reading-pages",
+          "value": 30
+        }
+      ],
+      "note": "补充文献综述，梳理最近五年的研究脉络。"
+    },
+    {
+      "id": "l_goal_limit_1",
+      "activityId": "surf",
+      "categoryId": "eros",
+      "scopeIds": [
+        "s4"
+      ],
+      "startTime": 1794304800000,
+      "endTime": 1794319200000,
+      "duration": 14400,
+      "note": "周末浏览社区和资讯。"
+    },
+    {
+      "id": "l_goal_limit_2",
+      "activityId": "surf",
+      "categoryId": "eros",
+      "scopeIds": [
+        "s4"
+      ],
+      "startTime": 1794902400000,
+      "endTime": 1794924000000,
+      "duration": 21600,
+      "note": "连续刷资讯超出了原定安排，下周减少推荐流。"
+    },
+    {
+      "id": "l_goal_limit_3",
+      "activityId": "surf",
+      "categoryId": "eros",
+      "scopeIds": [
+        "s4"
+      ],
+      "startTime": 1795431600000,
+      "endTime": 1795440600000,
+      "duration": 9000,
+      "note": "本周浏览时间有所控制。"
+    },
+    {
+      "id": "l_today_1",
+      "activityId": "sleep_act",
+      "categoryId": "sleep",
+      "startTime": 1795451400000,
+      "endTime": 1795476600000,
+      "duration": 25200
+    },
+    {
+      "id": "l_today_2",
+      "activityId": "hygiene",
+      "categoryId": "life",
+      "startTime": 1795476600000,
+      "endTime": 1795477800000,
+      "duration": 1200
+    },
+    {
+      "id": "l_today_3",
+      "activityId": "reading",
+      "categoryId": "study",
+      "startTime": 1795482000000,
+      "endTime": 1795489200000,
+      "duration": 7200,
+      "scopeIds": [
+        "s3"
+      ],
+      "linkedTodoId": "t_hobby_1",
+      "progressIncrement": 20,
+      "note": "《百年孤独》第3章",
+      "focusScore": 4
+    },
+    {
+      "id": "l_today_4",
+      "activityId": "coding",
+      "categoryId": "study",
+      "startTime": 1795500000000,
+      "endTime": 1795509000000,
+      "duration": 9000,
+      "scopeIds": [
+        "s4"
+      ],
+      "note": "尝试新的 LLM API",
+      "focusScore": 5
+    },
+    {
+      "id": "l_today_5",
+      "activityId": "workout",
+      "categoryId": "self",
+      "startTime": 1795510800000,
+      "endTime": 1795514400000,
+      "duration": 3600,
+      "note": "有氧运动 5km",
+      "focusScore": 4
+    },
+    {
+      "id": "l_y_1",
+      "activityId": "writing",
+      "categoryId": "study",
+      "startTime": 1795397400000,
+      "endTime": 1795408200000,
+      "duration": 10800,
+      "scopeIds": [
+        "s2"
+      ],
+      "linkedTodoId": "t_thesis_1",
+      "note": "综述第二节撰写",
+      "focusScore": 5
+    },
+    {
+      "id": "l_y_2",
+      "activityId": "journal",
+      "categoryId": "self",
+      "startTime": 1795438800000,
+      "endTime": 1795441500000,
+      "duration": 2700,
+      "scopeIds": [
+        "s3"
+      ],
+      "note": "夜间反思"
+    },
+    {
+      "id": "l_y_3",
+      "activityId": "self_study",
+      "categoryId": "study",
+      "startTime": 1795413600000,
+      "endTime": 1795424400000,
+      "duration": 10800,
+      "scopeIds": [
+        "s4"
+      ],
+      "linkedTodoId": "t_study_1",
+      "progressIncrement": 1,
+      "note": "机器学习第9课",
+      "focusScore": 5
+    },
+    {
+      "id": "l_d2_1",
+      "activityId": "meeting",
+      "categoryId": "study",
+      "startTime": 1795312800000,
+      "endTime": 1795318200000,
+      "duration": 5400,
+      "scopeIds": [
+        "s2"
+      ],
+      "note": "导师组会",
+      "focusScore": 3
+    },
+    {
+      "id": "l_d2_2",
+      "activityId": "game",
+      "categoryId": "eros",
+      "startTime": 1795348800000,
+      "endTime": 1795359600000,
+      "duration": 10800,
+      "note": "黑神话：悟空",
+      "focusScore": 5
+    },
+    {
+      "id": "l_d2_3",
+      "activityId": "coding",
+      "categoryId": "study",
+      "startTime": 1795327200000,
+      "endTime": 1795334400000,
+      "duration": 7200,
+      "scopeIds": [
+        "s2"
+      ],
+      "linkedTodoId": "t_dev_2",
+      "note": "课程设计：图的遍历算法",
+      "focusScore": 4
+    },
+    {
+      "id": "l_d3_1",
+      "activityId": "part_time",
+      "categoryId": "others",
+      "startTime": 1795237200000,
+      "endTime": 1795251600000,
+      "duration": 14400,
+      "note": "兼职：翻译稿件"
+    },
+    {
+      "id": "l_d3_2",
+      "activityId": "reading",
+      "categoryId": "study",
+      "startTime": 1795262400000,
+      "endTime": 1795267800000,
+      "duration": 5400,
+      "scopeIds": [
+        "s1"
+      ],
+      "attributeValues": [
+        {
+          "attributeId": "reading-pages",
+          "value": 35
+        }
+      ],
+      "focusScore": 3
+    },
+    {
+      "id": "l_d4_1",
+      "activityId": "coding",
+      "categoryId": "study",
+      "startTime": 1795136400000,
+      "endTime": 1795147200000,
+      "duration": 10800,
+      "scopeIds": [
+        "s4"
+      ],
+      "note": "重构前端组件库",
+      "focusScore": 5
+    },
+    {
+      "id": "l_d4_2",
+      "activityId": "design",
+      "categoryId": "explore",
+      "startTime": 1795154400000,
+      "endTime": 1795161600000,
+      "duration": 7200,
+      "note": "设计新 Logo",
+      "focusScore": 4
+    },
+    {
+      "id": "l_d5_1",
+      "activityId": "writing",
+      "categoryId": "study",
+      "startTime": 1795046400000,
+      "endTime": 1795057200000,
+      "duration": 10800,
+      "scopeIds": [
+        "s2"
+      ],
+      "focusScore": 5
+    },
+    {
+      "id": "l_d5_2",
+      "activityId": "reading",
+      "categoryId": "study",
+      "startTime": 1795068000000,
+      "endTime": 1795075200000,
+      "duration": 7200,
+      "scopeIds": [
+        "s1"
+      ],
+      "focusScore": 4
+    },
+    {
+      "id": "l_d10_1",
+      "activityId": "social",
+      "categoryId": "others",
+      "startTime": 1794650400000,
+      "endTime": 1794664800000,
+      "duration": 14400,
+      "note": "聚餐"
+    },
+    {
+      "id": "l_m1_1",
+      "activityId": "coding",
+      "categoryId": "study",
+      "startTime": 1763172000000,
+      "endTime": 1763182800000,
+      "duration": 10800,
+      "scopeIds": [
+        "s4"
+      ],
+      "focusScore": 5,
+      "note": "Dev AI Agent"
+    },
+    {
+      "id": "l_m1_2",
+      "activityId": "reading",
+      "categoryId": "study",
+      "startTime": 1763190000000,
+      "endTime": 1763197200000,
+      "duration": 7200,
+      "scopeIds": [
+        "s3"
+      ],
+      "note": "History Book"
+    },
+    {
+      "id": "l_m1_3",
+      "activityId": "writing",
+      "categoryId": "study",
+      "startTime": 1763600400000,
+      "endTime": 1763611200000,
+      "duration": 10800,
+      "scopeIds": [
+        "s2"
+      ],
+      "focusScore": 4
+    },
+    {
+      "id": "l_m1_4",
+      "activityId": "journal",
+      "categoryId": "self",
+      "startTime": 1762347600000,
+      "endTime": 1762351200000,
+      "duration": 3600,
+      "scopeIds": [
+        "s3"
+      ]
+    },
+    {
+      "id": "l_m2_1",
+      "activityId": "writing",
+      "categoryId": "study",
+      "startTime": 1760058000000,
+      "endTime": 1760065200000,
+      "duration": 7200,
+      "scopeIds": [
+        "s2"
+      ]
+    },
+    {
+      "id": "l_m2_2",
+      "activityId": "coding",
+      "categoryId": "study",
+      "startTime": 1760248800000,
+      "endTime": 1760263200000,
+      "duration": 14400,
+      "scopeIds": [
+        "s4"
+      ],
+      "focusScore": 5
+    },
+    {
+      "id": "l_extra_1",
+      "activityId": "reading",
+      "categoryId": "study",
+      "startTime": 1795219200000,
+      "endTime": 1795226400000,
+      "duration": 7200,
+      "scopeIds": [
+        "s1"
+      ],
+      "focusScore": 5
+    },
+    {
+      "id": "l_extra_2",
+      "activityId": "coding",
+      "categoryId": "study",
+      "startTime": 1795269600000,
+      "endTime": 1795275000000,
+      "duration": 5400,
+      "scopeIds": [
+        "s4"
+      ],
+      "focusScore": 4
+    },
+    {
+      "id": "l_extra_3",
+      "activityId": "writing",
+      "categoryId": "study",
+      "startTime": 1795172400000,
+      "endTime": 1795179600000,
+      "duration": 7200,
+      "scopeIds": [
+        "s2"
+      ],
+      "focusScore": 5
+    }
+  ],
+  "todos": [
+    {
+      "id": "t_thesis_1",
+      "categoryId": "thesis",
+      "title": "完成毕业论文第三章",
+      "isCompleted": false,
+      "linkedCategoryId": "study",
+      "linkedActivityId": "writing",
+      "defaultScopeIds": [
+        "s2"
+      ],
+      "note": "实验数据分析部分"
+    },
+    {
+      "id": "t_thesis_outline",
+      "parentTodoId": "t_thesis_1",
+      "categoryId": "thesis",
+      "title": "确认章节提纲",
+      "isCompleted": true,
+      "completedAt": "2026-11-23T04:00:00.000Z",
+      "defaultScopeIds": [
+        "s2"
+      ]
+    },
+    {
+      "id": "t_thesis_draft",
+      "parentTodoId": "t_thesis_1",
+      "categoryId": "thesis",
+      "title": "撰写分析初稿",
+      "isCompleted": false,
+      "defaultScopeIds": [
+        "s2"
+      ]
+    },
+    {
+      "id": "t_thesis_extra",
+      "parentTodoId": "t_thesis_1",
+      "categoryId": "thesis",
+      "title": "已取消的补充实验",
+      "isCompleted": false,
+      "abandonedAt": "2026-11-23T04:00:00.000Z",
+      "defaultScopeIds": [
+        "s2"
+      ]
+    },
+    {
+      "id": "t_thesis_2",
+      "categoryId": "thesis",
+      "title": "整理文献综述",
+      "isCompleted": true,
+      "completedAt": "2026-11-23T04:00:00.000Z",
+      "linkedCategoryId": "study",
+      "linkedActivityId": "reading",
+      "defaultScopeIds": [
+        "s1"
+      ],
+      "note": "近五年核心期刊"
+    },
+    {
+      "id": "t_study_1",
+      "categoryId": "study",
+      "title": "完成《机器学习实战》课程",
+      "isCompleted": false,
+      "linkedCategoryId": "study",
+      "linkedActivityId": "self_study",
+      "defaultScopeIds": [
+        "s4"
+      ],
+      "isProgress": true,
+      "totalAmount": 24,
+      "unitAmount": 1,
+      "completedUnits": 0,
+      "note": "在线课程学习"
+    },
+    {
+      "id": "t_study_2",
+      "categoryId": "study",
+      "title": "看完《认知觉醒》",
+      "isCompleted": true,
+      "completedAt": "2026-11-14T04:00:00.000Z",
+      "linkedCategoryId": "study",
+      "linkedActivityId": "reading",
+      "defaultScopeIds": [
+        "s3"
+      ],
+      "note": "个人成长类书籍"
+    },
+    {
+      "id": "t_hobby_1",
+      "categoryId": "hobby",
+      "title": "看完《百年孤独》",
+      "isCompleted": false,
+      "linkedCategoryId": "study",
+      "linkedActivityId": "reading",
+      "defaultScopeIds": [
+        "s3"
+      ],
+      "isProgress": true,
+      "totalAmount": 400,
+      "unitAmount": 20,
+      "completedUnits": 0,
+      "note": "拉美文学经典",
+      "heatmapMin": 0,
+      "heatmapMax": 120
+    },
+    {
+      "id": "t_hobby_2",
+      "categoryId": "hobby",
+      "title": "看《肖申克的救赎》",
+      "isCompleted": true,
+      "completedAt": "2026-11-21T04:00:00.000Z",
+      "linkedCategoryId": "eros",
+      "linkedActivityId": "watch",
+      "defaultScopeIds": [
+        "s3"
+      ],
+      "note": "经典电影"
+    },
+    {
+      "id": "t_hobby_3",
+      "categoryId": "hobby",
+      "title": "看《三体》三部曲",
+      "isCompleted": false,
+      "linkedCategoryId": "eros",
+      "linkedActivityId": "watch",
+      "defaultScopeIds": [
+        "s3"
+      ],
+      "note": "科幻小说阅读"
+    },
+    {
+      "id": "t_dev_1",
+      "categoryId": "dev",
+      "title": "开发个人博客系统",
+      "isCompleted": false,
+      "linkedCategoryId": "self",
+      "linkedActivityId": "dev",
+      "defaultScopeIds": [
+        "s4"
+      ],
+      "note": "使用 React + Node.js"
+    },
+    {
+      "id": "t_dev_2",
+      "categoryId": "dev",
+      "title": "完成数据结构课程设计",
+      "isCompleted": false,
+      "linkedCategoryId": "study",
+      "linkedActivityId": "coding",
+      "defaultScopeIds": [
+        "s2"
+      ],
+      "note": "图论算法实现"
+    }
+  ],
+  "todoCategories": [
+    {
+      "id": "thesis",
+      "name": "毕业论文",
+      "icon": "🎓"
+    },
+    {
+      "id": "study",
+      "name": "学习计划",
+      "icon": "📚"
+    },
+    {
+      "id": "hobby",
+      "name": "兴趣爱好",
+      "icon": "🎨"
+    },
+    {
+      "id": "dev",
+      "name": "开发任务",
+      "icon": "⚙️"
+    }
+  ],
+  "dailyReviews": [
+    {
+      "id": "example-goal-review-2025-10-10",
+      "date": "2025-10-10",
+      "createdAt": 1760104800000,
+      "updatedAt": 1760104800000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": false,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2025-10-12",
+      "date": "2025-10-12",
+      "createdAt": 1760277600000,
+      "updatedAt": 1760277600000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": true,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2025-11-15",
+      "date": "2025-11-15",
+      "createdAt": 1763215200000,
+      "updatedAt": 1763215200000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": true,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2025-11-20",
+      "date": "2025-11-20",
+      "createdAt": 1763647200000,
+      "updatedAt": 1763647200000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": false,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2026-11-19",
+      "date": "2026-11-19",
+      "createdAt": 1795096800000,
+      "updatedAt": 1795096800000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": true,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2026-11-20",
+      "date": "2026-11-20",
+      "createdAt": 1795183200000,
+      "updatedAt": 1795183200000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": true,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2026-11-21",
+      "date": "2026-11-21",
+      "createdAt": 1795269600000,
+      "updatedAt": 1795269600000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": true,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2026-11-22",
+      "date": "2026-11-22",
+      "createdAt": 1795356000000,
+      "updatedAt": 1795356000000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": false,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2026-11-23",
+      "date": "2026-11-23",
+      "createdAt": 1795442400000,
+      "updatedAt": 1795442400000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": true,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "example-goal-review-2026-11-24",
+      "date": "2026-11-24",
+      "createdAt": 1795528800000,
+      "updatedAt": 1795528800000,
+      "answers": [],
+      "checkItems": [
+        {
+          "id": "i5",
+          "category": "自动日课示例",
+          "content": "学习时长（≥4小时）",
+          "type": "auto",
+          "isCompleted": true,
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ]
+    }
+  ],
+  "checkTemplates": [
+    {
+      "id": "ct_auto_examples",
+      "title": "自动日课示例",
+      "icon": "⚡",
+      "items": [
+        {
+          "id": "i1",
+          "content": "早起（8点前起床）",
+          "icon": "🌅",
+          "type": "auto",
+          "autoConfig": {
+            "filterExpression": "#睡觉",
+            "comparisonType": "earliestEnd",
+            "operator": "<",
+            "targetValue": 480
+          }
+        },
+        {
+          "id": "i2",
+          "content": "早睡（23点前入睡）",
+          "icon": "🌙",
+          "type": "auto",
+          "autoConfig": {
+            "filterExpression": "#睡觉",
+            "comparisonType": "nightEarliestStart",
+            "operator": "<",
+            "targetValue": 1380
+          }
+        },
+        {
+          "id": "i3",
+          "content": "控制手机（≤2小时）",
+          "icon": "📵",
+          "type": "auto",
+          "autoConfig": {
+            "filterExpression": "#网上冲浪",
+            "comparisonType": "duration",
+            "operator": "<=",
+            "targetValue": 120
+          }
+        },
+        {
+          "id": "i4",
+          "content": "按时吃饭（3次）",
+          "icon": "🍽️",
+          "type": "auto",
+          "autoConfig": {
+            "filterExpression": "#饮食",
+            "comparisonType": "count",
+            "operator": ">=",
+            "targetValue": 3
+          }
+        },
+        {
+          "id": "i5",
+          "content": "学习时长（≥4小时）",
+          "icon": "📚",
+          "type": "auto",
+          "autoConfig": {
+            "filterExpression": "#学习",
+            "comparisonType": "duration",
+            "operator": ">=",
+            "targetValue": 240
+          }
+        }
+      ],
+      "enabled": true,
+      "order": 1,
+      "isDaily": true
+    }
+  ],
+  "goals": [
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "active",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "example-goal-project-v2",
+      "title": "完成论文初稿",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "example-writing",
+          "title": "写作投入 20 小时",
+          "kind": "log_metric",
+          "metric": "duration_raw",
+          "targetValue": 72000,
+          "filterExpression": "#论文写作",
+          "weight": 2,
+          "order": 0,
+          "checkpoints": [
+            {
+              "id": "example-writing-week-0",
+              "title": "第 1 周",
+              "startDate": "2026-11-07",
+              "endDate": "2026-11-13",
+              "targetValue": 18000,
+              "motivation": "周末整理本周分析笔记。"
+            },
+            {
+              "id": "example-writing-week-1",
+              "title": "第 2 周",
+              "startDate": "2026-11-14",
+              "endDate": "2026-11-20",
+              "targetValue": 18000,
+              "motivation": "周末整理本周分析笔记。"
+            },
+            {
+              "id": "example-writing-week-2",
+              "title": "第 3 周",
+              "startDate": "2026-11-21",
+              "endDate": "2026-11-27",
+              "targetValue": 18000,
+              "motivation": "周末整理本周分析笔记。"
+            },
+            {
+              "id": "example-writing-week-3",
+              "title": "第 4 周",
+              "startDate": "2026-11-28",
+              "endDate": "2026-12-04",
+              "targetValue": 18000,
+              "motivation": "周末整理本周分析笔记。"
+            }
+          ]
+        },
+        {
+          "id": "example-project",
+          "title": "推进第三章项目清单",
+          "kind": "todo_project",
+          "mode": "bound_parent_todo",
+          "parentTodoId": "t_thesis_1",
+          "weight": 1,
+          "order": 1
+        },
+        {
+          "id": "example-habit",
+          "title": "学习日课保持 80%",
+          "kind": "habit_rate",
+          "habitId": "i5",
+          "targetRate": 0.8,
+          "weight": 1,
+          "order": 2
+        },
+        {
+          "id": "example-stages",
+          "title": "初稿结果节点",
+          "kind": "manual_milestone",
+          "inputType": "stages",
+          "weight": 1,
+          "order": 3,
+          "stages": [
+            {
+              "id": "example-outline",
+              "title": "确认提纲",
+              "weight": 1,
+              "isCompleted": true,
+              "completedAt": "2026-11-24T04:00:00.000Z",
+              "dueDate": "2026-11-13",
+              "note": "导师已确认方向。"
+            },
+            {
+              "id": "example-draft",
+              "title": "完成初稿",
+              "weight": 1,
+              "isCompleted": true,
+              "completedAt": "2026-11-24T04:00:00.000Z",
+              "dueDate": "2026-11-27"
+            },
+            {
+              "id": "example-revision",
+              "title": "完成修改并提交",
+              "weight": 2,
+              "isCompleted": false,
+              "dueDate": "2026-12-04"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "active",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "example-goal-reading-v2",
+      "title": "建立阅读积累",
+      "scopeId": "s1",
+      "order": 1,
+      "motivation": "读完近期研究方向的核心文献，累计阅读 300 页，保留 20 次阅读笔记，让专业输入逐步形成稳定节奏。",
+      "items": [
+        {
+          "id": "example-effective",
+          "title": "有效阅读 10 小时",
+          "kind": "log_metric",
+          "metric": "duration_weighted",
+          "targetValue": 36000,
+          "filterExpression": "#书籍文献",
+          "weight": 1,
+          "order": 0
+        },
+        {
+          "id": "example-days",
+          "title": "在 15 个不同日期阅读",
+          "kind": "log_metric",
+          "metric": "frequency_days",
+          "targetValue": 15,
+          "filterExpression": "#书籍文献",
+          "weight": 1,
+          "order": 1
+        },
+        {
+          "id": "example-records",
+          "title": "累计 20 条阅读记录",
+          "kind": "log_metric",
+          "metric": "record_count",
+          "targetValue": 20,
+          "filterExpression": "#书籍文献",
+          "weight": 1,
+          "order": 2
+        },
+        {
+          "id": "example-pages",
+          "title": "阅读 300 页",
+          "kind": "log_metric",
+          "metric": "attribute_sum",
+          "targetValue": 300,
+          "attributeConfig": {
+            "activityId": "reading",
+            "attributeId": "reading-pages",
+            "unit": "页"
+          },
+          "startDate": "2026-11-07",
+          "endDate": "2026-12-04",
+          "weight": 1,
+          "order": 3
+        },
+        {
+          "id": "example-compat",
+          "title": "完成 3 项阅读待办",
+          "kind": "todo_project",
+          "mode": "filter_count",
+          "targetValue": 3,
+          "filterExpression": "@毕业论文",
+          "startDate": "2026-11-07",
+          "endDate": "2026-12-04",
+          "weight": 1,
+          "order": 4
+        }
+      ]
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "active",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "example-goal-balance-v2",
+      "title": "留出专注生活的空间",
+      "scopeId": "s4",
+      "order": 2,
+      "motivation": "减少无目的上网，把空闲时间留给学习和工具实践。每周上网休闲控制在 5 小时内，月底整理一份学习笔记集并完成一次复盘。",
+      "items": [
+        {
+          "id": "example-limit",
+          "title": "每周上网休闲不超过 5 小时",
+          "kind": "log_metric",
+          "metric": "duration_limit",
+          "targetValue": 72000,
+          "filterExpression": "#网上冲浪",
+          "weight": 1,
+          "order": 0,
+          "checkpoints": [
+            {
+              "id": "example-limit-week-0",
+              "title": "第 1 周",
+              "startDate": "2026-11-07",
+              "endDate": "2026-11-13",
+              "targetValue": 18000,
+              "weight": 1
+            },
+            {
+              "id": "example-limit-week-1",
+              "title": "第 2 周",
+              "startDate": "2026-11-14",
+              "endDate": "2026-11-20",
+              "targetValue": 18000,
+              "weight": 1
+            },
+            {
+              "id": "example-limit-week-2",
+              "title": "第 3 周",
+              "startDate": "2026-11-21",
+              "endDate": "2026-11-27",
+              "targetValue": 18000,
+              "weight": 1
+            },
+            {
+              "id": "example-limit-week-3",
+              "title": "第 4 周",
+              "startDate": "2026-11-28",
+              "endDate": "2026-12-04",
+              "targetValue": 18000,
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "id": "example-notes",
+          "title": "整理学习笔记集",
+          "kind": "manual_milestone",
+          "inputType": "stages",
+          "weight": 1,
+          "order": 1,
+          "stages": [
+            {
+              "id": "example-notes-topics",
+              "title": "确定笔记选题",
+              "weight": 1,
+              "isCompleted": true,
+              "dueDate": "2026-11-13"
+            },
+            {
+              "id": "example-notes-sort",
+              "title": "整理已有素材",
+              "weight": 1,
+              "isCompleted": true,
+              "dueDate": "2026-11-20"
+            },
+            {
+              "id": "example-notes-write",
+              "title": "完成笔记写作",
+              "weight": 2,
+              "isCompleted": false,
+              "dueDate": "2026-11-27"
+            },
+            {
+              "id": "example-notes-publish",
+              "title": "校对并汇总成集",
+              "weight": 1,
+              "isCompleted": false,
+              "dueDate": "2026-12-04"
+            }
+          ]
+        },
+        {
+          "id": "example-confirm",
+          "title": "完成月末复盘",
+          "kind": "manual_milestone",
+          "inputType": "boolean",
+          "isCompleted": false,
+          "weight": 1,
+          "order": 2
+        }
+      ]
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "paused",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "demo-paused",
+      "title": "暂缓专题调研",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "demo-paused-item",
+          "title": "提交终稿",
+          "kind": "manual_milestone",
+          "inputType": "boolean",
+          "isCompleted": false,
+          "weight": 1,
+          "order": 0
+        }
+      ]
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "completed",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "demo-completed",
+      "title": "完成会议投稿",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "demo-completed-item",
+          "title": "提交终稿",
+          "kind": "manual_milestone",
+          "inputType": "boolean",
+          "isCompleted": true,
+          "weight": 1,
+          "order": 0
+        }
+      ],
+      "completedAt": "2026-11-24T04:00:00.000Z"
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-11-20",
+      "status": "failed",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "demo-failed",
+      "title": "上期学习计划",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "demo-failed-item",
+          "title": "提交终稿",
+          "kind": "manual_milestone",
+          "inputType": "boolean",
+          "isCompleted": false,
+          "weight": 1,
+          "order": 0
+        }
+      ],
+      "failedAt": "2026-11-24T04:00:00.000Z"
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "archived",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "demo-archived-completed",
+      "title": "已归档的投稿计划",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "demo-archive-item",
+          "title": "提交终稿",
+          "kind": "manual_milestone",
+          "inputType": "boolean",
+          "isCompleted": true,
+          "weight": 1,
+          "order": 0
+        }
+      ],
+      "outcomeBeforeArchive": "completed",
+      "archivedAt": "2026-11-24T04:00:00.000Z"
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "archived",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "demo-archived-failed",
+      "title": "已归档的调研计划",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "demo-archive-failed-item",
+          "title": "提交终稿",
+          "kind": "manual_milestone",
+          "inputType": "boolean",
+          "isCompleted": false,
+          "weight": 1,
+          "order": 0
+        }
+      ],
+      "outcomeBeforeArchive": "failed",
+      "archivedAt": "2026-11-24T04:00:00.000Z"
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "archived",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "demo-abandoned",
+      "title": "主动放下的竞赛",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "demo-abandoned-item",
+          "title": "提交终稿",
+          "kind": "manual_milestone",
+          "inputType": "boolean",
+          "isCompleted": false,
+          "weight": 1,
+          "order": 0
+        }
+      ],
+      "outcomeBeforeArchive": "abandoned",
+      "archivedAt": "2026-11-24T04:00:00.000Z"
+    },
+    {
+      "startDate": "2026-11-07",
+      "endDate": "2026-12-04",
+      "status": "active",
+      "createdAt": "2026-11-24T04:00:00.000Z",
+      "updatedAt": "2026-11-24T04:00:00.000Z",
+      "schemaVersion": 2,
+      "id": "demo-broken-binding",
+      "title": "待修复的项目关联",
+      "scopeId": "s2",
+      "order": 0,
+      "motivation": "这个月集中完成第三章分析，累计投入 20 小时，按提纲、初稿、修改提交三个节点推进。每周与导师核对一次进展。",
+      "items": [
+        {
+          "id": "demo-broken-item",
+          "title": "父待办已删除",
+          "kind": "todo_project",
+          "mode": "bound_parent_todo",
+          "parentTodoId": "missing-parent",
+          "weight": 1,
+          "order": 0
+        }
+      ]
+    }
+  ],
+  "evaluations": [
+    {
+      "goalId": "example-goal-project-v2",
+      "progress": 40.34782608695652,
+      "status": "active",
+      "items": [
+        {
+          "itemId": "example-writing",
+          "kind": "log_metric",
+          "progress": 40,
+          "current": 28800,
+          "target": 72000,
+          "details": {
+            "checkpoints": [
+              {
+                "id": "example-writing-week-0",
+                "title": "第 1 周",
+                "startDate": "2026-11-07",
+                "endDate": "2026-11-13",
+                "targetValue": 18000,
+                "motivation": "周末整理本周分析笔记。",
+                "current": 0,
+                "progress": 0,
+                "isCurrent": false,
+                "behind": true
+              },
+              {
+                "id": "example-writing-week-1",
+                "title": "第 2 周",
+                "startDate": "2026-11-14",
+                "endDate": "2026-11-20",
+                "targetValue": 18000,
+                "motivation": "周末整理本周分析笔记。",
+                "current": 18000,
+                "progress": 100,
+                "isCurrent": false,
+                "behind": false
+              },
+              {
+                "id": "example-writing-week-2",
+                "title": "第 3 周",
+                "startDate": "2026-11-21",
+                "endDate": "2026-11-27",
+                "targetValue": 18000,
+                "motivation": "周末整理本周分析笔记。",
+                "current": 10800,
+                "progress": 60,
+                "isCurrent": true,
+                "behind": false
+              },
+              {
+                "id": "example-writing-week-3",
+                "title": "第 4 周",
+                "startDate": "2026-11-28",
+                "endDate": "2026-12-04",
+                "targetValue": 18000,
+                "motivation": "周末整理本周分析笔记。",
+                "current": 0,
+                "progress": 0,
+                "isCurrent": false,
+                "behind": false
+              }
+            ],
+            "matchedLogIds": [
+              "l_y_1",
+              "l_d5_1",
+              "l_extra_3"
+            ],
+            "records": [
+              {
+                "logId": "l_y_1",
+                "startTime": 1795397400000,
+                "endTime": 1795408200000,
+                "overlapSeconds": 10800,
+                "focusScore": 5,
+                "weightedSeconds": 10800
+              },
+              {
+                "logId": "l_d5_1",
+                "startTime": 1795046400000,
+                "endTime": 1795057200000,
+                "overlapSeconds": 10800,
+                "focusScore": 5,
+                "weightedSeconds": 10800
+              },
+              {
+                "logId": "l_extra_3",
+                "startTime": 1795172400000,
+                "endTime": 1795179600000,
+                "overlapSeconds": 7200,
+                "focusScore": 5,
+                "weightedSeconds": 7200
+              }
+            ]
+          }
+        },
+        {
+          "itemId": "example-project",
+          "kind": "todo_project",
+          "progress": 50,
+          "current": 1,
+          "target": 2,
+          "details": {
+            "parentTodoFound": true,
+            "leafTodoIds": [
+              "t_thesis_outline",
+              "t_thesis_draft"
+            ],
+            "abandonedTodoIds": [
+              "t_thesis_extra"
+            ],
+            "investedSeconds": 10800
+          }
+        },
+        {
+          "itemId": "example-habit",
+          "kind": "habit_rate",
+          "progress": 21.73913043478261,
+          "current": 5,
+          "target": 23,
+          "details": {
+            "expected": 28,
+            "habitFound": true,
+            "notStarted": false,
+            "keepRate": 0.2777777777777778,
+            "calendar": [
+              {
+                "date": "2026-11-07",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-08",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-09",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-10",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-11",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-12",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-13",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-14",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-15",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-16",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-17",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-18",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-19",
+                "expected": true,
+                "completed": true
+              },
+              {
+                "date": "2026-11-20",
+                "expected": true,
+                "completed": true
+              },
+              {
+                "date": "2026-11-21",
+                "expected": true,
+                "completed": true
+              },
+              {
+                "date": "2026-11-22",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-23",
+                "expected": true,
+                "completed": true
+              },
+              {
+                "date": "2026-11-24",
+                "expected": true,
+                "completed": true
+              },
+              {
+                "date": "2026-11-25",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-26",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-27",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-28",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-29",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-11-30",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-12-01",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-12-02",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-12-03",
+                "expected": true,
+                "completed": false
+              },
+              {
+                "date": "2026-12-04",
+                "expected": true,
+                "completed": false
+              }
+            ]
+          }
+        },
+        {
+          "itemId": "example-stages",
+          "kind": "manual_milestone",
+          "progress": 50,
+          "current": 2,
+          "target": 3,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "example-goal-reading-v2",
+      "progress": 38.2,
+      "status": "active",
+      "items": [
+        {
+          "itemId": "example-effective",
+          "kind": "log_metric",
+          "progress": 76,
+          "current": 27360,
+          "target": 36000,
+          "details": {
+            "matchedLogIds": [
+              "l_goal_reading_1",
+              "l_goal_reading_2",
+              "l_d3_2",
+              "l_d5_2",
+              "l_extra_1"
+            ],
+            "records": [
+              {
+                "logId": "l_goal_reading_1",
+                "startTime": 1795050000000,
+                "endTime": 1795057200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760
+              },
+              {
+                "logId": "l_goal_reading_2",
+                "startTime": 1795392000000,
+                "endTime": 1795397400000,
+                "overlapSeconds": 5400,
+                "focusScore": 5,
+                "weightedSeconds": 5400
+              },
+              {
+                "logId": "l_d3_2",
+                "startTime": 1795262400000,
+                "endTime": 1795267800000,
+                "overlapSeconds": 5400,
+                "focusScore": 3,
+                "weightedSeconds": 3240
+              },
+              {
+                "logId": "l_d5_2",
+                "startTime": 1795068000000,
+                "endTime": 1795075200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760
+              },
+              {
+                "logId": "l_extra_1",
+                "startTime": 1795219200000,
+                "endTime": 1795226400000,
+                "overlapSeconds": 7200,
+                "focusScore": 5,
+                "weightedSeconds": 7200
+              }
+            ]
+          }
+        },
+        {
+          "itemId": "example-days",
+          "kind": "log_metric",
+          "progress": 20,
+          "current": 3,
+          "target": 15,
+          "details": {
+            "matchedLogIds": [
+              "l_goal_reading_1",
+              "l_goal_reading_2",
+              "l_d3_2",
+              "l_d5_2",
+              "l_extra_1"
+            ],
+            "records": [
+              {
+                "logId": "l_goal_reading_1",
+                "startTime": 1795050000000,
+                "endTime": 1795057200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760
+              },
+              {
+                "logId": "l_goal_reading_2",
+                "startTime": 1795392000000,
+                "endTime": 1795397400000,
+                "overlapSeconds": 5400,
+                "focusScore": 5,
+                "weightedSeconds": 5400
+              },
+              {
+                "logId": "l_d3_2",
+                "startTime": 1795262400000,
+                "endTime": 1795267800000,
+                "overlapSeconds": 5400,
+                "focusScore": 3,
+                "weightedSeconds": 3240
+              },
+              {
+                "logId": "l_d5_2",
+                "startTime": 1795068000000,
+                "endTime": 1795075200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760
+              },
+              {
+                "logId": "l_extra_1",
+                "startTime": 1795219200000,
+                "endTime": 1795226400000,
+                "overlapSeconds": 7200,
+                "focusScore": 5,
+                "weightedSeconds": 7200
+              }
+            ]
+          }
+        },
+        {
+          "itemId": "example-records",
+          "kind": "log_metric",
+          "progress": 25,
+          "current": 5,
+          "target": 20,
+          "details": {
+            "matchedLogIds": [
+              "l_goal_reading_1",
+              "l_goal_reading_2",
+              "l_d3_2",
+              "l_d5_2",
+              "l_extra_1"
+            ],
+            "records": [
+              {
+                "logId": "l_goal_reading_1",
+                "startTime": 1795050000000,
+                "endTime": 1795057200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760
+              },
+              {
+                "logId": "l_goal_reading_2",
+                "startTime": 1795392000000,
+                "endTime": 1795397400000,
+                "overlapSeconds": 5400,
+                "focusScore": 5,
+                "weightedSeconds": 5400
+              },
+              {
+                "logId": "l_d3_2",
+                "startTime": 1795262400000,
+                "endTime": 1795267800000,
+                "overlapSeconds": 5400,
+                "focusScore": 3,
+                "weightedSeconds": 3240
+              },
+              {
+                "logId": "l_d5_2",
+                "startTime": 1795068000000,
+                "endTime": 1795075200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760
+              },
+              {
+                "logId": "l_extra_1",
+                "startTime": 1795219200000,
+                "endTime": 1795226400000,
+                "overlapSeconds": 7200,
+                "focusScore": 5,
+                "weightedSeconds": 7200
+              }
+            ]
+          }
+        },
+        {
+          "itemId": "example-pages",
+          "kind": "log_metric",
+          "progress": 36.666666666666664,
+          "current": 110,
+          "target": 300,
+          "details": {
+            "matchedLogIds": [
+              "l_goal_reading_1",
+              "l_goal_reading_2",
+              "l_d3_2",
+              "l_d5_2",
+              "l_extra_1"
+            ],
+            "records": [
+              {
+                "logId": "l_goal_reading_1",
+                "startTime": 1795050000000,
+                "endTime": 1795057200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760,
+                "attributeValue": 45,
+                "attributeValueState": "valid"
+              },
+              {
+                "logId": "l_goal_reading_2",
+                "startTime": 1795392000000,
+                "endTime": 1795397400000,
+                "overlapSeconds": 5400,
+                "focusScore": 5,
+                "weightedSeconds": 5400,
+                "attributeValue": 30,
+                "attributeValueState": "valid"
+              },
+              {
+                "logId": "l_d3_2",
+                "startTime": 1795262400000,
+                "endTime": 1795267800000,
+                "overlapSeconds": 5400,
+                "focusScore": 3,
+                "weightedSeconds": 3240,
+                "attributeValue": 35,
+                "attributeValueState": "valid"
+              },
+              {
+                "logId": "l_d5_2",
+                "startTime": 1795068000000,
+                "endTime": 1795075200000,
+                "overlapSeconds": 7200,
+                "focusScore": 4,
+                "weightedSeconds": 5760,
+                "attributeValue": 0,
+                "attributeValueState": "missing"
+              },
+              {
+                "logId": "l_extra_1",
+                "startTime": 1795219200000,
+                "endTime": 1795226400000,
+                "overlapSeconds": 7200,
+                "focusScore": 5,
+                "weightedSeconds": 7200,
+                "attributeValue": 0,
+                "attributeValueState": "missing"
+              }
+            ]
+          }
+        },
+        {
+          "itemId": "example-compat",
+          "kind": "todo_project",
+          "progress": 33.33333333333333,
+          "current": 1,
+          "target": 3,
+          "details": {
+            "leafTodoIds": [
+              "t_thesis_2"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "goalId": "example-goal-balance-v2",
+      "progress": 32.5,
+      "status": "active",
+      "items": [
+        {
+          "itemId": "example-limit",
+          "kind": "log_metric",
+          "progress": 57.5,
+          "current": 9000,
+          "target": 18000,
+          "details": {
+            "stages": [
+              {
+                "id": "example-limit-week-0",
+                "title": "第 1 周",
+                "startDate": "2026-11-07",
+                "endDate": "2026-11-13",
+                "targetValue": 18000,
+                "weight": 1,
+                "used": 14400,
+                "score": 100,
+                "ratio": 0.8,
+                "state": "kept"
+              },
+              {
+                "id": "example-limit-week-1",
+                "title": "第 2 周",
+                "startDate": "2026-11-14",
+                "endDate": "2026-11-20",
+                "targetValue": 18000,
+                "weight": 1,
+                "used": 21600,
+                "score": 80,
+                "ratio": 1.2,
+                "state": "over_limit"
+              },
+              {
+                "id": "example-limit-week-2",
+                "title": "第 3 周",
+                "startDate": "2026-11-21",
+                "endDate": "2026-11-27",
+                "targetValue": 18000,
+                "weight": 1,
+                "used": 9000,
+                "score": 50,
+                "ratio": 0.5,
+                "state": "in_progress"
+              },
+              {
+                "id": "example-limit-week-3",
+                "title": "第 4 周",
+                "startDate": "2026-11-28",
+                "endDate": "2026-12-04",
+                "targetValue": 18000,
+                "weight": 1,
+                "used": 0,
+                "score": 0,
+                "ratio": 0,
+                "state": "not_started"
+              }
+            ],
+            "currentStageId": "example-limit-week-2",
+            "waterLevel": 0.5,
+            "waterState": "normal",
+            "overlappingCheckpoints": false,
+            "matchedLogIds": [
+              "l_goal_limit_1",
+              "l_goal_limit_2",
+              "l_goal_limit_3"
+            ],
+            "records": [
+              {
+                "logId": "l_goal_limit_1",
+                "startTime": 1794304800000,
+                "endTime": 1794319200000,
+                "overlapSeconds": 14400,
+                "weightedSeconds": 0
+              },
+              {
+                "logId": "l_goal_limit_2",
+                "startTime": 1794902400000,
+                "endTime": 1794924000000,
+                "overlapSeconds": 21600,
+                "weightedSeconds": 0
+              },
+              {
+                "logId": "l_goal_limit_3",
+                "startTime": 1795431600000,
+                "endTime": 1795440600000,
+                "overlapSeconds": 9000,
+                "weightedSeconds": 0
+              }
+            ]
+          }
+        },
+        {
+          "itemId": "example-notes",
+          "kind": "manual_milestone",
+          "progress": 40,
+          "current": 2,
+          "target": 4,
+          "details": {}
+        },
+        {
+          "itemId": "example-confirm",
+          "kind": "manual_milestone",
+          "progress": 0,
+          "current": 0,
+          "target": 1,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "demo-paused",
+      "progress": 0,
+      "status": "paused",
+      "items": [
+        {
+          "itemId": "demo-paused-item",
+          "kind": "manual_milestone",
+          "progress": 0,
+          "current": 0,
+          "target": 1,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "demo-completed",
+      "progress": 100,
+      "status": "completed",
+      "items": [
+        {
+          "itemId": "demo-completed-item",
+          "kind": "manual_milestone",
+          "progress": 100,
+          "current": 1,
+          "target": 1,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "demo-failed",
+      "progress": 0,
+      "status": "failed",
+      "items": [
+        {
+          "itemId": "demo-failed-item",
+          "kind": "manual_milestone",
+          "progress": 0,
+          "current": 0,
+          "target": 1,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "demo-archived-completed",
+      "progress": 100,
+      "status": "archived",
+      "items": [
+        {
+          "itemId": "demo-archive-item",
+          "kind": "manual_milestone",
+          "progress": 100,
+          "current": 1,
+          "target": 1,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "demo-archived-failed",
+      "progress": 0,
+      "status": "archived",
+      "items": [
+        {
+          "itemId": "demo-archive-failed-item",
+          "kind": "manual_milestone",
+          "progress": 0,
+          "current": 0,
+          "target": 1,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "demo-abandoned",
+      "progress": 0,
+      "status": "archived",
+      "items": [
+        {
+          "itemId": "demo-abandoned-item",
+          "kind": "manual_milestone",
+          "progress": 0,
+          "current": 0,
+          "target": 1,
+          "details": {}
+        }
+      ]
+    },
+    {
+      "goalId": "demo-broken-binding",
+      "progress": 0,
+      "status": "active",
+      "items": [
+        {
+          "itemId": "demo-broken-item",
+          "kind": "todo_project",
+          "progress": 0,
+          "current": 0,
+          "target": 0,
+          "details": {
+            "parentTodoFound": false,
+            "leafTodoIds": [],
+            "abandonedTodoIds": [],
+            "investedSeconds": 0
+          }
+        }
+      ]
+    }
+  ],
+  "emptyState": {
+    "goals": [],
+    "logs": [],
+    "todos": []
+  }
+}

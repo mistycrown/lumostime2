@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-24: Removes numeric manual milestones; boolean and weighted stages remain.
  * @updated 2026-11-23: Adds optional daily-check cadence metadata used by goal habit-rate evaluation.
  * @updated 2026-11-23: Adds v2 goal containers, weighted progress items and migration records.
  * @updated 2026-11-15: Adds sparse original-date to scheduled-date occurrence reschedules.
@@ -385,14 +386,10 @@ export interface MilestoneStage {
 
 export interface ManualMilestoneGoalItem extends GoalItemBase {
   kind: 'manual_milestone';
-  inputType: 'boolean' | 'numeric' | 'stages';
+  inputType: 'boolean' | 'stages';
   isCompleted?: boolean;
-  startValue?: number;
-  currentValue?: number;
-  targetValue?: number;
-  unit?: string;
   stages?: MilestoneStage[];
-  logs?: Array<{ id: string; updatedAt: string; value: number | boolean | string; note?: string }>;
+  logs?: Array<{ id: string; updatedAt: string; value: boolean | string; note?: string }>;
 }
 
 export type GoalItem = LogMetricGoalItem | TodoProjectGoalItem | HabitRateGoalItem | ManualMilestoneGoalItem;

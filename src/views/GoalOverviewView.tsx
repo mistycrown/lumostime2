@@ -3,7 +3,7 @@
  * @input Persisted goals, scopes and source data
  * @output Scope-grouped goal list and full-page goal detail navigation
  * @pos View (Original Scope Entry)
- * @updated 2026-11-24: Uses one title, a flat grouped list and independent tabbed details.
+ * @updated 2026-11-24: Centralizes the approved usage guide and removes numeric milestone summaries.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -16,7 +16,7 @@ import { evaluateGoal } from '../utils/goalEvaluation';
 import { GoalV2Editor } from '../components/GoalV2Editor';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { FeatureHint } from '../components/FeatureHint';
-import { GOAL_CONTAINER_HINT } from '../constants/goalHints';
+import { GOAL_CONTAINER_HINT, GOAL_GUIDE_TITLE } from '../constants/goalHints';
 import { mergeGoalAlerts, readGoalAlerts, saveGoalAlerts } from '../utils/goalAlertStorage';
 import { setTodoCompletion } from '../utils/todoOccurrenceUtils';
 import { GoalDetailView } from './GoalDetailView';
@@ -82,7 +82,7 @@ export const GoalOverviewView: React.FC = () => {
   };
   const formatSummary = (goalItem: GoalItem | undefined, item: ReturnType<typeof evaluateGoal>['items'][number]) => {
     if (!goalItem) return '';
-    const value = (number: number) => goalItem.kind === 'log_metric' && goalItem.metric.startsWith('duration_') ? `${(number / 3600).toFixed(1)}h` : `${Number(number.toFixed(1))}${goalItem.kind === 'log_metric' ? goalItem.attributeConfig?.unit || '' : goalItem.kind === 'manual_milestone' ? goalItem.unit || '' : ''}`;
+    const value = (number: number) => goalItem.kind === 'log_metric' && goalItem.metric.startsWith('duration_') ? `${(number / 3600).toFixed(1)}h` : `${Number(number.toFixed(1))}${goalItem.kind === 'log_metric' ? goalItem.attributeConfig?.unit || '' : ''}`;
     if (goalItem.kind === 'log_metric' && goalItem.metric === 'duration_limit') return `守约 ${item.progress.toFixed(1)}% · 水位 ${((item.details.waterLevel || 0) * 100).toFixed(0)}%`;
     if (goalItem.kind === 'habit_rate') return `${item.current}/${item.target} 次 · 保持 ${((item.details.keepRate || 0) * 100).toFixed(0)}%`;
     return item.target === undefined ? value(item.current) : `${value(item.current)} / ${value(item.target)}`;
@@ -93,7 +93,7 @@ export const GoalOverviewView: React.FC = () => {
       updateGoal(selected.goal, { status: 'archived', archivedAt: new Date().toISOString(), outcomeBeforeArchive: outcome });
     }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-5 md:px-10 md:pt-8">
       <div className="mx-auto max-w-4xl">
-        <header className="mb-5 flex items-center justify-end border-b border-stone-200 pb-3"><div className="flex items-center gap-3"><FeatureHint hintId="goal-overview" title="目标与推进项" message={GOAL_CONTAINER_HINT} /><button type="button" onClick={() => setEditingGoal(null)} aria-label="新建目标" className="p-2 text-stone-600 hover:text-stone-900"><Plus size={21} /></button></div></header>
+        <header className="mb-5 flex items-center justify-end border-b border-stone-200 pb-3"><div className="flex items-center gap-3"><FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} /><button type="button" onClick={() => setEditingGoal(null)} aria-label="新建目标" className="p-2 text-stone-600 hover:text-stone-900"><Plus size={21} /></button></div></header>
         {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-7 divide-y divide-stone-200 border-b border-stone-200">{visibleAlerts.map((alert) => { const goal = rows.find(({ goal }) => goal.id === alert.goalId)?.goal; if (!goal) return null; return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-start justify-between gap-4 py-3 text-xs leading-6 text-stone-500"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">◌ {goal.title} · {alert.alertType === 'expiring_soon' ? `${goal.endDate} 到期` : alert.alertType === 'limit_exceeded' ? '当前阶段超标扣分' : statusNames[alert.alertType]}</button><button type="button" onClick={() => dismissAlert(alert)} aria-label={`关闭${goal.title}提醒`} className="shrink-0 text-stone-400">×</button></div>; })}</section>}
         <div className="space-y-9">{groups.map((group) => <section key={group.id}><h2 className="mb-2 text-[11px] font-semibold tracking-widest text-stone-400">{group.name}</h2><div className="divide-y divide-stone-200">{group.rows.map(({ goal, evaluation }) => <article key={goal.id} className="py-5">
           <button type="button" onClick={() => setSelectedGoalId(goal.id)} className="flex w-full items-start justify-between gap-4 text-left"><div className="min-w-0"><h3 className="flex gap-2 text-base font-semibold leading-7 text-stone-700"><span className="font-normal text-stone-400" aria-hidden="true">◌</span>{goal.title}</h3><p className="ml-5 mt-1 text-[11px] text-stone-400">{goal.endDate} · {goal.status === 'archived' && goal.outcomeBeforeArchive ? outcomeNames[goal.outcomeBeforeArchive] : statusNames[evaluation.status]}</p></div><span className="pt-1 font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</span></button>

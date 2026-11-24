@@ -3,7 +3,7 @@
  * @input Goal container, unified evaluation and source data
  * @output Independent detail page with details, item evidence and progress contribution views
  * @pos View (Goal Detail)
- * @updated 2026-11-24: Matches the tag detail page structure and removes all goal history controls.
+ * @updated 2026-11-24: Matches tag details and limits milestone controls to boolean and staged completion.
  */
 import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -32,12 +32,10 @@ const kindNames: Record<GoalItem['kind'], string> = {
 
 export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, logs, todos, onEdit, onEditItem, onDelete, onArchive, onUpdateItem, onToggleTodo }) => {
   const [tab, setTab] = useState<Tab>('细节');
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [notes, setNotes] = useState<Record<string, string>>({});
   const timestamp = () => new Date().toISOString();
   const unitValue = (item: GoalItem, value: number) => item.kind === 'log_metric' && item.metric.startsWith('duration_')
     ? `${(value / 3600).toFixed(1)}h`
-    : `${Number(value.toFixed(2))}${item.kind === 'log_metric' ? item.attributeConfig?.unit || '' : item.kind === 'manual_milestone' ? item.unit || '' : ''}`;
+    : `${Number(value.toFixed(2))}${item.kind === 'log_metric' ? item.attributeConfig?.unit || '' : ''}`;
   const itemResults = goal.items.map((item) => ({ item, result: evaluation.items.find((entry) => entry.itemId === item.id) })).filter((entry) => entry.result);
   const totalWeight = itemResults.reduce((sum, entry) => sum + entry.item.weight, 0) || 1;
 
@@ -64,7 +62,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, l
     if (item.kind === 'habit_rate') return <div className="mt-5 space-y-3 text-xs text-stone-500"><p>周期累计 {result.current} / {result.target} 次 · 截至今日保持率 {details.notStarted ? '未开始' : `${((details.keepRate || 0) * 100).toFixed(0)}%`}（目标 {(item.targetRate * 100).toFixed(0)}%）</p><div className="flex flex-wrap gap-1">{details.calendar?.map((day) => <span key={day.date} title={`${day.date} · ${day.completed ? '已打卡' : day.expected ? '待打卡' : '非计划日'}`} className={`flex h-7 w-7 items-center justify-center text-[10px] ${day.completed ? 'bg-stone-600 text-white' : day.expected ? 'bg-stone-200 text-stone-500' : 'text-stone-300'}`}>{day.date.slice(-2)}</span>)}</div></div>;
     if (item.inputType === 'boolean') return <label className="mt-5 flex items-center gap-3 text-sm text-stone-600"><input type="checkbox" checked={item.isCompleted === true} onChange={(event) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: event.target.checked, logs: [...(current.logs || []), { id: crypto.randomUUID(), updatedAt: timestamp(), value: event.target.checked }] } : current)} />已完成</label>;
     if (item.inputType === 'stages') return <div className="mt-5 space-y-3">{item.stages?.map((stage) => <label key={stage.id} className="flex items-start gap-3 text-sm text-stone-600"><input type="checkbox" checked={stage.isCompleted} onChange={(event) => { const completed = event.target.checked; onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, stages: current.stages?.map((entry) => entry.id === stage.id ? { ...entry, isCompleted: completed, completedAt: completed ? timestamp() : undefined } : entry), logs: [...(current.logs || []), { id: crypto.randomUUID(), updatedAt: timestamp(), value: `${stage.title}: ${completed ? '完成' : '取消完成'}` }] } : current); }} /><span className="flex-1">{stage.title}<span className="ml-2 text-xs text-stone-400">权重 {stage.weight}{stage.dueDate && ` · ${stage.dueDate}`}</span>{stage.note && <span className="mt-1 block text-xs text-stone-400">{stage.note}</span>}</span></label>)}</div>;
-    return <div className="mt-5 flex flex-wrap items-end gap-4"><label className="text-xs text-stone-400">当前值{item.unit && `（${item.unit}）`}<input type="number" step="any" value={values[item.id] ?? item.currentValue ?? item.startValue ?? 0} onChange={(event) => setValues((previous) => ({ ...previous, [item.id]: event.target.value }))} className="mt-1 block w-28 border-b border-stone-300 bg-transparent py-2 text-sm text-stone-700" /></label><label className="min-w-36 flex-1 text-xs text-stone-400">备注<input value={notes[item.id] || ''} onChange={(event) => setNotes((previous) => ({ ...previous, [item.id]: event.target.value }))} className="mt-1 block w-full border-b border-stone-300 bg-transparent py-2 text-sm text-stone-700" /></label><button type="button" onClick={() => { const value = Number(values[item.id] ?? item.currentValue ?? item.startValue ?? 0); if (!Number.isFinite(value)) return; onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, currentValue: value, logs: [...(current.logs || []), { id: crypto.randomUUID(), updatedAt: timestamp(), value, note: notes[item.id] }] } : current); setNotes((previous) => ({ ...previous, [item.id]: '' })); }} className="py-2 text-xs text-stone-600">更新数值</button></div>;
+    return null;
   };
 
   return <div id="goal-detail-content" className="desktop-reading-page h-full overflow-y-auto bg-[#faf9f6] px-7 pb-24 pt-4 no-scrollbar">

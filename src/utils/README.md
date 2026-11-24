@@ -1,10 +1,12 @@
 # Utils Architecture
 
+Update 2026-11-24: Goal validation rejects the retired numeric milestone form. `evaluateGoal` calculates manual progress only from boolean completion or weighted stages. Record attribute sums remain supported.
+
 Update 2026-11-23: `goalValidation.ts` validates v2 goal boundaries, positive weights, calendar dates, item variants and non-overlapping new limit checkpoints.
 
 Update 2026-11-23: `goalAlertStorage.ts` validates and persists dismissed v2 goal alerts by goal, alert type and trigger key.
 
-Update 2026-11-23: `goalMerge.ts` consolidates same-scope v2 containers while retaining each progress item's explicit statistics window.
+Update 2026-11-24: The optional goal merge tool has been removed; automatic legacy migration retains each progress item's explicit statistics window.
 
 Update 2026-11-23: `goalEvaluation.ts` uses optional daily-check repeat rules for habit expected counts, keep rates and calendars; absent cadence remains daily.
 
