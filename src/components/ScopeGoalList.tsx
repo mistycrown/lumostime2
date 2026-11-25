@@ -38,20 +38,28 @@ const itemSummary = (item: GoalItem, result: GoalItemEvaluation): string => {
   return item.inputType === 'stages' ? result.current + ' / ' + (result.target || 0) + ' 个阶段' : item.isCompleted ? '已完成' : '待完成';
 };
 
-const MiniMetricBars: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; color: string }> = ({ item, result, color }) => {
+const MetricTrend: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; color: string }> = ({ item, result, color }) => {
   const buckets = result.details.buckets || [];
   if (!buckets.length) return null;
   const max = Math.max(1, ...buckets.map((bucket) => bucket.value));
+  const min = Math.min(0, ...buckets.map((bucket) => bucket.value));
+  const range = Math.max(1, max - min);
+  const points = buckets.map((bucket, index) => ({
+    x: buckets.length === 1 ? 120 : 4 + index * 232 / (buckets.length - 1),
+    y: 34 - ((bucket.value - min) / range) * 27
+  }));
+  const path = points.map((point, index) => (index ? 'L' : 'M') + point.x + ',' + point.y).join(' ');
+  const area = path + ' L' + (points.at(-1)?.x || 236) + ',38 L' + (points[0]?.x || 4) + ',38 Z';
   const checkpoints = result.details.checkpoints || [];
   const checkpoint = checkpoints.find((entry) => entry.isCurrent) || checkpoints.find((entry) => !entry.behind && entry.progress < 100) || checkpoints.at(-1);
   return <div className="mt-2" role="img" aria-label={'周期内的 ' + buckets.length + ' 段记录趋势'}>
-    <div className="relative flex h-9 items-end gap-[3px] border-b border-stone-200 px-px">
-      <span className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-stone-100" />
-      {buckets.map((bucket, index) => {
-        const height = bucket.value > 0 ? Math.max(10, bucket.value / max * 100) : 4;
-        return <span key={bucket.startDate + '-' + index} title={bucket.startDate + ' · ' + valueLabel(item, bucket.value)} className="relative z-[1] min-w-0 flex-1 rounded-t-[3px] transition-[height,opacity]" style={{ height: height + '%', backgroundColor: color, opacity: bucket.value ? 0.48 + bucket.value / max * 0.52 : 0.16 }} />;
-      })}
-    </div>
+    <svg viewBox="0 0 240 42" preserveAspectRatio="none" className="mt-1 block h-10 w-full overflow-visible" role="img" aria-label={'周期内 ' + buckets.length + ' 段数据变化'}>
+      <path d="M4 38 H236" fill="none" stroke="#e7e5e4" strokeWidth="1" />
+      <path d={area} fill={color} opacity="0.12" />
+      <path d={path} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {points.at(-1) && <circle cx={points.at(-1)?.x} cy={points.at(-1)?.y} r="3" fill={color} />}
+      <title>{buckets.map((bucket) => bucket.startDate + ': ' + valueLabel(item, bucket.value)).join(' · ')}</title>
+    </svg>
     <div className="mt-1 flex justify-between font-mono text-[9px] tabular-nums text-stone-400"><span>{buckets[0]?.startDate.slice(5)}</span><span>{buckets.at(-1)?.startDate.slice(5)}</span></div>
     {checkpoint && <div className="mt-1.5 flex items-center gap-2 text-[10px] text-stone-400"><span className="shrink-0">当前 · {checkpoint.title}</span><div className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full" style={{ width: Math.min(100, checkpoint.progress) + '%', backgroundColor: color }} /></div><span className="font-mono tabular-nums">{checkpoint.progress.toFixed(0)}%</span></div>}
   </div>;
@@ -65,7 +73,7 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
     if (stages.length > 1) return <div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段的时长上限使用情况'}>{stages.map((entry) => <div key={entry.id} title={entry.title + ' · ' + valueLabel(item, entry.used) + ' / ' + valueLabel(item, entry.targetValue)} className={'h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100 ' + (entry.id === result.details.currentStageId ? 'ring-1 ring-stone-400 ring-offset-1' : '')}><div className="h-full rounded-full" style={{ width: Math.min(100, entry.ratio * 100) + '%', backgroundColor: entry.ratio > 1 ? '#b45353' : entry.ratio >= 0.8 ? '#c28a42' : color }} /></div>)}</div>;
     return <div className="mt-2"><div className="relative h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={'本阶段已用时长为上限的 ' + (usage * 100).toFixed(0) + '%'}><div className="h-full rounded-full" style={{ width: Math.min(100, usage * 100) + '%', backgroundColor: usage > 1 ? '#b45353' : usage >= 0.8 ? '#c28a42' : color }} /><span className="absolute inset-y-0 left-[80%] w-px bg-stone-500/60" /></div>{stage && <p className="mt-1 text-[10px] text-stone-400">{stage.title} · 已用上限 {(usage * 100).toFixed(0)}%</p>}</div>;
   }
-  if (item.kind === 'log_metric') return <MiniMetricBars item={item} result={result} color={color} />;
+  if (item.kind === 'log_metric') return <MetricTrend item={item} result={result} color={color} />;
   if (item.kind === 'todo_project') {
     const checkpoints = item.checkpoints || [];
     const current = result.details.checkpoints?.find((entry) => entry.isCurrent) || result.details.checkpoints?.find((entry) => !entry.behind && entry.progress < 100) || result.details.checkpoints?.at(-1);
@@ -112,5 +120,5 @@ export const ScopeGoalList = ({ goals, scopeId, context, onOpenGoal, includeArch
 }) => {
   const rows = goals.filter((goal) => goal.scopeId === scopeId && !goal.deletedAt && (includeArchived || goal.status !== 'archived')).sort((left, right) => left.order - right.order).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, new Date()) }));
   if (!rows.length) return includeArchived ? <p className="py-12 text-center text-sm text-stone-400">还没有设置目标</p> : null;
-  return <div className="mt-4 grid grid-cols-1 gap-x-5 lg:grid-cols-2 2xl:grid-cols-3" aria-label="目标">{rows.map(({ goal, evaluation }) => <GoalSummary key={goal.id} goal={goal} evaluation={evaluation} onOpenGoal={onOpenGoal} showHint={goal.id === hintGoalId} />)}</div>;
+  return <div className="goal-summary-grid mt-4" aria-label="目标">{rows.map(({ goal, evaluation }) => <GoalSummary key={goal.id} goal={goal} evaluation={evaluation} onOpenGoal={onOpenGoal} showHint={goal.id === hintGoalId} />)}</div>;
 };

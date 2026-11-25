@@ -250,7 +250,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
 
   const selectedProgressColor = getSelectedGoalProgressColor(goal);
   const selectProgressColor = (progressColor: string) => onUpdateGoal({ progressColor, backgroundColor: undefined });
-  return <div id="goal-detail-content" className="goal-detail-page desktop-reading-page h-full overflow-y-auto bg-[#faf9f6] px-7 pb-12 pt-4 no-scrollbar">
+  return <div id="goal-detail-content" className="goal-detail-page h-full w-full max-w-none overflow-y-auto bg-[#faf9f6] px-7 pb-12 pt-4 no-scrollbar">
     <div className="mb-6"><div className="flex items-center gap-3"><ProgressRing progress={evaluation.progress} label="目标总进度" size={28} color={getGoalProgressColor(goal)} showValue={false} /><h1 className="min-w-0 text-2xl font-bold text-stone-900">{goal.title}</h1></div><p className="ml-10 mt-1 flex flex-wrap gap-x-2 text-sm font-medium text-stone-400"><span>{scopeName}</span><span>{goal.startDate} – {goal.endDate}</span></p></div>
     <div className="mb-8 flex gap-6 overflow-x-auto border-b border-stone-200 no-scrollbar" role="tablist" aria-label="目标详情分组">{tabs.map((value) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`whitespace-nowrap pb-3 text-sm font-serif transition-colors ${tab === value ? 'border-b-2 border-stone-900 font-bold text-stone-900' : 'text-stone-400 hover:text-stone-600'}`}>{value}</button>)}</div>
 
@@ -270,7 +270,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
       {isSponsorshipUnlocked && <div className="pt-6"><div className="mb-3 flex items-center gap-2 text-sm font-semibold text-stone-600"><Palette size={14} />图表色彩序列</div><ChartPaletteSelector compact value={effectivePaletteId} onChange={(value: ActivityStatisticPaletteId) => onUpdateGoal({ statisticPalette: value })} customSequences={customSequences} unlocked /></div>}
     </section>}
 
-    {tab === '推进项' && <section role="tabpanel" className="w-full divide-y divide-stone-200">{itemResults.map(({ item, result }, index) => <article key={item.id} className="py-6">
+    {tab === '推进项' && <section role="tabpanel" className="goal-detail-item-grid w-full divide-y divide-stone-200">{itemResults.map(({ item, result }, index) => <article key={item.id} className="py-6">
       <div className="flex items-center gap-4"><ProgressRing progress={result!.progress} label={`${item.title}进度`} size={64} color={getItemColor(index)} /><div className="min-w-0 flex-1"><p className="mb-1 text-[10px] tracking-widest text-stone-400">{String(index + 1).padStart(2, '0')} / {kindNames[item.kind]} · 权重 {item.weight}</p><h2 className="text-base font-semibold text-stone-800">{item.title}</h2><p className="mt-1 font-mono text-sm tabular-nums text-stone-500">{unitValue(item, result!.current)}{result!.target !== undefined && ` / ${unitValue(item, result!.target)}`}</p></div><button type="button" onClick={() => onEditItem(item.id)} aria-label={`编辑推进项：${item.title}`} className="shrink-0 p-2 text-stone-400 hover:text-stone-800"><Pencil size={15} /></button></div>
       {renderEvidence(item, result!, getItemColor(index))}
     </article>)}</section>}
