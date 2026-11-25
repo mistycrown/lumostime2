@@ -479,6 +479,9 @@
   .app-workspace .desktop-reading-page {
     padding: 32px max(40px,calc((100% - 1060px)/2)) 88px;
   }
+  .app-workspace .goal-detail-page {
+    padding-inline: clamp(40px,4vw,88px);
+  }
   .app-workspace .desktop-stats-content {
     width: 100%;
     max-width: 1180px;

@@ -28,8 +28,8 @@ export const ChartPaletteSelector: React.FC<ChartPaletteSelectorProps> = ({ valu
         aria-pressed={value === palette.id}
         className={`rounded-md border text-left transition-colors ${compact ? 'px-1.5 py-1.5' : 'px-2.5 py-2'} ${value === palette.id ? 'border-[#b16d4c] bg-[#f1e1d5]' : 'border-[#e0d6ca] bg-[#fffdfa] hover:border-[#c9b6a4]'}`}
       >
-        <span className={`mb-1 flex gap-0.5 overflow-hidden rounded-sm ${compact ? 'h-2.5' : 'h-3.5'}`} aria-hidden="true">
-          {palette.colors.slice(0, 6).map((color, index) => <span key={`${palette.id}-${index}`} className="min-w-0 flex-1" style={{ backgroundColor: color }} />)}
+        <span className={`mb-1 overflow-hidden rounded-sm ${compact ? 'grid w-full grid-cols-6 gap-0.5' : 'flex h-3.5 gap-0.5'}`} aria-hidden="true">
+          {palette.colors.slice(0, 6).map((color, index) => <span key={`${palette.id}-${index}`} className={`min-w-0 ${compact ? 'aspect-square' : 'h-3.5 flex-1'}`} style={{ backgroundColor: color }} />)}
         </span>
         <span className={`${compact ? 'text-[9px]' : 'text-[11px]'} ${value === palette.id ? 'font-medium text-[#8f4f32]' : 'text-[#766657]'}`}>{palette.label}</span>
       </button>
