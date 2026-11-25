@@ -157,7 +157,7 @@ Contains pure utility functions for data processing and business logic calculati
 - Update 2026-08-24: `logUtils.ts` now exposes the start-day end boundary and a clamp helper so new manual logs cannot use next-day `00:00` as their end time.
 - Update 2026-08-10: `dataValidation.ts` now accepts optional `widgetTemplates` arrays in backup and cloud sync payloads, while older backups that omit the field remain valid.
 - Update 2026-08-10: `autoCheckUtils.ts` evaluates split overnight sleep from the first night segment through `nightEarliestStart` and caches matching logs by date for daily-check views; `checkItemNormalizer.ts` migrates legacy `nightLatestStart` template and Daily Review snapshots during hydration.
-- Update 2026-11-25: `autoCheckUtils.ts` sums matching sleep-record durations from the 18:00–03:59 night window by night-start date, and `dailyCheckStatsUtils.ts` displays that metric in minutes anchored to the following day's review.
+- Update 2026-11-25: `autoCheckUtils.ts` sums matching sleep-record durations from 18:00 through 14:00 the following day, inclusive, by night-start date; `dailyCheckStatsUtils.ts` displays that metric in minutes anchored to the following day's review.
 - Update 2026-08-11: `autoCheckUtils.ts` formats cross-midnight times as `HH:MM 次日`, keeping the clock value visible on narrow screens.
 - Update 2026-08-10: `dailyCheckStatsUtils.ts` resolves a selected template item once per history range, avoiding repeated template traversal while the daily-check overview prepares its rows.
 - Update 2026-08-10: `statLogUtils.ts` now exposes actual-log filters and latest-end-time inference so backfill defaults and the previous-record shortcut ignore timeline Plan blocks.

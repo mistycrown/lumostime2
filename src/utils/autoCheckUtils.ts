@@ -133,6 +133,17 @@ const getCachedLogStats = (
       stats.latestEnd = endMinutes;
     }
 
+    const isNightDurationStart = startMinutes >= 18 * 60 || startMinutes <= 14 * 60;
+    if (isNightDurationStart) {
+      const nightDurationDateKey = startMinutes >= 18 * 60
+        ? dayKey
+        : getPreviousLocalDateKey(log.startTime);
+      cached.nightDurations.set(
+        nightDurationDateKey,
+        (cached.nightDurations.get(nightDurationDateKey) || 0) + Math.round(log.duration / 60)
+      );
+    }
+
     const isNightStart = startMinutes >= 18 * 60 || startMinutes < 4 * 60;
     if (!isNightStart) {
       return;
@@ -141,10 +152,6 @@ const getCachedLogStats = (
     const nightDateKey = startMinutes < 4 * 60
       ? getPreviousLocalDateKey(log.startTime)
       : dayKey;
-    cached.nightDurations.set(
-      nightDateKey,
-      (cached.nightDurations.get(nightDateKey) || 0) + Math.round(log.duration / 60)
-    );
     const nightStart = timestampToNightMinutes(log.startTime);
     const existingNightStart = cached.nightEarliestStarts.get(nightDateKey);
     if (existingNightStart === undefined || nightStart < existingNightStart) {

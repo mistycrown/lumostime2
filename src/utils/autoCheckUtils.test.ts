@@ -198,7 +198,7 @@ describe('autoCheckUtils nightDuration', () => {
     const logs = [
       createSleepLog('2026-04-15T22:30:00+08:00', '2026-04-16T00:00:00+08:00'),
       createSleepLog('2026-04-16T00:00:00+08:00', '2026-04-16T06:30:00+08:00'),
-      createSleepLog('2026-04-16T08:00:00+08:00', '2026-04-16T09:00:00+08:00')
+      createSleepLog('2026-04-16T14:01:00+08:00', '2026-04-16T15:01:00+08:00')
     ];
     const reviewDate = new Date('2026-04-16T12:00:00+08:00');
 
@@ -206,14 +206,26 @@ describe('autoCheckUtils nightDuration', () => {
     expect(updateAutoCheckItems([checkItem], logs, context, reviewDate)[0].isCompleted).toBe(true);
   });
 
-  it('returns zero when no sleep records start within the night window', () => {
+  it('returns zero when sleep records start after the night window', () => {
     const checkItem = createNightDurationCheck();
     const logs = [
-      createSleepLog('2026-04-16T04:00:00+08:00', '2026-04-16T08:00:00+08:00')
+      createSleepLog('2026-04-16T14:01:00+08:00', '2026-04-16T18:00:00+08:00')
     ];
 
     expect(getAutoCheckMetricForDate(checkItem, logs, context, new Date('2026-04-15T12:00:00+08:00'))).toBe(0);
     expect(updateAutoCheckItems([checkItem], logs, context, new Date('2026-04-16T12:00:00+08:00'))[0].isCompleted).toBe(false);
+  });
+
+  it('includes starts through 14:00 and excludes starts after 14:00', () => {
+    const checkItem = createNightDurationCheck(2);
+    const logs = [
+      createSleepLog('2026-04-16T13:59:00+08:00', '2026-04-16T14:00:00+08:00'),
+      createSleepLog('2026-04-16T14:00:00+08:00', '2026-04-16T14:01:00+08:00'),
+      createSleepLog('2026-04-16T14:01:00+08:00', '2026-04-16T14:02:00+08:00')
+    ];
+
+    expect(getAutoCheckMetricForDate(checkItem, logs, context, new Date('2026-04-15T12:00:00+08:00'))).toBe(2);
+    expect(updateAutoCheckItems([checkItem], logs, context, new Date('2026-04-16T12:00:00+08:00'))[0].isCompleted).toBe(true);
   });
 });
 
