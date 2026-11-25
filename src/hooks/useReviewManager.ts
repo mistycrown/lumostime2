@@ -2,6 +2,7 @@
  * @file useReviewManager.ts
  * @updated 2026-10-16: Inserts missing weekly/monthly reviews when committing drafts opened through alternate entry points.
  * @input DataContext (dailyReviews, weeklyReviews, monthlyReviews, reviewTemplates, checkTemplates), ReviewContext (review data setters), NavigationContext (review modal states, currentDate), CategoryScopeContext (scopes), SettingsContext (userPersonalInfo), ToastContext (addToast)
+ * @updated 2026-11-25: Accepts an initial weekly review tab for direct focus navigation.
  * @output Review CRUD Operations (handleOpenDailyReview, handleUpdateReview, handleDeleteReview, handleOpenWeeklyReview, handleUpdateWeeklyReview, handleDeleteWeeklyReview, handleOpenMonthlyReview, handleUpdateMonthlyReview, handleDeleteMonthlyReview), Narrative Generation (handleGenerateNarrative, handleGenerateWeeklyNarrative, handleGenerateMonthlyNarrative), Modal Control (handleCloseWeeklyReview, handleCloseMonthlyReview)
  * @pos Hook (Data Manager)
  * @description Review data manager hook. Handles create/update/delete flows for daily, weekly, and monthly reviews, plus AI narrative generation.
@@ -109,7 +110,7 @@ export const useReviewManager = () => {
         return narrativeService.generateDailyNarrative(review, statsText, timelineText, finalPrompt, scopes, userPersonalInfo, 'daily');
     };
 
-    const handleOpenWeeklyReview = (weekStart: Date, weekEnd: Date) => {
+    const handleOpenWeeklyReview = (weekStart: Date, weekEnd: Date, initialTab?: 'data' | 'guide' | 'narrative' | 'focus') => {
         const weekStartStr = getLocalDateStr(weekStart);
         const weekEndStr = getLocalDateStr(weekEnd);
         let review = weeklyReviews.find(r => r.weekStartDate === weekStartStr && r.weekEndDate === weekEndStr);
@@ -140,7 +141,7 @@ export const useReviewManager = () => {
 
         setCurrentWeeklyReviewStart(weekStart);
         setCurrentWeeklyReviewEnd(weekEnd);
-        setCurrentWeeklyReviewInitialTab(null);
+        setCurrentWeeklyReviewInitialTab(initialTab || null);
         setIsWeeklyReviewOpen(true);
     };
 

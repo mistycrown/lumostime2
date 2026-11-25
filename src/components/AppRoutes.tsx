@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-25: Opens the selected week's focus tab from the bento planner.
  * @updated 2026-11-25: Starts floating timers from timeline-launched todo quick actions.
  * @updated 2026-11-23: Routes the v2 goal overview as an independent application view.
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
@@ -1229,6 +1230,11 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     categories={todoCategories}
                     activityCategories={categories}
                     scopes={scopes}
+                    weeklyReviews={weeklyReviews}
+                    onOpenWeeklyFocus={(weekStart) => {
+                        const { start, end } = getTimelineReviewPeriod(weekStart, 'weekly');
+                        handleOpenWeeklyReview(start, end, 'focus');
+                    }}
                     goalsV2={goalsV2}
                     onOpenGoalV2={(goalId) => {
                         setGoalV2DetailId(goalId);

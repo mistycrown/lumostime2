@@ -7,6 +7,7 @@
  * @updated 2026-05-12: Added nested todo-detail history state so detail-to-detail navigation can unwind back to the previous task page instead of closing straight to the root view.
  * @updated 2026-08-09: Added daily-check overview/detail navigation state.
  * @updated 2026-08-10: Added an explicit return target for daily-check overview launches from Settings or Timeline.
+ * @updated 2026-11-25: Supports opening weekly reviews directly on the focus tab.
  * @updated 2026-08-09: Added the review-overview settings submenu.
  * @description 统一管理应用的所有导航和模态状态（含设置子页层级）
  */
@@ -161,8 +162,8 @@ interface NavigationContextType {
     setCurrentWeeklyReviewStart: (date: Date | null) => void;
     currentWeeklyReviewEnd: Date | null;
     setCurrentWeeklyReviewEnd: (date: Date | null) => void;
-    currentWeeklyReviewInitialTab: 'data' | 'guide' | 'narrative' | null;
-    setCurrentWeeklyReviewInitialTab: (tab: 'data' | 'guide' | 'narrative' | null) => void;
+    currentWeeklyReviewInitialTab: 'data' | 'guide' | 'narrative' | 'focus' | null;
+    setCurrentWeeklyReviewInitialTab: (tab: 'data' | 'guide' | 'narrative' | 'focus' | null) => void;
     currentMonthlyReviewStart: Date | null;
     setCurrentMonthlyReviewStart: (date: Date | null) => void;
     currentMonthlyReviewEnd: Date | null;
@@ -344,7 +345,7 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({
     const [currentOnThisDayDate, setCurrentOnThisDayDate] = useState<Date | null>(null);
     const [currentWeeklyReviewStart, setCurrentWeeklyReviewStart] = useState<Date | null>(null);
     const [currentWeeklyReviewEnd, setCurrentWeeklyReviewEnd] = useState<Date | null>(null);
-    const [currentWeeklyReviewInitialTab, setCurrentWeeklyReviewInitialTab] = useState<'data' | 'guide' | 'narrative' | null>(null);
+    const [currentWeeklyReviewInitialTab, setCurrentWeeklyReviewInitialTab] = useState<'data' | 'guide' | 'narrative' | 'focus' | null>(null);
     const [currentMonthlyReviewStart, setCurrentMonthlyReviewStart] = useState<Date | null>(null);
     const [currentMonthlyReviewEnd, setCurrentMonthlyReviewEnd] = useState<Date | null>(null);
     const [currentMonthlyReviewInitialTab, setCurrentMonthlyReviewInitialTab] = useState<'data' | 'guide' | 'narrative' | 'cite' | null>(null);

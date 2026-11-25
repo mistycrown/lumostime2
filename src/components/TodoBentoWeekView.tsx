@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-25: Displays the selected week's review focus above the grid and in the leading cell.
  * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
  * @updated 2026-11-20: Strikes through schedule titles using the task's current completion state.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
@@ -53,6 +54,7 @@ import {
   WeekTodoEntry
 } from '../utils/todoScheduleUtils';
 import { getColorHexForCharts } from '../utils/colorAdapterUtils';
+import { getWeeklyFocusItems } from '../utils/weeklyReviewFocus';
 import {
   getCalendarLunarLabel,
   getCalendarNumberTextStyle,
@@ -72,6 +74,8 @@ interface TodoBentoWeekViewProps {
   todoCategories: TodoCategory[];
   logs: Log[];
   weekStartDate: Date;
+  focusText?: string;
+  onOpenWeeklyFocus?: (weekStart: Date) => void;
   headerWeekLabel: string;
   isCurrentWeek: boolean;
   onGoToPreviousWeek: () => void;
@@ -203,6 +207,8 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
   todoCategories,
   logs,
   weekStartDate,
+  focusText = '',
+  onOpenWeeklyFocus,
   headerWeekLabel,
   isCurrentWeek,
   onGoToPreviousWeek,
@@ -220,6 +226,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
 }) => {
   const { protectText } = usePrivacyText();
   const showCalendarLunar = useCalendarLunarDisplay();
+  const focusItems = useMemo(() => getWeeklyFocusItems(focusText), [focusText]);
   const calendarNumberStyle = useCalendarNumberStyle();
   const today = useMemo(() => new Date(), []);
   const todayDateKey = getTodayDateKey();
@@ -684,15 +691,48 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
               <button type="button" onClick={() => setIsDisplaySettingsOpen(true)} className={TODO_SCHEDULE_TOOL_CLASS} title="显示设置" aria-label="显示设置" aria-expanded={isDisplaySettingsOpen}><SlidersHorizontal size={15} /></button>
             </>} />
 
-          <div className={`min-h-0 min-w-0 flex-1 touch-pan-y overscroll-contain ${displayMode === 'all' ? 'overflow-y-auto no-scrollbar' : 'overflow-hidden'}`}>
+          <div className={`flex min-h-0 min-w-0 flex-1 flex-col touch-pan-y overscroll-contain ${displayMode === 'all' ? 'overflow-y-auto no-scrollbar' : 'overflow-hidden'}`}>
+            {focusItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenWeeklyFocus?.(referenceWeekStart)}
+                data-bento-week-swipe-ignore="true"
+                className="w-full shrink-0 border-b border-stone-200/80 px-4 py-2 text-left transition-colors hover:bg-stone-100/40 md:px-5"
+              >
+                <span className="mb-1 block text-[0.58rem] font-bold uppercase tracking-[0.2em] text-stone-400">本周聚焦</span>
+                <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5">
+                  {focusItems.slice(0, 4).map((item, index) => (
+                    <li key={'week-focus-top-' + index} className="truncate text-xs leading-5 text-stone-700">
+                      <span className="mr-2 text-stone-300">·</span><PrivacyText>{item}</PrivacyText>
+                    </li>
+                  ))}
+                </ul>
+              </button>
+            )}
             <div
               ref={weekSwipeSurfaceRef}
               key={selectedWeekId}
               data-week-id={selectedWeekId}
-              className={`grid min-w-full grid-cols-2 ${displayMode === 'all' ? 'min-h-full' : 'h-full'} grid-rows-4`}
+              className={`grid min-w-full flex-1 grid-cols-2 ${displayMode === 'all' ? 'min-h-full' : 'min-h-0'} grid-rows-4`}
               style={displayMode === 'all' ? { gridTemplateRows: 'repeat(4, minmax(10rem, auto))' } : undefined}
             >
-              <div
+              {focusItems.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenWeeklyFocus?.(referenceWeekStart)}
+                  data-bento-week-swipe-ignore="true"
+                  className="flex min-h-0 flex-col overflow-hidden border-b border-r border-stone-200/80 bg-transparent p-2 text-left transition-colors hover:bg-stone-100/30 md:p-3"
+                >
+                  <span className="mb-1 shrink-0 text-center text-[0.58rem] font-bold uppercase tracking-[0.2em] text-stone-400">聚焦</span>
+                  <ul className="min-h-0 space-y-1 overflow-hidden text-xs leading-5 text-stone-700 md:text-sm">
+                    {focusItems.map((item, index) => (
+                      <li key={'week-focus-cell-' + index} className="line-clamp-2">
+                        <span className="mr-1.5 text-stone-300">·</span><PrivacyText>{item}</PrivacyText>
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              ) : <div
                 data-bento-week-swipe-ignore="true"
                 className="flex min-h-0 flex-col overflow-hidden border-b border-r border-stone-200/80 bg-transparent p-2 md:p-3"
               >
@@ -765,7 +805,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
                     })}
                   </div>
                 </div>
-              </div>
+              </div>}
 
               {weekDays.map((day, dayIndex) => {
                 const dateKey = formatDateKey(day);

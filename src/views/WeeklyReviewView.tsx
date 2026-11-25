@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-25: Adds an editable focus tab to weekly reviews.
  * @updated 2026-10-04: Buffer review edits until exit/backgrounding and discard drafts before deletion.
  * @file WeeklyReviewView.tsx
  * @updated 2026-10-11: Enables note-style autocomplete in guide answers using full log history.
@@ -64,7 +65,7 @@ interface WeeklyReviewViewProps {
     initialTab?: TabType;
 }
 
-type TabType = 'data' | 'guide' | 'narrative';
+type TabType = 'data' | 'guide' | 'narrative' | 'focus';
 
 const StatsView = React.lazy(() => import('./StatsView').then((module) => ({ default: module.StatsView })));
 
@@ -492,7 +493,7 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
 
             {/* Tab Navigation */}
             <div className="flex gap-6 border-b border-stone-200 mb-3 overflow-x-auto no-scrollbar">
-                {(['data', 'guide', 'narrative'] as TabType[]).map(tab => (
+                {(['data', 'guide', 'narrative', 'focus'] as TabType[]).map(tab => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
@@ -501,7 +502,7 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
                             : 'text-stone-400 hover:text-stone-600'
                             }`}
                     >
-                        {{ data: '数据', guide: '引导', narrative: '叙事' }[tab]}
+                        {{ data: '数据', guide: '引导', narrative: '叙事', focus: '聚焦' }[tab]}
                     </button>
                 ))}
             </div>
@@ -585,6 +586,21 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
                             onOpenNewspaper={review.aiNewspaper ? handleOpenNewspaper : undefined}
                             onGenerateNewspaper={!review.aiNewspaper ? handleGenerateNewspaper : undefined}
                             onDeleteNewspaper={review.aiNewspaper ? handleDeleteNewspaper : undefined}
+                        />
+                    </div>
+                )}
+                {activeTab === 'focus' && (
+                    <div className="flex-1 overflow-y-auto no-scrollbar animate-in fade-in duration-300 px-7 pb-12">
+                        <label htmlFor="weekly-review-focus" className="mb-3 block font-serif text-sm text-stone-500">
+                            本周需要聚焦的事项
+                        </label>
+                        <textarea
+                            id="weekly-review-focus"
+                            value={review.focus || ''}
+                            onChange={(event) => onUpdateReview({ ...review, focus: event.target.value, updatedAt: Date.now() })}
+                            placeholder={'- 优先推进的事项\n- 需要持续关注的方向'}
+                            className="min-h-56 w-full resize-y border-0 border-b border-stone-200 bg-transparent px-0 py-3 font-mono text-sm leading-7 text-stone-800 outline-none focus:border-stone-400 focus:ring-0 placeholder:text-stone-300"
+                            aria-label="本周聚焦 Markdown 文本"
                         />
                     </div>
                 )}

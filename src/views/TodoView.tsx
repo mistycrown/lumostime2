@@ -51,13 +51,14 @@
  * @updated 2026-09-30: Defers local wallpapers to MainLayout under transparent title bars so Todo headers and content share one continuous image.
  * @updated 2026-09-29: Uses the theme accent for loose-card dates and focus starts when a custom card background is active.
  * @updated 2026-10-01: Displays completion dates in compact and loose todo rows when completedAt is available.
+ * @updated 2026-11-25: Shows the selected week's review focus in weekly schedule layouts and links to its editor.
  * @updated 2026-11-25: Uses occurrence-specific completion styling and icons in schedule rows, and starts a floating timer from quick actions.
  * @updated 2026-10-01: Hides scheduled and deadline labels when the completion date is present.
  */
 import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import { PrivacyText } from '../components/PrivacyText';
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect } from 'react';
-import { Scope, TodoItem, TodoCategory, Category, AutoLinkRule, Log, TodoDuplicateOptions, GoalV2 } from '../types';
+import { Scope, TodoItem, TodoCategory, Category, AutoLinkRule, Log, TodoDuplicateOptions, GoalV2, WeeklyReview } from '../types';
 import { Ban, PlayCircle, Check, CheckCircle2, CalendarCheck, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, Diff, LayoutList, Rows, LayoutGrid, CalendarRange, Sparkles, SlidersHorizontal, CalendarDays, Flag, Repeat2, TrendingUp, ListTodo, CircleAlert, PanelRightOpen, Pin, ArrowLeftRight } from 'lucide-react';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import { useToast } from '../contexts/ToastContext';
@@ -111,6 +112,7 @@ import { useAIChatWindow } from '../contexts/AIChatWindowContext';
 import { UnreadCountBadge } from '../components/UnreadCountBadge';
 import { isQuickTodo } from '../utils/todoKindUtils';
 import { QUICK_ADD_TODO_PREFIX } from '../utils/quickAddTodo';
+import { getWeeklyFocusItems } from '../utils/weeklyReviewFocus';
 
 const TodoGoalContext = createContext<{ links: Map<string, { id: string; title: string }>; onOpen?: (goalId: string) => void }>({ links: new Map() });
 import { isTodoCategoryArchived } from '../utils/archiveUtils';
@@ -135,6 +137,8 @@ interface TodoViewProps {
   categories: TodoCategory[];
   activityCategories: Category[];
   scopes: Scope[];
+  weeklyReviews?: WeeklyReview[];
+  onOpenWeeklyFocus?: (weekStart: Date) => void;
   goalsV2?: GoalV2[];
   onOpenGoalV2?: (goalId: string) => void;
   onToggleTodo: (id: string, occurrenceDateKey?: string) => void;
@@ -1129,7 +1133,7 @@ const WeekTodoLineItem: React.FC<{
   );
 };
 
-export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, goalsV2 = [], onOpenGoalV2, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, onManageCategories, autoLinkRules = [], multiDayActions }) => {
+export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, weeklyReviews = [], onOpenWeeklyFocus, goalsV2 = [], onOpenGoalV2, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, onManageCategories, autoLinkRules = [], multiDayActions }) => {
   const { protectText } = usePrivacyText();
   const goalLinkByTodoId = useMemo(() => {
     const links = new Map<string, { id: string; title: string }>();
@@ -1206,6 +1210,8 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
     return saved === 'week' ? 'week' : 'list';
   });
   const [scheduleWeekStart, setScheduleWeekStart] = useState<Date>(() => getStartOfWeek(new Date()));
+  const weeklyFocusText = weeklyReviews.find((review) => review.weekStartDate === formatDateKey(scheduleWeekStart))?.focus || '';
+  const weeklyFocusItems = getWeeklyFocusItems(weeklyFocusText);
   const [draggingWeekTodoId, setDraggingWeekTodoId] = useState<string | null>(null);
   const [draggingWeekEntry, setDraggingWeekEntry] = useState<WeekTodoEntry | null>(null);
   const [dragTargetDate, setDragTargetDate] = useState<string | null>(null);
@@ -2558,6 +2564,24 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                   onPrevious: goToPreviousWeek, onNext: goToNextWeek, onToday: goToCurrentWeek, previousLabel: '上一周', nextLabel: '下一周' }}
                 actions={<TodoScheduleLockButton locked={isScheduleLocked} onToggle={() => setIsScheduleLocked((previous) => !previous)} />} />
 
+              {scheduleViewMode === 'week' && weeklyFocusItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)}
+                  data-week-swipe-ignore="true"
+                  className="max-h-32 shrink-0 overflow-y-auto border-b border-stone-200/80 px-4 py-2 text-left transition-colors hover:bg-stone-100/40 md:px-8"
+                >
+                  <span className="mb-1 block text-[0.58rem] font-bold uppercase tracking-[0.2em] text-stone-400">本周聚焦</span>
+                  <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5">
+                    {weeklyFocusItems.map((item, index) => (
+                      <li key={'week-focus-' + index} className="truncate text-xs leading-5 text-stone-700">
+                        <span className="mr-2 text-stone-300">·</span><PrivacyText>{item}</PrivacyText>
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              )}
+
               <div
                 ref={weekScrollContainerRef}
                 className="min-h-0 flex-1 overflow-y-auto px-4 md:px-8 no-scrollbar"
@@ -2672,6 +2696,8 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                 todoCategories={displayTodoCategories}
                 logs={logs}
                 weekStartDate={scheduleWeekStart}
+                focusText={weeklyFocusText}
+                onOpenWeeklyFocus={onOpenWeeklyFocus}
                 headerWeekLabel={currentWeekLabel}
                 isCurrentWeek={isCurrentWeek}
                 onGoToPreviousWeek={goToPreviousWeek}
