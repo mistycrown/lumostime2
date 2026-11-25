@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-25: Derives each month entry's completion from its own occurrence date and distinguishes recurring completion.
  * @updated 2026-11-20: Uses current task completion for month cells, trace bars, and expanded-day titles.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
@@ -31,7 +32,7 @@ import { getTodoScheduleBadgeLabel, TODO_SCHEDULE_BADGES } from '../utils/todoSc
 import { formatTodoOccurrenceTitle } from '../utils/todoScheduleUtils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Diff, Flag, Pencil, Plus, Repeat2, SlidersHorizontal, Trash2, TrendingUp } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Diff, Flag, Pencil, Plus, Repeat2, SlidersHorizontal, Trash2, TrendingUp } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import {
   addMonths,
@@ -52,7 +53,7 @@ import {
   buildTodoMonthWeekLayout,
   formatDateKey,
   getTodayDateKey,
-  isTodoCompletedOnDate,
+  isTodoScheduleEntryCompleted,
   parseDateKey,
   TodoDateEntry,
   TodoMonthWeekLayout,
@@ -202,9 +203,12 @@ const isSameCalendarDay = (left: Date, right: Date): boolean =>
 const getMonthEntryLeadingIcon = (entry: TodoDateEntry): React.ReactNode => {
   const { badges } = entry;
   const iconClassName = 'text-stone-400';
+  const isRecurring = Boolean(entry.todo.recurrenceRule) || entry.primaryKind === 'recurring';
 
   if (badges.completed) {
-    return <CheckCircle2 size={12} className={iconClassName} />;
+    return isRecurring
+      ? <CalendarCheck size={12} className={iconClassName} />
+      : <CheckCircle2 size={12} className={iconClassName} />;
   }
 
   if (badges.inProgress) {
@@ -1403,7 +1407,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                         className={`absolute flex items-center overflow-hidden font-medium leading-[1.2] text-stone-400 dark:text-stone-500/90 ${monthCellTaskClassName}`}
                         style={getTraceSegmentStyle(segment)}
                       >
-                        <span className={`overflow-hidden whitespace-nowrap text-clip ${isTodoCompletedOnDate(segment.entry.todo, todayDateKey) ? 'line-through' : ''}`}><PrivacyText>{segment.entry.todo.title}</PrivacyText></span>
+                        <span className={`overflow-hidden whitespace-nowrap text-clip ${isTodoScheduleEntryCompleted(segment.entry, segment.dateKeys[0] || todayDateKey) ? 'line-through' : ''}`}><PrivacyText>{segment.entry.todo.title}</PrivacyText></span>
                       </div>
                     ))}
                   </div>
@@ -1545,7 +1549,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                                 );
                               }
 
-                              const isCompleted = isTodoCompletedOnDate(entry.todo, todayDateKey);
+                              const isCompleted = isTodoScheduleEntryCompleted(entry, dateKey);
                               const isDue = entry.primaryKind === 'deadline';
                               const isRecurring = entry.primaryKind === 'recurring';
 
@@ -1622,7 +1626,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                             const rowClassName = 'flex w-full items-start gap-3 rounded px-2 py-1.5 text-left transition-colors hover:bg-black/5';
                             const activeTags = MONTH_VIEW_ENTRY_TAGS.filter(({ key }) => entry.badges[key]);
                             const activeTagCount = activeTags.length;
-                            const isCompleted = isTodoCompletedOnDate(entry.todo, todayDateKey);
+                            const isCompleted = isTodoScheduleEntryCompleted(entry, selectedDate || todayDateKey);
                             const titleClassName = isCompleted ? 'text-stone-400 opacity-70 dark:text-stone-500/90' : getMonthEntryToneClassName(entry.primaryKind);
                             const parentTodo = getParentTodo(todos, entry.todo);
                             const parentTitle = parentTodo?.title || null;

@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-25: `todoScheduleUtils.isTodoScheduleEntryCompleted` resolves completion against each schedule entry's own occurrence date, so completing one recurring occurrence no longer marks other days complete in week, bento, month and desktop calendar views.
+
 Update 2026-11-24: Goal validation rejects the retired numeric milestone form. `evaluateGoal` calculates manual progress only from boolean completion or weighted stages. Record attribute sums remain supported.
 
 Update 2026-11-23: `goalValidation.ts` validates v2 goal boundaries, positive weights, calendar dates, item variants and non-overlapping new limit checkpoints.

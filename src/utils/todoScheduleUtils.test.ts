@@ -1,5 +1,6 @@
 /**
  * @file todoScheduleUtils.test.ts
+ * @updated 2026-11-25: Verifies schedule-entry completion stays scoped to each recurring occurrence date.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @input Todo schedule helpers with fixed reference dates
  * @output Regression coverage for virtual-category date matching, shared day entries, and week-view badge normalization
@@ -31,6 +32,7 @@ import {
   getTodoScheduleMatches,
   getTodoScheduleRangeDateKeys,
   isTodoInAssociationTodayCategory,
+  isTodoScheduleEntryCompleted,
   matchesRecurrenceRule,
   normalizeMaybeDates,
   normalizeTodoMaybeDates,
@@ -58,6 +60,28 @@ const buildLog = (overrides: Partial<Log>): Log => ({
   endTime: new Date('2026-04-20T10:00:00+08:00').getTime(),
   duration: 3600,
   ...overrides
+});
+
+describe('todo schedule entry completion', () => {
+  test('does not leak one recurring occurrence completion into other dates', () => {
+    const todo = buildTodo({
+      id: 'daily-reading',
+      title: '每日阅读',
+      recurrenceRule: { frequency: 'daily', startDate: '2026-04-18' },
+      occurrenceCompletions: { '2026-04-20': { completedAt: '2026-04-20T12:00:00+08:00' } }
+    });
+
+    expect(isTodoScheduleEntryCompleted({
+      todo,
+      dateKey: '2026-04-20',
+      occurrenceDateKey: '2026-04-20'
+    }, '2026-04-20')).toBe(true);
+    expect(isTodoScheduleEntryCompleted({
+      todo,
+      dateKey: '2026-04-21',
+      occurrenceDateKey: '2026-04-21'
+    }, '2026-04-21')).toBe(false);
+  });
 });
 
 beforeEach(() => {

@@ -1,6 +1,6 @@
 /**
  * @file todoOccurrenceHarness.tsx
- * @updated 2026-11-25: Uses the persistent completion toggle labels in the quick-actions header.
+ * @updated 2026-11-25: Uses recurring completion-of-this-occurrence toggle labels in the quick-actions header.
  * @updated 2026-11-16: Verifies direct skip, calendar rescheduling and nearest-occurrence completion.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-10-18: Checks icon/date task rows, inline abandon/delete actions and concise detail controls.
@@ -130,7 +130,7 @@ async function run() {
   title!.click();
   await delay(350);
   await capture('complete-current-mobile');
-  await click('标记完成');
+  await click('完成本次');
   await until(() => tasks[0].occurrenceCompletions?.[today], 'today completion');
   check(!tasks[0].isCompleted && !tasks[0].completedAt, 'Single completion ended the series');
   const completedSection = Array.from(document.querySelectorAll('section')).find((item) => item.textContent?.includes('已完成') && item.textContent?.includes('每日阅读'));
@@ -141,10 +141,10 @@ async function run() {
   passed.push('List completion moves one occurrence into completed, leaving tomorrow pending');
 
   await open(today);
-  await click('标记未完成');
+  await click('撤销本次完成');
   check(!tasks[0].occurrenceCompletions?.[today], 'Undo retained today completion');
   await open(yesterday);
-  await click('标记完成');
+  await click('完成本次');
   check(tasks[0].occurrenceCompletions?.[today] && !tasks[0].occurrenceCompletions?.[yesterday], 'Completion followed a past menu date instead of the nearest pending occurrence');
   replaceTasks((previous) => previous.map((todo) => todo.id === 'repeat'
     ? { ...todo, occurrenceCompletions: { ...todo.occurrenceCompletions, [yesterday]: { completedAt: new Date().toISOString() } } } : todo));
@@ -153,7 +153,7 @@ async function run() {
 
   await open(null);
   check(document.body.textContent?.includes('最近未完成') && document.body.textContent?.includes(tomorrow), 'Missing nearest pending target beneath the title');
-  await click('标记完成');
+  await click('完成本次');
   await until(() => tasks[0].occurrenceCompletions?.[tomorrow], 'direct next occurrence completion');
   check(!document.body.textContent?.includes('选择完成日期'), 'Completion opened a calendar');
   passed.push('Undated completion immediately completes the displayed nearest pending date without a calendar');
@@ -191,10 +191,10 @@ async function run() {
     const nextTarget = getNextPendingTodoOccurrence(tasks[0]);
     check(nextTarget && document.body.textContent?.includes(nextTarget.scheduledDateKey), mode + ' lost nearest pending target');
     if (tasks[0].occurrenceCompletions?.[targetDate]) {
-      await click('标记未完成');
+      await click('撤销本次完成');
       check(!tasks[0].occurrenceCompletions?.[targetDate], mode + ' undid the wrong date');
     } else {
-      await click('标记完成');
+      await click('完成本次');
       check(tasks[0].occurrenceCompletions?.[nextTarget!.occurrenceDateKey], mode + ' completed the wrong date');
     }
     check(!tasks[0].isCompleted, mode + ' ended the series');
@@ -203,7 +203,7 @@ async function run() {
 
   // Restore today's completion for the detail autosave preservation check.
   await open(today);
-  await click('标记完成');
+  await click('完成本次');
 
   setMode('detail');
   await until(() => button('细节'), 'detail tabs');
@@ -257,7 +257,7 @@ async function run() {
   const restoreBounds = button('恢复待办')!.getBoundingClientRect();
   const deleteBounds = button('删除任务')!.getBoundingClientRect();
   check(Math.abs(restoreBounds.top - deleteBounds.top) < 1 && restoreBounds.right < deleteBounds.left, 'Abandon/restore and delete are not on the same row');
-  check(!button('标记完成') && !button('标记未完成') && !button('设置安排提醒'), 'Abandoned quick sheet exposes active actions');
+  check(!button('完成本次') && !button('撤销本次完成') && !button('设置安排提醒'), 'Abandoned quick sheet exposes active actions');
   await capture('abandoned-quick-mobile');
   await capture('abandoned-quick-desktop', 1280, 900);
   document.documentElement.dataset.themeMode = 'dark';
@@ -340,7 +340,7 @@ async function run() {
   await until(() => tasks[0].occurrenceCompletions?.[tomorrow], 'Maybe occurrence completion');
   check(!tasks[0].occurrenceCompletions?.[today], 'Completing Maybe also completed the skipped source');
   await open(tomorrow);
-  await click('标记未完成');
+  await click('撤销本次完成');
   check(!tasks[0].occurrenceCompletions?.[tomorrow] && tasks[0].recurrenceRule?.skipDates?.includes(today), 'Undo restored the skipped source');
   passed.push('Calendar rescheduling writes Skip plus Maybe directly with independent undo');
   window.__todoOccurrenceResult = { passed };

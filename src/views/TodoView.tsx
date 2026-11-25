@@ -50,14 +50,14 @@
  * @updated 2026-09-30: Defers local wallpapers to MainLayout under transparent title bars so Todo headers and content share one continuous image.
  * @updated 2026-09-29: Uses the theme accent for loose-card dates and focus starts when a custom card background is active.
  * @updated 2026-10-01: Displays completion dates in compact and loose todo rows when completedAt is available.
- * @updated 2026-11-25: Starts a floating timer from the quick-actions sheet without leaving the current view.
+ * @updated 2026-11-25: Uses occurrence-specific completion styling and icons in schedule rows, and starts a floating timer from quick actions.
  * @updated 2026-10-01: Hides scheduled and deadline labels when the completion date is present.
  */
 import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import { PrivacyText } from '../components/PrivacyText';
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect } from 'react';
 import { Scope, TodoItem, TodoCategory, Category, AutoLinkRule, Log, TodoDuplicateOptions, GoalV2 } from '../types';
-import { Ban, PlayCircle, Check, CheckCircle2, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, Diff, LayoutList, Rows, LayoutGrid, CalendarRange, Sparkles, SlidersHorizontal, CalendarDays, Flag, Repeat2, TrendingUp, ListTodo, CircleAlert, PanelRightOpen, Pin, ArrowLeftRight } from 'lucide-react';
+import { Ban, PlayCircle, Check, CheckCircle2, CalendarCheck, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, Diff, LayoutList, Rows, LayoutGrid, CalendarRange, Sparkles, SlidersHorizontal, CalendarDays, Flag, Repeat2, TrendingUp, ListTodo, CircleAlert, PanelRightOpen, Pin, ArrowLeftRight } from 'lucide-react';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import { useToast } from '../contexts/ToastContext';
 import { IconRenderer } from '../components/IconRenderer';
@@ -101,7 +101,7 @@ import {
 import { useTodoQuickActions } from '../hooks/useTodoQuickActions';
 import { useResponsiveSidebar } from '../hooks/useResponsiveSidebar';
 import { canCompleteTodoOccurrence, getTodoForOccurrence } from '../utils/todoOccurrenceUtils';
-import { getDefaultTodoOccurrenceDateKey, isTodoCompletedOnDate } from '../utils/todoScheduleUtils';
+import { getDefaultTodoOccurrenceDateKey, isTodoCompletedOnDate, isTodoScheduleEntryCompleted } from '../utils/todoScheduleUtils';
 import { getTodoRowGestureIntent, getTodoRowReleaseAction, TodoRowGestureIntent } from '../utils/todoRowInteraction';
 import { buildTodoTreeItems, getCompletedDirectChildCount, getDirectChildCount, getDirectChildTodosForDisplay, getParentTodo, isIncompleteSubtaskHiddenByCompletedParent } from '../utils/todoHierarchyUtils';
 import { formatTodoCompactScheduleSummary, formatTodoCompletionDate, formatTodoInlineDate, orderTodoItemsByCompletionGroups } from '../utils/todoListDisplayUtils';
@@ -1024,7 +1024,8 @@ const WeekTodoLineItem: React.FC<{
   const { protectText } = usePrivacyText();
   const { todo, badges, parentTitle } = entry;
   const todayDateKey = getTodayDateKey();
-  const isCompleted = isTodoCompletedOnDate(todo, todayDateKey);
+  const isCompleted = isTodoScheduleEntryCompleted(entry, todayDateKey);
+  const isRecurringEntry = Boolean(todo.recurrenceRule) || badges.recurring;
   const isHistoricalOnly = !badges.scheduled && !badges.deadline && !badges.recurring && !badges.maybe && !badges.planned && (badges.completed || badges.inProgress);
   const iconClassName = isHistoricalOnly ? 'text-stone-300' : 'text-stone-400';
   const titleClassName = isCompleted ? 'text-stone-400 line-through' : isHistoricalOnly ? 'text-stone-400' : 'text-stone-700';
@@ -1044,7 +1045,9 @@ const WeekTodoLineItem: React.FC<{
   );
 
   const leadingIcon = badges.completed
-    ? <CheckCircle2 size={12} className={iconClassName} />
+    ? isRecurringEntry
+      ? <CalendarCheck size={12} className={iconClassName} />
+      : <CheckCircle2 size={12} className={iconClassName} />
     : badges.inProgress
       ? <TrendingUp size={12} className={iconClassName} />
         : badges.deadline

@@ -157,9 +157,9 @@ describe('TodoQuickActionsModal category move', () => {
       recurrenceRule: { frequency: 'daily', startDate: '2026-10-01' }
     } as any;
     const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} occurrenceDateKey="2026-10-16" />);
-    expect(html).toContain('aria-label="标记完成"');
+    expect(html).toContain('aria-label="完成本次"');
     expect(html).toContain('aria-pressed="false"');
-    expect(html).toContain('lucide-circle');
+    expect(html).toContain('lucide-calendar-clock');
     expect(html).toContain('最近未完成');
     expect(html).toContain(formatDateKey(new Date()));
     expect(html).not.toContain('选择完成日期');
@@ -174,12 +174,24 @@ describe('TodoQuickActionsModal category move', () => {
       occurrenceCompletions: { '2026-10-16': { completedAt: '2026-10-17T05:30:00Z' } }
     } as any;
     const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} occurrenceDateKey="2026-10-16" />);
-    expect(html).toContain('aria-label="标记未完成"');
+    expect(html).toContain('aria-label="撤销本次完成"');
     expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('lucide-circle-check-big');
-    expect(html).not.toContain('撤销本次完成');
+    expect(html).toContain('lucide-calendar-check');
+    expect(html).not.toContain('<span>撤销本次完成</span>');
     expect(html).not.toContain('取消完成');
     expect(html).not.toContain('恢复循环');
+  });
+
+  test('uses a restore-series action when the recurring series itself is completed', () => {
+    const todo = {
+      id: 'repeat-ended', title: 'Read', categoryId: 'cat-a', isCompleted: true, completedAt: '2026-11-20T04:00:00Z',
+      recurrenceRule: { frequency: 'daily', startDate: '2026-10-01' }
+    } as any;
+    const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} />);
+
+    expect(html).toContain('aria-label="恢复循环"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('lucide-repeat-2');
   });
 
   test('keeps the completion toggle resident for both completed and incomplete tasks', () => {

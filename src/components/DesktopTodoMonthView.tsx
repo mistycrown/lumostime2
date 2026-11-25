@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoMonthView.tsx
+ * @updated 2026-11-25: Uses the selected entry's occurrence date for completed styling.
  * @updated 2026-11-20: Strikes through completed task titles in the selected-day sidebar.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
@@ -22,7 +23,7 @@ import { ChevronDown, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHori
 import { TodoCategoryMarker } from './TodoCategoryMarker';
 import { DesktopMonthCalendar } from '../views/desktop/DesktopMonthCalendar';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
-import { formatTodoOccurrenceTitle, getTodayDateKey, isTodoCompletedOnDate, parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
+import { formatTodoOccurrenceTitle, getTodayDateKey, isTodoScheduleEntryCompleted, parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
 import { TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
 import { TodoScheduleToolbar, TodoScheduleLockButton, TODO_SCHEDULE_TOOL_CLASS } from './TodoScheduleToolbar';
 import { TodoMonthViewProps } from './TodoMonthView';
@@ -228,7 +229,7 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
                   onClick={() => onOpenTodo?.(entry.todo, entry.occurrenceDateKey || selectedDay || undefined)}>
                   <span className="flex min-w-0 items-center gap-1.5">
                     <TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} />
-                    <span className={`truncate ${isTodoCompletedOnDate(entry.todo, todayDateKey) ? 'line-through' : ''}`}>
+                    <span className={`truncate ${isTodoScheduleEntryCompleted(entry, selectedDay || todayDateKey) ? 'line-through' : ''}`}>
                       <PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText>
                     </span>
                   </span>

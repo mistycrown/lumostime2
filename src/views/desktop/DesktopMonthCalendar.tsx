@@ -1,5 +1,6 @@
 /**
  * @file DesktopMonthCalendar.tsx
+ * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
  * @updated 2026-11-20: Uses current task completion for month cells and trace bars.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
@@ -34,7 +35,7 @@ import {
   buildTodoMonthWeekLayout,
   formatDateKey,
   getTodayDateKey,
-  isTodoCompletedOnDate,
+  isTodoScheduleEntryCompleted,
   TodoDateEntry,
   TodoMonthWeekLayout,
   TodoWeekTraceSegment
@@ -412,7 +413,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                       });
                     } : undefined}
                   >
-                    <span className={`truncate whitespace-nowrap ${isTodoCompletedOnDate(segment.entry.todo, todayDateKey) ? 'line-through' : ''}`}><PrivacyText>{segment.entry.todo.title}</PrivacyText></span>
+                    <span className={`truncate whitespace-nowrap ${isTodoScheduleEntryCompleted(segment.entry, segment.dateKeys[0] || todayDateKey) ? 'line-through' : ''}`}><PrivacyText>{segment.entry.todo.title}</PrivacyText></span>
                   </div>
                 ))}
               </div>
@@ -524,7 +525,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                           }
 
                           const draggable = isEntryDraggable(entry, isScheduleLocked);
-                          const isCompleted = isTodoCompletedOnDate(entry.todo, todayDateKey);
+                          const isCompleted = isTodoScheduleEntryCompleted(entry, dateKey);
                           const isDue = entry.primaryKind === 'deadline';
                           const isRecurring = entry.primaryKind === 'recurring';
 

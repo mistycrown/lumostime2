@@ -613,6 +613,16 @@ export const isTodoCompletedOnDate = (todo: TodoItem, dateKey: string): boolean 
   return keys.length > 0 && keys.every((key) => Boolean(todo.occurrenceCompletions?.[key]));
 };
 
+export const getTodoScheduleEntryDateKey = (
+  entry: Pick<TodoDateEntry, 'occurrenceDateKey' | 'dateKey'>,
+  fallbackDateKey: string
+): string => entry.occurrenceDateKey || entry.dateKey || fallbackDateKey;
+
+export const isTodoScheduleEntryCompleted = (
+  entry: Pick<TodoDateEntry, 'todo' | 'occurrenceDateKey' | 'dateKey'>,
+  fallbackDateKey: string
+): boolean => isTodoCompletedOnDate(entry.todo, getTodoScheduleEntryDateKey(entry, fallbackDateKey));
+
 export const getNextRecurrenceOccurrenceDateKey = (
   rule: TodoRecurrenceRule | undefined,
   referenceDate: Date = new Date()

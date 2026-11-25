@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
  * @updated 2026-11-20: Strikes through schedule titles using the task's current completion state.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
@@ -47,7 +48,7 @@ import {
   formatWeekTodoLineTitle,
   getPrimaryTodoScheduleEntryKind,
   getTodayDateKey,
-  isTodoCompletedOnDate,
+  isTodoScheduleEntryCompleted,
   TodoDateEntry,
   WeekTodoEntry
 } from '../utils/todoScheduleUtils';
@@ -849,7 +850,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
                         const markerColor = getEntryMarkerColor(entry);
                             const draggable = !isScheduleLocked && Boolean(entry.badges.deadline || entry.badges.scheduled || entry.badges.maybe);
                             const fullTitle = formatWeekTodoLineTitle(entry);
-                            const isCompleted = isTodoCompletedOnDate(entry.todo, todayDateKey);
+                            const isCompleted = isTodoScheduleEntryCompleted(entry, dateKey);
                             const isScheduledOverdue = Boolean(
                               entry.badges.scheduled &&
                               entry.todo.scheduledDate &&

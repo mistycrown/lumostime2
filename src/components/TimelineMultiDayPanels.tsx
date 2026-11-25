@@ -1,5 +1,6 @@
 /**
  * @file TimelineMultiDayPanels.tsx
+ * @updated 2026-11-25: Uses the agenda row's occurrence date for completed styling.
  * @updated 2026-11-23: Hides the vertical scrollbar in agenda columns across WebView engines.
  * @updated 2026-11-20: Uses current completion for agenda titles and dated completion for occurrence controls.
  * @updated 2026-11-20: Masks task names in accessible completion labels.
@@ -43,7 +44,7 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
     {entries.map(({ todo, badges, occurrenceDateKey }) => {
       const actionDateKey = occurrenceDateKey || dateKey;
       const completed = todo.isCompleted || badges.completed;
-      const isCompletedToday = isTodoCompletedOnDate(todo, todayDateKey);
+      const isCompletedOnActionDate = isTodoCompletedOnDate(todo, actionDateKey);
       const locked = Boolean(todo.recurrenceRule && !canCompleteTodoOccurrence(todo, actionDateKey));
       const parent = todo.parentTodoId ? todos.find((item) => item.id === todo.parentTodoId) : undefined;
       const title = `${formatTodoOccurrenceTitle(todo, occurrenceDateKey)}${parent ? ` @${parent.title}` : ''}`;
@@ -54,7 +55,7 @@ export const TimelineMultiDayAgendaColumn: React.FC<AgendaColumnProps> = ({ date
           {locked ? <Repeat2 size={10} /> : <span className="flex h-[11px] w-[11px] items-center justify-center rounded-[3px] border border-current" style={completed ? { color } : undefined}>{completed && <Check size={8} />}</span>}
         </button>
         <TimelineDraggableTodo {...dragActions} readOnly={readOnly} todo={todo} kind={todo.recurrenceRule ? null : 'scheduled'} title={title} agenda disabled={completed} onSelect={() => onSelectTodo?.(todo, actionDateKey)}
-          className={`min-w-0 flex-1 truncate text-left text-[10px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 ${isCompletedToday ? 'text-stone-400 line-through' : 'text-stone-700 dark:text-stone-200'}`} />
+          className={`min-w-0 flex-1 truncate text-left text-[10px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-stone-400 ${isCompletedOnActionDate ? 'text-stone-400 line-through' : 'text-stone-700 dark:text-stone-200'}`} />
         {badges.deadline && <Flag size={9} className="shrink-0 text-stone-400" aria-label="截止" />}
       </div>;
     })}

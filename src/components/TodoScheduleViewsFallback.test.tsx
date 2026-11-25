@@ -1,5 +1,6 @@
 /**
  * @file TodoScheduleViewsFallback.test.tsx
+ * @updated 2026-11-25: Verifies one completed recurring occurrence only strikes its own month cell.
  * @input Schedule-view props with a monthly 31st month-end fallback rule
  * @output Regression coverage for schedule views rendering short-month recurring todos
  * @pos Test
@@ -12,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { TodoBentoWeekView } from './TodoBentoWeekView';
 import { TodoMonthView } from './TodoMonthView';
+import { getTodayDateKey } from '../utils/todoScheduleUtils';
 
 vi.mock('react-dom', async () => {
   const actual = await vi.importActual<typeof import('react-dom')>('react-dom');
@@ -49,6 +51,32 @@ beforeEach(() => {
 });
 
 describe('todo schedule views monthly fallback recurrence', () => {
+  test('only strikes through the completed recurring occurrence in month view', () => {
+    const todayDateKey = getTodayDateKey();
+    const dailyTodo = {
+      id: 'daily-occurrence',
+      categoryId: 'cat-1',
+      title: 'Daily occurrence',
+      isCompleted: false,
+      recurrenceRule: { frequency: 'daily' as const, startDate: todayDateKey },
+      occurrenceCompletions: { [todayDateKey]: { completedAt: new Date().toISOString() } }
+    };
+    const html = renderToStaticMarkup(
+      <TodoMonthView
+        todos={[dailyTodo as any]}
+        todoCategories={[{ id: 'cat-1', name: 'Category', icon: 'book', color: '#000000' } as any]}
+        activityCategories={[]}
+        scopes={[]}
+        logs={[]}
+        referenceDate={new Date()}
+        entryJumpSignal={0}
+        viewMenuNode={null}
+      />
+    );
+
+    expect(html.match(/line-through[^"]*">Daily occurrence</g)).toHaveLength(1);
+  });
+
   test('renders the month view during a short month without crashing', () => {
     expect(() => renderToStaticMarkup(
       <TodoMonthView
