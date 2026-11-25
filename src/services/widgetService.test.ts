@@ -1,5 +1,6 @@
 /**
  * @file widgetService.test.ts
+ * @updated 2026-11-25: Covers explicit quick-todo refresh cache invalidation and family-scoped refresh routing.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input TODAY + PIN and principle-card payload builders plus native provider source text
@@ -990,6 +991,15 @@ describe('WidgetSceneProviderSupport', () => {
     expect(widgetStoresSource).toContain('put("appPackageName", item.appPackageName ?: JSONObject.NULL)');
     expect(widgetTimerControllerSource).toContain('maybeLaunchSceneApp(context, item)');
     expect(widgetTimerControllerSource).toContain('getLaunchIntentForPackage(packageName)');
+  });
+});
+
+describe('Android quick-todo refresh', () => {
+  it('invalidates the cached list factory and updates quick-todo widgets directly', () => {
+    expect(quickTodoProviderSupportSource).toContain('bumpPayloadRevision(context)');
+    expect(quickTodoProviderSupportSource).toContain('payload.getSyncedAt() + 1L');
+    expect(quickTodoProviderSupportSource).toContain('refreshQuickTodoWidgets(context)');
+    expect(widgetRefreshCoordinatorSource).toContain('fun refreshQuickTodoWidgets(context: Context)');
   });
 });
 

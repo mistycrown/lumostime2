@@ -15,6 +15,7 @@ import java.util.Locale;
 /**
  * Updated 2026-10-16: Supports dated recurring completion and preserves series history.
  * Rendering and actions for the dedicated quick-todo widget.
+ * Updated 2026-11-25: Invalidates cached list factories on manual refresh and refreshes only quick-todo widgets after add.
  * Updated 2026-08-12: Animates the manual refresh control while the widget redraws.
  * Updated 2026-10-06: Rebinds the list to each saved payload revision so home-screen additions render without opening the app.
  */
@@ -35,6 +36,7 @@ public final class WidgetQuickTodoProviderSupport {
                     AppWidgetManager.INVALID_APPWIDGET_ID
             );
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                bumpPayloadRevision(context);
                 WidgetRefreshCoordinator.INSTANCE.refreshWidgetWithRefreshFeedback(context, appWidgetId);
             }
             return true;
@@ -81,7 +83,17 @@ public final class WidgetQuickTodoProviderSupport {
         WidgetStores.INSTANCE.appendPendingTodoPinAction(context, new WidgetPendingTodoPinAction(
                 "quick-create-" + todoId, todoId, false, now, "create", normalizedTitle, null
         ));
-        WidgetRefreshCoordinator.INSTANCE.refreshTodoPinWidgets(context);
+        WidgetRefreshCoordinator.INSTANCE.refreshQuickTodoWidgets(context);
+    }
+
+    private static void bumpPayloadRevision(Context context) {
+        WidgetTodoPinPayload payload = WidgetStores.INSTANCE.loadTodoPinPayload(context);
+        if (payload == null) return;
+        long refreshedAt = Math.max(System.currentTimeMillis(), payload.getSyncedAt() + 1L);
+        WidgetStores.INSTANCE.saveTodoPinPayload(context, new WidgetTodoPinPayload(
+                payload.getDate(), payload.getItems(), refreshedAt,
+                payload.getSourceTodos(), payload.getSourceCategories()
+        ));
     }
 
     public static void updateWidgets(
