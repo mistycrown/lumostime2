@@ -3,6 +3,7 @@
  * @input Persisted logs, split timestamps, and optional id generators
  * @output Split or merged logs plus collection membership migrations
  * @description Preserves record and collection invariants for focus-record time splitting and merging.
+ * @updated 2026-11-25: Restricts adjacent merge targets to the source record's local day.
  * @updated 2026-11-25: Added next-start lookup so backfill gaps can be bounded by the following actual record.
  * @updated 2026-08-27: Added target-property merge construction and collection membership transfer.
  * @updated 2026-08-26: Added focus-record time split construction with progress conservation.
@@ -26,6 +27,11 @@ export interface AdjacentLogResult {
   nextLog: Log | null;
 }
 
+const getLocalDayStart = (timestamp: number): number => {
+  const date = new Date(timestamp);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+};
+
 export const getAdjacentActualLogs = (logs: Log[], sourceLogId: string): AdjacentLogResult => {
   const actualLogs = logs
     .filter((log) => !log.isPlanned)
@@ -35,10 +41,19 @@ export const getAdjacentActualLogs = (logs: Log[], sourceLogId: string): Adjacen
       || left.id.localeCompare(right.id)
     ));
   const sourceIndex = actualLogs.findIndex((log) => log.id === sourceLogId);
+  if (sourceIndex < 0) {
+    return { previousLog: null, nextLog: null };
+  }
+
+  const sourceDayStart = getLocalDayStart(actualLogs[sourceIndex].startTime);
+  const sameDayLogs = actualLogs.filter((log) => getLocalDayStart(log.startTime) === sourceDayStart);
+  const sameDaySourceIndex = sameDayLogs.findIndex((log) => log.id === sourceLogId);
 
   return {
-    previousLog: sourceIndex > 0 ? actualLogs[sourceIndex - 1] : null,
-    nextLog: sourceIndex >= 0 && sourceIndex < actualLogs.length - 1 ? actualLogs[sourceIndex + 1] : null
+    previousLog: sameDaySourceIndex > 0 ? sameDayLogs[sameDaySourceIndex - 1] : null,
+    nextLog: sameDaySourceIndex >= 0 && sameDaySourceIndex < sameDayLogs.length - 1
+      ? sameDayLogs[sameDaySourceIndex + 1]
+      : null
   };
 };
 

@@ -120,6 +120,27 @@ describe('mergeLogsIntoTarget', () => {
     expect(getAdjacentActualLogs([currentLog], currentLog.id)).toEqual({ previousLog: null, nextLog: null });
   });
 
+  it('stops at the source record day instead of searching across days', () => {
+    const dayStart = new Date(2026, 10, 25).getTime();
+    const hour = 3_600_000;
+    const currentLog = buildLog({ id: 'current', startTime: dayStart + 10 * hour, endTime: dayStart + 11 * hour });
+    const previousDayLog = buildLog({ id: 'previous-day', startTime: dayStart - 2 * hour, endTime: dayStart - hour });
+    const nextDayLog = buildLog({ id: 'next-day', startTime: dayStart + 25 * hour, endTime: dayStart + 26 * hour });
+
+    expect(getAdjacentActualLogs([previousDayLog, currentLog, nextDayLog], currentLog.id))
+      .toEqual({ previousLog: null, nextLog: null });
+
+    const sameDayPrevious = buildLog({ id: 'same-day-previous', startTime: dayStart + 8 * hour, endTime: dayStart + 9 * hour });
+    const sameDayNext = buildLog({ id: 'same-day-next', startTime: dayStart + 12 * hour, endTime: dayStart + 13 * hour });
+    const neighbors = getAdjacentActualLogs(
+      [previousDayLog, sameDayPrevious, currentLog, sameDayNext, nextDayLog],
+      currentLog.id
+    );
+
+    expect(neighbors.previousLog?.id).toBe('same-day-previous');
+    expect(neighbors.nextLog?.id).toBe('same-day-next');
+  });
+
   it('finds the next actual start inside the allowed gap', () => {
     const logs = [
       buildLog({ id: 'previous', startTime: 1_000, endTime: 2_000 }),
