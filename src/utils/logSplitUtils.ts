@@ -3,6 +3,7 @@
  * @input Persisted logs, split timestamps, and optional id generators
  * @output Split or merged logs plus collection membership migrations
  * @description Preserves record and collection invariants for focus-record time splitting and merging.
+ * @updated 2026-11-25: Added next-start lookup so backfill gaps can be bounded by the following actual record.
  * @updated 2026-08-27: Added target-property merge construction and collection membership transfer.
  * @updated 2026-08-26: Added focus-record time split construction with progress conservation.
  */
@@ -39,6 +40,30 @@ export const getAdjacentActualLogs = (logs: Log[], sourceLogId: string): Adjacen
     previousLog: sourceIndex > 0 ? actualLogs[sourceIndex - 1] : null,
     nextLog: sourceIndex >= 0 && sourceIndex < actualLogs.length - 1 ? actualLogs[sourceIndex + 1] : null
   };
+};
+
+/**
+ * Finds the start time of the earliest actual record that begins after the
+ * reference time and no later than the allowed bound. Planned blocks are
+ * ignored, and `excludeLogId` keeps an edited record from matching itself.
+ */
+export const getNextActualLogStartTime = (
+  logs: Array<Pick<Log, 'id' | 'startTime' | 'isPlanned'>>,
+  referenceTime: number,
+  latestAllowedTime: number = Number.POSITIVE_INFINITY,
+  excludeLogId?: string
+): number | null => {
+  let nextStartTime: number | null = null;
+
+  logs.forEach((log) => {
+    if (log.isPlanned || log.id === excludeLogId) return;
+    if (log.startTime <= referenceTime || log.startTime > latestAllowedTime) return;
+    if (nextStartTime === null || log.startTime < nextStartTime) {
+      nextStartTime = log.startTime;
+    }
+  });
+
+  return nextStartTime;
 };
 
 export const splitLogAtTime = (

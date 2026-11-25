@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Log } from '../types';
 import {
   getAdjacentActualLogs,
+  getNextActualLogStartTime,
   mergeLogCollectionEntriesIntoTarget,
   mergeLogsIntoTarget,
   replaceLogCollectionEntriesWithSplit,
@@ -117,6 +118,21 @@ describe('mergeLogsIntoTarget', () => {
     expect(neighbors.previousLog?.id).toBe('previous');
     expect(neighbors.nextLog?.id).toBe('next');
     expect(getAdjacentActualLogs([currentLog], currentLog.id)).toEqual({ previousLog: null, nextLog: null });
+  });
+
+  it('finds the next actual start inside the allowed gap', () => {
+    const logs = [
+      buildLog({ id: 'previous', startTime: 1_000, endTime: 2_000 }),
+      buildLog({ id: 'planned', startTime: 4_000, endTime: 5_000, isPlanned: true }),
+      buildLog({ id: 'next', startTime: 6_000, endTime: 7_000 }),
+      buildLog({ id: 'later', startTime: 9_000, endTime: 10_000 })
+    ];
+
+    expect(getNextActualLogStartTime(logs, 2_000, 8_000)).toBe(6_000);
+    expect(getNextActualLogStartTime(logs, 6_000, 10_000)).toBe(9_000);
+    expect(getNextActualLogStartTime(logs, 2_000, 5_000)).toBeNull();
+    expect(getNextActualLogStartTime(logs, 2_000, 10_000, 'next')).toBe(9_000);
+    expect(getNextActualLogStartTime(logs, 9_000, 8_000)).toBeNull();
   });
 
   it('keeps the target properties, includes the gap, and aggregates progress', () => {

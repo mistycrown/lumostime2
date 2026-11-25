@@ -1,5 +1,6 @@
 /**
  * @file AddLogModal.tsx
+ * @updated 2026-11-25: Changes the end shortcut to “到下始” when a later record starts inside the current gap, so a backfill stops at the next activity instead of extending to now.
  * @updated 2026-11-18: Disables record modal entrance motion on desktop to prevent a visible flash over gallery and multi-day views.
  * @updated 2026-11-18: Removes the overlay backdrop blur that popped over gallery images when a record opened.
  * @updated 2026-11-04: Uses an icon-only completion toggle and quick task creation in the todo picker.
@@ -66,7 +67,7 @@ import {
   shouldTodoUseManualProgressInput
 } from '../utils/todoProgressUtils';
 import { filterAttributeValuesForActivity } from '../utils/activityAttributeUtils';
-import { getAdjacentActualLogs } from '../utils/logSplitUtils';
+import { getAdjacentActualLogs, getNextActualLogStartTime } from '../utils/logSplitUtils';
 import {
   getCompletionModeTodoId,
   isTodoEligibleForCompletionMode,
@@ -200,6 +201,15 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
   const mergeNeighbors = useMemo(
     () => initialLog ? getAdjacentActualLogs(allLogs, initialLog.id) : { previousLog: null, nextLog: null },
     [allLogs, initialLog]
+  );
+  const nextLogStartTime = useMemo(
+    () => getNextActualLogStartTime(
+      allLogs,
+      formState.currentStartTime,
+      formState.trackEndTime,
+      initialLog?.id
+    ),
+    [allLogs, formState.currentStartTime, formState.trackEndTime, initialLog]
   );
 
   // UI 状态
@@ -397,6 +407,14 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
   const handleSetEndToNow = () => {
     const now = timeCalc.setToNow('end', formState.currentStartTime);
     updateField('currentEndTime', now);
+  };
+
+  const handleSetEndToNextStart = () => {
+    if (nextLogStartTime !== null) {
+      updateField('currentEndTime', nextLogStartTime);
+      return;
+    }
+    handleSetEndToNow();
   };
 
   const handleSetStartToPreviousEnd = () => {
@@ -878,12 +896,12 @@ export const AddLogModal: React.FC<AddLogModalProps> = ({ initialLog, initialSta
               )}
               <button
                 type="button"
-                onClick={handleSetEndToNow}
+                onClick={handleSetEndToNextStart}
                 className="col-start-3 row-start-2 flex justify-self-center items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 active:scale-95"
-                title="设置结束时间为当前时间"
+                title={nextLogStartTime !== null ? '设置结束时间为下一个活动的开始时间' : '设置结束时间为当前时间'}
               >
                 <Clock size={12} />
-                <span>到现在</span>
+                <span>{nextLogStartTime !== null ? '到下始' : '到现在'}</span>
               </button>
             </div>
 
