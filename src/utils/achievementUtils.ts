@@ -56,6 +56,7 @@ const ACHIEVEMENT_TOTAL_LEVEL_ATTRIBUTE_COUNT = 5;
 
 interface AchievementSpendRecordLike {
   id?: string;
+  rewardId?: string;
   rewardName?: string;
   collectionName?: string;
   cost: number;
@@ -65,6 +66,9 @@ interface AchievementSpendRecordLike {
 }
 
 interface AchievementActionRecordLike {
+  id?: string;
+  bottleId?: string;
+  occurredAt?: number;
   actionType: AchievementBottleActionRecord['actionType'];
   amount: number;
 }
@@ -175,7 +179,8 @@ export const normalizeAchievementRule = (
     && rule.attributeEffect.expPerUnit > 0
     ? [{
       attributeId: rule.attributeEffect.attributeId.trim(),
-      expPerUnit: Math.max(1, Math.floor(rule.attributeEffect.expPerUnit))
+      expPerUnit: Math.max(1, Math.floor(rule.attributeEffect.expPerUnit)),
+      direction: 'gain' as const
     }]
     : [];
   const normalizedEffects = (Array.isArray(rule.attributeEffects) ? rule.attributeEffects : legacyEffects)
@@ -189,7 +194,7 @@ export const normalizeAchievementRule = (
     .map((effect) => ({
       attributeId: effect.attributeId.trim(),
       expPerUnit: Math.max(1, Math.floor(effect.expPerUnit)),
-      direction: effect.direction === 'loss' ? 'loss' : 'gain'
+      direction: effect.direction === 'loss' ? 'loss' as const : 'gain' as const
     }))
     .filter((effect, index, effects) => effects.findIndex((item) => item.attributeId === effect.attributeId) === index);
 

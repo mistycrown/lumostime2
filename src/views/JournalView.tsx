@@ -141,7 +141,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
     const { backgroundUrl, hasBackground, panelOverlayOpacity, useReducedEffects } = useBackgroundDisplay();
     const {
         memoirFilterConfig,
-        uiTheme,
+        uiIconTheme: uiTheme,
         timelineStyleTheme,
         timelineStyleAdjusterOpen,
         setTimelineStyleAdjusterOpen

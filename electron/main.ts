@@ -28,7 +28,7 @@
  * @updated 2026-10-03: Runs personal Feishu app creation and calendar authorization in the main process with OS-protected local persistence.
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
-import { app, BrowserWindow, Menu, Tray, ipcMain, nativeTheme, screen, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, nativeTheme, screen, shell, type MenuItemConstructorOptions } from 'electron';
 import fs from 'fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -1777,7 +1777,7 @@ ipcMain.on('update-app-icon', (_, iconPath) => {
       console.log('[Electron] Window icon updated');
 
       if (process.platform === 'win32') {
-        mainWindow.setOverlayIcon(fullIconPath, 'LumosTime');
+        mainWindow.setOverlayIcon(nativeImage.createFromPath(fullIconPath), 'LumosTime');
         console.log('[Electron] Taskbar overlay icon updated');
       }
 

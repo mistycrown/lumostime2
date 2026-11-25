@@ -445,10 +445,10 @@ export const dailyNewspaperService = {
     const date = params.dayDataText.match(/date:\s*(.+)/)?.[1]?.trim() || '';
     const assistantBasePrompt = await assistantPromptService.getAssistantBasePrompt();
     const stableStateContext = params.stateContext
-      ? pickPromptSection(params.stateContext, STABLE_STATE_CONTEXT_KEYS)
+      ? pickPromptSection(params.stateContext as AssistantTurnStateContext & Record<string, unknown>, STABLE_STATE_CONTEXT_KEYS)
       : {};
     const volatileStateContext = params.stateContext
-      ? pickPromptSection(params.stateContext, VOLATILE_STATE_CONTEXT_KEYS)
+      ? pickPromptSection(params.stateContext as AssistantTurnStateContext & Record<string, unknown>, VOLATILE_STATE_CONTEXT_KEYS)
       : {};
 
     const systemPrompt = [

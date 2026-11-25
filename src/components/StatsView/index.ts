@@ -5,4 +5,4 @@
 
 export * from './statsUtils';
 export * from './useStatsData';
-export { PieChartView } from './PieChartView';
+export { PieChartView } from '../stats/PieChartView';

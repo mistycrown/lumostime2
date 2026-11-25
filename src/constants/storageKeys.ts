@@ -82,6 +82,8 @@ export const THEME_KEYS = {
     NAVIGATION_ICON_SCHEMES: 'navigation_icon_schemes_v1',
     /** 自定义主题预设列表 */
     CUSTOM_PRESETS: 'lumostime_custom_presets',
+    CUSTOM_STICKER_SETS: 'lumostime_custom_sticker_sets_v2',
+    CUSTOM_STICKERS: 'lumostime_custom_stickers_v2',
     /** 已导入主题包元数据与图片资源映射 */
     IMPORTED_THEME_PACKAGES: 'lumostime_theme_packages_v1',
 } as const;

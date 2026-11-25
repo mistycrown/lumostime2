@@ -82,6 +82,7 @@ interface GravityState {
 }
 
 type CollisionSoundKind = 'boundary' | 'scatter';
+type CollisionSoundLayer = 'light' | 'mid' | 'accent';
 
 interface CollisionSoundController {
   preload: () => void;

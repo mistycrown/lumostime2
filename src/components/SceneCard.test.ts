@@ -17,7 +17,7 @@ vi.mock('react/jsx-runtime', async (importOriginal) => {
   return {
     ...runtime,
     jsx: (...args: Parameters<typeof runtime.jsx>) => {
-      const props = args[1];
+      const props = args[1] as { className?: string; onClick?: () => Promise<void> } | null;
       if (props?.className === 'scene-card-face scene-card-front') {
         clickHandlers.front = props.onClick;
       }
@@ -31,7 +31,7 @@ vi.mock('react/jsx-dev-runtime', async (importOriginal) => {
   return {
     ...runtime,
     jsxDEV: (...args: Parameters<typeof runtime.jsxDEV>) => {
-      const props = args[1];
+      const props = args[1] as { className?: string; onClick?: () => Promise<void> } | null;
       if (props?.className === 'scene-card-face scene-card-front') {
         clickHandlers.front = props.onClick;
       }

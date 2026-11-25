@@ -242,7 +242,7 @@ export const useAppAwarenessRuntime = ({
   const processedNativeStartIdsRef = useRef<Map<string, number>>(new Map());
   const handleStartActivityRef = useRef(handleStartActivity);
   const handleStopActivityRef = useRef(handleStopActivity);
-  const pendingNativeReconcileRetryRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const pendingNativeReconcileRetryRef = useRef<number | null>(null);
   const pendingNativeReconcileRetryCountRef = useRef(0);
 
   const getRuntimeActivityOptionDisplayLabel = (option: AppAwarenessStartRecordStep['activityOptions'][number]): string => {

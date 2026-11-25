@@ -42,11 +42,13 @@ const buildBaseContext = (): AssistantActionExecutionContext => ({
       id: 'study',
       name: '学习',
       icon: '📚',
+      themeColor: '#888888',
       activities: [
         {
           id: 'writing',
           name: '写作',
-          icon: '✍️'
+          icon: '✍️',
+          color: 'bg-stone-100 text-stone-700'
         }
       ]
     }

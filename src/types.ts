@@ -294,6 +294,7 @@ export interface Goal {
   
   // Optional parent major-goal grouping.
   majorGoalId?: string;
+  extendedCount?: number;
   order?: number;
 }
 
@@ -399,6 +400,7 @@ export interface GoalV2 {
   title: string;
   scopeId: string;
   motivation?: string;
+  statisticPalette?: ActivityStatisticPaletteId;
   startDate: string;
   endDate: string;
   status: GoalV2Status;

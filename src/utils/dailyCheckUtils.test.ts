@@ -120,7 +120,8 @@ describe('dailyCheckUtils', () => {
         categories: [{
           id: 'category',
           name: '工作',
-          color: '',
+          icon: '',
+          themeColor: '#888888',
           activities: [{ id: 'reading', name: '阅读', icon: '', color: '' }]
         }],
         scopes: [],

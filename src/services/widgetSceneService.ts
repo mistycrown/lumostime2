@@ -22,7 +22,7 @@ import type {
   DailyWidgetManualMode,
   WidgetBridgeSceneGroup,
   WidgetBridgeSceneGroupAutoSwitchConfig,
-  WidgetBridgeSceneGroupSwitchMode,
+  WidgetSceneGroupSwitchMode,
   WidgetBridgeSceneItem,
   WidgetBridgeScenePayload,
   WidgetBridgeSceneTimeSlot
@@ -53,7 +53,7 @@ type ResolvedSceneTodoTarget = {
   scopeIds: string[] | null;
 };
 
-const normalizeSceneSwitchMode = (mode?: string | null): WidgetBridgeSceneGroupSwitchMode =>
+const normalizeSceneSwitchMode = (mode?: string | null): WidgetSceneGroupSwitchMode =>
   mode === 'auto' ? 'auto' : 'manual';
 
 const normalizeSceneManualMode = (manualMode?: string | null): DailyWidgetManualMode | null => {

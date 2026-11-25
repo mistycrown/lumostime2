@@ -241,7 +241,8 @@ const TARGET_ELEMENTS = [
 class BackgroundService {
     private lastFoundElements?: string;
     private isMigratingImageReferences = false;
-    private isApplying = false; // 闂傚啫寮堕娑㈡煂瀹ュ拋妲婚幖瀛樻⒒閺?    private isMigratingLegacyBackgrounds = false;
+    private isApplying = false; // Tracks whether a background update is being applied.
+    private isMigratingLegacyBackgrounds = false;
     private reapplyTimeoutId: number | null = null;
     private preloadPromises = new Map<string, Promise<void>>();
     private preloadedUrls = new Set<string>();

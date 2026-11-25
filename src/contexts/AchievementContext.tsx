@@ -693,7 +693,7 @@ export const AchievementProvider: React.FC<{ children: ReactNode }> = ({ childre
       attributeEffects: input.attributeEffects?.map((effect) => ({
         attributeId: effect.attributeId.trim(),
         expPerUnit: Math.max(1, Math.floor(effect.expPerUnit)),
-        direction: effect.direction === 'loss' ? 'loss' : 'gain'
+        direction: effect.direction === 'loss' ? 'loss' as const : 'gain' as const
       })).filter((effect) => effect.attributeId) || undefined,
       note: input.note?.trim() || undefined,
       createdAt: now,
@@ -724,7 +724,7 @@ export const AchievementProvider: React.FC<{ children: ReactNode }> = ({ childre
           attributeEffects: rule.attributeEffects?.map((effect) => ({
             attributeId: effect.attributeId.trim(),
             expPerUnit: Math.max(1, Math.floor(effect.expPerUnit)),
-            direction: effect.direction === 'loss' ? 'loss' : 'gain'
+            direction: effect.direction === 'loss' ? 'loss' as const : 'gain' as const
           })).filter((effect) => effect.attributeId) || undefined,
           updatedAt: Date.now()
         }

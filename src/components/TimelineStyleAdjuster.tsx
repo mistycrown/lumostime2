@@ -95,10 +95,10 @@ export const TimelineStyleAdjuster: React.FC<TimelineStyleAdjusterProps> = ({ on
         }));
     };
 
-    const customThemes = TIMELINE_STYLE_THEMES.filter((theme) => theme !== 'default');
+    const customThemes: Exclude<typeof TIMELINE_STYLE_THEMES[number], 'default'>[] = ['track', 'music', 'vine', 'celestial', 'stitches', 'paw'];
 
     const handleSwitchTheme = (direction: 'prev' | 'next') => {
-        const currentIndex = customThemes.indexOf(timelineStyleTheme);
+        const currentIndex = timelineStyleTheme === 'default' ? -1 : customThemes.indexOf(timelineStyleTheme);
         const safeIndex = currentIndex >= 0 ? currentIndex : 0;
         const offset = direction === 'prev' ? -1 : 1;
         const nextIndex = (safeIndex + offset + customThemes.length) % customThemes.length;

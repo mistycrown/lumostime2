@@ -450,7 +450,7 @@ describe('todoScheduleUtils virtual category helpers', () => {
 
   test('builds shared per-day entries with completed rows first, followed by due, arrange, repeat, and trace', () => {
     const todos: TodoItem[] = [
-      buildTodo({ id: 'completed', title: 'Echo', completedAt: new Date('2026-04-20T20:00:00+08:00').getTime() }),
+      buildTodo({ id: 'completed', title: 'Echo', completedAt: new Date('2026-04-20T20:00:00+08:00').toISOString() }),
       buildTodo({ id: 'scheduled', title: 'Bravo', scheduledDate: '2026-04-20' }),
       buildTodo({ id: 'in-progress', title: 'Foxtrot' }),
       buildTodo({ id: 'deadline', title: 'Alpha', deadlineDate: '2026-04-20' }),
@@ -495,7 +495,7 @@ describe('todoScheduleUtils virtual category helpers', () => {
           frequency: 'daily',
           startDate: '2026-04-18'
         },
-        completedAt: new Date('2026-04-20T20:00:00+08:00').getTime()
+        completedAt: new Date('2026-04-20T20:00:00+08:00').toISOString()
       }),
       buildTodo({ id: 'due-only', title: 'Due only', deadlineDate: '2026-04-20' })
     ];
@@ -535,7 +535,7 @@ describe('todoScheduleUtils virtual category helpers', () => {
 
   test('keeps repeat rows ahead of maybe rows while completed rows still win the non-trace ordering', () => {
     const todos: TodoItem[] = [
-      buildTodo({ id: 'completed', title: 'Echo', completedAt: new Date('2026-04-21T20:00:00+08:00').getTime() }),
+      buildTodo({ id: 'completed', title: 'Echo', completedAt: new Date('2026-04-21T20:00:00+08:00').toISOString() }),
       buildTodo({ id: 'in-progress', title: 'Foxtrot' }),
       buildTodo({ id: 'maybe', title: 'Delta', maybeDates: ['2026-04-21'] }),
       buildTodo({
@@ -640,7 +640,7 @@ describe('todoScheduleUtils virtual category helpers', () => {
       buildTodo({ id: 'trace-row', title: 'Trace row' }),
       buildTodo({ id: 'due-row', title: 'Due row', deadlineDate: '2026-04-21' }),
       buildTodo({ id: 'scheduled-row', title: 'Scheduled row', scheduledDate: '2026-04-21' }),
-      buildTodo({ id: 'done-row', title: 'Done row', completedAt: new Date('2026-04-21T20:00:00+08:00').getTime() })
+      buildTodo({ id: 'done-row', title: 'Done row', completedAt: new Date('2026-04-21T20:00:00+08:00').toISOString() })
     ];
     const logs: Log[] = [
       buildLog({ id: 'trace-log', linkedTodoId: 'trace-row', startTime: new Date('2026-04-21T09:00:00+08:00').getTime() })

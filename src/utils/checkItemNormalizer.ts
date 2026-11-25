@@ -181,7 +181,7 @@ export const normalizeDailyNewspaper = (value: Partial<DailyNewspaper> | undefin
             return [];
           }
 
-          const role = message.role === 'assistant' ? 'assistant' : message.role === 'user' ? 'user' : '';
+          const role = message.role === 'assistant' ? 'assistant' as const : message.role === 'user' ? 'user' as const : '';
           const content = typeof message.content === 'string' ? message.content.trim() : '';
           if (!role || !content) {
             return [];

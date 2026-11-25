@@ -30,6 +30,8 @@ interface EditorialTimelineChunk {
   activityId: string | null;
   activityName: string | null;
   color: string;
+  textColor: string;
+  label: string;
 }
 
 interface EditorialTimelineRow {

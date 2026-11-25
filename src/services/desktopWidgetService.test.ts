@@ -234,7 +234,9 @@ describe('buildDesktopTimerWidgetSnapshot', () => {
       {
         id: 'session-1',
         activityId: 'coding',
+        categoryId: 'work',
         activityName: 'Coding',
+        activityIcon: 'code',
         startTime: 1000000000000
       }
     ];
@@ -252,13 +254,17 @@ describe('buildDesktopTimerWidgetSnapshot', () => {
       {
         id: 'session-1',
         activityId: 'coding',
+        categoryId: 'work',
         activityName: 'Coding',
+        activityIcon: 'code',
         startTime: 1000000000000
       },
       {
         id: 'session-2',
         activityId: 'writing',
+        categoryId: 'study',
         activityName: 'Writing Art',
+        activityIcon: 'pen',
         startTime: 2000000000000
       }
     ];

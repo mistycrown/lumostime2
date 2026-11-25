@@ -44,7 +44,7 @@ describe('chart entity log details', () => {
     const records = [1, 0].map(index => ({
       ...log(`record-${index}`, { startTime: start + index * 3600000, endTime: start + index * 3600000 + 60000 }),
       get id() { reads++; return `record-${index}`; },
-      get note() { throw new Error('Annual selection should not read notes'); }
+      get note(): string { throw new Error('Annual selection should not read notes'); }
     }));
     const selected = selectStatsDetailLogs(records, { categoryId: 'study' }, todos, annual, { sort: false });
     expect(selected[0]).toBe(records[0]);

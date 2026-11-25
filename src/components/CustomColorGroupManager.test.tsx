@@ -11,8 +11,8 @@ import { describe, expect, it } from 'vitest';
 describe('CustomColorGroupManager draft preview', () => {
   it('uses a solid background for valid draft colors so the preview updates live', async () => {
     const module = await import('./CustomColorGroupManager');
-    const getDraftPreviewStyle = (module as {
-      getDraftPreviewStyle?: (normalizedDraft: string | null) => Record<string, string> | undefined;
+    const getDraftPreviewStyle = (module as unknown as {
+      getDraftPreviewStyle?: (normalizedDraft: string | null) => React.CSSProperties | undefined;
     }).getDraftPreviewStyle;
 
     expect(typeof getDraftPreviewStyle).toBe('function');
@@ -21,8 +21,8 @@ describe('CustomColorGroupManager draft preview', () => {
 
   it('keeps the checkerboard placeholder when the draft color is invalid', async () => {
     const module = await import('./CustomColorGroupManager');
-    const getDraftPreviewStyle = (module as {
-      getDraftPreviewStyle?: (normalizedDraft: string | null) => Record<string, string> | undefined;
+    const getDraftPreviewStyle = (module as unknown as {
+      getDraftPreviewStyle?: (normalizedDraft: string | null) => React.CSSProperties | undefined;
     }).getDraftPreviewStyle;
 
     expect(getDraftPreviewStyle?.(null)).toBeUndefined();

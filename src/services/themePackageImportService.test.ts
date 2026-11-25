@@ -30,10 +30,10 @@ const {
   saveDailyReviews,
   getSettingsReferencedImages
 } = vi.hoisted(() => ({
-  saveImage: vi.fn(async () => `image-${Math.random()}.webp`),
+  saveImage: vi.fn(async (blob: Blob) => `image-${await blob.text()}-${Math.random()}.webp`),
   deleteImage: vi.fn(async () => undefined),
   deleteImageLocalOnly: vi.fn(async () => undefined),
-  addCustomFont: vi.fn(async () => ({ success: false })),
+  addCustomFont: vi.fn(async (): Promise<{ success: boolean; message: string; fontId?: string }> => ({ success: false, message: 'font import failed' })),
   removeCustomFont: vi.fn(async () => undefined),
   setFont: vi.fn(() => ({ success: true })),
   loadReviewEntriesSnapshot: vi.fn(async () => ({
@@ -182,7 +182,7 @@ describe('themePackageImportService', () => {
     deleteImage.mockClear();
     deleteImageLocalOnly.mockClear();
     addCustomFont.mockReset();
-    addCustomFont.mockResolvedValue({ success: false });
+    addCustomFont.mockResolvedValue({ success: false, message: 'font import failed' });
     removeCustomFont.mockClear();
     loadReviewEntriesSnapshot.mockClear();
     saveDailyReviews.mockClear();

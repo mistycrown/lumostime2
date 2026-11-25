@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActiveSession } from '../types';
+import type { FloatingStopAction } from './floatingWindowStopUtils';
 import {
   buildFloatingStopToken,
   buildFloatingStopActions,
@@ -77,7 +78,7 @@ describe('floatingWindowStopUtils', () => {
   });
 
   it('builds stable stop tokens that distinguish event sources', () => {
-    const actions = [
+    const actions: FloatingStopAction[] = [
       { mode: 'stop', sessionId: 'session-2' as const },
       { mode: 'stop', sessionId: 'session-1' as const }
     ];

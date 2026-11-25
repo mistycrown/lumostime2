@@ -149,6 +149,8 @@ export const useLogForm = ({
     initialEndTime,
     prefilledData,
     categories,
+    todos,
+    todoCategories,
     lastLogEndTime,
     draft
   }));

@@ -113,7 +113,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
       return;
     }
 
-    handlers.resetTransform(0);
+    handlers.resetTransform();
     handlers.centerView(1, 0);
   }, []);
 

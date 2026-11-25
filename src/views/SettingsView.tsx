@@ -691,7 +691,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCloudSync, onClose
             return;
         }
 
-        if (!confirm('确定要清理云端备份吗？\n\n这将检查 "backups" 文件夹，只保留最新的一个备份文件，其余的将被永久删除。\n此操作不可撤销。')) {
+        if (!confirm()) {
             return;
         }
 

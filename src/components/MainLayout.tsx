@@ -180,7 +180,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         if (currentView === AppView.REVIEW) {
             return isJournalMode ? 'Memoir' : 'Chronicle';
         }
-        if (currentView === AppView.SCOPE) return '目标';
+        if (currentView === AppView.SCOPE) return goalV2DetailId ? '目标详情' : '目标';
         if (currentView === AppView.STATS) {
             return statsTitle;
         }

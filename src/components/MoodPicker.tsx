@@ -87,7 +87,7 @@ export const MoodPickerModal: React.FC<MoodPickerModalProps> = ({
     
     // 一句话总结状态
     const [localSummary, setLocalSummary] = useState(summary || '');
-    const summaryTimeoutRef = React.useRef<NodeJS.Timeout>();
+    const summaryTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
     
     // 验证状态
     const [isRedeemed, setIsRedeemed] = useState(false);

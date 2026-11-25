@@ -402,7 +402,7 @@ export const S3SyncSettingsView: React.FC<S3SyncSettingsViewProps> = ({
         onS3SyncUpload,
         handleCosDisconnect,
         () => {
-          if (window.confirm('确定要完全清空腾讯云 COS 配置吗？下次需要重新输入。')) {
+          if (window.confirm()) {
             s3Service.clearStorage();
             setS3Config(null);
             setCosForm({
@@ -509,7 +509,7 @@ export const S3SyncSettingsView: React.FC<S3SyncSettingsViewProps> = ({
             onCompatibleS3SyncUpload,
             handleCompatibleDisconnect,
             () => {
-              if (window.confirm('确定要完全清空兼容 S3 配置吗？下次需要重新输入。')) {
+              if (window.confirm()) {
                 compatibleS3Service.clearStorage();
                 setCompatibleS3Config(null);
                 setCompatibleForm(DEFAULT_COMPATIBLE_CONFIG());

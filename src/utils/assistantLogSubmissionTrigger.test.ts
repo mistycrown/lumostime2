@@ -108,8 +108,7 @@ describe('assistantLogSubmissionTrigger', () => {
         title: '修复登录页状态错乱',
         categoryId: 'todo-project',
         isCompleted: false,
-        createdAt: '',
-        updatedAt: ''
+        createdAt: 1,
       }]
     });
 
@@ -179,8 +178,7 @@ describe('assistantLogSubmissionTrigger', () => {
         title: '修复登录页状态错乱',
         categoryId: 'todo-project',
         isCompleted: false,
-        createdAt: '',
-        updatedAt: ''
+        createdAt: 1,
       }]
     );
 

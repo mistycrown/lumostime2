@@ -415,7 +415,7 @@ export const assistantContextBuilder = {
       scope.name
     ]));
 
-    const todoCategoryRows = ensureQuickTodoCategory(context.todoCategories || []).map((category) => ([
+    const todoCategoryRows = (context.todoCategories || []).map((category) => ([
       category.id,
       category.name
     ]));
@@ -503,7 +503,7 @@ export const assistantContextBuilder = {
       name: scope.name
     }));
 
-    const todoCategories: AssistantTodoCategoryDictionaryItem[] = ensureQuickTodoCategory(params.todoCategories || []).map((category) => ({
+    const todoCategories: AssistantTodoCategoryDictionaryItem[] = (params.todoCategories || []).map((category) => ({
       id: category.id,
       name: category.name
     }));

@@ -24,7 +24,7 @@ describe('dataCollectionUtils', () => {
   test('appendDataCollectionEntries adds only missing item memberships for one collection', () => {
     const entries: DataCollectionEntry[] = [
       {
-        id: 'entry-log-1',
+        id: '00000000-0000-4000-8000-000000000001',
         collectionId: 'social',
         itemType: 'log',
         itemId: 'log-1',
@@ -40,8 +40,8 @@ describe('dataCollectionUtils', () => {
     ];
 
     vi.spyOn(crypto, 'randomUUID')
-      .mockReturnValueOnce('entry-log-2')
-      .mockReturnValueOnce('entry-log-3');
+      .mockReturnValueOnce('00000000-0000-4000-8000-000000000002')
+      .mockReturnValueOnce('00000000-0000-4000-8000-000000000003');
 
     const nextEntries = appendDataCollectionEntries({
       entries,
@@ -54,21 +54,21 @@ describe('dataCollectionUtils', () => {
     expect(nextEntries).toHaveLength(4);
     expect(nextEntries.filter((entry) => entry.collectionId === 'social' && entry.itemType === 'log')).toEqual([
       {
-        id: 'entry-log-1',
+        id: '00000000-0000-4000-8000-000000000001',
         collectionId: 'social',
         itemType: 'log',
         itemId: 'log-1',
         addedAt: 10
       },
       {
-        id: 'entry-log-2',
+        id: '00000000-0000-4000-8000-000000000002',
         collectionId: 'social',
         itemType: 'log',
         itemId: 'log-2',
         addedAt: 88
       },
       {
-        id: 'entry-log-3',
+        id: '00000000-0000-4000-8000-000000000003',
         collectionId: 'social',
         itemType: 'log',
         itemId: 'log-3',
@@ -81,14 +81,14 @@ describe('dataCollectionUtils', () => {
   test('upsertDataCollectionEntriesForItem preserves existing entries and removes deselected memberships', () => {
     const entries: DataCollectionEntry[] = [
       {
-        id: 'entry-log-alpha',
+        id: '00000000-0000-4000-8000-000000000004',
         collectionId: 'alpha',
         itemType: 'log',
         itemId: 'log-1',
         addedAt: 10
       },
       {
-        id: 'entry-log-beta',
+        id: '00000000-0000-4000-8000-000000000005',
         collectionId: 'beta',
         itemType: 'log',
         itemId: 'log-1',
@@ -103,7 +103,7 @@ describe('dataCollectionUtils', () => {
       }
     ];
 
-    vi.spyOn(crypto, 'randomUUID').mockReturnValue('entry-log-gamma');
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000006');
 
     const nextEntries = upsertDataCollectionEntriesForItem({
       entries,
@@ -114,9 +114,9 @@ describe('dataCollectionUtils', () => {
     });
 
     expect(getDataCollectionIdsForItem(nextEntries, 'log', 'log-1').sort()).toEqual(['beta', 'gamma']);
-    expect(nextEntries.find((entry) => entry.id === 'entry-log-beta')?.addedAt).toBe(20);
-    expect(nextEntries.find((entry) => entry.id === 'entry-log-gamma')).toEqual({
-      id: 'entry-log-gamma',
+    expect(nextEntries.find((entry) => entry.id === '00000000-0000-4000-8000-000000000005')?.addedAt).toBe(20);
+    expect(nextEntries.find((entry) => entry.id === '00000000-0000-4000-8000-000000000006')).toEqual({
+      id: '00000000-0000-4000-8000-000000000006',
       collectionId: 'gamma',
       itemType: 'log',
       itemId: 'log-1',

@@ -40,7 +40,7 @@ describe('statistics log period grouping', () => {
         categoryId: 'study', activityId: 'reading', duration: 60,
         get startTime() { reads[month]++; return start; },
         get endTime() { reads[month]++; return start + 60000; },
-        get note() { throw new Error('Collapsed periods must not read record content'); }
+        get note(): string { throw new Error('Collapsed periods must not read record content'); }
       };
     });
     const groups = buildStatsLogGroups(logs, 'year', getDateRange(date(2026, 6, 1), 'year'));

@@ -1815,13 +1815,14 @@ const cleanAndParseJSONObjectContent = (content: unknown): any => {
         throw new Error('AI 返回的结构化内容不是文本。');
     }
 
-    if (content.includes('```json')) {
-        content = content.replace(/```json\n?|\n?```/g, '');
-    } else if (content.includes('```')) {
-        content = content.replace(/```\n?|\n?```/g, '');
+    let text = content;
+    if (text.includes('```json')) {
+        text = text.replace(/```json\n?|\n?```/g, '');
+    } else if (text.includes('```')) {
+        text = text.replace(/```\n?|\n?```/g, '');
     }
 
-    return parseStructuredJsonContent(content);
+    return parseStructuredJsonContent(text);
 };
 
 const isReasoningLikeType = (value: unknown): boolean => {

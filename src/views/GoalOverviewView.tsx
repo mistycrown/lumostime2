@@ -86,6 +86,18 @@ export const GoalOverviewView: React.FC = () => {
     if (goalItem.kind === 'habit_rate') return `${item.current}/${item.target} 次 · 保持 ${((item.details.keepRate || 0) * 100).toFixed(0)}%`;
     return item.target === undefined ? value(item.current) : `${value(item.current)} / ${value(item.target)}`;
   };
+  const getCurrentStage = (goalItem: GoalItem | undefined, item: ReturnType<typeof evaluateGoal>['items'][number]) => {
+    if (!goalItem) return undefined;
+    if (goalItem.kind === 'log_metric' && goalItem.metric === 'duration_limit') {
+      if (!goalItem.checkpoints?.length) return undefined;
+      const currentStage = (item.details.stages || []).find((stage) => stage.id === item.details.currentStageId);
+      return currentStage ? { ...currentStage, progress: currentStage.score } : undefined;
+    }
+    const checkpoints = item.details.checkpoints || [];
+    return checkpoints.find((checkpoint) => checkpoint.isCurrent)
+      || checkpoints.find((checkpoint) => !checkpoint.behind && checkpoint.progress < 100)
+      || checkpoints.at(-1);
+  };
   return <>
     {selected ? <GoalDetailView key={selected.goal.id} goal={selected.goal} evaluation={selected.evaluation} scopeName={scopes.find((scope) => scope.id === selected.goal.scopeId)?.name || '未关联领域'} scopes={scopes} todos={todos} onEditItem={(itemId) => { setEditingItemId(itemId); setEditingGoal(selected.goal); }} onUpdateGoal={(patch) => updateGoal(selected.goal, patch)} onDelete={() => setPendingDelete(selected.goal)} onArchive={() => {
       const outcome = selected.evaluation.status === 'completed' || selected.evaluation.status === 'failed' ? selected.evaluation.status : 'abandoned';
@@ -96,7 +108,7 @@ export const GoalOverviewView: React.FC = () => {
         <div className="space-y-7">{groups.map((group) => <section key={group.id}><h2 className="mb-2 text-[11px] font-semibold tracking-widest text-stone-400">{group.name}</h2><div className="divide-y divide-stone-200">{group.rows.map(({ goal, evaluation }) => <article key={goal.id} className="py-4">
           <div className="flex items-start justify-between gap-4"><div className="flex min-w-0 items-start gap-1"><div className="min-w-0"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="flex items-center gap-1 text-left"><h3 className="flex gap-2 text-base font-semibold leading-7 text-stone-700"><span className="font-normal text-stone-400" aria-hidden="true">◌</span>{goal.title}</h3></button><p className="ml-5 mt-1 text-[11px] text-stone-400">{goal.endDate} · {goal.status === 'archived' && goal.outcomeBeforeArchive ? outcomeNames[goal.outcomeBeforeArchive] : statusNames[evaluation.status]}</p></div>{goal.id === firstGoalId && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="mt-1 p-1" />}</div><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="shrink-0 pt-1 font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</button></div>
           <div className="ml-5 mt-3 h-0.5 bg-stone-200"><div className="h-full bg-stone-500" style={{ width: `${evaluation.progress}%` }} /></div>
-          <div className="ml-5 mt-3 space-y-2">{evaluation.items.map((result) => { const item = goal.items.find((candidate) => candidate.id === result.itemId); return <div key={result.itemId} className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500"><span>{item?.title}</span><span className="font-mono text-[11px]">{formatSummary(item, result)}</span></div>; })}</div>
+          <div className="ml-5 mt-3 space-y-3">{evaluation.items.map((result) => { const item = goal.items.find((candidate) => candidate.id === result.itemId); const stage = getCurrentStage(item, result); return <div key={result.itemId} className="space-y-1.5"><div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500"><span>{item?.title}</span><span className="font-mono text-[11px]">{formatSummary(item, result)}</span></div>{stage && <div className="flex items-center gap-2 text-[10px] text-stone-400"><span className="max-w-28 truncate">{stage.title}</span><div className="h-1 min-w-12 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full bg-stone-400" style={{ width: `${Math.max(0, Math.min(100, stage.progress))}%` }} /></div><span className="w-8 text-right font-mono tabular-nums">{stage.progress.toFixed(0)}%</span></div>}</div>; })}</div>
         </article>)}</div></section>)}</div>
         {!rows.length && <p className="py-20 text-center text-sm text-stone-400">暂无目标</p>}
       </div>

@@ -193,7 +193,7 @@ describe('dailyCheckStatsUtils', () => {
     }];
     const filterContext = {
       categories: [{
-        id: 'sleep-category', name: '睡眠', color: '', activities: [{ id: 'sleep', name: '睡觉', icon: '', color: '' }]
+        id: 'sleep-category', name: '睡眠', icon: '', themeColor: '#888888', activities: [{ id: 'sleep', name: '睡觉', icon: '', color: '' }]
       }],
       scopes: [], todos: [], todoCategories: []
     };

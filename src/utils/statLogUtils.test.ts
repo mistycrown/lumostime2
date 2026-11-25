@@ -13,7 +13,7 @@ describe('statLogUtils', () => {
   it('excludes only logs explicitly marked as planned', () => {
     const plannedLog = { id: 'planned', isPlanned: true };
     const regularLog = { id: 'regular', isPlanned: false };
-    const legacyLog = { id: 'legacy' };
+    const legacyLog = { id: 'legacy', isPlanned: undefined };
 
     expect(isCountableLog(plannedLog)).toBe(false);
     expect(isCountableLog(regularLog)).toBe(true);

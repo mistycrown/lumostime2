@@ -91,9 +91,10 @@ const TimelinePreview: React.FC<{ option: TimelineStyleOption }> = ({ option }) 
 
 interface TimelineStyleSelectorProps {
   onToast: (type: ToastType, message: string) => void;
+  onOpenHeaderDebugger?: () => void;
 }
 
-export const TimelineStyleSelector: React.FC<TimelineStyleSelectorProps> = ({ onToast }) => {
+export const TimelineStyleSelector: React.FC<TimelineStyleSelectorProps> = ({ onToast, onOpenHeaderDebugger }) => {
   const {
     timelineStyleTheme,
     setTimelineStyleTheme,
@@ -128,6 +129,8 @@ export const TimelineStyleSelector: React.FC<TimelineStyleSelectorProps> = ({ on
       selectedValue={timelineStyleTheme}
       onSelect={handleSelect}
       actionSlot={(
+        <>
+        {onOpenHeaderDebugger && <button type="button" onClick={onOpenHeaderDebugger} className="mr-2 text-xs text-stone-500 hover:text-stone-800">页眉调试</button>}
         <button
           type="button"
           onClick={handleAdjust}
@@ -138,6 +141,7 @@ export const TimelineStyleSelector: React.FC<TimelineStyleSelectorProps> = ({ on
           <SlidersHorizontal size={14} />
           <span>调节</span>
         </button>
+        </>
       )}
       renderPreview={(option) => <TimelinePreview option={option as TimelineStyleOption} />}
       showLabels={false}

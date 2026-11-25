@@ -105,7 +105,7 @@ describe('obsidianExportService', () => {
       description: '## 人物概况\n\n- 身份：样例身份\n\n## 互动方式\n\n- 样例活动',
       createdAt: 1, updatedAt: 1
     }];
-    const nodeCategories: NodeCategory[] = [{ id: 'people', name: '人物', order: 0, createdAt: 1, updatedAt: 1 }];
+    const nodeCategories: NodeCategory[] = [{ id: 'people', name: '人物', createdAt: 1, updatedAt: 1 }];
     const options = { includeTimeline: true, includeStats: true, includeQuestions: true, includeNarrative: true };
     const linkedReview = { ...review, answers: [{ questionId: 'question', question: '今天做了什么？', answer: '阅读了 [[书籍]]。' }], narrative: '阅读后的日常叙事。' };
     const content = kind === 'daily'

@@ -168,7 +168,7 @@ type BlockPressMode = 'detail' | 'edit';
 
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 
-const getTouchDistance = (first: Touch, second: Touch): number => Math.hypot(
+const getTouchDistance = (first: Pick<React.Touch, 'clientX' | 'clientY'>, second: Pick<React.Touch, 'clientX' | 'clientY'>): number => Math.hypot(
   second.clientX - first.clientX,
   second.clientY - first.clientY
 );

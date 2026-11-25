@@ -2707,8 +2707,7 @@ export const AIBackfillChatModal: React.FC<AIBackfillChatModalProps> = ({
         dailyReview,
         dayDataText,
         mergeMode: retry.mergeMode,
-        createdReview: retry.createdReview,
-        replaceMessageId
+        createdReview: retry.createdReview
       });
     },
     handleDreamCommand,

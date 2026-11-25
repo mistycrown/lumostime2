@@ -59,6 +59,8 @@ export interface GoalItemDetails {
   expected?: number;
   notStarted?: boolean;
   keepRate?: number;
+  weeklyExpected?: number;
+  monthlyExpected?: number;
   habitFound?: boolean;
   calendar?: Array<{ date: string; expected: boolean; completed: boolean }>;
 }
@@ -402,7 +404,17 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
     const didComplete = reviews.find((entry) => entry.date === dateKey)?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted) || false;
     return { date: dateKey, expected: expectedDay, completed: expectedDay && didComplete };
   });
-  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, habitFound: Boolean(habitTemplate), notStarted: now.getTime() < window.start, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0, calendar } };
+  const weeklyExpected = new Map<string, number>();
+  const monthlyExpected = new Map<string, number>();
+  for (const day of calendar.filter((entry) => entry.expected)) {
+    const date = new Date(`${day.date}T00:00:00`);
+    const weekStart = new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
+    const weekKey = localDateKey(weekStart.getTime());
+    const monthKey = day.date.slice(0, 7);
+    weeklyExpected.set(weekKey, (weeklyExpected.get(weekKey) || 0) + 1);
+    monthlyExpected.set(monthKey, (monthlyExpected.get(monthKey) || 0) + 1);
+  }
+  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, habitFound: Boolean(habitTemplate), notStarted: now.getTime() < window.start, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0, weeklyExpected: Math.max(0, ...weeklyExpected.values()), monthlyExpected: Math.max(0, ...monthlyExpected.values()), calendar } };
 };
 
 const evaluateMilestone = (item: Extract<GoalItem, { kind: 'manual_milestone' }>): GoalItemEvaluation => {

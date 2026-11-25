@@ -16,7 +16,7 @@ import React, { useState, useEffect } from 'react';
 import { ChevronLeft, FolderOpen, FileText, Download, CheckCircle2, AlertCircle, Image as ImageIcon } from 'lucide-react';
 import obsidianExportService, { ObsidianExportConfig, ObsidianExportOptions } from '../services/obsidianExportService';
 
-import { Log, Category, TodoItem, Scope, DailyReview, WeeklyReview, MonthlyReview } from '../types';
+import { Log, Category, TodoItem, Scope, DailyReview, WeeklyReview, MonthlyReview, DataCollection, DataCollectionEntry } from '../types';
 import { ToastType } from '../components/Toast';
 
 interface ObsidianExportViewProps {
@@ -25,6 +25,8 @@ interface ObsidianExportViewProps {
     categories: Category[];
     todos: TodoItem[];
     scopes: Scope[];
+    collections?: DataCollection[];
+    collectionEntries?: DataCollectionEntry[];
     currentDate: Date;
     onToast: (type: ToastType, message: string) => void;
     dailyReview?: DailyReview;

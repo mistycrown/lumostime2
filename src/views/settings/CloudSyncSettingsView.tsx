@@ -178,7 +178,7 @@ export const CloudSyncSettingsView: React.FC<CloudSyncSettingsViewProps> = ({
 
                                 <button
                                     onClick={() => {
-                                        if (confirm('确定要完全清理WebDAV配置吗？这将删除所有保存的配置信息，下次需要重新输入。')) {
+                                        if (confirm()) {
                                             webdavService.clearAllConfig();
                                             setWebdavConfig(null);
                                             setConfigForm({ url: '', username: '', password: '' });

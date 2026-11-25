@@ -158,7 +158,7 @@ export const OnThisDayView: React.FC<OnThisDayViewProps> = ({
   const [showYearSidebar, setShowYearSidebar] = useState(false);
   const [deleteNoteId, setDeleteNoteId] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const yearSectionRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const yearSectionRefs = useRef<Map<number, HTMLElement>>(new Map());
   const monthDayKey = useMemo(() => getMonthDayKey(date), [date]);
 
   const yearBuckets = useMemo<OnThisDayYearBucket[]>(() => {

@@ -1115,8 +1115,6 @@ export const assistantOrchestratorService = {
           currentDateTime: request.currentDateTime,
           stateContextDate: request.defaultDate,
           currentLocalDate: request.defaultDate,
-          todayTimelineSummary: undefined,
-          yesterdayTimelineSummary: undefined,
           timelineSummaryForDate: request.todayTimelineSummary,
           ...(request.yesterdayTimelineSummary ? { timelineSummaryForPreviousDate: request.yesterdayTimelineSummary } : {}),
           ...(request.timelineReviewSummary ? { timelineReviewSummary: request.timelineReviewSummary } : {}),

@@ -132,7 +132,6 @@ describe('achievementUtils decimal stars', () => {
             id: 'category-read',
             name: '阅读',
             icon: 'Book',
-            color: 'bg-stone-100 text-stone-700',
             themeColor: '#a8a29e',
             activities: [
               {

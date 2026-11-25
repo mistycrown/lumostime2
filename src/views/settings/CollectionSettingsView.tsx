@@ -690,7 +690,7 @@ export const CollectionSettingsView: React.FC<CollectionSettingsViewProps> = ({
 }) => {
   const { collections, setCollections, collectionEntries, setCollectionEntries, logs, todos, todoCategories } = useData();
   const { categories, scopes } = useCategoryScope();
-  const { uiTheme } = useSettings();
+  const { uiIconTheme: uiTheme } = useSettings();
   const {
     isAddModalOpen: isGlobalLogModalOpen,
     isTodoModalOpen: isGlobalTodoDetailOpen

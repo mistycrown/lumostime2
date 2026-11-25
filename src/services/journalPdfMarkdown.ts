@@ -31,7 +31,7 @@ const layoutBlock = (w: JournalPdfWriter, block: JournalPdfMarkdownBlock, option
   const role: JournalTextRole = block.role ?? (block.kind === 'heading' || block.kind === 'code' ? 'print' : options.role ?? 'hand');
   const markerWidth = block.checked === undefined ? w.widthOf(block.marker || '', 9, 'print') : 8;
   const indent = (options.indent ?? 0) + Math.max(Math.min(block.indent * 14, w.contentWidth * 0.45), markerWidth ? markerWidth + 7 : 0);
-  const before = block.continued ? 0 : block.spaceBefore ?? (block.kind === 'heading' ? Math.max(4, 12 - block.depth! * 2) : 2);
+  const before = block.continued ? 0 : (block as JournalPdfMarkdownBlock).spaceBefore ?? (block.kind === 'heading' ? Math.max(4, 12 - block.depth! * 2) : 2);
   const after = block.kind === 'heading' ? Math.max(3, 8 - block.depth!) : 4;
   const lines = wrapJournalMarkdownSpans(block.spans, Math.max(12, w.contentWidth - indent - 4), (span) => w.widthOf(span.text, size, span.code ? 'print' : role));
   return { size, role, indent, before, after, lines, leading: size * 1.6 };
@@ -52,7 +52,7 @@ export const writeJournalMarkdown = (w: JournalPdfWriter, source: string, option
     return;
   }
   const spacedBlocks = /\n\s*\n/.test(source)
-    ? blocks.map((block, index) => index ? { ...block, spaceBefore: block.spaceBefore ?? 7 } : block)
+    ? blocks.map((block, index) => index ? { ...block, spaceBefore: ('spaceBefore' in block ? block.spaceBefore : undefined) ?? 7 } : block)
     : blocks;
   writeJournalMarkdownBlocks(w, spacedBlocks, options);
 };
