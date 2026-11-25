@@ -16,7 +16,6 @@ Update 2026-11-23: Weekly/monthly goal review snapshots report period habit keep
 
 Update 2026-11-23: `GoalV2Editor` provides validated three-layer goal creation and editing for weighted log, todo, habit and milestone items.
 
-Update 2026-11-23: `GoalReviewOverview` adds a read-only active-goal progress snapshot to weekly and monthly review data tabs.
 
 Update 2026-11-23: `GoalV2Editor` previews matching log records and accepts duration targets in decimal hours or minutes while persisting seconds.
 

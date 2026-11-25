@@ -14,7 +14,7 @@
  */
 import React, { useState, useMemo, useEffect } from 'react';
 import { ChevronLeft, Trash2, Edit3, RefreshCw, X, Calendar } from 'lucide-react';
-import { MonthlyReview, ReviewTemplate, ReviewAnswer, Category, Log, TodoCategory, TodoItem, Scope, ReviewQuestion, NarrativeTemplate, DailyReview, GoalV2, CheckTemplate } from '../types';
+import { MonthlyReview, ReviewTemplate, ReviewAnswer, Category, Log, TodoCategory, TodoItem, Scope, ReviewQuestion, NarrativeTemplate, DailyReview } from '../types';
 import { COLOR_OPTIONS } from '../constants';
 import * as LucideIcons from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -38,7 +38,6 @@ import {
 import { useNavigation } from '../contexts/NavigationContext';
 import { useAIChatWindow } from '../contexts/AIChatWindowContext';
 import { useBufferedRecord } from '../hooks/useBufferedRecord';
-import { GoalReviewOverview } from '../components/GoalReviewOverview';
 
 interface MonthlyReviewViewProps {
     review: MonthlyReview;
@@ -51,8 +50,6 @@ interface MonthlyReviewViewProps {
     todoCategories: TodoCategory[];
     scopes: Scope[];
     dailyReviews: DailyReview[];
-    goalsV2?: GoalV2[];
-    checkTemplates?: CheckTemplate[];
     customNarrativeTemplates?: NarrativeTemplate[];
     onDelete: () => void;
     onUpdateReview: (review: MonthlyReview) => void;
@@ -83,8 +80,6 @@ export const MonthlyReviewView: React.FC<MonthlyReviewViewProps> = ({
     todoCategories,
     scopes,
     dailyReviews,
-    goalsV2 = [],
-    checkTemplates = [],
     customNarrativeTemplates,
     onDelete,
     onUpdateReview: saveReview,
@@ -486,9 +481,6 @@ export const MonthlyReviewView: React.FC<MonthlyReviewViewProps> = ({
                 {/* 1. Data Tab */}
                 {activeTab === 'data' && (
                     <div className="animate-in fade-in duration-300 -mx-7 -mt-4 pb-6">
-                        <div className="px-7 pt-4">
-                            <GoalReviewOverview goals={goalsV2} logs={logs} todos={todos} scopes={scopes} todoCategories={todoCategories} dailyReviews={dailyReviews} checkTemplates={checkTemplates} startDate={monthStartDate} endDate={monthEndDate} periodLabel="本月" />
-                        </div>
                         <React.Suspense fallback={<StatsViewFallback />}>
                         <StatsView
                             logs={logs}
