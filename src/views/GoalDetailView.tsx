@@ -12,7 +12,9 @@ import type { GoalEvaluation, GoalItemEvaluation } from '../utils/goalEvaluation
 import { CustomSelect } from '../components/CustomSelect';
 import { ChartPaletteSelector } from '../components/ChartPaletteSelector';
 import { GoalCheckbox } from '../components/GoalCheckbox';
-import { ColorPalettePicker } from '../components/ColorPalettePicker';
+import { COLOR_OPTIONS } from '../constants';
+import { useCustomColors } from '../hooks/useCustomColors';
+import { isStoredColorSelected } from '../utils/colorUtils';
 import { useChartPaletteSequences } from '../hooks/useChartPaletteSequences';
 import { useSponsorshipUnlocked } from '../hooks/useSponsorshipUnlocked';
 import { getChartPalette } from '../utils/chartPalette';
@@ -33,7 +35,7 @@ interface Props {
 }
 
 type Tab = '细节' | '推进项' | '完成统计曲线';
-type GoalDetailDraft = Pick<GoalV2, 'title' | 'scopeId' | 'startDate' | 'endDate' | 'motivation' | 'progressColor'>;
+type GoalDetailDraft = Pick<GoalV2, 'title' | 'scopeId' | 'startDate' | 'endDate' | 'motivation'>;
 
 const tabs: Tab[] = ['细节', '推进项', '完成统计曲线'];
 const kindNames: Record<GoalItem['kind'], string> = {
@@ -122,8 +124,7 @@ const GoalDetailsEditor: React.FC<{
   onChange: (patch: Partial<GoalDetailDraft>) => void;
   onSelectChange: (patch: Partial<GoalDetailDraft>) => void;
   onBlur: () => void;
-  onColorChange: (color: string) => void;
-}> = ({ draft, scopes, error, onChange, onSelectChange, onBlur, onColorChange }) => {
+}> = ({ draft, scopes, error, onChange, onSelectChange, onBlur }) => {
   const startDigits = dateDigits(draft.startDate);
   const endDigits = dateDigits(draft.endDate);
   return <div className="divide-y divide-stone-200">
@@ -135,18 +136,18 @@ const GoalDetailsEditor: React.FC<{
       <label className="text-xs text-stone-500">结束日期<input inputMode="numeric" autoComplete="off" maxLength={8} placeholder="YYYYMMDD" value={endDigits} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); onChange({ endDate: digits }); }} onBlur={onBlur} className={fieldClass} /></label>
       <label className="text-xs text-stone-500 sm:col-span-2">动机与成功标准<textarea rows={3} value={draft.motivation || ''} onChange={(event) => onChange({ motivation: event.target.value })} onBlur={onBlur} className={`${fieldClass} resize-y`} /></label>
     </div>
-      <div className="py-4"><p className="mb-3 text-xs text-stone-500">目标进度颜色</p><ColorPalettePicker value={draft.progressColor} onChange={onColorChange} /></div>
     {error && <p role="alert" className="py-3 text-sm text-rose-700">{error}</p>}
   </div>;
 };
 
 export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, scopes, todos, onEditItem, onUpdateGoal, onDelete, onArchive, onUpdateItem, onToggleTodo }) => {
   const [tab, setTab] = useState<Tab>('细节');
-  const [draft, setDraft] = useState<GoalDetailDraft>({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '', progressColor: goal.progressColor });
+  const [draft, setDraft] = useState<GoalDetailDraft>({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '' });
   const [detailsError, setDetailsError] = useState('');
   const [expandedTodoItems, setExpandedTodoItems] = useState<Set<string>>(() => new Set());
   const [visibleItemCounts, setVisibleItemCounts] = useState<Record<string, number>>({});
-  useEffect(() => setDraft({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '', progressColor: goal.progressColor }), [goal.endDate, goal.motivation, goal.progressColor, goal.scopeId, goal.startDate, goal.title]);
+  useEffect(() => setDraft({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '' }), [goal.endDate, goal.motivation, goal.scopeId, goal.startDate, goal.title]);
+  const customColors = useCustomColors();
   const customSequences = useChartPaletteSequences();
   const isSponsorshipUnlocked = useSponsorshipUnlocked();
   const effectivePaletteId = isSponsorshipUnlocked ? (goal.statisticPalette || 'theme') : 'default';
@@ -171,7 +172,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     const startDate = calendarDate(startDigits);
     const endDate = calendarDate(endDigits);
     if (endDate < startDate) return setDetailsError('结束日期不能早于开始日期');
-    const normalizedDraft = { title: candidate.title.trim(), scopeId: candidate.scopeId, startDate, endDate, motivation: candidate.motivation.trim() || '', progressColor: candidate.progressColor };
+    const normalizedDraft = { title: candidate.title.trim(), scopeId: candidate.scopeId, startDate, endDate, motivation: candidate.motivation.trim() || '' };
     onUpdateGoal({ ...normalizedDraft, motivation: normalizedDraft.motivation || undefined });
     setDraft(normalizedDraft);
     setDetailsError('');
@@ -245,16 +246,26 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     return renderMilestoneSummary(item, result, color);
   };
 
+  const appearanceClasses = (goal.backgroundColor || '').split(/\s+/).filter((className) => className.startsWith('bg-') || className.startsWith('text-')).join(' ');
+  const customBackground = /^#[0-9a-f]{6}$/i.test(goal.backgroundColor || '') ? `color-mix(in srgb, ${goal.backgroundColor} 12%, white)` : undefined;
   return <div id="goal-detail-content" className="desktop-reading-page h-full overflow-y-auto bg-[#faf9f6] px-7 pb-12 pt-4 no-scrollbar">
-    <div className="mb-6"><div className="flex items-center gap-3"><ProgressRing progress={evaluation.progress} label="目标总进度" size={28} color={goal.progressColor} showValue={false} /><h1 className="min-w-0 text-2xl font-bold text-stone-900">{goal.title}</h1></div><p className="ml-10 mt-1 flex flex-wrap gap-x-2 text-sm font-medium text-stone-400"><span>{scopeName}</span><span>{goal.startDate} – {goal.endDate}</span></p></div>
+    <div className={`mb-6 rounded-lg px-3 py-3 ${appearanceClasses}`} style={customBackground ? { backgroundColor: customBackground } : undefined}><div className="flex items-center gap-3"><ProgressRing progress={evaluation.progress} label="目标总进度" size={28} color={goal.progressColor} showValue={false} /><h1 className="min-w-0 text-2xl font-bold">{goal.title}</h1></div><p className="ml-10 mt-1 flex flex-wrap gap-x-2 text-sm font-medium text-stone-500"><span>{scopeName}</span><span>{goal.startDate} – {goal.endDate}</span></p></div>
     <div className="mb-8 flex gap-6 overflow-x-auto border-b border-stone-200 no-scrollbar" role="tablist" aria-label="目标详情分组">{tabs.map((value) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`whitespace-nowrap pb-3 text-sm font-serif transition-colors ${tab === value ? 'border-b-2 border-stone-900 font-bold text-stone-900' : 'text-stone-400 hover:text-stone-600'}`}>{value}</button>)}</div>
 
     {tab === '细节' && <section role="tabpanel" className="max-w-3xl">
       <div className="mb-4"><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">01 / Identity</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">基本信息</h2></div>
-      <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onSelectChange={(patch) => { const next = { ...draft, ...patch }; setDraft(next); saveDetails(next); }} onColorChange={(progressColor) => { const next = { ...draft, progressColor }; setDraft(next); saveDetails(next); }} onBlur={() => saveDetails()} />
+      <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onSelectChange={(patch) => { const next = { ...draft, ...patch }; setDraft(next); saveDetails(next); }} onBlur={() => saveDetails()} />
       {!goal.items.length && <button type="button" onClick={() => onEditItem('')} className="mt-5 border-b border-stone-300 py-2 text-sm text-stone-700">+ 添加第一条推进项</button>}
-      {isSponsorshipUnlocked && <div className="border-t border-stone-200 py-5"><div className="mb-3 flex items-center gap-2 text-xs text-stone-500"><Palette size={14} />详情图表配色</div><ChartPaletteSelector value={effectivePaletteId} onChange={(value: ActivityStatisticPaletteId) => onUpdateGoal({ statisticPalette: value })} customSequences={customSequences} unlocked /></div>}
       <div className="flex justify-center gap-8 border-t border-stone-200 py-5 text-xs text-stone-500">{goal.status !== 'archived' && <button type="button" onClick={onArchive}>归档目标</button>}<button type="button" onClick={onDelete} className="text-stone-400">删除目标</button></div>
+    </section>}
+
+    {tab === '细节' && <section role="tabpanel" className="max-w-3xl border-t border-stone-200 pt-6">
+      <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">02 / Appearance</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">外观</h2></div>
+      <div className="border-b border-stone-200 pb-6"><p className="mb-3 text-sm font-semibold text-stone-600">背景颜色</p><div className="flex flex-wrap gap-2">
+        {COLOR_OPTIONS.map((option) => { const color = `${option.bg} ${option.text}`; return <button key={option.id} type="button" onClick={() => onUpdateGoal({ backgroundColor: color })} title={option.label} aria-label={`选择${option.label}背景色`} aria-pressed={isStoredColorSelected(goal.backgroundColor, color)} className={`h-7 w-7 rounded-full ${option.bg} ${isStoredColorSelected(goal.backgroundColor, color) ? `ring-1 ${option.ring} ring-offset-1` : ''}`} />; })}
+        {customColors.map((color) => <button key={color.id} type="button" onClick={() => onUpdateGoal({ backgroundColor: color.color })} title={color.color} aria-label={`选择自定义背景色 ${color.color}`} aria-pressed={isStoredColorSelected(goal.backgroundColor, color.color)} className={`h-7 w-7 rounded-full border border-stone-300 ${isStoredColorSelected(goal.backgroundColor, color.color) ? 'ring-1 ring-stone-400 ring-offset-1' : ''}`} style={{ backgroundColor: color.color }} />)}
+      </div></div>
+      {isSponsorshipUnlocked && <div className="pt-6"><div className="mb-3 flex items-center gap-2 text-sm font-semibold text-stone-600"><Palette size={14} />图表色彩序列</div><ChartPaletteSelector compact value={effectivePaletteId} onChange={(value: ActivityStatisticPaletteId) => onUpdateGoal({ statisticPalette: value })} customSequences={customSequences} unlocked /></div>}
     </section>}
 
     {tab === '推进项' && <section role="tabpanel" className="divide-y divide-stone-200">{itemResults.map(({ item, result }, index) => <article key={item.id} className="py-6">
