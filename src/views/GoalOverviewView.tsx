@@ -98,6 +98,36 @@ export const GoalOverviewView: React.FC = () => {
       || checkpoints.find((checkpoint) => !checkpoint.behind && checkpoint.progress < 100)
       || checkpoints.at(-1);
   };
+  const renderItemVisual = (goalItem: GoalItem | undefined, result: ReturnType<typeof evaluateGoal>['items'][number], color: string) => {
+    if (!goalItem) return null;
+    if (goalItem.kind === 'log_metric' && goalItem.metric === 'duration_limit') {
+      const level = Math.max(0, (result.details.waterLevel || 0) * 100);
+      return <div className="relative ml-5 mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={"当前阶段消耗水位 " + level.toFixed(0) + "%"}>
+        <div className="h-full rounded-full" style={{ width: Math.min(100, level) + '%', backgroundColor: level > 100 ? '#b45353' : level >= 80 ? '#c28a42' : color }} />
+        <span className="absolute inset-y-0 left-[80%] w-px bg-stone-500/50" />
+      </div>;
+    }
+    if (goalItem.kind === 'log_metric') {
+      const buckets = result.details.buckets || [];
+      const peak = Math.max(1, ...buckets.map((bucket) => bucket.value));
+      return <div className="ml-5 mt-1.5 flex h-5 items-end gap-0.5" role="img" aria-label={goalItem.title + ' 周期记录分布'}>
+        {buckets.map((bucket, index) => <span key={bucket.startDate + '-' + index} title={bucket.startDate + ' · ' + Number(bucket.value.toFixed(1))} className="min-w-0 flex-1 rounded-t-[2px]" style={{ height: (bucket.value ? Math.max(12, bucket.value / peak * 100) : 5) + '%', backgroundColor: color, opacity: bucket.value ? 0.35 + bucket.value / peak * 0.65 : 0.14 }} />)}
+      </div>;
+    }
+    if (goalItem.kind === 'habit_rate') {
+      const days = (result.details.calendar || []).slice(-14);
+      return <div className="ml-5 mt-1.5 flex gap-1" role="img" aria-label={goalItem.title + ' 最近 ' + days.length + ' 天打卡'}>
+        {days.map((day) => <span key={day.date} title={day.date + ' · ' + (day.completed ? '已完成' : day.expected ? '未完成' : '非计划日')} className="h-2 flex-1 rounded-[2px]" style={{ backgroundColor: day.completed ? color : day.expected ? '#e7e5e4' : 'transparent', border: day.expected ? undefined : '1px solid #e7e5e4' }} />)}
+      </div>;
+    }
+    if (goalItem.kind === 'manual_milestone' && goalItem.inputType === 'stages') {
+      const stages = goalItem.stages || [];
+      return <div className="ml-5 mt-1.5 flex h-1.5 gap-1" role="img" aria-label={goalItem.title + ' 里程碑阶段'}>
+        {stages.map((stage) => <span key={stage.id} title={stage.title + ' · ' + (stage.isCompleted ? '已完成' : '待完成')} className="rounded-full" style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : '#e7e5e4' }} />)}
+      </div>;
+    }
+    return <div className="ml-5 mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={goalItem.title + ' 完成 ' + result.progress.toFixed(0) + '%'}><div className="h-full rounded-full" style={{ width: Math.max(0, Math.min(100, result.progress)) + '%', backgroundColor: color }} /></div>;
+  };
   return <>
     {selected ? <GoalDetailView key={selected.goal.id} goal={selected.goal} evaluation={selected.evaluation} scopeName={scopes.find((scope) => scope.id === selected.goal.scopeId)?.name || '未关联领域'} scopes={scopes} todos={todos} onEditItem={(itemId) => { setEditingItemId(itemId); setEditingGoal(selected.goal); }} onUpdateGoal={(patch) => updateGoal(selected.goal, patch)} onDelete={() => setPendingDelete(selected.goal)} onArchive={() => {
       const outcome = selected.evaluation.status === 'completed' || selected.evaluation.status === 'failed' ? selected.evaluation.status : 'abandoned';
@@ -108,7 +138,7 @@ export const GoalOverviewView: React.FC = () => {
         <div className="space-y-7">{groups.map((group) => <section key={group.id}><h2 className="mb-2 text-[11px] font-semibold tracking-widest text-stone-400">{group.name}</h2><div className="divide-y divide-stone-200">{group.rows.map(({ goal, evaluation }) => <article key={goal.id} className="py-4">
           <div className="flex items-start justify-between gap-4"><div className="flex min-w-0 items-start gap-1"><div className="min-w-0"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="flex items-center gap-1 text-left"><h3 className="flex gap-2 text-base font-semibold leading-7 text-stone-700"><span className="font-normal" style={{ color: goal.progressColor || '#57534e' }} aria-hidden="true">◌</span>{goal.title}</h3></button><p className="ml-5 mt-1 text-[11px] text-stone-400">{goal.endDate} · {goal.status === 'archived' && goal.outcomeBeforeArchive ? outcomeNames[goal.outcomeBeforeArchive] : statusNames[evaluation.status]}</p></div>{goal.id === firstGoalId && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="mt-1 p-1" />}</div><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="shrink-0 pt-1 font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</button></div>
           <div className="ml-5 mt-3 h-1 overflow-hidden rounded-full bg-stone-200"><div className="h-full" style={{ width: `${evaluation.progress}%`, backgroundColor: goal.progressColor || '#57534e' }} /></div>
-          <div className="ml-5 mt-3 space-y-3">{evaluation.items.map((result) => { const item = goal.items.find((candidate) => candidate.id === result.itemId); const stage = getCurrentStage(item, result); return <div key={result.itemId} className="space-y-1.5"><div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500"><span>{item?.title}</span><span className="font-mono text-[11px]">{formatSummary(item, result)}</span></div>{stage && <div className="flex items-center gap-2 text-[10px] text-stone-400"><span className="max-w-28 truncate">{stage.title}</span><div className="h-1 min-w-12 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, stage.progress))}%`, backgroundColor: goal.progressColor || '#57534e' }} /></div><span className="w-8 text-right font-mono tabular-nums">{stage.progress.toFixed(0)}%</span></div>}</div>; })}</div>
+          <div className="ml-5 mt-3 space-y-3.5">{evaluation.items.map((result) => { const item = goal.items.find((candidate) => candidate.id === result.itemId); const stage = getCurrentStage(item, result); return <div key={result.itemId} className="space-y-1.5"><div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500"><span>{item?.title}</span><span className="font-mono text-[11px]">{formatSummary(item, result)}</span></div>{renderItemVisual(item, result, goal.progressColor || '#57534e')}{stage && <div className="flex items-center gap-2 text-[10px] text-stone-400"><span className="max-w-28 truncate">{stage.title}</span><div className="h-1 min-w-12 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, stage.progress))}%`, backgroundColor: goal.progressColor || '#57534e' }} /></div><span className="w-8 text-right font-mono tabular-nums">{stage.progress.toFixed(0)}%</span></div>}</div>; })}</div>
         </article>)}</div></section>)}</div>
         {!rows.length && <p className="py-20 text-center text-sm text-stone-400">暂无目标</p>}
       </div>

@@ -46,6 +46,7 @@ const dateOrdinal = (value: string): number => {
   const [year, month, day] = value.split('-').map(Number);
   return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
 };
+const localDateKey = (date: Date): string => `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const ProgressRing: React.FC<{ progress: number; label: string; size?: number; color?: string; showValue?: boolean }> = ({ progress, label, size = 58, color = '#57534e', showValue = true }) => {
   const bounded = Math.max(0, Math.min(100, progress));
   const radius = 21;
@@ -151,7 +152,6 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
   const timestamp = () => new Date().toISOString();
   const itemResults = goal.items.map((item) => ({ item, result: evaluation.items.find((entry) => entry.itemId === item.id) })).filter((entry) => entry.result);
   const totalWeight = itemResults.reduce((sum, entry) => sum + entry.item.weight, 0) || 1;
-  const contributionTotal = itemResults.reduce((sum, { item, result }) => sum + Math.min(100, result?.progress || 0) * item.weight / totalWeight, 0);
 
   const toggleTodoItemList = (itemId: string) => setExpandedTodoItems((previous) => {
     const next = new Set(previous);
@@ -208,11 +208,22 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     const details = result.details;
     const recentDays = (details.calendar || []).slice(-28);
     const weeks: Array<typeof recentDays> = [];
-    for (let index = 0; index < recentDays.length; index += 7) weeks.push(recentDays.slice(index, index + 7));
+    if (recentDays.length) {
+      const first = new Date(recentDays[0].date + 'T00:00:00');
+      const last = new Date(recentDays[recentDays.length - 1].date + 'T00:00:00');
+      const cursor = new Date(first.getFullYear(), first.getMonth(), first.getDate() - ((first.getDay() + 6) % 7));
+      while (cursor <= last) {
+        const weekStart = localDateKey(cursor);
+        const weekEndDate = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 6);
+        const weekEnd = localDateKey(weekEndDate);
+        weeks.push(recentDays.filter((day) => day.date >= weekStart && day.date <= weekEnd));
+        cursor.setDate(cursor.getDate() + 7);
+      }
+    }
     return <div className="mt-5 border-y border-stone-100 py-4">
       <div className="flex items-baseline justify-between gap-3"><p className="font-mono text-lg tabular-nums text-stone-800">{result.current}<span className="text-sm text-stone-400"> / {result.target} 次</span></p><span className="text-xs text-stone-500">保持 {details.notStarted ? '未开始' : `${((details.keepRate || 0) * 100).toFixed(0)}%`} · 目标 {(item.targetRate * 100).toFixed(0)}%</span></div>
       <p className="mt-2 text-[11px] text-stone-400">每周约 {details.weeklyExpected || 0} 次 · 每月约 {details.monthlyExpected || 0} 次</p>
-      <div className="mt-4 space-y-2" aria-label="日课每周打卡统计">{weeks.map((week, index) => { const expected = week.filter((day) => day.expected).length; const completed = week.filter((day) => day.expected && day.completed).length; const rate = expected ? completed / expected : 0; return <div key={week[0]?.date || index} className="grid grid-cols-[4rem_1fr_3.5rem] items-center gap-3 text-xs"><span className="text-stone-400">第 {index + 1} 周</span><div className="h-1.5 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ backgroundColor: color, width: `${rate * 100}%` }} /></div><span className="text-right font-mono tabular-nums text-stone-500">{completed}/{expected}</span></div>; })}</div>
+      <div className="mt-4 space-y-2" aria-label="日课每周打卡统计">{weeks.map((week, index) => { const expected = week.filter((day) => day.expected).length; const completed = week.filter((day) => day.expected && day.completed).length; const rate = expected ? completed / expected : 0; return <div key={week[0]?.date || index} className="grid grid-cols-[5rem_1fr_3.5rem] items-center gap-3 text-xs"><span className="text-stone-400">{week[0]?.date.slice(5)} 周</span><div className="h-1.5 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ backgroundColor: color, width: `${rate * 100}%` }} /></div><span className="text-right font-mono tabular-nums text-stone-500">{completed}/{expected}</span></div>; })}</div>
       <div className="mt-4 grid grid-cols-7 gap-1.5" aria-label="目标周期每日打卡日历">{recentDays.map((day) => <span key={day.date} title={`${day.date} · ${day.completed ? '已打卡' : day.expected ? '待打卡' : '非计划日'}`} style={{ backgroundColor: day.completed ? color : undefined }} className={`aspect-square rounded-sm ${day.completed ? 'bg-stone-700' : day.expected ? 'bg-stone-200' : 'bg-transparent'}`} />)}</div>
     </div>;
   };
@@ -250,7 +261,8 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
 
     {tab === '完成统计曲线' && <section role="tabpanel" className="max-w-4xl space-y-10">
       <div><div className="mb-5 flex items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">02 / Contribution</p><h2 className="mt-1 text-xl font-semibold text-stone-900">推进项对总进度的贡献</h2></div><span className="font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</span></div>
-        <div role="img" aria-label={`总体进度贡献分布，总进度 ${evaluation.progress.toFixed(1)}%`} className="flex h-4 overflow-hidden rounded-full bg-stone-100">{itemResults.map(({ item, result }, index) => { const contribution = Math.min(result!.progress, 100) * item.weight / totalWeight; const color = chartPalette.colors[index % chartPalette.colors.length]; return <span key={item.id} title={`${item.title} · 贡献 ${contribution.toFixed(1)}%`} className="h-full" style={{ width: `${contributionTotal ? contribution / contributionTotal * 100 : 0}%`, backgroundColor: color }} />; })}</div>
+        <div role="img" aria-label={`总体进度贡献分布，总进度 ${evaluation.progress.toFixed(1)}%`} className="flex h-3 overflow-hidden rounded-full bg-stone-100">{itemResults.map(({ item, result }, index) => { const contribution = Math.min(result!.progress, 100) * item.weight / totalWeight; const color = chartPalette.colors[index % chartPalette.colors.length]; return <span key={item.id} title={`${item.title} · 贡献 ${contribution.toFixed(1)}%`} className="h-full" style={{ width: `${contribution * 100}%`, backgroundColor: color }} />; })}</div>
+        <div className="mt-5 divide-y divide-stone-100">{itemResults.map(({ item, result }, index) => { const color = chartPalette.colors[index % chartPalette.colors.length]; const contribution = Math.min(result!.progress, 100) * item.weight / totalWeight; const allocation = item.weight / totalWeight; return <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-4 gap-y-2 py-3"><div className="truncate text-sm text-stone-700">{item.title}<span className="ml-2 text-xs text-stone-400">权重 {item.weight}</span></div><span className="text-right font-mono text-xs tabular-nums text-stone-500">贡献 {(contribution * 100).toFixed(1)}%</span><div className="col-span-2 h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={`${item.title}权重兑现 ${result!.progress.toFixed(1)}%`}><div className="h-full bg-stone-200" style={{ width: `${allocation * 100}%` }}><div className="h-full" style={{ width: `${Math.min(100, result!.progress)}%`, backgroundColor: color }} /></div></div></div>; })}</div>
       </div>
     </section>}
   </div>;
