@@ -6,7 +6,7 @@
  * @updated 2026-11-25: Reworks goal summaries into a responsive dashboard with visualizations selected by item type.
  */
 import React from 'react';
-import { Check, Circle } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { GoalItem, GoalV2 } from '../types';
 import { getGoalProgressColor } from '../utils/goalProgressColor';
 import { evaluateGoal, type GoalEvaluation, type GoalEvaluationContext, type GoalItemEvaluation } from '../utils/goalEvaluation';
@@ -38,29 +38,45 @@ const itemSummary = (item: GoalItem, result: GoalItemEvaluation): string => {
   return item.inputType === 'stages' ? result.current + ' / ' + (result.target || 0) + ' 个阶段' : item.isCompleted ? '已完成' : '待完成';
 };
 
+const GoalProgressMark: React.FC<{ progress: number; color: string }> = ({ progress, color }) => {
+  const radius = 8;
+  const circumference = radius * 2 * Math.PI;
+  const bounded = Math.max(0, Math.min(100, progress));
+  return <svg width="19" height="19" viewBox="0 0 20 20" className="shrink-0 -rotate-90" role="img" aria-label={'目标完成 ' + bounded.toFixed(1) + '%'}>
+    <circle cx="10" cy="10" r={radius} fill="none" stroke="#e7e5e4" strokeWidth="1.8" />
+    <circle cx="10" cy="10" r={radius} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - bounded / 100)} />
+  </svg>;
+};
+
 const MetricTrend: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; color: string }> = ({ item, result, color }) => {
   const buckets = result.details.buckets || [];
   if (!buckets.length) return null;
-  const max = Math.max(1, ...buckets.map((bucket) => bucket.value));
-  const min = Math.min(0, ...buckets.map((bucket) => bucket.value));
+  const values = buckets.map((bucket) => bucket.value).reduce<number[]>((totals, value) => [...totals, value + (totals.at(-1) || 0)], []);
+  const target = result.target ?? item.targetValue;
+  const max = Math.max(1, target, ...values);
+  const min = Math.min(0, ...values);
   const range = Math.max(1, max - min);
   const points = buckets.map((bucket, index) => ({
     x: buckets.length === 1 ? 120 : 4 + index * 232 / (buckets.length - 1),
-    y: 34 - ((bucket.value - min) / range) * 27
+    y: 34 - ((values[index] - min) / range) * 27
   }));
   const path = points.map((point, index) => (index ? 'L' : 'M') + point.x + ',' + point.y).join(' ');
   const area = path + ' L' + (points.at(-1)?.x || 236) + ',38 L' + (points[0]?.x || 4) + ',38 Z';
+  const baseline = 34 - ((0 - min) / range) * 27;
+  const targetY = 34 - ((target - min) / range) * 27;
+  const pacePath = 'M4,' + baseline + ' L236,' + targetY;
   const checkpoints = result.details.checkpoints || [];
   const checkpoint = checkpoints.find((entry) => entry.isCurrent) || checkpoints.find((entry) => !entry.behind && entry.progress < 100) || checkpoints.at(-1);
-  return <div className="mt-2" role="img" aria-label={'周期内的 ' + buckets.length + ' 段记录趋势'}>
-    <svg viewBox="0 0 240 42" preserveAspectRatio="none" className="mt-1 block h-10 w-full overflow-visible" role="img" aria-label={'周期内 ' + buckets.length + ' 段数据变化'}>
+  return <div className="mt-2">
+    <svg viewBox="0 0 240 42" preserveAspectRatio="none" className="mt-1 block h-10 w-full overflow-visible" role="img" aria-label={'周期内 ' + buckets.length + ' 段累计进度与目标节奏'}>
       <path d="M4 38 H236" fill="none" stroke="#e7e5e4" strokeWidth="1" />
+      <path d={pacePath} fill="none" stroke="#a8a29e" strokeWidth="1.2" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
       <path d={area} fill={color} opacity="0.12" />
       <path d={path} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       {points.at(-1) && <circle cx={points.at(-1)?.x} cy={points.at(-1)?.y} r="3" fill={color} />}
-      <title>{buckets.map((bucket) => bucket.startDate + ': ' + valueLabel(item, bucket.value)).join(' · ')}</title>
+      <title>{buckets.map((bucket, index) => bucket.startDate + ': 累计 ' + valueLabel(item, values[index])).join(' · ')}</title>
     </svg>
-    <div className="mt-1 flex justify-between font-mono text-[9px] tabular-nums text-stone-400"><span>{buckets[0]?.startDate.slice(5)}</span><span>{buckets.at(-1)?.startDate.slice(5)}</span></div>
+    <div className="mt-1 flex justify-between font-mono text-[9px] tabular-nums text-stone-400"><span>{buckets[0]?.startDate.slice(5)}</span><span className="text-stone-300">虚线为目标节奏</span><span>{buckets.at(-1)?.startDate.slice(5)}</span></div>
     {checkpoint && <div className="mt-1.5 flex items-center gap-2 text-[10px] text-stone-400"><span className="shrink-0">当前 · {checkpoint.title}</span><div className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full" style={{ width: Math.min(100, checkpoint.progress) + '%', backgroundColor: color }} /></div><span className="font-mono tabular-nums">{checkpoint.progress.toFixed(0)}%</span></div>}
   </div>;
 };
@@ -94,18 +110,17 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
 const GoalSummary: React.FC<{ goal: GoalV2; evaluation: GoalEvaluation; onOpenGoal?: (goal: GoalV2) => void; showHint?: boolean; scopeLabel?: string }> = ({ goal, evaluation, onOpenGoal, showHint = false, scopeLabel }) => {
   const color = getGoalProgressColor(goal) || '#57534e';
   const status = goal.status === 'archived' && goal.outcomeBeforeArchive ? ({ completed: '已达成', failed: '未完全达成', abandoned: '主动放弃' } as const)[goal.outcomeBeforeArchive] : statusLabels[evaluation.status];
-  return <article className="group min-w-0 border-t border-stone-200 bg-white/35 px-3 py-4 transition-colors hover:bg-white/75 sm:px-4">
-    {scopeLabel && <p className="mb-2 text-[10px] font-medium tracking-[0.12em] text-stone-400">{scopeLabel}</p>}
+  return <article className="group min-w-0 border-t border-stone-200 bg-transparent px-3 py-3 transition-colors hover:bg-stone-900/[0.015] sm:px-4">
+    {scopeLabel && <p className="mb-1 text-[9px] font-medium tracking-[0.12em] text-stone-400">{scopeLabel}</p>}
     <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0"><div className="flex min-w-0 items-center gap-1"><button type="button" onClick={() => onOpenGoal?.(goal)} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"><Circle size={15} strokeWidth={2.3} className="shrink-0" style={{ color }} aria-hidden="true" /><span className="truncate text-[15px] font-semibold tracking-tight text-stone-800 group-hover:text-stone-950">{goal.title}</span></button>{showHint && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="shrink-0 p-1" />}</div><p className="ml-[23px] mt-1 text-[10px] text-stone-400">{goal.endDate} <span className="mx-1">·</span>{status}</p></div>
+      <div className="min-w-0"><div className="flex min-w-0 items-center gap-1"><button type="button" onClick={() => onOpenGoal?.(goal)} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"><GoalProgressMark progress={evaluation.progress} color={color} /><span className="truncate text-[15px] font-semibold tracking-tight text-stone-800 group-hover:text-stone-950">{goal.title}</span></button>{showHint && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="shrink-0 p-1" />}</div><p className="ml-[25px] mt-1 text-[10px] text-stone-400">{goal.endDate} <span className="mx-1">·</span>{status}</p></div>
       <div className="shrink-0 text-right"><p className="font-mono text-sm font-medium tabular-nums text-stone-700">{evaluation.progress.toFixed(1)}%</p><p className="mt-0.5 text-[9px] text-stone-400">{goal.items.length} 项</p></div>
     </div>
-    <div className="ml-[23px] mt-3 h-[3px] overflow-hidden rounded-full bg-stone-100" role="img" aria-label={'目标完成 ' + evaluation.progress.toFixed(1) + '%'}><div className="h-full rounded-full" style={{ width: Math.min(100, evaluation.progress) + '%', backgroundColor: color }} /></div>
-    {goal.motivation && <p className="ml-[23px] mt-2 line-clamp-2 text-[11px] leading-5 text-stone-500">{goal.motivation}</p>}
-    <div className="ml-[23px] mt-3 divide-y divide-stone-100">{evaluation.items.map((result, index) => {
+    <div className="ml-[25px] mt-2 h-[3px] overflow-hidden rounded-full bg-stone-100" role="img" aria-label={'目标完成 ' + evaluation.progress.toFixed(1) + '%'}><div className="h-full rounded-full" style={{ width: Math.min(100, evaluation.progress) + '%', backgroundColor: color }} /></div>
+    <div className="ml-[25px] mt-2 divide-y divide-stone-100">{evaluation.items.map((result) => {
       const item = goal.items.find((candidate) => candidate.id === result.itemId);
       if (!item) return null;
-      return <div key={result.itemId} className="py-2.5 first:pt-0 last:pb-0"><div className="flex items-baseline justify-between gap-3">{item.title !== goal.title && <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-stone-500"><span className="font-mono text-[9px] text-stone-300">{String(index + 1).padStart(2, '0')}</span><span className="truncate">{item.title}</span></span>}<span className={'shrink-0 font-mono text-[10px] tabular-nums text-stone-500 ' + (item.title === goal.title ? 'ml-auto' : '')}>{itemSummary(item, result)}</span></div><MiniItemVisual item={item} result={result} color={color} /></div>;
+      return <div key={result.itemId} className="py-2 first:pt-0 last:pb-0"><div className="flex items-baseline justify-between gap-3">{item.title !== goal.title && <span className="min-w-0 truncate text-[11px] text-stone-500">{item.title}</span>}<span className={'shrink-0 font-mono text-[10px] tabular-nums text-stone-500 ' + (item.title === goal.title ? 'ml-auto' : '')}>{itemSummary(item, result)}</span></div><MiniItemVisual item={item} result={result} color={color} /></div>;
     })}</div>
     {!goal.items.length && <p className="ml-[23px] mt-3 text-[11px] italic text-stone-400">尚未添加推进项</p>}
   </article>;
