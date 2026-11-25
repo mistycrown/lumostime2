@@ -489,18 +489,23 @@
   }
   .app-workspace #goals-content > div {
     width: 100%;
-    max-width: none;
+    max-width: 1440px;
+    margin-inline: auto;
   }
   .app-workspace .goal-summary-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-    column-gap: clamp(20px, 2vw, 40px);
-    row-gap: 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(28px, 3vw, 48px);
+    row-gap: 8px;
   }
   .app-workspace .goal-detail-item-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
-    column-gap: clamp(24px, 3vw, 56px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(32px, 4vw, 64px);
     row-gap: 0;
+  }
+  .app-workspace #goal-detail-content {
+    max-width: 1680px;
+    margin-inline: auto;
   }
   .app-workspace .goal-detail-item-grid > article {
     min-width: 0;
