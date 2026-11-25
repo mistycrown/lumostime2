@@ -2,7 +2,7 @@
 
 **Goal:** 为周回顾增加按周保存的聚焦内容，并在排期页展示和支持直达编辑。
 
-**Architecture:** 在 WeeklyReview 增加可选 focus 字段保存事项数组，并兼容旧 Markdown 字符串。周回顾以逐条输入方式维护事项。单列周视图将聚焦渲染为与日期相同结构的 FOCUS 行，八宫格左上格提供聚焦与日历切换。入口通过 AppRoutes 打开周回顾并设置初始标签。
+**Architecture:** 在 WeeklyReview 增加可选 focus 字段保存事项数组，并兼容旧 Markdown 字符串。周回顾以逐条输入方式维护事项。单列周视图将聚焦渲染为与普通排期条目一致的行，八宫格在月份或 FOCUS 标题旁提供始终可用的图标切换，空周可直接创建聚焦。入口通过 AppRoutes 打开周回顾并设置初始标签。
 
 **Tech Stack:** React, TypeScript, Tailwind CSS, Vitest, Vite
 

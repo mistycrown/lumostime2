@@ -404,6 +404,7 @@ export interface GoalV2 {
   motivation?: string;
   statisticPalette?: ActivityStatisticPaletteId;
   progressColor?: string;
+  backgroundColor?: string;
   startDate: string;
   endDate: string;
   status: GoalV2Status;

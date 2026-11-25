@@ -1,6 +1,6 @@
 # Components Directory
 
-Update 2026-11-25: TodoBentoWeekView switches the leading cell between focus and calendar, while TodoView renders the selected week's focus as a date-style row in the single-column week view.
+Update 2026-11-25: TodoBentoWeekView keeps an icon switch beside the month or FOCUS label, including for empty weeks; TodoView matches single-column focus rows to normal todo entry styling.
 
 Update 2026-11-25: `DesktopTodoMonthView` keeps the month rail on the grouped planning list; clicking a date no longer opens a day-detail panel.
 

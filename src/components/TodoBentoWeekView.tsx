@@ -1,6 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
- * @updated 2026-11-25: Adds focus/calendar tabs to the leading cell without duplicating focus elsewhere in the bento view.
+ * @updated 2026-11-25: Adds an always-visible icon switch between focus and calendar in the leading cell.
  * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
  * @updated 2026-11-20: Strikes through schedule titles using the task's current completion state.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
@@ -39,7 +39,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, CircleAlert, Flag, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, Flag, ListTodo, SlidersHorizontal } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { TodoScheduleToolbar, TodoScheduleLockButton, TODO_SCHEDULE_TOOL_CLASS } from './TodoScheduleToolbar';
 import { Log, TodoCategory, TodoItem } from '../types';
@@ -700,41 +700,43 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
               className={`grid min-w-full flex-1 grid-cols-2 ${displayMode === 'all' ? 'min-h-full' : 'min-h-0'} grid-rows-4`}
               style={displayMode === 'all' ? { gridTemplateRows: 'repeat(4, minmax(10rem, auto))' } : undefined}
             >
-              {focusItems.length > 0 && focusCellTab === 'focus' ? (
+              {focusCellTab === 'focus' ? (
                 <div
                   data-bento-week-swipe-ignore="true"
                   className="flex min-h-0 flex-col overflow-hidden border-b border-r border-stone-200/80 bg-transparent p-2 md:p-3"
                 >
                   <div className="mb-2 flex shrink-0 items-start justify-between gap-2">
-                    <span className="text-[1.1rem] italic leading-none text-stone-800 md:text-[1.45rem]">FOCUS</span>
-                    <div role="tablist" aria-label="八宫格左上区域" className="flex items-center gap-2">
-                      <button type="button" role="tab" aria-selected="true" onClick={() => setFocusCellTab('focus')} data-bento-week-swipe-ignore="true" className="border-b border-stone-500 pb-0.5 text-[0.52rem] font-bold uppercase tracking-[0.12em] text-stone-700">聚焦</button>
-                      <button type="button" role="tab" aria-selected="false" onClick={() => setFocusCellTab('calendar')} data-bento-week-swipe-ignore="true" className="pb-0.5 text-[0.52rem] font-bold uppercase tracking-[0.12em] text-stone-400 hover:text-stone-700">日历</button>
-                    </div>
+                    <span className="text-[0.9rem] italic leading-none tracking-[0.16em] text-stone-800 md:text-[1rem]">FOCUS</span>
+                    <button type="button" onClick={() => setFocusCellTab('calendar')} data-bento-week-swipe-ignore="true" aria-label="切换到日历" title="切换到日历" className="-mr-1 -mt-1 flex h-6 w-6 items-center justify-center text-stone-400 transition-colors hover:text-stone-700">
+                      <CalendarDays size={13} />
+                    </button>
                   </div>
-                  <ul className="min-h-0 space-y-1 overflow-hidden text-xs leading-5 text-stone-700 md:text-sm">
-                    {focusItems.map((item, index) => (
-                      <li key={'week-focus-cell-' + index} className="line-clamp-2">
-                        <button type="button" onClick={() => onOpenWeeklyFocus?.(referenceWeekStart)} data-bento-week-swipe-ignore="true" className="text-left">
-                          <span className="mr-1.5 text-stone-300">·</span><PrivacyText>{item}</PrivacyText>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  {focusItems.length > 0 ? (
+                    <ul className="min-h-0 space-y-1 overflow-hidden text-xs leading-5 text-stone-700 md:text-sm">
+                      {focusItems.map((item, index) => (
+                        <li key={'week-focus-cell-' + index} className="line-clamp-2">
+                          <button type="button" onClick={() => onOpenWeeklyFocus?.(referenceWeekStart)} data-bento-week-swipe-ignore="true" className="text-left">
+                            <span className="mr-1.5 text-stone-300">·</span><PrivacyText>{item}</PrivacyText>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="flex min-h-0 flex-1 items-center justify-center">
+                      <button type="button" onClick={() => onOpenWeeklyFocus?.(referenceWeekStart)} data-bento-week-swipe-ignore="true" className="text-xs font-medium text-stone-400 transition-colors hover:text-stone-700">新建聚焦</button>
+                    </div>
+                  )}
                 </div>
               ) : <div
                 data-bento-week-swipe-ignore="true"
                 className="flex min-h-0 flex-col overflow-hidden border-b border-r border-stone-200/80 bg-transparent p-2 md:p-3"
               >
-                <div className={`shrink-0 text-center font-bold uppercase tracking-[0.24em] text-stone-400 ${isDenseMonthGrid ? 'mb-1 text-[0.52rem] md:text-[0.58rem]' : 'mb-1.5 text-[0.58rem] md:mb-2 md:text-[0.65rem]'}`}>
-                  {format(middleDay, 'MMMM')}
+                <div className={`shrink-0 flex items-start justify-between gap-2 font-bold uppercase tracking-[0.24em] text-stone-400 ${isDenseMonthGrid ? 'mb-1 text-[0.52rem] md:text-[0.58rem]' : 'mb-1.5 text-[0.58rem] md:mb-2 md:text-[0.65rem]'}`}>
+                  <span>{format(middleDay, 'MMMM')}</span>
+                  <button type="button" onClick={() => setFocusCellTab('focus')} data-bento-week-swipe-ignore="true" aria-label="切换到聚焦" title="切换到聚焦" className="-mr-1 -mt-1 flex h-6 w-6 items-center justify-center text-stone-400 transition-colors hover:text-stone-700">
+                    <ListTodo size={13} />
+                  </button>
                 </div>
-                {focusItems.length > 0 && (
-                  <div role="tablist" aria-label="八宫格左上区域" className="mb-1 flex shrink-0 items-center justify-center gap-2">
-                    <button type="button" role="tab" aria-selected="false" onClick={() => setFocusCellTab('focus')} data-bento-week-swipe-ignore="true" className="pb-0.5 text-[0.52rem] font-bold text-stone-400 hover:text-stone-700">聚焦</button>
-                    <button type="button" role="tab" aria-selected="true" onClick={() => setFocusCellTab('calendar')} data-bento-week-swipe-ignore="true" className="border-b border-stone-500 pb-0.5 text-[0.52rem] font-bold text-stone-700">日历</button>
-                  </div>
-                )}
 
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div className={`shrink-0 grid grid-cols-7 text-center uppercase tracking-[0.18em] text-stone-400 ${isDenseMonthGrid ? 'mb-0.5 text-[0.45rem] md:text-[0.5rem]' : 'mb-1 text-[0.5rem] md:text-[0.55rem]'}`}>

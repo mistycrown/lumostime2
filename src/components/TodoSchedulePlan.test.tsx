@@ -69,10 +69,29 @@ test('renders one focus panel with a focus and calendar switch in the bento lead
   />);
 
   expect(markup.match(/FOCUS/g)).toHaveLength(1);
-  expect(markup).toContain('聚焦');
-  expect(markup).toContain('日历');
+  expect(markup).toContain('aria-label="切换到日历"');
   expect(markup).toContain('整理文献综述');
   expect(markup).not.toContain('本周聚焦');
+});
+
+test('keeps the bento focus switch visible and offers creation when the selected week has no focus items', () => {
+  const markup = renderToStaticMarkup(<TodoBentoWeekView
+    todos={[]}
+    todoCategories={[]}
+    logs={[]}
+    weekStartDate={referenceDate}
+    headerWeekLabel="April 20"
+    isCurrentWeek
+    onGoToPreviousWeek={() => {}}
+    onGoToNextWeek={() => {}}
+    onGoToCurrentWeek={() => {}}
+    onOpenWeekPicker={() => {}}
+    viewMenuNode={null}
+  />);
+
+  expect(markup).toContain('FOCUS');
+  expect(markup).toContain('aria-label="切换到日历"');
+  expect(markup).toContain('新建聚焦');
 });
 
 test('keeps planned month entries visible when Trace types are hidden', () => {
