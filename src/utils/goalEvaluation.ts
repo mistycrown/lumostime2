@@ -15,6 +15,7 @@ import {
   GoalMetricCheckpoint,
   GoalV2,
   Log,
+  ParsedFilterCondition,
   Scope,
   TodoCategory,
   TodoItem
@@ -118,11 +119,12 @@ const matchesLogItem = (
   log: Log,
   goal: GoalV2,
   item: Extract<GoalItem, { kind: 'log_metric' }>,
-  context: GoalEvaluationContext
+  context: GoalEvaluationContext,
+  parsedCondition?: ParsedFilterCondition
 ): boolean => {
   if (log.isPlanned === true || !log.scopeIds?.includes(goal.scopeId)) return false;
   if (!item.filterExpression?.trim()) return true;
-  const condition = parseFilterExpression(item.filterExpression);
+  const condition = parsedCondition || parseFilterExpression(item.filterExpression);
   return matchesFilter(log, condition, {
     categories: context.categories || [],
     scopes: context.scopes || [],
@@ -140,6 +142,31 @@ const relevantLogs = (
   .filter((log) => log.endTime > window.start && log.startTime < window.end && matchesLogItem(log, goal, item, context))
   .map((log) => ({ log, overlap: overlapSeconds(log, window) }))
   .filter(({ overlap }) => overlap > 0);
+
+export const createGoalMetricLogMatcher = (
+  goal: GoalV2,
+  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  context: GoalEvaluationContext
+): (log: Log) => boolean => {
+  const window = resolveWindow(goal, item.startDate, item.endDate);
+  const parsedCondition = item.filterExpression?.trim() ? parseFilterExpression(item.filterExpression) : undefined;
+  return (log) => {
+    if (!matchesLogItem(log, goal, item, context, parsedCondition)) return false;
+    if (item.metric === 'record_count' || item.metric === 'attribute_sum') {
+      if (log.startTime < window.start || log.startTime >= window.end) return false;
+    } else if (overlapSeconds(log, window) <= 0) {
+      return false;
+    }
+    return item.metric !== 'attribute_sum' || Boolean(item.attributeConfig && log.activityId === item.attributeConfig.activityId);
+  };
+};
+
+export const doesLogContributeToMetricItem = (
+  goal: GoalV2,
+  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  log: Log,
+  context: GoalEvaluationContext
+): boolean => createGoalMetricLogMatcher(goal, item, context)(log);
 
 const attributeNumber = (log: Log, attributeId: string): number => {
   const value = log.attributeValues?.find((entry) => entry.attributeId === attributeId);

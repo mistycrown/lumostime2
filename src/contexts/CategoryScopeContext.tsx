@@ -52,6 +52,8 @@ export const useCategoryScope = () => {
   return context;
 };
 
+export const useOptionalCategoryScope = () => useContext(CategoryScopeContext);
+
 interface CategoryScopeProviderProps {
   children: ReactNode;
   activeSessions: ActiveSession[];

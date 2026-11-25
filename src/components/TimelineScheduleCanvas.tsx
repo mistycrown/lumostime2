@@ -43,7 +43,7 @@ import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { TimelineBlockDragPreview, TimelineBlockDragGeometry, TimelineBlockDragPreviewHandle } from './TimelineBlockDragPreview';
 import { ArrowLeftRight, Clock3, Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
-import { Category, Log, Scope, TodoCategory, TodoItem } from '../types';
+import { Category, GoalV2, Log, Scope, TodoCategory, TodoItem } from '../types';
 import { toCssColor } from '../utils/colorUtils';
 import { isAutoRecurringPlanDeleteLocked } from '../utils/todoRecurringPlanUtils';
 import { clampEndTimeToStartDay } from '../utils/logUtils';
@@ -54,6 +54,7 @@ import { TimelinePlanTimeEditor } from './TimelinePlanTimeEditor';
 import { NodeText } from './NodeText';
 import { buildRescheduledTimelinePlan, formatTimelinePlanTime } from '../utils/timelinePlanTimeUtils';
 import { formatDateKey, isTodoCompletedOnDate } from '../utils/todoScheduleUtils';
+import { buildGoalLogAssociations } from '../utils/goalLogAssociations';
 
 const TimelinePlanTodoEditor = React.lazy(() => import('./TimelinePlanTodoEditor').then((module) => ({ default: module.TimelinePlanTodoEditor })));
 
@@ -83,6 +84,7 @@ export interface TimelineScheduleCanvasProps {
   categories: Category[];
   scopes: Scope[];
   todos: TodoItem[];
+  goalsV2?: GoalV2[];
   todoCategories?: TodoCategory[];
   isDarkMode: boolean;
   isPrivacyMode: boolean;
@@ -338,6 +340,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   categories,
   scopes,
   todos,
+  goalsV2 = [],
   todoCategories = [],
   minIdleTimeThreshold,
   onAddLog,
@@ -359,6 +362,13 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   onLogMovePreview
 }, ref) => {
   const { protectText } = usePrivacyText();
+  const goalAssociationsByLogId = useMemo(() => buildGoalLogAssociations(logs, goalsV2, {
+    logs,
+    todos,
+    categories,
+    scopes,
+    todoCategories
+  }), [categories, goalsV2, logs, scopes, todoCategories, todos]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pinchRef = useRef<{ distance: number; hourHeight: number } | null>(null);
   const pinchBlockTapSuppressionUntilRef = useRef<number>(0);
@@ -467,9 +477,10 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         linkedTodoLabel: linkedTodo ? protectText(linkedTodo.title) : undefined,
         isLinkedTodoCompleted: linkedTodo ? isTodoCompletedOnDate(linkedTodo, todayDateKey) : false,
         linkedScopeNames,
+        goalAssociations: goalAssociationsByLogId.get(log.id) || [],
         isPlanned: Boolean(log.isPlanned)
       };
-    })), [logs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText, todayDateKey]);
+    })), [logs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText, todayDateKey, goalAssociationsByLogId]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setCurrentTime(new Date()), 30000);
@@ -1318,7 +1329,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                 </span>
               </div>
             )}
-            {scheduledLogs.map(({ log, top, height, color, background, startLabel, endLabel, activityLabel, activity, linkedTodoLabel, isLinkedTodoCompleted, linkedScopeNames, isPlanned, column, columnCount }) => {
+            {scheduledLogs.map(({ log, top, height, color, background, startLabel, endLabel, activityLabel, activity, linkedTodoLabel, isLinkedTodoCompleted, linkedScopeNames, goalAssociations, isPlanned, column, columnCount }) => {
               const isTimeEditingLocked = isLogTimeEditingLocked(log);
               const isEditing = editingLogId === log.id && !isTimeEditingLocked;
               const isNewlyCreated = createdPlanLogId === log.id;
@@ -1376,11 +1387,12 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                     </>
                   )}
                   <span className={`block truncate font-bold tabular-nums text-stone-600 dark:text-stone-300 ${isCompact ? 'text-[9px] leading-3' : 'text-[11px]'}`}>{startLabel} - {endLabel}</span>
-                  {showMetadata && (activityLabel || linkedTodoLabel || linkedScopeNames.length > 0) && (
+                  {showMetadata && (activityLabel || linkedTodoLabel || linkedScopeNames.length > 0 || goalAssociations.length > 0) && (
                     <span className="mt-0.5 block truncate text-[11px] font-medium text-stone-700 dark:text-stone-200">
                       {activityLabel && `#${activityLabel}`}
                       {linkedTodoLabel && <span className={isLinkedTodoCompleted ? 'line-through' : undefined}>{`${activityLabel ? ' ' : ''}@${linkedTodoLabel}`}</span>}
                       {linkedScopeNames.map((scopeName) => ` %${scopeName}`).join('')}
+                      {goalAssociations.map((association) => <span key={association.goalId + association.itemId} className="ml-1" style={{ color: association.color || undefined }}>◌ {association.goalTitle} / {association.itemTitle}</span>)}
                     </span>
                   )}
                   {!isEditing && showNote && noteText && (hasChecklist ? (

@@ -101,6 +101,8 @@ import { TimelineScheduleCanvas, TimelineScheduleCanvasHandle, type TimelineQuic
 import { TimelineQuickColorSidebar } from '../components/TimelineQuickColorSidebar';
 import { TimelineReviewStack } from '../components/TimelineReviewStack';
 import { ActivityAttributeSummary } from '../components/ActivityAttributeSummary';
+import { GoalLogAssociationChips } from '../components/GoalLogAssociationChips';
+import { buildGoalLogAssociations } from '../utils/goalLogAssociations';
 import { getLocalDateStr } from '../utils/dateUtils';
 import { hasAutoCheckItemCompletionChanges, updateAutoCheckItems } from '../utils/autoCheckUtils';
 import { applyDailyCheckActionForDate, buildDailyCheckItems, filterDailyCheckItemsByEnabledTemplates } from '../utils/dailyCheckUtils';
@@ -261,6 +263,7 @@ interface TimelineItem {
         linkedTodo?: TodoItem; // 完整的待办对象
         collectionNames?: string[];
         linkedScopeData?: { icon: string; uiIcon?: string; name: string }[]; // 添加 uiIcon 支持
+        linkedGoalAssociations?: import('../utils/goalLogAssociations').GoalLogAssociation[];
     };
 }
 
@@ -330,6 +333,13 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     } = useSettings();
     const timelineLayout = timelineLayoutMode;
     const timelineEntityLogs = useMemo(() => logs.filter((log) => log.isPlanned !== true), [logs]);
+    const goalAssociationsByLogId = useMemo(() => buildGoalLogAssociations(timelineEntityLogs, goalsV2, {
+        logs: timelineEntityLogs,
+        todos,
+        categories,
+        scopes,
+        todoCategories
+    }), [categories, goalsV2, scopes, timelineEntityLogs, todoCategories, todos]);
     const calendarLogs = timelineLayout === 'timeline-todo' ? logs : timelineEntityLogs;
     const timelineDateString = getLocalDateStr(currentDate);
     const isDarkMode = themeMode === 'dark' || (
@@ -1062,7 +1072,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                             uiIcon: s.uiIcon,
                             name: s.name 
                         }))
-                        : undefined
+                        : undefined,
+                    linkedGoalAssociations: goalAssociationsByLogId.get(currentLog.id)
                 }
             });
 
@@ -1116,7 +1127,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
             }
         }
         return items;
-    }, [timelineEntityLogs, currentDate, todos, categories, scopes, timelineSortOrder, logCollectionNames, minIdleTimeThreshold]);
+    }, [timelineEntityLogs, currentDate, todos, categories, scopes, timelineSortOrder, logCollectionNames, minIdleTimeThreshold, goalAssociationsByLogId]);
 
     // 计算当天完成的待办（按日期分组）
     const completedTodosToday = useMemo(() => {
@@ -1792,6 +1803,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                                                     ))}
                                                 </>
                                             )}
+                                            <GoalLogAssociationChips associations={item.logData.linkedGoalAssociations || []} />
                                         </div>
 
                                         {/* Images */}
@@ -2423,6 +2435,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                         categories={categories}
                         scopes={scopes}
                         todos={todos}
+                        goalsV2={goalsV2}
                         todoCategories={todoCategories}
                         isDarkMode={isDarkMode}
                         isPrivacyMode={isPrivacyMode}

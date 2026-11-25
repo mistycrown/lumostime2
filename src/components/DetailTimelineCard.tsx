@@ -37,6 +37,7 @@ import { Clock, Zap, Heart, MessageCircle, ChevronDown, ChevronLeft, ChevronRigh
 import { TimelineImage } from './TimelineImage';
 import { IconRenderer } from './IconRenderer';
 import { useData } from '../contexts/DataContext';
+import { useOptionalCategoryScope } from '../contexts/CategoryScopeContext';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { TimelineStyleRail } from './TimelineStyleRail';
@@ -45,6 +46,8 @@ import { RoutineChecklistPreview } from './RoutineChecklistPreview';
 import { FeatureHint } from './FeatureHint';
 import { NodeText } from './NodeText';
 import { NodeSuggestions } from './NodeSuggestions';
+import { GoalLogAssociationChips } from './GoalLogAssociationChips';
+import { buildGoalLogAssociations } from '../utils/goalLogAssociations';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { isRoutineChecklistMarkdown } from '../utils/routineChecklist';
 import {
@@ -243,9 +246,17 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
     progressTracking,
     highlightNodeName
 }) => {
-    const { collections, collectionEntries } = useData();
+    const { collections, collectionEntries, todos: dataTodos = [], todoCategories = [] } = useData();
+    const categoryScope = useOptionalCategoryScope();
     const { isPrivacyMode } = usePrivacy();
     const { timelineStyleTheme, timelineStyleConfigs, customStickerSets, customStickers } = useSettings();
+    const goalAssociationsByLogId = useMemo(() => buildGoalLogAssociations(filteredLogs, categoryScope?.goalsV2 || [], {
+        logs: filteredLogs,
+        todos: todos.length > 0 ? todos : dataTodos,
+        todoCategories,
+        scopes: categoryScope?.scopes || [],
+        categories: categories || categoryScope?.categories || []
+    }), [categories, categoryScope?.categories, categoryScope?.goalsV2, categoryScope?.scopes, filteredLogs, todoCategories, todos, dataTodos]);
     const activeConfig = timelineStyleConfigs[timelineStyleTheme];
     const [viewMode, setViewMode] = React.useState<DetailTimelineViewMode>(defaultViewMode);
     const [reviewsCollapsed, setReviewsCollapsed] = React.useState(false);
@@ -1515,6 +1526,7 @@ export const DetailTimelineCard: React.FC<DetailTimelineCardProps> = ({
                                                             </span>
                                                         </div>
                                                     )}
+                                                    <GoalLogAssociationChips associations={goalAssociationsByLogId.get(log.id) || []} />
 
                                                     {/* Images */}
                                                     {log.images && log.images.length > 0 && (

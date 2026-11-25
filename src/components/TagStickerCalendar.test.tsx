@@ -11,16 +11,17 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Activity, ActivityKeyword, Category, CustomStickerRecord, CustomStickerSetRecord, Log } from '../types';
+import type { Activity, ActivityKeyword, Category, CustomStickerRecord, CustomStickerSetRecord, GoalV2, Log } from '../types';
 import { DetailTimelineCard } from './DetailTimelineCard';
 import { KeywordColorSequenceModal } from './KeywordColorSequenceModal';
 import { StickerSetEditModal } from './StickerSetEditModal';
 
-const state = vi.hoisted(() => ({ sets: [] as CustomStickerSetRecord[], stickers: [] as CustomStickerRecord[] }));
+const state = vi.hoisted(() => ({ sets: [] as CustomStickerSetRecord[], stickers: [] as CustomStickerRecord[], goals: [] as GoalV2[] }));
 vi.mock('../contexts/SettingsContext', () => ({ useSettings: () => ({
   timelineStyleTheme: 'default', timelineStyleConfigs: { default: {} }, customStickerSets: state.sets, customStickers: state.stickers
 }), useOptionalSettings: () => ({ associationSelectorColumns: 4 }) }));
 vi.mock('../contexts/DataContext', () => ({ useData: () => ({ collections: [], collectionEntries: [] }) }));
+vi.mock('../contexts/CategoryScopeContext', () => ({ useOptionalCategoryScope: () => ({ goalsV2: state.goals, scopes: [] }) }));
 vi.mock('../contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isPrivacyMode: false }) }));
 vi.mock('./IconRenderer', () => ({ IconRenderer: ({ icon, alt }: { icon: string; alt?: string }) => <span data-icon={icon} aria-label={alt} /> }));
 vi.mock('./TimelineImage', () => ({ TimelineImage: () => null }));
@@ -41,6 +42,7 @@ const renderCalendar = (logs: Log[], enabled = true) => renderToStaticMarkup(<De
 />);
 
 beforeEach(() => {
+  state.goals = [];
   state.sets = [{ id: 'fitness', name: 'Fitness', purpose: 'tag', activityId: 'gym', stickerIds: ['chest', 'back'], status: 'active', createdAt: 1, updatedAt: 1 }];
   state.stickers = ['chest', 'back'].map((id, index) => ({ id, setId: 'fitness', imageFilename: `${id}.png`, sortOrder: index, status: 'active', createdAt: 1, updatedAt: 1 }));
 });
@@ -50,6 +52,20 @@ describe('tag sticker component rendering', () => {
     const html = renderCalendar([makeLog('one', ['chest'])]);
     expect(html).toContain('xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.1fr)]');
     expect(html).toContain('xl:col-start-2 xl:row-start-1');
+  });
+
+  it('renders the matching goal and progress item on a contributing log', () => {
+    state.goals = [{
+      id: 'reading-goal', title: 'Build a reading habit', scopeId: 'growth', startDate: '2026-10-01', endDate: '2026-10-31',
+      status: 'active', items: [{ id: 'reading-hours', title: 'Reading hours', kind: 'log_metric', metric: 'duration_raw', targetValue: 3600, weight: 1, order: 0 }],
+      order: 0, createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z', schemaVersion: 2
+    }];
+    const log = makeLog('reading-log', ['chest'], { scopeIds: ['growth'] });
+
+    const html = renderCalendar([log]);
+
+    expect(html).toContain('Build a reading habit');
+    expect(html).toContain('Reading hours');
   });
 
   it('shows only the first same-day sticker while keeping the complete legend', () => {
