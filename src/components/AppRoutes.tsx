@@ -1137,7 +1137,6 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                         }}
                         onEditLog={openEditModal}
                         onOpenGoalV2={(goal) => {
-                            setSelectedScopeId(null);
                             setGoalV2DetailId(goal.id);
                             setCurrentView(AppView.SCOPE);
                         }}

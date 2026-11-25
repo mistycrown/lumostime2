@@ -12,6 +12,7 @@ import type { GoalEvaluation, GoalItemEvaluation } from '../utils/goalEvaluation
 import { CustomSelect } from '../components/CustomSelect';
 import { ChartPaletteSelector } from '../components/ChartPaletteSelector';
 import { GoalCheckbox } from '../components/GoalCheckbox';
+import { ColorPalettePicker } from '../components/ColorPalettePicker';
 import { useChartPaletteSequences } from '../hooks/useChartPaletteSequences';
 import { useSponsorshipUnlocked } from '../hooks/useSponsorshipUnlocked';
 import { getChartPalette } from '../utils/chartPalette';
@@ -94,7 +95,7 @@ const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>;
         <div className="flex items-center justify-between gap-3 text-[11px]"><span className="truncate text-stone-500">{stage.title}</span><span className="font-mono text-stone-600">{round(stage.used / 3600)} / {round(stage.targetValue / 3600)}h</span></div>
         <div className="h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full transition-[width]" style={{ width: `${Math.min(100, stage.ratio * 100)}%`, backgroundColor: stage.ratio > 1 ? '#b45353' : stage.ratio >= 0.8 ? '#c28a42' : colors[0] }} /></div>
       </div>)}
-      <p className="text-[11px] text-stone-400">{result.details.waterState === 'over_limit' ? '当前阶段已超标，正在扣分' : result.details.waterState === 'warning' ? '当前阶段已达到上限的 80%' : '当前阶段消耗正常'}</p>
+      <p className="text-[11px] text-stone-400">{result.details.waterState === 'over_limit' ? '已超过本阶段时长上限，目标进度会相应下调' : result.details.waterState === 'warning' ? '已用时长达到本阶段上限的 80%' : '本阶段已用时长低于上限的 80%'}</p>
     </div> : <div>
       {result.details.checkpoints?.length ? <div className="mt-5 space-y-3" role="img" aria-label={`${item.title}分阶段配额完成情况`}>
         {result.details.checkpoints.map((checkpoint, index) => { const stageTarget = checkpointTarget(item, checkpoint.startDate, checkpoint.endDate, goal); return <div key={checkpoint.id} className="space-y-1.5">
@@ -121,7 +122,8 @@ const GoalDetailsEditor: React.FC<{
   onChange: (patch: Partial<GoalDetailDraft>) => void;
   onSelectChange: (patch: Partial<GoalDetailDraft>) => void;
   onBlur: () => void;
-}> = ({ draft, scopes, error, onChange, onSelectChange, onBlur }) => {
+  onColorChange: (color: string) => void;
+}> = ({ draft, scopes, error, onChange, onSelectChange, onBlur, onColorChange }) => {
   const startDigits = dateDigits(draft.startDate);
   const endDigits = dateDigits(draft.endDate);
   return <div className="divide-y divide-stone-200">
@@ -133,7 +135,7 @@ const GoalDetailsEditor: React.FC<{
       <label className="text-xs text-stone-500">结束日期<input inputMode="numeric" autoComplete="off" maxLength={8} placeholder="YYYYMMDD" value={endDigits} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); onChange({ endDate: digits }); }} onBlur={onBlur} className={fieldClass} /></label>
       <label className="text-xs text-stone-500 sm:col-span-2">动机与成功标准<textarea rows={3} value={draft.motivation || ''} onChange={(event) => onChange({ motivation: event.target.value })} onBlur={onBlur} className={`${fieldClass} resize-y`} /></label>
     </div>
-      <label className="flex items-center gap-3 text-xs text-stone-500">目标进度颜色<input type="color" aria-label="目标进度颜色" value={draft.progressColor || '#57534e'} onChange={(event) => onChange({ progressColor: event.target.value })} onBlur={onBlur} className="h-8 w-12 cursor-pointer rounded border border-stone-200 bg-transparent p-0.5" /></label>
+      <div className="py-4"><p className="mb-3 text-xs text-stone-500">目标进度颜色</p><ColorPalettePicker value={draft.progressColor} onChange={onColorChange} /></div>
     {error && <p role="alert" className="py-3 text-sm text-rose-700">{error}</p>}
   </div>;
 };
@@ -249,7 +251,8 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
 
     {tab === '细节' && <section role="tabpanel" className="max-w-3xl">
       <div className="mb-4"><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">01 / Identity</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">基本信息</h2></div>
-      <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onSelectChange={(patch) => { const next = { ...draft, ...patch }; setDraft(next); saveDetails(next); }} onBlur={() => saveDetails()} />
+      <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onSelectChange={(patch) => { const next = { ...draft, ...patch }; setDraft(next); saveDetails(next); }} onColorChange={(progressColor) => { const next = { ...draft, progressColor }; setDraft(next); saveDetails(next); }} onBlur={() => saveDetails()} />
+      {!goal.items.length && <button type="button" onClick={() => onEditItem('')} className="mt-5 border-b border-stone-300 py-2 text-sm text-stone-700">+ 添加第一条推进项</button>}
       {isSponsorshipUnlocked && <div className="border-t border-stone-200 py-5"><div className="mb-3 flex items-center gap-2 text-xs text-stone-500"><Palette size={14} />详情图表配色</div><ChartPaletteSelector value={effectivePaletteId} onChange={(value: ActivityStatisticPaletteId) => onUpdateGoal({ statisticPalette: value })} customSequences={customSequences} unlocked /></div>}
       <div className="flex justify-center gap-8 border-t border-stone-200 py-5 text-xs text-stone-500">{goal.status !== 'archived' && <button type="button" onClick={onArchive}>归档目标</button>}<button type="button" onClick={onDelete} className="text-stone-400">删除目标</button></div>
     </section>}

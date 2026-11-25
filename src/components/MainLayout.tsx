@@ -127,6 +127,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
     const handleBackFromGoal = () => {
         setGoalV2DetailId(null);
+        if (selectedScopeId) {
+            setCurrentView(AppView.TAGS);
+            return;
+        }
         if (returnToSearch) {
             setIsSearchOpen(true);
             setReturnToSearch(false);

@@ -629,7 +629,7 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
                     <section className="max-w-3xl mx-auto">
                         <div className="mb-5 flex items-center justify-between">
                             <h3 className="text-xs font-bold tracking-widest text-stone-500">目标</h3>
-                            <button type="button" onClick={onManageGoals} className="text-xs text-stone-600 underline underline-offset-4">管理目标</button>
+                            <button type="button" onClick={onManageGoals} className="text-xs text-stone-600 underline underline-offset-4">添加目标</button>
                         </div>
                         <ScopeGoalList goals={goalsV2} scopeId={scope.id} context={{ logs, todos, categories, scopes, todoCategories, dailyReviews, checkTemplates }} onOpenGoal={onOpenGoalV2} includeArchived />
                     </section>

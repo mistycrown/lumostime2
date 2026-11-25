@@ -43,15 +43,15 @@ describe('scope migrated goals', () => {
   test('shows one container for a legacy series and keeps its phases as checkpoints', () => {
     const major: MajorGoal = { ...makeGoal({ id: 'series', title: 'Series container' }), status: 'active', createdAt: '2026-01-01', updatedAt: '2026-01-01' };
     const html = renderIndex([makeGoal({ title: 'Phase only', majorGoalId: 'series' })], [major]);
-    expect(html.match(/Series container/g)).toHaveLength(1);
-    expect(html).not.toContain('Phase only');
+    expect(html.match(/>Series container</g)).toHaveLength(1);
+    expect(html).toContain('Phase only');
     expect(html).not.toContain('新版目标');
     expect(html).not.toContain('延长');
   });
 
   test('uses the unified evaluator and full expression context after migration', () => {
     const html = renderIndex([makeGoal({ filterExpression: '#阅读 OR #写作 %学习 @项目 深度 -草稿' })]);
-    expect(html.match(/写作目标/g)).toHaveLength(1);
+    expect(html.match(/>写作目标</g)).toHaveLength(1);
     expect(html).toContain('50.0%');
     expect(html).toContain('width:50%');
   });

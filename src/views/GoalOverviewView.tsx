@@ -27,15 +27,26 @@ export const GoalOverviewView: React.FC = () => {
   const { goalsV2, setGoalsV2, scopes, categories } = useCategoryScope();
   const { logs, todos, setTodos, todoCategories } = useData();
   const { dailyReviews, checkTemplates } = useReview();
-  const { goalV2DetailId: selectedGoalId, setGoalV2DetailId: setSelectedGoalId } = useNavigation();
+  const { goalV2DetailId: selectedGoalId, setGoalV2DetailId: setSelectedGoalId, selectedScopeId } = useNavigation();
   const [editingGoal, setEditingGoal] = useState<GoalV2 | undefined>(undefined);
+  const [draftGoal, setDraftGoal] = useState<GoalV2 | undefined>(undefined);
   const [editingItemId, setEditingItemId] = useState<string | undefined>(undefined);
   const [pendingDelete, setPendingDelete] = useState<GoalV2 | null>(null);
   const [alerts, setAlerts] = useState(() => readGoalAlerts(window.localStorage));
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60000); return () => window.clearInterval(timer); }, []);
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
-  const rows = useMemo(() => goalsV2.filter((goal) => !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })).sort((a, b) => a.goal.order - b.goal.order), [context, goalsV2, now]);
+  const rows = useMemo(() => [...goalsV2.filter((goal) => !goal.deletedAt), ...(draftGoal ? [draftGoal] : [])].map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })).sort((a, b) => a.goal.order - b.goal.order), [context, draftGoal, goalsV2, now]);
+  useEffect(() => {
+    if (selectedScopeId && !selectedGoalId && !draftGoal) {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const timestamp = today.toISOString();
+      const draft: GoalV2 = { id: crypto.randomUUID(), title: '', scopeId: selectedScopeId, startDate: date, endDate: date, status: 'active', items: [], order: Date.now(), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 2 };
+      setDraftGoal(draft);
+      setSelectedGoalId(draft.id);
+    }
+  }, [draftGoal, selectedGoalId, selectedScopeId, setSelectedGoalId]);
   useEffect(() => {
     const transitions = rows.filter(({ goal, evaluation }) => goal.status === 'active' && (evaluation.status === 'completed' || evaluation.status === 'failed'));
     if (!transitions.length) return;
@@ -70,9 +81,17 @@ export const GoalOverviewView: React.FC = () => {
   const selected = rows.find(({ goal }) => goal.id === selectedGoalId);
   const groups = [...new Set([...scopes.map((scope) => scope.id), ...rows.map(({ goal }) => goal.scopeId)])].map((id) => ({ id, name: scopes.find((scope) => scope.id === id)?.name || '未关联领域', rows: rows.filter(({ goal }) => goal.scopeId === id) })).filter((group) => group.rows.length);
   const firstGoalId = groups[0]?.rows[0]?.goal.id;
-  const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setEditingGoal(undefined); setEditingItemId(undefined); };
+  const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setDraftGoal(undefined); setEditingGoal(undefined); setEditingItemId(undefined); setSelectedGoalId(next.id); };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
     const timestamp = new Date().toISOString();
+    if (draftGoal?.id === goal.id) {
+      const updated = { ...draftGoal, ...patch, updatedAt: timestamp };
+      if (updated.title.trim()) {
+        setGoalsV2((previous) => previous.some((entry) => entry.id === updated.id) ? previous.map((entry) => entry.id === updated.id ? updated : entry) : [...previous, updated]);
+        setDraftGoal(undefined);
+      } else setDraftGoal(updated);
+      return;
+    }
     setGoalsV2((previous) => previous.map((entry) => entry.id !== goal.id ? entry : { ...entry, ...patch, updatedAt: timestamp }));
   };
   const updateItem = (goal: GoalV2, itemId: string, transform: (item: GoalItem) => GoalItem) => {
@@ -82,7 +101,7 @@ export const GoalOverviewView: React.FC = () => {
   const formatSummary = (goalItem: GoalItem | undefined, item: ReturnType<typeof evaluateGoal>['items'][number]) => {
     if (!goalItem) return '';
     const value = (number: number) => goalItem.kind === 'log_metric' && goalItem.metric.startsWith('duration_') ? `${(number / 3600).toFixed(1)}h` : `${Number(number.toFixed(1))}${goalItem.kind === 'log_metric' ? goalItem.attributeConfig?.unit || '' : ''}`;
-    if (goalItem.kind === 'log_metric' && goalItem.metric === 'duration_limit') return `守约 ${item.progress.toFixed(1)}% · 水位 ${((item.details.waterLevel || 0) * 100).toFixed(0)}%`;
+    if (goalItem.kind === 'log_metric' && goalItem.metric === 'duration_limit') return `阶段进度 ${item.progress.toFixed(1)}% · 已用上限 ${((item.details.waterLevel || 0) * 100).toFixed(0)}%`;
     if (goalItem.kind === 'habit_rate') return `${item.current}/${item.target} 次 · 保持 ${((item.details.keepRate || 0) * 100).toFixed(0)}%`;
     return item.target === undefined ? value(item.current) : `${value(item.current)} / ${value(item.target)}`;
   };
@@ -102,7 +121,7 @@ export const GoalOverviewView: React.FC = () => {
     if (!goalItem) return null;
     if (goalItem.kind === 'log_metric' && goalItem.metric === 'duration_limit') {
       const level = Math.max(0, (result.details.waterLevel || 0) * 100);
-      return <div className="relative ml-5 mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={"当前阶段消耗水位 " + level.toFixed(0) + "%"}>
+      return <div className="relative ml-5 mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={"当前阶段已用上限 " + level.toFixed(0) + "%"}>
         <div className="h-full rounded-full" style={{ width: Math.min(100, level) + '%', backgroundColor: level > 100 ? '#b45353' : level >= 80 ? '#c28a42' : color }} />
         <span className="absolute inset-y-0 left-[80%] w-px bg-stone-500/50" />
       </div>;
@@ -134,7 +153,7 @@ export const GoalOverviewView: React.FC = () => {
       updateGoal(selected.goal, { status: 'archived', archivedAt: new Date().toISOString(), outcomeBeforeArchive: outcome });
     }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-2 md:px-10 md:pt-3">
       <div className="mx-auto max-w-4xl">
-        {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-7 divide-y divide-stone-200 border-b border-stone-200">{visibleAlerts.map((alert) => { const goal = rows.find(({ goal }) => goal.id === alert.goalId)?.goal; if (!goal) return null; return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-start justify-between gap-4 py-3 text-xs leading-6 text-stone-500"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">◌ {goal.title} · {alert.alertType === 'expiring_soon' ? `${goal.endDate} 到期` : alert.alertType === 'limit_exceeded' ? '当前阶段超标扣分' : statusNames[alert.alertType]}</button><button type="button" onClick={() => dismissAlert(alert)} aria-label={`关闭${goal.title}提醒`} className="shrink-0 text-stone-400">×</button></div>; })}</section>}
+        {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-7 divide-y divide-stone-200 border-b border-stone-200">{visibleAlerts.map((alert) => { const goal = rows.find(({ goal }) => goal.id === alert.goalId)?.goal; if (!goal) return null; return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-start justify-between gap-4 py-3 text-xs leading-6 text-stone-500"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">◌ {goal.title} · {alert.alertType === 'expiring_soon' ? `${goal.endDate} 到期` : alert.alertType === 'limit_exceeded' ? '本阶段已超出时长上限，目标进度会相应下调' : statusNames[alert.alertType]}</button><button type="button" onClick={() => dismissAlert(alert)} aria-label={`关闭${goal.title}提醒`} className="shrink-0 text-stone-400">×</button></div>; })}</section>}
         <div className="space-y-7">{groups.map((group) => <section key={group.id}><h2 className="mb-2 text-[11px] font-semibold tracking-widest text-stone-400">{group.name}</h2><div className="divide-y divide-stone-200">{group.rows.map(({ goal, evaluation }) => <article key={goal.id} className="py-4">
           <div className="flex items-start justify-between gap-4"><div className="flex min-w-0 items-start gap-1"><div className="min-w-0"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="flex items-center gap-1 text-left"><h3 className="flex gap-2 text-base font-semibold leading-7 text-stone-700"><span className="font-normal" style={{ color: goal.progressColor || '#57534e' }} aria-hidden="true">◌</span>{goal.title}</h3></button><p className="ml-5 mt-1 text-[11px] text-stone-400">{goal.endDate} · {goal.status === 'archived' && goal.outcomeBeforeArchive ? outcomeNames[goal.outcomeBeforeArchive] : statusNames[evaluation.status]}</p></div>{goal.id === firstGoalId && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="mt-1 p-1" />}</div><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="shrink-0 pt-1 font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</button></div>
           <div className="ml-5 mt-3 h-1 overflow-hidden rounded-full bg-stone-200"><div className="h-full" style={{ width: `${evaluation.progress}%`, backgroundColor: goal.progressColor || '#57534e' }} /></div>
