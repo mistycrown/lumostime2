@@ -1,6 +1,6 @@
 # Components Directory
 
-Update 2026-11-25: TodoBentoWeekView shows the selected week's review focus above the planner and in its leading cell, with both links opening that week's focus tab.
+Update 2026-11-25: TodoBentoWeekView switches the leading cell between focus and calendar, while TodoView renders the selected week's focus as a date-style row in the single-column week view.
 
 Update 2026-11-25: `DesktopTodoMonthView` keeps the month rail on the grouped planning list; clicking a date no longer opens a day-detail panel.
 

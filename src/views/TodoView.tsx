@@ -51,7 +51,7 @@
  * @updated 2026-09-30: Defers local wallpapers to MainLayout under transparent title bars so Todo headers and content share one continuous image.
  * @updated 2026-09-29: Uses the theme accent for loose-card dates and focus starts when a custom card background is active.
  * @updated 2026-10-01: Displays completion dates in compact and loose todo rows when completedAt is available.
- * @updated 2026-11-25: Shows the selected week's review focus in weekly schedule layouts and links to its editor.
+ * @updated 2026-11-25: Renders weekly focus as a date-style row or a bento focus/calendar tab.
  * @updated 2026-11-25: Uses occurrence-specific completion styling and icons in schedule rows, and starts a floating timer from quick actions.
  * @updated 2026-10-01: Hides scheduled and deadline labels when the completion date is present.
  */
@@ -2564,24 +2564,6 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                   onPrevious: goToPreviousWeek, onNext: goToNextWeek, onToday: goToCurrentWeek, previousLabel: '上一周', nextLabel: '下一周' }}
                 actions={<TodoScheduleLockButton locked={isScheduleLocked} onToggle={() => setIsScheduleLocked((previous) => !previous)} />} />
 
-              {scheduleViewMode === 'week' && weeklyFocusItems.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)}
-                  data-week-swipe-ignore="true"
-                  className="max-h-32 shrink-0 overflow-y-auto border-b border-stone-200/80 px-4 py-2 text-left transition-colors hover:bg-stone-100/40 md:px-8"
-                >
-                  <span className="mb-1 block text-[0.58rem] font-bold uppercase tracking-[0.2em] text-stone-400">本周聚焦</span>
-                  <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5">
-                    {weeklyFocusItems.map((item, index) => (
-                      <li key={'week-focus-' + index} className="truncate text-xs leading-5 text-stone-700">
-                        <span className="mr-2 text-stone-300">·</span><PrivacyText>{item}</PrivacyText>
-                      </li>
-                    ))}
-                  </ul>
-                </button>
-              )}
-
               <div
                 ref={weekScrollContainerRef}
                 className="min-h-0 flex-1 overflow-y-auto px-4 md:px-8 no-scrollbar"
@@ -2591,6 +2573,40 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                 onTouchCancel={resetWeekSwipeGesture}
               >
                 <div className="border-t border-stone-300/70 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+                  {weeklyFocusItems.length > 0 && (
+                    <section className="grid min-h-[5.5rem] grid-cols-[4.25rem_minmax(0,1fr)] border-b border-stone-300/70 md:grid-cols-[4.75rem_minmax(0,1fr)]">
+                      <button
+                        type="button"
+                        onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)}
+                        data-week-swipe-ignore="true"
+                        className="week-date-column flex flex-col justify-center border-r border-stone-300/70 px-2 py-3 text-center transition-colors hover:bg-transparent md:px-3"
+                      >
+                        <span className="text-[12px] font-semibold italic tracking-[0.08em] text-stone-700">FOCUS</span>
+                      </button>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            onOpenWeeklyFocus?.(scheduleWeekStart);
+                          }
+                        }}
+                        data-week-swipe-ignore="true"
+                        className="flex min-w-0 cursor-pointer items-center px-4 py-3 text-left transition-colors hover:bg-stone-100/30 md:px-5"
+                      >
+                        <ul className="w-full space-y-1">
+                          {weeklyFocusItems.map((item, index) => (
+                            <li key={'week-focus-row-' + index} className="flex min-w-0 items-center gap-2 text-[0.78rem] leading-5 text-stone-800">
+                              <span className="h-5 shrink-0 border-l-[1.5px] border-stone-400" />
+                              <span className="min-w-0 truncate"><PrivacyText>{item}</PrivacyText></span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </section>
+                  )}
                   {weekBuckets.map((bucket, index) => {
                     const bucketDate = parseDateKey(bucket.date);
                     const isToday = bucket.date === getTodayDateKey();

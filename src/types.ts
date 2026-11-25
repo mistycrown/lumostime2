@@ -21,7 +21,7 @@
  * @updated 2026-10-06: Adds record-duration statistic sources and persisted filter/scope cards.
  * @updated 2026-09-21: Adds category statistic duration and second-level activity sources.
  * @updated 2026-09-21: Adds stacked time-series charts for single-choice statistics.
- * @updated 2026-11-25: Adds optional per-week focus text to WeeklyReview.
+ * @updated 2026-11-25: Adds optional per-week focus items with legacy Markdown compatibility to WeeklyReview.
  * @updated 2026-09-23: Adds weekly/monthly duration rhythm chart card types and range support.
  * @updated 2026-10-02: Adds tag-specific sticker groups and keyword sticker assignments.
  * @updated 2026-09-20: Adds per-tag keyword color sequence settings for newly created keywords.
@@ -1347,7 +1347,7 @@ export interface WeeklyReview {
   aiNewspaper?: WeeklyNewspaper;
   isEdited?: boolean;
   templateSnapshot?: ReviewTemplateSnapshot[];
-  focus?: string;
+  focus?: string | string[];
 }
 
 export interface MonthlyReview {

@@ -1,5 +1,6 @@
 /**
  * @file TodoSchedulePlan.test.tsx
+ * @updated 2026-11-25: Verifies focus/calendar tabs appear once in the bento leading cell.
  * @input Plan and Trace fixtures plus persisted schedule display settings
  * @output Rendering regression coverage for Plan labels, colors, and month visibility
  * @pos Test (Todo scheduling)
@@ -49,6 +50,29 @@ test('renders full Plan beside Repeat without a Trace label for mixed planned an
   expect(markup).toContain('>Plan</span>');
   expect(markup).toContain('>Rep</span>');
   expect(markup).not.toContain('>Trace</span>');
+});
+
+test('renders one focus panel with a focus and calendar switch in the bento leading cell', () => {
+  const markup = renderToStaticMarkup(<TodoBentoWeekView
+    todos={[]}
+    todoCategories={[]}
+    logs={[]}
+    weekStartDate={referenceDate}
+    focusText={['整理文献综述', '完成课程设计']}
+    headerWeekLabel="April 20"
+    isCurrentWeek
+    onGoToPreviousWeek={() => {}}
+    onGoToNextWeek={() => {}}
+    onGoToCurrentWeek={() => {}}
+    onOpenWeekPicker={() => {}}
+    viewMenuNode={null}
+  />);
+
+  expect(markup.match(/FOCUS/g)).toHaveLength(1);
+  expect(markup).toContain('聚焦');
+  expect(markup).toContain('日历');
+  expect(markup).toContain('整理文献综述');
+  expect(markup).not.toContain('本周聚焦');
 });
 
 test('keeps planned month entries visible when Trace types are hidden', () => {

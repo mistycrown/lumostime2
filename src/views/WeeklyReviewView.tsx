@@ -1,5 +1,5 @@
 /**
- * @updated 2026-11-25: Adds an editable focus tab to weekly reviews.
+ * @updated 2026-11-25: Adds item-based focus entry with add, edit and delete controls.
  * @updated 2026-10-04: Buffer review edits until exit/backgrounding and discard drafts before deletion.
  * @file WeeklyReviewView.tsx
  * @updated 2026-10-11: Enables note-style autocomplete in guide answers using full log history.
@@ -14,8 +14,8 @@
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
-import React, { useState, useMemo, useEffect } from 'react';
-import { ChevronLeft, Trash2, Sparkles, Edit3, RefreshCw, X, Calendar } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { ChevronLeft, Trash2, Sparkles, Edit3, RefreshCw, X, Calendar, Plus } from 'lucide-react';
 import { WeeklyReview, ReviewTemplate, ReviewAnswer, Category, Log, TodoCategory, TodoItem, Scope, ReviewQuestion, NarrativeTemplate, DailyReview, GoalV2, CheckTemplate } from '../types';
 import { COLOR_OPTIONS } from '../constants';
 import * as LucideIcons from 'lucide-react';
@@ -42,6 +42,7 @@ import { useAIChatWindow } from '../contexts/AIChatWindowContext';
 import { useBufferedRecord } from '../hooks/useBufferedRecord';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { GoalReviewOverview } from '../components/GoalReviewOverview';
+import { getWeeklyFocusItems } from '../utils/weeklyReviewFocus';
 
 interface WeeklyReviewViewProps {
     review: WeeklyReview;
@@ -135,6 +136,16 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
     const [isReloadConfirmOpen, setIsReloadConfirmOpen] = useState(false);
     const [isClearGuideConfirmOpen, setIsClearGuideConfirmOpen] = useState(false);
     const [isDeleteNewspaperConfirmOpen, setIsDeleteNewspaperConfirmOpen] = useState(false);
+    const [isFocusComposerOpen, setIsFocusComposerOpen] = useState(false);
+    const [focusItemDraft, setFocusItemDraft] = useState('');
+    const focusItemInputRef = useRef<HTMLInputElement>(null);
+    const focusItems = useMemo(() => getWeeklyFocusItems(review.focus || []), [review.focus]);
+
+    useEffect(() => {
+        if (isFocusComposerOpen) {
+            focusItemInputRef.current?.focus();
+        }
+    }, [isFocusComposerOpen]);
 
     useEffect(() => {
         if (initialTab) {
@@ -314,6 +325,22 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
         } finally {
             setIsDeleteNewspaperConfirmOpen(false);
         }
+    };
+
+    const saveFocusItems = (nextFocusItems: string[]) => {
+        onUpdateReview({ ...review, focus: nextFocusItems, updatedAt: Date.now() });
+    };
+
+    const handleSaveFocusItem = () => {
+        const nextItem = focusItemDraft.trim();
+        if (!nextItem) {
+            focusItemInputRef.current?.focus();
+            return;
+        }
+
+        saveFocusItems([...focusItems, nextItem]);
+        setFocusItemDraft('');
+        setIsFocusComposerOpen(false);
     };
 
     const handleSelectStyle = async (template: NarrativeTemplate) => {
@@ -591,17 +618,70 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
                 )}
                 {activeTab === 'focus' && (
                     <div className="flex-1 overflow-y-auto no-scrollbar animate-in fade-in duration-300 px-7 pb-12">
-                        <label htmlFor="weekly-review-focus" className="mb-3 block font-serif text-sm text-stone-500">
-                            本周需要聚焦的事项
-                        </label>
-                        <textarea
-                            id="weekly-review-focus"
-                            value={review.focus || ''}
-                            onChange={(event) => onUpdateReview({ ...review, focus: event.target.value, updatedAt: Date.now() })}
-                            placeholder={'- 优先推进的事项\n- 需要持续关注的方向'}
-                            className="min-h-56 w-full resize-y border-0 border-b border-stone-200 bg-transparent px-0 py-3 font-mono text-sm leading-7 text-stone-800 outline-none focus:border-stone-400 focus:ring-0 placeholder:text-stone-300"
-                            aria-label="本周聚焦 Markdown 文本"
-                        />
+                        <section>
+                            <div className="mb-4 flex items-end justify-between gap-4">
+                                <h3 className="text-[11px] font-bold uppercase tracking-[0.28em] text-stone-400">本周聚焦事项</h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsFocusComposerOpen(true)}
+                                    className="inline-flex items-center gap-1.5 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-stone-500 transition-colors hover:text-stone-900"
+                                >
+                                    <Plus size={12} />
+                                    <span>添加聚焦</span>
+                                </button>
+                            </div>
+
+                            {isFocusComposerOpen && (
+                                <div className="border-t border-stone-200/80 py-4">
+                                    <div className="flex items-start gap-3">
+                                        <input
+                                            ref={focusItemInputRef}
+                                            type="text"
+                                            value={focusItemDraft}
+                                            onChange={(event) => setFocusItemDraft(event.target.value)}
+                                            onKeyDown={(event) => {
+                                                if (event.key === 'Enter') {
+                                                    event.preventDefault();
+                                                    handleSaveFocusItem();
+                                                }
+                                            }}
+                                            placeholder="输入聚焦事项，回车可直接保存"
+                                            className="min-w-0 flex-1 bg-transparent text-base font-semibold text-stone-800 outline-none placeholder:text-stone-300"
+                                        />
+                                        <button type="button" onClick={handleSaveFocusItem} className="shrink-0 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-stone-500 transition-colors hover:text-stone-900">保存</button>
+                                        <button type="button" onClick={() => { setIsFocusComposerOpen(false); setFocusItemDraft(''); }} className="shrink-0 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-stone-300 transition-colors hover:text-stone-500">取消</button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {focusItems.length > 0 && (
+                                <div className="border-t border-stone-200/80">
+                                    {focusItems.map((item, index) => (
+                                        <div key={'weekly-focus-item-' + index} className="flex items-center gap-3 border-b border-stone-200/70 py-3">
+                                            <input
+                                                type="text"
+                                                value={item}
+                                                onChange={(event) => {
+                                                    const nextItems = [...focusItems];
+                                                    nextItems[index] = event.target.value;
+                                                    saveFocusItems(nextItems);
+                                                }}
+                                                aria-label={'编辑聚焦事项 ' + (index + 1)}
+                                                className="min-w-0 flex-1 bg-transparent text-base font-semibold text-stone-700 outline-none focus:text-stone-900"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => saveFocusItems(focusItems.filter((_, itemIndex) => itemIndex !== index))}
+                                                aria-label={'删除聚焦事项 ' + (index + 1)}
+                                                className="shrink-0 p-1 text-stone-300 transition-colors hover:text-red-500"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
                     </div>
                 )}
             </div>
