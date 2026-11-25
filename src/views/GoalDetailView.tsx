@@ -36,10 +36,10 @@ interface Props {
   onToggleTodo: (todoId: string, completed: boolean) => void;
 }
 
-type Tab = '细节' | '推进项' | '完成统计曲线';
+type Tab = '细节' | '推进项' | '进度构成';
 type GoalDetailDraft = Pick<GoalV2, 'title' | 'scopeId' | 'startDate' | 'endDate' | 'motivation'>;
 
-const tabs: Tab[] = ['细节', '推进项', '完成统计曲线'];
+const tabs: Tab[] = ['细节', '推进项', '进度构成'];
 const kindNames: Record<GoalItem['kind'], string> = {
   log_metric: '记录统计', todo_project: '任务项目', habit_rate: '日课达成', manual_milestone: '手动里程碑'
 };
@@ -284,11 +284,36 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
       {renderEvidence(item, result!, getItemColor(index))}
     </article>)}</section>}
 
-    {tab === '完成统计曲线' && <section role="tabpanel" className="w-full space-y-10">
-      <div><div className="mb-5 flex items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">02 / Contribution</p><h2 className="mt-1 text-xl font-semibold text-stone-900">推进项对总进度的贡献</h2></div><span className="font-mono text-sm text-stone-500">{evaluation.progress.toFixed(1)}%</span></div>
-        <div role="img" aria-label={`总体进度贡献分布，总进度 ${evaluation.progress.toFixed(1)}%`} className="flex h-3 overflow-hidden rounded-full bg-stone-100">{itemResults.map(({ item, result }, index) => { const contribution = Math.min(result!.progress, 100) * item.weight / totalWeight; const color = chartPalette.colors[index % chartPalette.colors.length]; return <span key={item.id} title={`${item.title} · 贡献 ${contribution.toFixed(1)}%`} className="h-full" style={{ width: `${contribution * 100}%`, backgroundColor: color }} />; })}</div>
-        <div className="mt-5 divide-y divide-stone-100">{itemResults.map(({ item, result }, index) => { const color = chartPalette.colors[index % chartPalette.colors.length]; const contribution = Math.min(result!.progress, 100) * item.weight / totalWeight; const allocation = item.weight / totalWeight; return <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-4 gap-y-2 py-3"><div className="truncate text-sm text-stone-700">{item.title}<span className="ml-2 text-xs text-stone-400">权重 {item.weight}</span></div><span className="text-right font-mono text-xs tabular-nums text-stone-500">贡献 {(contribution * 100).toFixed(1)}%</span><div className="col-span-2 h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={`${item.title}权重兑现 ${result!.progress.toFixed(1)}%`}><div className="h-full bg-stone-200" style={{ width: `${allocation * 100}%` }}><div className="h-full" style={{ width: `${Math.min(100, result!.progress)}%`, backgroundColor: color }} /></div></div></div>; })}</div>
+    {tab === '进度构成' && <section role="tabpanel" className="mx-auto w-full max-w-5xl space-y-8">
+      <div>
+        <div className="mb-2 flex items-end justify-between gap-4">
+          <div><h2 className="text-xl font-semibold text-stone-900">进度构成</h2><p className="mt-1 text-xs text-stone-400">各推进项按权重折算，单项完成度最高按 100% 计入。</p></div>
+          <span className="shrink-0 font-mono text-lg tabular-nums text-stone-700">{evaluation.progress.toFixed(1)}%</span>
+        </div>
+        <div role="img" aria-label={'目标当前进度 ' + evaluation.progress.toFixed(1) + '%；彩色部分为已完成，浅灰部分为尚未完成'} className="mt-5 flex h-3 gap-1 overflow-hidden rounded-full">
+          {itemResults.map(({ item, result }, index) => {
+            const allocated = totalWeight > 0 ? item.weight / totalWeight * 100 : 0;
+            const completed = Math.max(0, Math.min(100, result!.progress));
+            const color = chartPalette.colors[index % chartPalette.colors.length] || chartPalette.accent;
+            return <div key={item.id} title={item.title + ' · 完成 ' + completed.toFixed(1) + '%'} className="h-full min-w-0 flex-1 overflow-hidden rounded-full bg-stone-200" style={{ flexGrow: allocated, flexBasis: 0 }}><div className="h-full rounded-full" style={{ width: completed + '%', backgroundColor: color }} /></div>;
+          })}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[10px] text-stone-400"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-stone-500" />彩色：已完成部分</span><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-stone-200" />浅灰：尚未完成部分</span></div>
+      </div>
+      <div className="divide-y divide-stone-200 border-t border-stone-200">
+        {itemResults.map(({ item, result }, index) => {
+          const allocated = totalWeight > 0 ? item.weight / totalWeight * 100 : 0;
+          const completed = Math.max(0, Math.min(100, result!.progress));
+          const contribution = completed * item.weight / (totalWeight || 1);
+          const color = chartPalette.colors[index % chartPalette.colors.length] || chartPalette.accent;
+          return <article key={item.id} className="py-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1"><h3 className="min-w-0 truncate text-sm font-medium text-stone-700">{item.title}</h3><span className="shrink-0 font-mono text-xs tabular-nums text-stone-500">完成 {completed.toFixed(1)}%</span></div>
+            <div className="mt-1 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[10px] text-stone-400"><span>权重 {item.weight}</span><span>折算贡献 {contribution.toFixed(1)} / {allocated.toFixed(1)} 个百分点</span></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-200" role="img" aria-label={item.title + '完成度 ' + completed.toFixed(1) + '%，计入总进度 ' + contribution.toFixed(1) + ' 个百分点'}><div className="h-full rounded-full transition-[width]" style={{ width: completed + '%', backgroundColor: color }} /></div>
+          </article>;
+        })}
       </div>
     </section>}
+
   </div>;
 };
