@@ -1,5 +1,6 @@
 /**
  * @file TagsView.tsx
+ * @updated 2026-11-25: Removes the redundant desktop page title from the index view.
  * @updated 2026-11-24: Groups tag and scope data with separate inline management entries.
  * @updated 2026-11-08: Arranges desktop category groups in two independent columns.
  * @updated 2026-08-06: Added archived tag index section and active-tag filtering.
@@ -99,7 +100,6 @@ export const TagsView: React.FC<TagsViewProps> = ({ logs, onSelectTag, onSelectC
          className="relative isolate h-full bg-[#faf9f6] overflow-y-auto no-scrollbar pb-24 px-4 pt-4"
          id="tags-content"
       >
-         <h1 className="mb-7 hidden px-2 font-serif text-2xl font-semibold text-stone-700 md:block">Index</h1>
          <div className="flex justify-between items-center px-2 mb-4 text-[10px] text-stone-400 font-bold uppercase tracking-widest">
             <h2>标签数据</h2>
             <div className="flex items-center gap-3">
