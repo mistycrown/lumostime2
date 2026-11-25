@@ -79,6 +79,8 @@ export const GoalOverviewView: React.FC = () => {
   const selected = rows.find(({ goal }) => goal.id === selectedGoalId);
   const groups = [...new Set([...scopes.map((scope) => scope.id), ...rows.map(({ goal }) => goal.scopeId)])].map((id) => ({ id, name: scopes.find((scope) => scope.id === id)?.name || '未关联领域', rows: rows.filter(({ goal }) => goal.scopeId === id) })).filter((group) => group.rows.length);
   const firstGoalId = groups[0]?.rows[0]?.goal.id;
+  const overviewGoals = groups.flatMap((group) => group.rows.map(({ goal }) => goal));
+  const scopeNames = Object.fromEntries(groups.map((group) => [group.id, group.name]));
   const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setDraftGoal(undefined); setEditingGoal(undefined); setEditingItemId(undefined); setSelectedGoalId(next.id); };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
     const timestamp = new Date().toISOString();
@@ -103,10 +105,7 @@ export const GoalOverviewView: React.FC = () => {
     }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-2 md:px-10 md:pt-3">
       <div className="w-full max-w-none">
         {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-7 divide-y divide-stone-200 border-b border-stone-200">{visibleAlerts.map((alert) => { const goal = rows.find(({ goal }) => goal.id === alert.goalId)?.goal; if (!goal) return null; return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-start justify-between gap-4 py-3 text-xs leading-6 text-stone-500"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">◌ {goal.title} · {alert.alertType === 'expiring_soon' ? `${goal.endDate} 到期` : alert.alertType === 'limit_exceeded' ? '本阶段已超出时长上限，目标进度会相应下调' : statusNames[alert.alertType]}</button><button type="button" onClick={() => dismissAlert(alert)} aria-label={`关闭${goal.title}提醒`} className="shrink-0 text-stone-400">×</button></div>; })}</section>}
-        <div className="space-y-10">{groups.map((group) => <section key={group.id}>
-          <div className="mb-2 flex items-baseline justify-between border-b border-stone-100 pb-2"><h2 className="text-[11px] font-semibold tracking-[0.16em] text-stone-400">{group.name}</h2><span className="font-mono text-[10px] text-stone-300">{group.rows.length.toString().padStart(2, "0")}</span></div>
-          <ScopeGoalList goals={group.rows.map(({ goal }) => goal)} scopeId={group.id} context={context} onOpenGoal={(next) => setSelectedGoalId(next.id)} includeArchived hintGoalId={firstGoalId} />
-        </section>)}</div>
+        <ScopeGoalList goals={overviewGoals} context={context} scopeNames={scopeNames} showScopeLabels onOpenGoal={(next) => setSelectedGoalId(next.id)} includeArchived hintGoalId={firstGoalId} />
         {!rows.length && <p className="py-20 text-center text-sm text-stone-400">暂无目标</p>}
       </div>
     </div>}

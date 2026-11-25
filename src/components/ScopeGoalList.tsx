@@ -91,10 +91,11 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
   return <div className="mt-2 flex items-center gap-1.5 text-[10px] text-stone-400"><span className={'grid h-4 w-4 place-items-center rounded-full ' + (item.isCompleted ? '' : 'border border-stone-300')} style={item.isCompleted ? { backgroundColor: color, color: '#fff' } : undefined}>{item.isCompleted ? <Check size={10} strokeWidth={2.5} /> : null}</span>{item.isCompleted ? '成果已完成' : '等待完成'}</div>;
 };
 
-const GoalSummary: React.FC<{ goal: GoalV2; evaluation: GoalEvaluation; onOpenGoal?: (goal: GoalV2) => void; showHint?: boolean }> = ({ goal, evaluation, onOpenGoal, showHint = false }) => {
+const GoalSummary: React.FC<{ goal: GoalV2; evaluation: GoalEvaluation; onOpenGoal?: (goal: GoalV2) => void; showHint?: boolean; scopeLabel?: string }> = ({ goal, evaluation, onOpenGoal, showHint = false, scopeLabel }) => {
   const color = getGoalProgressColor(goal) || '#57534e';
   const status = goal.status === 'archived' && goal.outcomeBeforeArchive ? ({ completed: '已达成', failed: '未完全达成', abandoned: '主动放弃' } as const)[goal.outcomeBeforeArchive] : statusLabels[evaluation.status];
   return <article className="group min-w-0 border-t border-stone-200 bg-white/35 px-3 py-4 transition-colors hover:bg-white/75 sm:px-4">
+    {scopeLabel && <p className="mb-2 text-[10px] font-medium tracking-[0.12em] text-stone-400">{scopeLabel}</p>}
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0"><div className="flex min-w-0 items-center gap-1"><button type="button" onClick={() => onOpenGoal?.(goal)} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"><Circle size={15} strokeWidth={2.3} className="shrink-0" style={{ color }} aria-hidden="true" /><span className="truncate text-[15px] font-semibold tracking-tight text-stone-800 group-hover:text-stone-950">{goal.title}</span></button>{showHint && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="shrink-0 p-1" />}</div><p className="ml-[23px] mt-1 text-[10px] text-stone-400">{goal.endDate} <span className="mx-1">·</span>{status}</p></div>
       <div className="shrink-0 text-right"><p className="font-mono text-sm font-medium tabular-nums text-stone-700">{evaluation.progress.toFixed(1)}%</p><p className="mt-0.5 text-[9px] text-stone-400">{goal.items.length} 项</p></div>
@@ -110,15 +111,17 @@ const GoalSummary: React.FC<{ goal: GoalV2; evaluation: GoalEvaluation; onOpenGo
   </article>;
 };
 
-export const ScopeGoalList = ({ goals, scopeId, context, onOpenGoal, includeArchived = false, hintGoalId }: {
+export const ScopeGoalList = ({ goals, scopeId, context, onOpenGoal, includeArchived = false, hintGoalId, scopeNames, showScopeLabels = false }: {
   goals: GoalV2[];
-  scopeId: string;
+  scopeId?: string;
   context: GoalEvaluationContext;
   onOpenGoal?: (goal: GoalV2) => void;
   includeArchived?: boolean;
   hintGoalId?: string;
+  scopeNames?: Record<string, string>;
+  showScopeLabels?: boolean;
 }) => {
-  const rows = goals.filter((goal) => goal.scopeId === scopeId && !goal.deletedAt && (includeArchived || goal.status !== 'archived')).sort((left, right) => left.order - right.order).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, new Date()) }));
+  const rows = goals.filter((goal) => (!scopeId || goal.scopeId === scopeId) && !goal.deletedAt && (includeArchived || goal.status !== 'archived')).sort((left, right) => left.order - right.order).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, new Date()) }));
   if (!rows.length) return includeArchived ? <p className="py-12 text-center text-sm text-stone-400">还没有设置目标</p> : null;
-  return <div className="goal-summary-grid mt-4" aria-label="目标">{rows.map(({ goal, evaluation }) => <GoalSummary key={goal.id} goal={goal} evaluation={evaluation} onOpenGoal={onOpenGoal} showHint={goal.id === hintGoalId} />)}</div>;
+  return <div className="goal-summary-grid mt-4" aria-label="目标">{rows.map(({ goal, evaluation }) => <GoalSummary key={goal.id} goal={goal} evaluation={evaluation} onOpenGoal={onOpenGoal} showHint={goal.id === hintGoalId} scopeLabel={showScopeLabels ? scopeNames?.[goal.scopeId] || '未关联领域' : undefined} />)}</div>;
 };
