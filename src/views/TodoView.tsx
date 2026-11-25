@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-11-25: Restores the wide-screen batch-management entry in the todo view menu.
  * @updated 2026-11-23: Marks todos bound to active v2 goals and links their title badges to goal details.
  * @updated 2026-11-22: Creates schedule quick-add items as unlinked 小事 todos and reports the schedule modal state to app navigation.
  * @updated 2026-11-20: Strikes through week schedule titles using the task's current completion state.
@@ -1128,7 +1129,7 @@ const WeekTodoLineItem: React.FC<{
   );
 };
 
-export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, goalsV2 = [], onOpenGoalV2, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, autoLinkRules = [], multiDayActions }) => {
+export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, activityCategories, scopes, goalsV2 = [], onOpenGoalV2, onToggleTodo, onEditTodo, onAddTodo, onStartFocus, onDuplicateTodo, onSaveTodo, onSavePlan, onDeleteTodo, onManageCategories, autoLinkRules = [], multiDayActions }) => {
   const { protectText } = usePrivacyText();
   const goalLinkByTodoId = useMemo(() => {
     const links = new Map<string, { id: string; title: string }>();
@@ -2476,6 +2477,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
         active: screenMode === 'week' && scheduleViewMode === mode,
         onClick: () => { selectScheduleViewMode(mode); setScreenMode('week'); }
       })),
+      ...(screenMode === 'list' && onManageCategories ? [{ id: 'manage', label: '批量管理', icon: SlidersHorizontal, onClick: onManageCategories }] : [])
     ]} />
   );
 

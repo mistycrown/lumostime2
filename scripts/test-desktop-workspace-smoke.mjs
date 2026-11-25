@@ -3,6 +3,7 @@
  * @input Local production preview URL and verified Microsoft YaHei font
  * @output Full-app desktop/mobile navigation checks and screenshots in an isolated profile
  * @pos Test runner
+ * @updated 2026-11-25: Opens batch management from the todo list submenu and returns to the list.
  * @updated 2026-11-10: Verifies fixed shortcut positions, AI navigation visibility, todo submenu contents, full-width month cells and responsive navigation.
  */
 import { access, mkdtemp, writeFile } from 'node:fs/promises';
@@ -79,8 +80,13 @@ const run = async (win, origin, outputDirectory) => {
   await click('.desktop-nav-item[aria-label="待办"]');
   check(await evaluate('!document.querySelector(".desktop-root-header") || getComputedStyle(document.querySelector(".desktop-root-header")).display === "none"'), 'Desktop todo title hidden');
   await click('.desktop-view-choice[aria-label="月视图"]');
-  check(await evaluate('!document.querySelector(".desktop-view-choice[aria-label=\\"批量管理标签\\"]")'), 'Todo schedule subviews hide batch management');
+  check(await evaluate('!document.querySelector(".desktop-view-choice[aria-label=\\"批量管理\\"]")'), 'Todo schedule subviews hide batch management');
   await click('.desktop-view-choice[aria-label="列表"]');
+  check(await evaluate('Boolean(document.querySelector(\'.desktop-view-choice[aria-label="批量管理"]\'))'), 'Todo list exposes batch management');
+  await click('.desktop-view-choice[aria-label="批量管理"]');
+  await until('Boolean(document.body.innerText.includes("Todo Management"))', 'Todo batch management page');
+  await click('button[aria-label="返回待办"]');
+  await until('Boolean(document.querySelector("#todo-content"))', 'Return from todo batch management');
   win.reload(); await delay(400); await until('Boolean(document.querySelector(".app-workspace"))', 'Reload after editor');
   await click('.desktop-nav-item[aria-label="索引"]');
   check(await evaluate('!document.querySelector(".desktop-root-header") || getComputedStyle(document.querySelector(".desktop-root-header")).display === "none"'), 'Desktop index title hidden');

@@ -1,5 +1,6 @@
 /**
  * @file TodoBatchManageView.tsx
+ * @updated 2026-11-25: Labels the back control so desktop entry checks can return to the todo list.
  * @updated 2026-10-16: Preserves parent-child context in deletion migration targets.
  * @input Todos, Categories
  * @output Updated Categories/Todos (Reorder, CRUD)
@@ -581,7 +582,7 @@ export const TodoBatchManageView: React.FC<TodoBatchManageViewProps> = ({ onBack
         <div className="h-full bg-[#faf9f6] flex flex-col pt-[var(--app-safe-area-top)]">
             {/* Header */}
             <div className="h-14 flex items-center justify-between px-5 bg-[#fdfbf7] border-b border-stone-100 sticky top-0 z-20">
-                <button onClick={onBack} className="p-2 -ml-2 text-stone-400 hover:text-stone-600 transition-colors">
+                <button onClick={onBack} aria-label="返回待办" title="返回待办" className="p-2 -ml-2 text-stone-400 hover:text-stone-600 transition-colors">
                     <X size={24} />
                 </button>
                 <h1 className="font-serif font-bold text-lg text-stone-800">Todo Management</h1>
