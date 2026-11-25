@@ -1,6 +1,7 @@
 /**
  * @file TodoBatchManageView.tsx
  * @updated 2026-11-25: Labels the back control so desktop entry checks can return to the todo list.
+ * @updated 2026-11-25: Hides abandoned todos from the batch list while preserving them on save.
  * @updated 2026-10-16: Preserves parent-child context in deletion migration targets.
  * @input Todos, Categories
  * @output Updated Categories/Todos (Reorder, CRUD)
@@ -26,6 +27,7 @@ import { useCustomColors } from '../hooks/useCustomColors';
 import { getColorPreviewValue, isStoredColorSelected } from '../utils/colorUtils';
 import { applyParentTodoInheritance, isSubtask } from '../utils/todoHierarchyUtils';
 import { isQuickTodo } from '../utils/todoKindUtils';
+import { isTodoClosed } from '../utils/todoStatusUtils';
 import {
     ensureQuickTodoCategory,
     FUTURE_TODO_CATEGORY_ID,
@@ -133,7 +135,7 @@ export const TodoBatchManageView: React.FC<TodoBatchManageViewProps> = ({ onBack
             }
 
             const items = [...category.items];
-            const visibleItems = items.filter((item) => !item.isCompleted && !isSubtask(item));
+            const visibleItems = items.filter((item) => !isTodoClosed(item) && !isSubtask(item));
             const itemIndex = visibleItems.findIndex((item) => item.id === itemId);
             const targetItem = visibleItems[direction === 'up' ? itemIndex - 1 : itemIndex + 1];
 
@@ -594,7 +596,7 @@ export const TodoBatchManageView: React.FC<TodoBatchManageViewProps> = ({ onBack
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-6 pb-40">
                 {activeCategories.map((category) => {
                     const catIndex = data.findIndex((item) => item.id === category.id);
-                    const visibleItems = category.items.filter((item) => !item.isCompleted && !isSubtask(item));
+                    const visibleItems = category.items.filter((item) => !isTodoClosed(item) && !isSubtask(item));
                         const isQuickCategory = isQuickTodoCategoryId(category.id);
                         const isFutureCategory = isFutureTodoCategoryId(category.id);
                         const isSystemCategory = isQuickCategory || isFutureCategory;
