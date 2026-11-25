@@ -1,5 +1,6 @@
 /**
  * @file DesktopTodoMonthView.tsx
+ * @updated 2026-11-25: Groups selected-day entries by category with the same compact rows as the planning sidebar.
  * @updated 2026-11-25: Uses the selected entry's occurrence date for completed styling.
  * @updated 2026-11-20: Strikes through completed task titles in the selected-day sidebar.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
@@ -101,6 +102,18 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
     });
   }, [activityCategories, filterExpression, filterMode, scopes, todoCategories, todos]);
   const sections = useMemo(() => buildDesktopMonthSidebarSections(todos, todoCategories, activeTab), [todos, todoCategories, activeTab]);
+  const daySections = useMemo(() => {
+    const categoryLookup = new Map(todoCategories.map((category) => [category.id, category]));
+    const categoryOrder = new Map(todoCategories.map((category, index) => [category.id, index]));
+    const groups = new Map<string, TodoDateEntry[]>();
+    dayEntries.forEach(entry => {
+      const key = entry.todo.categoryId || '__uncategorized__';
+      groups.set(key, [...(groups.get(key) || []), entry]);
+    });
+    return Array.from(groups.entries())
+      .sort(([leftId], [rightId]) => (categoryOrder.get(leftId) ?? Number.MAX_SAFE_INTEGER) - (categoryOrder.get(rightId) ?? Number.MAX_SAFE_INTEGER))
+      .map(([categoryId, entries]) => ({ categoryId, title: categoryLookup.get(categoryId)?.name || '未分组', entries }));
+  }, [dayEntries, todoCategories]);
   const showDay = (dateKey: string | null) => { setSelectedDay(dateKey); if (dateKey) setSidebarCollapsed(false); };
   const stopDrag = () => { setDraggingId(null); setDraggingType(null); };
   const externalDraggingEntry = useMemo<TodoDateEntry | null>(() => {
@@ -222,20 +235,21 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
         {!sidebarCollapsed && <aside data-schedule-rail className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
           <TodoScheduleRailDivider {...rail} />
           {selectedDay ? <>
-            <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><button type="button" aria-label="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button><button type="button" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div>
+            <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><div className="desktop-month-day-actions"><button type="button" aria-label="返回待排期列表" title="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button><button type="button" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div></div>
             <div className="desktop-month-sidebar-scroll">
-              {dayEntries.length ? dayEntries.map((entry) => (
-                <button type="button" key={`${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`} className="desktop-month-day-entry"
-                  onClick={() => onOpenTodo?.(entry.todo, entry.occurrenceDateKey || selectedDay || undefined)}>
-                  <span className="flex min-w-0 items-center gap-1.5">
+              {daySections.length ? daySections.map(section => <section key={section.categoryId} className="desktop-month-task-group">
+                <h3><PrivacyText kind="group">{section.title}</PrivacyText></h3>
+                {section.entries.map((entry) => (
+                  <button type="button" key={`${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`} className="desktop-month-day-entry"
+                    onClick={() => onOpenTodo?.(entry.todo, entry.occurrenceDateKey || selectedDay || undefined)}>
                     <TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} />
-                    <span className={`truncate ${isTodoScheduleEntryCompleted(entry, selectedDay || todayDateKey) ? 'line-through' : ''}`}>
+                    <span className={`desktop-month-day-entry-title ${isTodoScheduleEntryCompleted(entry, selectedDay || todayDateKey) ? 'line-through' : ''}`}>
                       <PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText>
                     </span>
-                  </span>
-                  <small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small>
-                </button>
-              )) : <p className="desktop-month-empty">当天暂无排期</p>}
+                    <small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small>
+                  </button>
+                ))}
+              </section>) : <p className="desktop-month-empty">当天暂无排期</p>}
             </div>
             <button type="button" className="desktop-month-add-day" onClick={() => onOpenDay?.(selectedDay)}><Plus size={15} />添加排期</button>
           </> : <>

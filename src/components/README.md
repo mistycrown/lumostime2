@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-25: `DesktopTodoMonthView` groups selected-day entries by todo category and reuses the planning sidebar's compact row styling, with the day-heading actions aligned as one icon group.
+
 Update 2026-11-24: `GoalV2Editor` supports only boolean and staged manual milestones. Duration targets use decimal hours. Goal usage guidance appears only on the overview through `FeatureHint`. The frontend demo handoff is in `docs/design/goal-frontend-demo-brief.md`.
 
 Update 2026-11-24: `MainLayout` reads and clears `goalV2DetailId` from `NavigationContext`, so the shared return button and the goal-detail route use the same owner state.
