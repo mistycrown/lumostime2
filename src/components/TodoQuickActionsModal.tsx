@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.tsx
+ * @updated 2026-11-25: Adds a start-timer header shortcut and a persistent completion toggle with state-aware icons.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-16: Shows the next pending target and executes skip, calendar reschedule and completion directly.
  * @updated 2026-11-15: Hides skip/reschedule for completed occurrences and uses numeric single-occurrence rescheduling.
@@ -53,7 +54,7 @@ import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import { PrivacyText, PrivacyTextarea, PrivacyInput } from './PrivacyText';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRightLeft, Ban, CalendarDays, Check, CheckCircle2, Copy, FilePenLine, Flag, Link, ListPlus, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Trash2, Unlink, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, CalendarDays, Circle, CircleCheckBig, Copy, FilePenLine, Flag, Link, ListPlus, PanelRightOpen, Pin, RotateCcw, SkipForward, Tag, Timer, Trash2, Unlink, X } from 'lucide-react';
 import { Log, TodoCategory, TodoItem, TodoReminderField, TodoReminderSetting } from '../types';
 import { formatDateKey, formatTodoRecurrenceSummary, getNextPendingTodoOccurrence, normalizeMaybeDates, parseDateKey, TodoOccurrenceTarget } from '../utils/todoScheduleUtils';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
@@ -85,6 +86,7 @@ interface TodoQuickActionsModalProps {
   onSavePlan?: (log: Log) => void;
   onClearDate: (type: 'scheduled' | 'deadline') => void;
   onOpenDetail: () => void;
+  onStartTimer?: (todo: TodoItem) => void;
   onComplete: (dateKey?: string) => void;
   occurrenceDateKey?: string;
   onUndoComplete: () => void;
@@ -119,6 +121,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   onSavePlan,
   onClearDate,
   onOpenDetail,
+  onStartTimer,
   onComplete,
   occurrenceDateKey,
   onUndoComplete,
@@ -457,6 +460,13 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
   const showDetailShortcut = !isQuickTodo(todo);
   const isRecurringTodo = Boolean(todo.recurrenceRule);
   const isOccurrenceCompleted = Boolean(occurrenceDateKey && todo.occurrenceCompletions?.[occurrenceDateKey]);
+  const isCompletionActive = todo.isCompleted || isOccurrenceCompleted;
+  const canToggleCompletion = !isRecurringTodo || isCompletionActive || Boolean(nextOccurrence);
+  const canStartTimer = Boolean(onStartTimer) && !isQuickTodo(todo) && !todo.isCompleted && !todo.abandonedAt;
+  const headerActionCount = (showDetailShortcut ? 1 : 0) + (canStartTimer ? 1 : 0) + (todo.abandonedAt ? 0 : 1);
+  const headerRightPaddingClass = headerActionCount >= 3
+    ? 'pr-36'
+    : headerActionCount === 2 ? 'pr-24' : headerActionCount === 1 ? 'pr-16' : 'pr-5';
   const canMoveCategory = !todo.parentTodoId && todoCategories.length > 1;
   const canLinkParent = Boolean(onLinkParent && canTodoLinkToParent(todo, todos));
   const canUpgradeToProject = Boolean(showUpgradeToProject && onUpgradeToProject && isQuickTodo(todo) && todoCategories.length > 0);
@@ -583,7 +593,7 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className={`relative border-b border-stone-200 px-5 py-4 ${isRecurringTodo ? 'pr-36' : 'pr-24'}`}>
+        <div className={`relative border-b border-stone-200 px-5 py-4 ${headerRightPaddingClass}`}>
           <div className="text-[11px] uppercase tracking-[0.22em] text-stone-400">Quick Actions</div>
           <div
             className="-mx-1 mt-1 line-clamp-2 cursor-pointer rounded px-1 text-lg font-medium text-stone-800 transition-colors hover:bg-stone-100/60"
@@ -622,15 +632,48 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
               <PanelRightOpen size={16} />
               </button>
             )}
-            {!todo.isCompleted && !todo.abandonedAt && (!isRecurringTodo || nextOccurrence) && (
+            {canStartTimer && (
               <button
                 type="button"
-                onClick={withActionGuard(() => onComplete())}
-                className="inline-flex items-center whitespace-nowrap rounded-full p-2 text-stone-500 transition-colors hover:bg-white hover:text-stone-600"
-                title={isRecurringTodo ? '完成本次' : '标记完成'}
+                onClick={withActionGuard(() => {
+                  const target = currentTodo || todo;
+                  if (onForceClose) {
+                    onForceClose();
+                  } else {
+                    onClose();
+                  }
+                  onStartTimer?.(target);
+                })}
+                className="rounded-full p-2 text-stone-400 transition-colors hover:bg-white hover:text-stone-600"
+                title="开始计时"
+                aria-label="开始计时"
               >
-                <Check size={16} />
-                {isRecurringTodo && <span className="ml-1 text-xs">完成本次</span>}
+                <Timer size={16} />
+              </button>
+            )}
+            {!todo.abandonedAt && (
+              <button
+                type="button"
+                onClick={withActionGuard(() => {
+                  if (isCompletionActive) {
+                    onUndoComplete();
+                  } else {
+                    onComplete();
+                  }
+                })}
+                disabled={!canToggleCompletion}
+                aria-pressed={isCompletionActive}
+                title={!canToggleCompletion ? '没有待完成的轮次' : isCompletionActive ? '标记未完成' : '标记完成'}
+                aria-label={!canToggleCompletion ? '没有待完成的轮次' : isCompletionActive ? '标记未完成' : '标记完成'}
+                className={`rounded-full p-2 transition-colors ${
+                  !canToggleCompletion
+                    ? 'cursor-default text-stone-300'
+                    : isCompletionActive
+                      ? 'text-emerald-600 hover:bg-white hover:text-emerald-700'
+                      : 'text-stone-400 hover:bg-white hover:text-stone-700'
+                }`}
+              >
+                {isCompletionActive ? <CircleCheckBig size={18} /> : <Circle size={18} />}
               </button>
             )}
           </div>
@@ -917,17 +960,6 @@ const TodoQuickActionsModalContent: React.FC<TodoQuickActionsModalProps> = ({
               >
                 <PanelRightOpen size={15} className="text-stone-400" />
                 <span>升级为项目</span>
-              </button>
-            )}
-
-            {!todo.abandonedAt && (todo.isCompleted || isOccurrenceCompleted) && (
-              <button
-                type="button"
-                onClick={withActionGuard(onUndoComplete)}
-                className="flex w-full items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-left text-sm text-stone-700 transition-colors hover:border-stone-300 hover:bg-white"
-              >
-                <CheckCircle2 size={16} className="text-stone-400" />
-                <span>{isRecurringTodo ? (todo.isCompleted ? '恢复循环' : '撤销本次完成') : '取消完成'}</span>
               </button>
             )}
 

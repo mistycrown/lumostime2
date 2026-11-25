@@ -1,5 +1,6 @@
 /**
  * @file TodoQuickActionsModal.test.tsx
+ * @updated 2026-11-25: Covers the start-timer shortcut and persistent completion toggle.
  * @updated 2026-11-16: Verifies recurring actions target the nearest pending occurrence without extra confirmation.
  * @updated 2026-11-15: Verifies independent recurring occurrence actions and the shared quick-action contract.
  * @updated 2026-11-04: Shows independent promotion only for subtasks with a save callback.
@@ -78,7 +79,7 @@ describe('TodoQuickActionsModal category move', () => {
     const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} />);
     expect(html).toContain('最近未完成');
     expect(html).toContain('暂无');
-    expect(html).not.toContain('title="完成本次"');
+    expect(html).toContain('title="没有待完成的轮次"');
     expect(html).not.toContain('跳过本次');
     expect(html).not.toContain('改期本次');
   });
@@ -156,10 +157,13 @@ describe('TodoQuickActionsModal category move', () => {
       recurrenceRule: { frequency: 'daily', startDate: '2026-10-01' }
     } as any;
     const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} occurrenceDateKey="2026-10-16" />);
-    expect(html).toContain('完成本次');
+    expect(html).toContain('aria-label="标记完成"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('lucide-circle');
     expect(html).toContain('最近未完成');
     expect(html).toContain(formatDateKey(new Date()));
     expect(html).not.toContain('选择完成日期');
+    expect(html).not.toContain('取消完成');
     expect(html).not.toContain('撤销本次完成');
   });
 
@@ -170,9 +174,43 @@ describe('TodoQuickActionsModal category move', () => {
       occurrenceCompletions: { '2026-10-16': { completedAt: '2026-10-17T05:30:00Z' } }
     } as any;
     const html = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} occurrenceDateKey="2026-10-16" />);
-    expect(html).toContain('撤销本次完成');
-    expect(html).toContain('title="完成本次"');
+    expect(html).toContain('aria-label="标记未完成"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('lucide-circle-check-big');
+    expect(html).not.toContain('撤销本次完成');
+    expect(html).not.toContain('取消完成');
     expect(html).not.toContain('恢复循环');
+  });
+
+  test('keeps the completion toggle resident for both completed and incomplete tasks', () => {
+    const todo = { id: 'toggle', categoryId: 'cat-a', title: 'Toggle', isCompleted: false };
+    const incomplete = renderToStaticMarkup(<TodoQuickActionsModal {...baseProps} todo={todo} />);
+    const completed = renderToStaticMarkup(
+      <TodoQuickActionsModal {...baseProps} todo={{ ...todo, isCompleted: true, completedAt: '2026-11-25T04:00:00Z' }} />
+    );
+
+    expect(incomplete).toContain('aria-label="标记完成"');
+    expect(incomplete).toContain('aria-pressed="false"');
+    expect(completed).toContain('aria-label="标记未完成"');
+    expect(completed).toContain('aria-pressed="true"');
+    expect(completed).not.toContain('取消完成');
+  });
+
+  test('places a start-timer shortcut beside the detail shortcut for active tasks', () => {
+    const todo = { id: 'timer', categoryId: 'cat-a', title: 'Timer', isCompleted: false };
+    const html = renderToStaticMarkup(
+      <TodoQuickActionsModal {...baseProps} todo={todo} onStartTimer={vi.fn()} />
+    );
+
+    expect(html).toContain('title="打开详情"');
+    expect(html).toContain('title="开始计时"');
+    expect(html).toMatch(/title="打开详情"[\s\S]*title="开始计时"[\s\S]*aria-label="标记完成"/);
+    expect(renderToStaticMarkup(
+      <TodoQuickActionsModal {...baseProps} todo={{ ...todo, kind: 'quick', categoryId: '__virtual_quick__' }} onStartTimer={vi.fn()} />
+    )).not.toContain('title="开始计时"');
+    expect(renderToStaticMarkup(
+      <TodoQuickActionsModal {...baseProps} todo={{ ...todo, isCompleted: true }} onStartTimer={vi.fn()} />
+    )).not.toContain('title="开始计时"');
   });
   test('renders main-task association beside duplicate for eligible tasks', () => {
     const todo = { id: 'leaf', title: 'Leaf', categoryId: 'cat-a', isCompleted: false } as any;

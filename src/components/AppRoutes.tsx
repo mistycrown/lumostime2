@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-11-25: Starts floating timers from timeline-launched todo quick actions.
  * @updated 2026-11-23: Routes the v2 goal overview as an independent application view.
  * @updated 2026-10-04: Key review editors by identity so changing review dates commits and resets drafts.
  * @file AppRoutes.tsx
@@ -993,6 +994,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     onSavePlan={(log) => setLogs((previous) => [...previous, log])}
                     onClearDate={handleQuickActionClearDate}
                     onOpenDetail={handleQuickActionOpenDetail}
+                    onStartTimer={(todo) => handleStartTodoFocus(todo, false)}
                     onComplete={handleQuickActionComplete}
                     onUndoComplete={handleQuickActionUndoComplete}
                     onToggleAbandon={handleQuickActionToggleAbandon}

@@ -50,6 +50,7 @@
  * @updated 2026-09-30: Defers local wallpapers to MainLayout under transparent title bars so Todo headers and content share one continuous image.
  * @updated 2026-09-29: Uses the theme accent for loose-card dates and focus starts when a custom card background is active.
  * @updated 2026-10-01: Displays completion dates in compact and loose todo rows when completedAt is available.
+ * @updated 2026-11-25: Starts a floating timer from the quick-actions sheet without leaving the current view.
  * @updated 2026-10-01: Hides scheduled and deadline labels when the completion date is present.
  */
 import { usePrivacyText } from '../contexts/PrivacyTextContext';
@@ -138,7 +139,7 @@ interface TodoViewProps {
   onToggleTodo: (id: string, occurrenceDateKey?: string) => void;
   onEditTodo: (todo: TodoItem) => void;
   onAddTodo: (categoryId: string, draft?: Partial<TodoItem>) => void;
-  onStartFocus: (todo: TodoItem) => void;
+  onStartFocus: (todo: TodoItem, autoEnterFocus?: boolean) => void;
   onDuplicateTodo: (todo: TodoItem, options: TodoDuplicateOptions) => void;
   onSaveTodo: (todo: TodoItem) => void;
   onSavePlan?: (log: Log) => void;
@@ -2425,6 +2426,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
       onSavePlan={onSavePlan}
       onClearDate={handleQuickActionClearDate}
       onOpenDetail={handleQuickActionOpenDetail}
+      onStartTimer={(todo) => onStartFocus(todo, false)}
       onComplete={handleQuickActionComplete}
       onUndoComplete={handleQuickActionUndoComplete}
       onToggleAbandon={handleQuickActionToggleAbandon}
