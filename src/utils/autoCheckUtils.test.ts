@@ -64,6 +64,22 @@ function createNightSleepCheck(targetValue = 23 * 60): CheckItem {
   };
 }
 
+function createNightDurationCheck(targetValue = 8 * 60): CheckItem {
+  return {
+    id: 'night-duration',
+    category: '自动日课',
+    content: '睡眠时长',
+    isCompleted: false,
+    type: 'auto',
+    autoConfig: {
+      filterExpression: '#睡觉',
+      comparisonType: 'nightDuration',
+      operator: '>=',
+      targetValue
+    }
+  };
+}
+
 describe('auto-check and custom-filter matching parity', () => {
   const targetDate = new Date(2026, 9, 18, 12);
   const filterContext: FilterContext = {
@@ -173,6 +189,31 @@ describe('autoCheckUtils nightEarliestStart', () => {
 
   it('formats extended night times with the clock value before the next-day marker', () => {
     expect(formatTimeValue(24 * 60 + 30)).toBe('00:30 次日');
+  });
+});
+
+describe('autoCheckUtils nightDuration', () => {
+  it('sums sleep records from the same night and evaluates them on the following review date', () => {
+    const checkItem = createNightDurationCheck();
+    const logs = [
+      createSleepLog('2026-04-15T22:30:00+08:00', '2026-04-16T00:00:00+08:00'),
+      createSleepLog('2026-04-16T00:00:00+08:00', '2026-04-16T06:30:00+08:00'),
+      createSleepLog('2026-04-16T08:00:00+08:00', '2026-04-16T09:00:00+08:00')
+    ];
+    const reviewDate = new Date('2026-04-16T12:00:00+08:00');
+
+    expect(getAutoCheckMetricForDate(checkItem, logs, context, new Date('2026-04-15T12:00:00+08:00'))).toBe(8 * 60);
+    expect(updateAutoCheckItems([checkItem], logs, context, reviewDate)[0].isCompleted).toBe(true);
+  });
+
+  it('returns zero when no sleep records start within the night window', () => {
+    const checkItem = createNightDurationCheck();
+    const logs = [
+      createSleepLog('2026-04-16T04:00:00+08:00', '2026-04-16T08:00:00+08:00')
+    ];
+
+    expect(getAutoCheckMetricForDate(checkItem, logs, context, new Date('2026-04-15T12:00:00+08:00'))).toBe(0);
+    expect(updateAutoCheckItems([checkItem], logs, context, new Date('2026-04-16T12:00:00+08:00'))[0].isCompleted).toBe(false);
   });
 });
 

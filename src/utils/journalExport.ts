@@ -365,7 +365,7 @@ export const buildJournalModel = (data: JournalExportData, options: JournalExpor
     day.review = reviews.get(day.date);
     day.checks = (day.review?.checkItems || []).map((item) => {
       if (item.type === 'auto' && item.autoConfig) {
-        return { ...item, isCompleted: evaluateAutoCheck(item, data.logs, context, parseDateKey(item.autoConfig.comparisonType === 'nightEarliestStart' ? shiftJournalDate(day.date, -1) : day.date)!) };
+        return { ...item, isCompleted: evaluateAutoCheck(item, data.logs, context, parseDateKey(['nightDuration', 'nightEarliestStart'].includes(item.autoConfig.comparisonType) ? shiftJournalDate(day.date, -1) : day.date)!) };
       }
       if (item.manualMode === 'count') return { ...item, isCompleted: getCheckItemCountState(item).isCompleted };
       return { ...item };

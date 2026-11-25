@@ -13,6 +13,7 @@
  * @updated 2026-08-09: Shows five history cells only for manual checks and keeps missing reviews distinct.
  * @updated 2026-08-09: Unified the header height and applied per-item template colors.
  * @updated 2026-08-10: Reads nightEarliestStart rows from the previous night's review while retaining today for other checks.
+ * @updated 2026-11-25: Reads night duration and night-earliest checks from the previous night's review.
  * @updated 2026-08-11: Keeps overview rows transparent in dark mode so the list reads as one continuous surface.
  * @updated 2026-09-08: Restores the overview scroll position after returning from item details.
  * @updated 2026-11-10: Adds a wider grouped layout for desktop screens.

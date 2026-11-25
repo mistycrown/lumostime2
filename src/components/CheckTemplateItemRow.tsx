@@ -153,6 +153,7 @@ export const CheckTemplateItemRow: React.FC<CheckTemplateItemRowProps> = ({
     const { filterExpression, comparisonType, operator, targetValue } = item.autoConfig;
     const label = (() => {
       if (comparisonType === 'duration') return '时长';
+      if (comparisonType === 'nightDuration') return '夜间时长';
       if (comparisonType === 'earliestStart') return '最早开始';
       if (comparisonType === 'latestStart') return '最晚开始';
       if (comparisonType === 'nightEarliestStart') return '夜间最早开始';
@@ -163,7 +164,7 @@ export const CheckTemplateItemRow: React.FC<CheckTemplateItemRowProps> = ({
     })();
 
     const formattedTarget = (() => {
-      if (comparisonType === 'duration') return `${targetValue}分钟`;
+      if (comparisonType === 'duration' || comparisonType === 'nightDuration') return `${targetValue}分钟`;
       if (comparisonType === 'count') return `${targetValue}次`;
       const rawMinutes = comparisonType === 'nightEarliestStart' && targetValue >= 24 * 60
         ? targetValue - 24 * 60

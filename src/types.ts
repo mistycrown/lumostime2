@@ -66,6 +66,7 @@
  * @updated 2026-04-17: Added achievement filter-duration rules with inline filter expressions.
  * @updated 2026-04-18: Expanded widget session metadata to match the slot-based widget model, including shortcut slots.
  * @updated 2026-08-10: Replaced the cross-midnight sleep rule with nightEarliestStart so split sleep records use the bedtime segment.
+ * @updated 2026-11-25: Adds nightDuration as an automatic daily-check metric.
  * @updated 2026-11-24: Manual milestone state contains only its current completion value and stages, without edit history.
  *
  * Note: update this header comment and the folder README when changing this file.
@@ -1312,7 +1313,7 @@ export interface CheckTemplateItem {
 // Automatic daily check config
 export interface AutoCheckConfig {
   filterExpression: string; // Filter expression, for example "#study %deep-work"
-  comparisonType: 'duration' | 'earliestStart' | 'latestStart' | 'nightEarliestStart' | 'earliestEnd' | 'latestEnd' | 'count'; // Metric to evaluate
+  comparisonType: 'duration' | 'nightDuration' | 'earliestStart' | 'latestStart' | 'nightEarliestStart' | 'earliestEnd' | 'latestEnd' | 'count'; // Metric to evaluate
   operator: '>=' | '<=' | '>' | '<' | '='; // Comparison operator
   targetValue: number; // Target value in minutes, clock minutes, or count
 }

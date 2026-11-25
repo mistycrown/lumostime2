@@ -11,6 +11,7 @@
  * @updated 2026-08-09: Added all-history effective-record metrics and calendar-aware completion streaks.
  * @updated 2026-08-10: Reuses resolved template items while building a history range to avoid repeated template scans.
  * @updated 2026-08-10: Re-evaluates automatic completion from live logs and anchors night-earliest checks to the previous night.
+ * @updated 2026-11-25: Displays night-duration history in minutes and anchors night checks to the previous night.
  */
 import { CheckItem, CheckTemplate, DailyReview, Log } from '../types';
 import { getLocalDateStr } from './dateUtils';
@@ -71,7 +72,7 @@ const TIME_COMPARISON_TYPES = new Set([
 export const getDailyCheckDisplayType = (item: CheckItem): DailyCheckDisplayType => {
   if (item.type === 'auto') {
     const comparisonType = item.autoConfig?.comparisonType;
-    if (comparisonType === 'duration') {
+    if (comparisonType === 'duration' || comparisonType === 'nightDuration') {
       return 'duration';
     }
     if (comparisonType === 'count') {
@@ -104,12 +105,12 @@ export const getDailyCheckTypeLabel = (item: CheckItem): string => {
   }
 };
 
-export const isNightEarliestStartCheck = (item: CheckItem): boolean => (
-  item.type === 'auto' && item.autoConfig?.comparisonType === 'nightEarliestStart'
+export const isNightCheck = (item: CheckItem): boolean => (
+  item.type === 'auto' && ['nightDuration', 'nightEarliestStart'].includes(item.autoConfig?.comparisonType || '')
 );
 
 export const getDailyCheckOverviewAnchorDate = (item: CheckItem, currentDate: Date): Date => (
-  isNightEarliestStartCheck(item) ? addDays(currentDate, -1) : currentDate
+  isNightCheck(item) ? addDays(currentDate, -1) : currentDate
 );
 
 const getTemplateItem = (checkTemplates: CheckTemplate[], itemId: string): CheckItem | null => {

@@ -215,4 +215,18 @@ describe('dailyCheckStatsUtils', () => {
     expect(getDailyCheckOverviewAnchorDate(earlySleep, overviewDate).getDate()).toBe(9);
     expect(history[0]).toMatchObject({ value: 22 * 60 + 49, isCompleted: true, hasRecord: true });
   });
+
+  it('classifies night duration as a duration metric and anchors it to the previous night', () => {
+    const nightDuration: CheckItem = {
+      id: 'night-duration',
+      content: '睡眠时长',
+      isCompleted: false,
+      type: 'auto',
+      autoConfig: { filterExpression: '#睡觉', comparisonType: 'nightDuration', operator: '>=', targetValue: 480 }
+    };
+    const overviewDate = new Date('2026-08-10T12:00:00');
+
+    expect(getDailyCheckDisplayType(nightDuration)).toBe('duration');
+    expect(getDailyCheckOverviewAnchorDate(nightDuration, overviewDate).getDate()).toBe(9);
+  });
 });

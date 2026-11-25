@@ -1,6 +1,7 @@
 /**
  * @file autoCheckUtils.ts
  * @updated 2026-08-28: Uses the previous local date when refreshing night-earliest checks from a daily review.
+ * @updated 2026-11-25: Adds cross-midnight night duration as an automatic daily-check metric.
  * @input CheckItem, Logs, FilterContext
  * @output Auto-check completion status
  * @pos Utility (Auto Check)
@@ -22,6 +23,7 @@ import { filterCountableLogs } from './statLogUtils';
  */
 interface LogStats {
   totalDuration: number; // 总时长（分钟）
+  nightDuration: number; // 夜间时长（分钟）
   earliestStart: number | null; // 最早开始时间（分钟，从 0:00 开始）
   latestStart: number | null; // 最晚开始时间（分钟）
   nightEarliestStart: number | null; // 夜间最早开始时间（18:00-次日04:00，跨零点按延长时刻比较）
@@ -33,12 +35,14 @@ interface LogStats {
 interface CachedLogStats {
   dayStats: Map<string, LogStats>;
   nightEarliestStarts: Map<string, number>;
+  nightDurations: Map<string, number>;
 }
 
 const logStatsCache = new WeakMap<Log[], WeakMap<FilterContext, Map<string, CachedLogStats>>>();
 
 const createEmptyStats = (): LogStats => ({
   totalDuration: 0,
+  nightDuration: 0,
   earliestStart: null,
   latestStart: null,
   nightEarliestStart: null,
@@ -95,7 +99,8 @@ const getCachedLogStats = (
   const condition = parseFilterExpression(filterExpression);
   const cached: CachedLogStats = {
     dayStats: new Map<string, LogStats>(),
-    nightEarliestStarts: new Map<string, number>()
+    nightEarliestStarts: new Map<string, number>(),
+    nightDurations: new Map<string, number>()
   };
 
   filterCountableLogs(logs).forEach((log) => {
@@ -136,6 +141,10 @@ const getCachedLogStats = (
     const nightDateKey = startMinutes < 4 * 60
       ? getPreviousLocalDateKey(log.startTime)
       : dayKey;
+    cached.nightDurations.set(
+      nightDateKey,
+      (cached.nightDurations.get(nightDateKey) || 0) + Math.round(log.duration / 60)
+    );
     const nightStart = timestampToNightMinutes(log.startTime);
     const existingNightStart = cached.nightEarliestStarts.get(nightDateKey);
     if (existingNightStart === undefined || nightStart < existingNightStart) {
@@ -166,6 +175,7 @@ function calculateLogStats(
 
   return {
     ...stats,
+    nightDuration: cached.nightDurations.get(targetDateKey) ?? 0,
     nightEarliestStart: cached.nightEarliestStarts.get(targetDateKey) ?? null
   };
 }
@@ -189,6 +199,8 @@ export function getAutoCheckMetricForDate(
   switch (config.comparisonType) {
     case 'duration':
       return stats.totalDuration;
+    case 'nightDuration':
+      return stats.nightDuration;
     case 'earliestStart':
       return stats.earliestStart;
     case 'latestStart':
@@ -250,7 +262,7 @@ export function evaluateAutoCheck(
  * the result is displayed in the following day's review.
  */
 export function getAutoCheckEvaluationDate(checkItem: CheckItem, targetDate: Date): Date {
-  if (checkItem.type !== 'auto' || checkItem.autoConfig?.comparisonType !== 'nightEarliestStart') {
+  if (checkItem.type !== 'auto' || !['nightDuration', 'nightEarliestStart'].includes(checkItem.autoConfig?.comparisonType || '')) {
     return targetDate;
   }
 

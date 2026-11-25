@@ -6,6 +6,7 @@
  * @description 自动日课配置编辑器 - 用于配置自动判断规则
  * @updated 2026-07-21: Added semantic dark-mode styles for automatic daily-check configuration surfaces.
  * @updated 2026-08-10: Uses nightEarliestStart configuration for split cross-midnight sleep records.
+ * @updated 2026-11-25: Adds a night-duration metric alongside total duration and night-earliest start.
  * @updated 2026-10-18: Reuses the custom-filter expression input and AND/OR syntax hint.
  */
 
@@ -64,6 +65,7 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
   // 判断类型选项
   const comparisonTypeOptions = [
     { value: 'duration', label: '总时长' },
+    { value: 'nightDuration', label: '夜间时长' },
     { value: 'earliestStart', label: '最早开始时间' },
     { value: 'latestStart', label: '最晚开始时间' },
     { value: 'nightEarliestStart', label: '夜间最早开始时间' },
@@ -74,7 +76,7 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
 
   // 运算符选项（根据类型动态变化）
   const getOperatorOptions = () => {
-    if (config.comparisonType === 'duration' || config.comparisonType === 'count') {
+    if (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration' || config.comparisonType === 'count') {
       return [
         { value: '>=', label: '大于等于' },
         { value: '<=', label: '小于等于' },
@@ -95,7 +97,7 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
 
   // 格式化目标值显示（用于规则预览）
   const formatTargetValue = (value: number): string => {
-    if (config.comparisonType === 'duration') {
+    if (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration') {
       const hours = Math.floor(value / 60);
       const mins = value % 60;
       return hours > 0 ? `${hours}小时${mins > 0 ? mins + '分钟' : ''}` : `${mins}分钟`;
@@ -140,7 +142,7 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
 
   // 获取输入框的占位符
   const getInputPlaceholder = (): string => {
-    if (config.comparisonType === 'duration') {
+    if (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration') {
       return '输入分钟数（如：240）';
     } else if (config.comparisonType === 'count') {
       return '输入次数（如：3）';
@@ -233,14 +235,14 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
               type="text"
               inputMode="numeric"
               value={
-                config.comparisonType === 'duration' || config.comparisonType === 'count'
+                config.comparisonType === 'duration' || config.comparisonType === 'nightDuration' || config.comparisonType === 'count'
                   ? (config.targetValue === 0 ? '' : config.targetValue)
                   : timeInputStr
               }
               onChange={(e) => {
                 e.stopPropagation();
                 const input = e.target.value;
-                if (config.comparisonType === 'duration' || config.comparisonType === 'count') {
+                if (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration' || config.comparisonType === 'count') {
                   // 时长和次数：直接存储数字
                   const num = parseInt(input) || 0;
                   setConfig({ ...config, targetValue: Math.max(0, num) });
@@ -259,6 +261,7 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
             />
             <p className="text-xs text-stone-400 mt-1">
               {config.comparisonType === 'duration' && '时长单位：分钟'}
+              {config.comparisonType === 'nightDuration' && '夜间时长单位：分钟'}
               {config.comparisonType === 'count' && '输入具体次数'}
               {(config.comparisonType === 'earliestStart' || 
                 config.comparisonType === 'latestStart' || 
@@ -275,6 +278,7 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
             <p>
               当 <span className="text-blue-600 font-mono">{config.filterExpression || '(未设置)'}</span> 的
               {config.comparisonType === 'duration' && '总时长'}
+              {config.comparisonType === 'nightDuration' && '夜间时长'}
               {config.comparisonType === 'earliestStart' && '最早开始时间'}
               {config.comparisonType === 'latestStart' && '最晚开始时间'}
               {config.comparisonType === 'nightEarliestStart' && '夜间最早开始时间'}
@@ -282,10 +286,10 @@ export const AutoCheckItemEditor: React.FC<AutoCheckItemEditorProps> = ({
               {config.comparisonType === 'latestEnd' && '最晚结束时间'}
               {config.comparisonType === 'count' && '次数'}
               {' '}
-              {config.operator === '>=' && (config.comparisonType === 'duration' || config.comparisonType === 'count' ? '≥' : '不早于')}
-              {config.operator === '<=' && (config.comparisonType === 'duration' || config.comparisonType === 'count' ? '≤' : '不晚于')}
-              {config.operator === '>' && (config.comparisonType === 'duration' || config.comparisonType === 'count' ? '>' : '晚于')}
-              {config.operator === '<' && (config.comparisonType === 'duration' || config.comparisonType === 'count' ? '<' : '早于')}
+              {config.operator === '>=' && (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration' || config.comparisonType === 'count' ? '≥' : '不早于')}
+              {config.operator === '<=' && (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration' || config.comparisonType === 'count' ? '≤' : '不晚于')}
+              {config.operator === '>' && (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration' || config.comparisonType === 'count' ? '>' : '晚于')}
+              {config.operator === '<' && (config.comparisonType === 'duration' || config.comparisonType === 'nightDuration' || config.comparisonType === 'count' ? '<' : '早于')}
               {config.operator === '=' && '='}
               {' '}
               <span className="text-blue-600 font-bold">

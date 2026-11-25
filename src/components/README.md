@@ -498,6 +498,7 @@ Components that form the structural or global UI elements.
 Overlay components for complex interactions.
 
 - Update 2026-08-10: `AutoCheckItemEditor.tsx` and `CheckTemplateItemRow.tsx` expose the cross-midnight sleep metric as `夜间最早开始时间`.
+- Update 2026-11-25: `AutoCheckItemEditor.tsx` and `CheckTemplateItemRow.tsx` add `夜间时长` as a minute-based metric for nightly sleep totals, alongside `夜间最早开始时间`.
 
 - `AIBackfillChatModal.tsx`: Shared AI workspace for generic chat plus the first weekly-review template conversation flow, now supporting one-step `普通对话 / 模板对话：周复盘` session creation, week-bound template sessions with direct range buttons and method selection, template-specific weekly data/context injection sourced from the shared TS weekly-review prompt constants, a composer-side `写入 AI 叙事` quick-fill path that still goes through local overwrite/merge gating before Weekly Review narrative writeback, and background assistant routing that only follows the latest user-active ordinary conversation instead of any template or assistant-only thread.
 - `AIBackfillChatModal.tsx`: The same shared AI workspace now also exposes a separate Dream system where users manage concern topics, Dream entries live under per-topic tabs, the explicit `dream` command now enters a conversational month-selection step before refreshing one chosen month of data, and ordinary foreground/background assistant turns consume Dream as read-only continuity context.
