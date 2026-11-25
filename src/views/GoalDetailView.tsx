@@ -99,7 +99,7 @@ const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>;
         <div className="flex items-center justify-between gap-3 text-[11px]"><span className="truncate text-stone-500">{stage.title}</span><span className="font-mono text-stone-600">{round(stage.used / 3600)} / {round(stage.targetValue / 3600)}h</span></div>
         <div className="h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full transition-[width]" style={{ width: `${Math.min(100, stage.ratio * 100)}%`, backgroundColor: stage.ratio > 1 ? '#b45353' : stage.ratio >= 0.8 ? '#c28a42' : colors[0] }} /></div>
       </div>)}
-      <p className="text-[11px] text-stone-400">{result.details.waterState === 'over_limit' ? '已超过本阶段时长上限，目标进度会相应下调' : result.details.waterState === 'warning' ? '已用时长达到本阶段上限的 80%' : '本阶段已用时长低于上限的 80%'}</p>
+      <p className="text-[11px] text-stone-400">{result.details.waterState === 'over_limit' ? '已超出本阶段时长上限，目标进度会相应降低' : result.details.waterState === 'warning' ? '已用时长接近本阶段上限' : '本阶段已用时长未达到上限的 80%'}</p>
     </div> : <div>
       {result.details.checkpoints?.length ? <div className="mt-5 space-y-3" role="img" aria-label={`${item.title}分阶段配额完成情况`}>
         {result.details.checkpoints.map((checkpoint, index) => { const stageTarget = checkpointTarget(item, checkpoint.startDate, checkpoint.endDate, goal); return <div key={checkpoint.id} className="space-y-1.5">
