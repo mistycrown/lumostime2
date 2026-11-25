@@ -1,5 +1,6 @@
 /**
  * @file ScopeView.tsx
+ * @updated 2026-11-25: Drops the standalone page id when embedded so the scope grid aligns with the tag grid.
  * @updated 2026-11-24: Supports the scope-data group embedded in Tags without goal summaries.
  * @updated 2026-11-08: Presents desktop scopes in a responsive two-column index.
  * @updated 2026-08-06: Added archived domain index section.
@@ -101,7 +102,7 @@ export const ScopeView: React.FC<ScopeViewProps> = ({
     return (
         <div 
             className={embedded ? 'relative' : 'relative isolate h-full bg-[#faf9f6] overflow-y-auto pb-24 no-scrollbar'}
-            id="scopes-content"
+            id={embedded ? undefined : 'scopes-content'}
         >
             {/* Scope Cards */}
             <div className={`desktop-index-grid ${embedded ? '' : 'p-6'} space-y-1`}>
