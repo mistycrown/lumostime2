@@ -1235,7 +1235,7 @@ const AppContent: React.FC = () => {
         sourceName={todos.find((todo) => todo.id === todoManager.todoToDeleteId)?.title || '待办'}
         targetLabel="待办"
         impact={todoManager.todoDeleteReferenceImpact}
-        targets={getTodoReferenceDeleteTargets(todos, todoManager.todoDeleteTargetIds)}
+        targets={getTodoReferenceDeleteTargets(todos, todoManager.todoDeleteTargetIds, normalizedTodoCategories)}
         onConfirm={todoManager.handleConfirmDeleteTodo}
         onClose={() => todoManager.setIsDeleteTodoConfirmOpen(false)}
       />

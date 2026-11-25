@@ -824,7 +824,11 @@ export const TodoBatchManageView: React.FC<TodoBatchManageViewProps> = ({ onBack
                 const sourceTodo = initialTodos.find((todo) => todo.id === todoId);
                 if (!sourceTodo) return null;
                 const deletedTodoIds = new Set(getDeletedTodoIds(initialTodos, todoDeleteReview.todos));
-                const migrationTargets = getTodoReferenceDeleteTargets(todoDeleteReview.todos, [...deletedTodoIds]);
+                const migrationTargets = getTodoReferenceDeleteTargets(
+                    todoDeleteReview.todos,
+                    [...deletedTodoIds],
+                    todoDeleteReview.categories
+                );
                 return (
                     <ReferenceDeleteModal
                         key={todoId}

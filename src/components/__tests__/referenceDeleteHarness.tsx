@@ -3,6 +3,7 @@
  * @input Real deletion dialog, todo target builder and native renderer interactions
  * @output Migration/search/back regression results and responsive screenshot checkpoints
  * @pos Test (Renderer)
+ * @updated 2026-11-25: Verifies todo migration targets are grouped under category headings.
  * @updated 2026-10-16: Covers hierarchical search, selection safety, back navigation and short viewports.
  * @updated 2026-10-16: Verifies default collapsed groups and explicit subtask expansion.
  */
@@ -12,7 +13,7 @@ import { ReferenceDeleteModal } from '../ReferenceDeleteModal';
 import { getTodoReferenceDeleteTargets, type ReferenceDeleteTarget } from '../../utils/referenceDeleteTargets';
 import { runRegisteredHardwareBackHandler } from '../../utils/hardwareBackHandlerStack';
 import type { ReferenceDeleteDecision } from '../../utils/referenceDeletion';
-import type { TodoItem } from '../../types';
+import type { TodoCategory, TodoItem } from '../../types';
 
 declare global {
   interface Window {
@@ -23,6 +24,11 @@ declare global {
 }
 
 const todo = (id: string, title: string, extra: Partial<TodoItem> = {}): TodoItem => ({ id, title, categoryId: 'reading', isCompleted: false, ...extra });
+const categories: TodoCategory[] = [
+  { id: 'reading', name: '阅读', icon: '📖' },
+  { id: 'writing', name: '写作', icon: '✍️' },
+  { id: 'exercise', name: '运动', icon: '🏃' }
+];
 const todos = [
   todo('source', '看完《百年孤独》'),
   todo('source-child', '整理百年孤独笔记', { parentTodoId: 'source' }),
@@ -30,15 +36,15 @@ const todos = [
   todo('book', '看完《活着》', { parentTodoId: 'reading', childOrder: 1 }),
   todo('history', '看完《人类简史》', { parentTodoId: 'reading', childOrder: 2 }),
   todo('notes', '阅读笔记', { parentTodoId: 'reading', childOrder: 3 }),
-  todo('writing', '写作计划'),
+  todo('writing', '写作计划', { categoryId: 'writing' }),
   todo('other-notes', '阅读笔记', { parentTodoId: 'writing' }),
-  todo('exercise', '每周运动'),
+  todo('exercise', '每周运动', { categoryId: 'exercise' }),
   todo('run', '晨跑三公里', { parentTodoId: 'exercise' }),
   todo('done', '已完成的计划', { isCompleted: true }),
   todo('open-child', '尚未整理的资料', { parentTodoId: 'done' }),
   ...Array.from({ length: 30 }, (_, index) => todo(`extra-${index}`, `其他待办 ${index + 1}`))
 ];
-let targets = getTodoReferenceDeleteTargets(todos, ['source', 'source-child']);
+let targets = getTodoReferenceDeleteTargets(todos, ['source', 'source-child'], categories);
 let isOpen = true;
 let targetLabel = '待办';
 let closeCount = 0;
@@ -64,6 +70,7 @@ const search = async (value: string) => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await delay();
 };
+const sectionHeadings = () => Array.from(host.querySelectorAll('h3')).map((heading) => heading.textContent?.trim() || '');
 const capture = async (name: string, width = 390, height = 844) => {
   window.__referenceDeleteCaptured = false;
   window.__referenceDeleteCapture = { name, width, height };
@@ -80,6 +87,7 @@ async function run() {
   check(button('确定删除')!.disabled, 'Migration must require a target');
   await capture('01-confirm');
   await click('选择待办');
+  check(sectionHeadings().join('|') === '📖阅读|✍️写作|🏃运动', 'Category headings are missing or out of order');
   check(!button('选择待办：看完《百年孤独》') && !button('选择待办：看完《百年孤独》 / 整理百年孤独笔记'), 'Deleted subtree is selectable');
   check(!host.querySelector('[aria-expanded="true"]') && !button('选择待办：阅读计划 / 看完《活着》'), 'Subtasks should be collapsed by default');
   check(button('选择待办：已完成的计划')!.disabled, 'Completed parent is selectable');
@@ -91,6 +99,7 @@ async function run() {
   await click('收起阅读计划的子任务');
   check(!button('选择待办：阅读计划 / 看完《活着》'), 'Collapse did not hide children');
   await search('活着');
+  check(sectionHeadings().join('|') === '📖阅读', 'Search lost the matching category heading');
   check(button('选择待办：阅读计划') && button('选择待办：阅读计划 / 看完《活着》'), 'Search lost parent context or collapsed match');
   check(!button('选择待办：阅读计划 / 看完《人类简史》'), 'Search included an unrelated sibling');
   await capture('03-search');
@@ -112,6 +121,7 @@ async function run() {
   check(button('选择待办：阅读计划 / 看完《人类简史》'), 'Parent search did not reveal children');
   await search('阅读笔记');
   check(button('选择待办：阅读计划 / 阅读笔记') && button('选择待办：写作计划 / 阅读笔记'), 'Duplicate child titles lost their distinct parent contexts');
+  check(sectionHeadings().join('|') === '📖阅读|✍️写作', 'Duplicate child search lost its category headings');
   await search('没有这样的任务');
   check(host.textContent?.includes('没有匹配的待办'), 'Missing empty search state');
   await click('清空搜索');

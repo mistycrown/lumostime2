@@ -1,12 +1,13 @@
 /**
  * @file referenceDeleteTargets.test.ts
- * @input Mixed-order todos, completed parents, excluded targets and search queries
- * @output Regression coverage for safe hierarchical migration target discovery
+ * @input Mixed-order todos, todo categories, completed parents, excluded targets and search queries
+ * @output Regression coverage for safe category-grouped hierarchical migration target discovery
  * @pos Test (Reference deletion)
+ * @updated 2026-11-25: Covers todo-category sections in the migration picker.
  * @updated 2026-10-16: Covers hierarchy, eligibility, ordering, contextual search and flat scope targets.
  */
 import { describe, expect, it } from 'vitest';
-import type { TodoItem } from '../types';
+import type { TodoCategory, TodoItem } from '../types';
 import { getReferenceDeleteTargetGroups, getTodoReferenceDeleteTargets } from './referenceDeleteTargets';
 
 const todo = (id: string, title: string, extra: Partial<TodoItem> = {}): TodoItem => ({
@@ -21,6 +22,10 @@ const todos = [
   todo('source', '即将删除'),
   todo('done-parent', '旧计划', { isCompleted: true }),
   todo('open-child', '待整理', { parentTodoId: 'done-parent' })
+];
+const categories: TodoCategory[] = [
+  { id: 'reading', name: '阅读', icon: '📖' },
+  { id: 'life', name: '生活', icon: '🌿' }
 ];
 
 describe('deletion migration targets', () => {
@@ -59,5 +64,44 @@ describe('deletion migration targets', () => {
     expect(getReferenceDeleteTargetGroups(targets, '不存在')).toEqual([]);
     expect(input[0].parentTodoId).toBe('missing');
     expect(getTodoReferenceDeleteTargets([todo('done', '已完成', { isCompleted: true })])).toEqual([]);
+  });
+
+  it('groups targets by todo category order while keeping root order within each category', () => {
+    const input = [
+      todo('life-late', '买牛奶', { categoryId: 'life' }),
+      todo('reading-first', '读书', { categoryId: 'reading' }),
+      todo('life-early', '散步', { categoryId: 'life' }),
+      todo('missing-category', '未归类任务', { categoryId: 'missing' })
+    ];
+    const targets = getTodoReferenceDeleteTargets(input, [], categories);
+    expect(targets.map((target) => target.id)).toEqual([
+      'reading-first', 'life-late', 'life-early', 'missing-category'
+    ]);
+    expect(getReferenceDeleteTargetGroups(targets, '').map((group) => [group.section?.name, group.target.id])).toEqual([
+      ['阅读', 'reading-first'],
+      ['生活', 'life-late'],
+      ['生活', 'life-early'],
+      ['未分类', 'missing-category']
+    ]);
+  });
+
+  it('keeps the category section on filtered and hierarchical search results', () => {
+    const input = [
+      todo('life-plan', '生活计划', { categoryId: 'life' }),
+      todo('life-child', '买牛奶', { parentTodoId: 'life-plan' }),
+      todo('reading-plan', '阅读计划', { categoryId: 'reading' }),
+      todo('reading-child', '买书', { parentTodoId: 'reading-plan' })
+    ];
+    const targets = getTodoReferenceDeleteTargets(input, [], categories);
+
+    const childMatch = getReferenceDeleteTargetGroups(targets, '牛奶');
+    expect(childMatch.map((group) => [group.section?.name, group.target.id, group.children.map((child) => child.id)])).toEqual([
+      ['生活', 'life-plan', ['life-child']]
+    ]);
+
+    const rootMatch = getReferenceDeleteTargetGroups(targets, '阅读计划');
+    expect(rootMatch.map((group) => [group.section?.name, group.target.id, group.children.map((child) => child.id)])).toEqual([
+      ['阅读', 'reading-plan', ['reading-child']]
+    ]);
   });
 });

@@ -3,6 +3,7 @@
  * @input Deleted reference metadata, hierarchical targets, and decision handlers
  * @output Migration or unlink confirmation dialog with a searchable target picker
  * @description Shared confirmation UI for scope and todo deletion reference handling.
+ * @updated 2026-11-25: Groups todo migration targets under their todo category headings.
  * @updated 2026-10-16: Replaces the flat dropdown with a searchable, collapsible parent-child picker.
  * @updated 2026-10-16: Collapses subtasks by default and expands matching groups only while searching.
  */
@@ -130,25 +131,34 @@ export const ReferenceDeleteModal: React.FC<ReferenceDeleteModalProps> = ({
               </div>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2">
-              {groups.map(({ target, children }) => {
+              {groups.map(({ target, children, section }, index) => {
                 const expanded = Boolean(search.trim()) || expandedIds.includes(target.id);
+                const showSection = Boolean(section && section.id !== groups[index - 1]?.section?.id);
                 return (
-                  <div key={target.id} className="border-b border-stone-100 py-1 last:border-0">
-                    <div className="flex items-center">
-                      {children.length > 0 && (
-                        <button type="button" aria-label={`${expanded ? '收起' : '展开'}${target.name}的子任务`} aria-expanded={expanded} disabled={Boolean(search.trim())} onClick={() => setExpandedIds((ids) => ids.includes(target.id) ? ids.filter((id) => id !== target.id) : [...ids, target.id])} className="flex h-11 w-8 shrink-0 items-center justify-center rounded-lg text-stone-400 enabled:hover:bg-stone-100">
-                          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                        </button>
-                      )}
-                      {renderTarget(target)}
-                      {children.length > 0 && <span className="shrink-0 px-2 text-xs tabular-nums text-stone-400">{children.length}</span>}
-                    </div>
-                    {expanded && children.length > 0 && (
-                      <div className="mb-2 ml-4 border-l border-stone-200 pl-4">
-                        {children.map((child) => <div key={child.id} className="flex">{renderTarget(child, target.name)}</div>)}
-                      </div>
+                  <React.Fragment key={target.id}>
+                    {showSection && section && (
+                      <h3 className="flex items-center gap-2 px-1 pb-1 pt-4 text-xs font-bold text-stone-400 first:pt-2">
+                        {section.icon && <span className="shrink-0">{section.icon}</span>}
+                        <span className="min-w-0 break-words">{section.name}</span>
+                      </h3>
                     )}
-                  </div>
+                    <div className="border-b border-stone-100 py-1 last:border-0">
+                      <div className="flex items-center">
+                        {children.length > 0 && (
+                          <button type="button" aria-label={`${expanded ? '收起' : '展开'}${target.name}的子任务`} aria-expanded={expanded} disabled={Boolean(search.trim())} onClick={() => setExpandedIds((ids) => ids.includes(target.id) ? ids.filter((id) => id !== target.id) : [...ids, target.id])} className="flex h-11 w-8 shrink-0 items-center justify-center rounded-lg text-stone-400 enabled:hover:bg-stone-100">
+                            {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          </button>
+                        )}
+                        {renderTarget(target)}
+                        {children.length > 0 && <span className="shrink-0 px-2 text-xs tabular-nums text-stone-400">{children.length}</span>}
+                      </div>
+                      {expanded && children.length > 0 && (
+                        <div className="mb-2 ml-4 border-l border-stone-200 pl-4">
+                          {children.map((child) => <div key={child.id} className="flex">{renderTarget(child, target.name)}</div>)}
+                        </div>
+                      )}
+                    </div>
+                  </React.Fragment>
                 );
               })}
               {groups.length === 0 && <p role="status" className="py-12 text-center text-sm text-stone-400">{search.trim() ? `没有匹配的${targetLabel}` : `暂无可迁移的${targetLabel}`}</p>}
