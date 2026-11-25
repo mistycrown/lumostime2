@@ -24,9 +24,9 @@ export function createGoalExamples(now = new Date()): GoalV2[] {
         { id: 'example-habit', title: '学习日课保持 80%', kind: 'habit_rate', habitId: 'i5', targetRate: 0.8, weight: 1, order: 2 },
         { id: 'example-stages', title: '初稿结果节点', kind: 'manual_milestone', inputType: 'stages', weight: 1, order: 3,
           stages: [
-            { id: 'example-outline', title: '确认提纲', weight: 1, isCompleted: true, completedAt: now.toISOString(), dueDate: day(6), note: '导师已确认方向。' },
-            { id: 'example-draft', title: '完成初稿', weight: 1, isCompleted: true, completedAt: now.toISOString(), dueDate: day(20) },
-            { id: 'example-revision', title: '完成修改并提交', weight: 2, isCompleted: false, dueDate: day(27) }
+            { id: 'example-outline', title: '确认提纲', weight: 1, isCompleted: true, completedAt: now.toISOString(), note: '导师已确认方向。' },
+            { id: 'example-draft', title: '完成初稿', weight: 1, isCompleted: true, completedAt: now.toISOString() },
+            { id: 'example-revision', title: '完成修改并提交', weight: 2, isCompleted: false }
           ] }
       ]
     },
@@ -49,10 +49,10 @@ export function createGoalExamples(now = new Date()): GoalV2[] {
           checkpoints: [0, 1, 2, 3].map((index) => ({ id: `example-limit-week-${index}`, title: `第 ${index + 1} 周`, startDate: day(index * 7), endDate: day(index * 7 + 6), targetValue: 18000, weight: 1 })) },
         { id: 'example-notes', title: '整理学习笔记集', kind: 'manual_milestone', inputType: 'stages', weight: 1, order: 1,
           stages: [
-            { id: 'example-notes-topics', title: '确定笔记选题', weight: 1, isCompleted: true, dueDate: day(6) },
-            { id: 'example-notes-sort', title: '整理已有素材', weight: 1, isCompleted: true, dueDate: day(13) },
-            { id: 'example-notes-write', title: '完成笔记写作', weight: 2, isCompleted: false, dueDate: day(20) },
-            { id: 'example-notes-publish', title: '校对并汇总成集', weight: 1, isCompleted: false, dueDate: day(27) }
+            { id: 'example-notes-topics', title: '确定笔记选题', weight: 1, isCompleted: true, completedAt: now.toISOString() },
+            { id: 'example-notes-sort', title: '整理已有素材', weight: 1, isCompleted: true, completedAt: now.toISOString() },
+            { id: 'example-notes-write', title: '完成笔记写作', weight: 2, isCompleted: false },
+            { id: 'example-notes-publish', title: '校对并汇总成集', weight: 1, isCompleted: false }
           ] },
         { id: 'example-confirm', title: '完成月末复盘', kind: 'manual_milestone', inputType: 'boolean', isCompleted: false, weight: 1, order: 2 }
       ]

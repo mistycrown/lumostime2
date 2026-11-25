@@ -47,6 +47,15 @@ const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 te
 const dateDigits = (value: string): string => value.replaceAll('-', '');
 const calendarDate = (digits: string): string => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
 const round = (value: number): number => Number(value.toFixed(1));
+const completionDateLabel = (timestamp?: string): string => {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return '完成于 ' + year + '-' + month + '-' + day;
+};
 const dateOrdinal = (value: string): number => {
   const [year, month, day] = value.split('-').map(Number);
   return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
@@ -234,10 +243,10 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
   };
 
   const renderMilestoneSummary = (item: Extract<GoalItem, { kind: 'manual_milestone' }>, result: GoalItemEvaluation, color: string) => {
-    if (item.inputType === 'boolean') return <div className="mt-5 flex items-center gap-3 border-y border-stone-100 py-4"><GoalCheckbox color={color} checked={item.isCompleted === true} onChange={(checked) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: checked } : current)} label="完成此成果" /><span className="text-sm text-stone-600">完成此成果</span></div>;
+    if (item.inputType === 'boolean') return <div className="mt-5 flex items-center gap-3 border-y border-stone-100 py-4"><GoalCheckbox color={color} checked={item.isCompleted === true} onChange={(checked) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: checked, completedAt: checked ? timestamp() : undefined } : current)} label="完成此成果" /><span className="text-sm text-stone-600">完成此成果{item.isCompleted && item.completedAt && <span className="ml-2 text-xs text-stone-400">{completionDateLabel(item.completedAt)}</span>}</span></div>;
     const stages = item.stages || [];
     return <div className="mt-5 border-y border-stone-100 py-4"><div><p className="font-mono text-lg text-stone-800">{result.current}<span className="text-sm text-stone-400"> / {stages.length} 阶段</span></p><div role="img" aria-label={`${item.title}阶段权重进度`} className="mt-2 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-stone-100">{stages.map((stage) => <span key={stage.id} title={`${stage.title} · 权重 ${stage.weight} · ${stage.isCompleted ? '已完成' : '待完成'}`} className={`h-full ${stage.isCompleted ? 'bg-stone-600' : 'bg-stone-200'}`} style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : undefined }} />)}</div></div>
-      <div className="mt-4 divide-y divide-stone-100">{stages.slice(0, visibleItemCounts[item.id] || 12).map((stage) => <div key={stage.id} className="flex items-start gap-3 py-3 text-sm"><GoalCheckbox color={color} className="mt-0.5" checked={stage.isCompleted} onChange={(completed) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, stages: current.stages?.map((entry) => entry.id === stage.id ? { ...entry, isCompleted: completed, completedAt: completed ? timestamp() : undefined } : entry) } : current)} label={`完成阶段：${stage.title}`} /><span className="min-w-0 flex-1 text-stone-600">{stage.title}<span className="ml-2 text-xs text-stone-400">权重 {stage.weight}{stage.dueDate && ` · ${stage.dueDate}`}</span>{stage.note && <span className="mt-1 block text-xs text-stone-400">{stage.note}</span>}</span><span className={`shrink-0 text-[10px] ${stage.isCompleted ? 'text-stone-500' : 'text-stone-300'}`}>{stage.isCompleted ? '已完成' : '待推进'}</span></div>)}{stages.length > (visibleItemCounts[item.id] || 12) && <button type="button" onClick={() => setVisibleItemCounts((previous) => ({ ...previous, [item.id]: (previous[item.id] || 12) + 12 }))} className="py-3 text-xs text-stone-500">再显示 12 个阶段</button>}</div>
+      <div className="mt-4 divide-y divide-stone-100">{stages.slice(0, visibleItemCounts[item.id] || 12).map((stage) => <div key={stage.id} className="flex items-start gap-3 py-3 text-sm"><GoalCheckbox color={color} className="mt-0.5" checked={stage.isCompleted} onChange={(completed) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, stages: current.stages?.map((entry) => entry.id === stage.id ? { ...entry, isCompleted: completed, completedAt: completed ? timestamp() : undefined } : entry) } : current)} label={`完成阶段：${stage.title}`} /><span className="min-w-0 flex-1 text-stone-600">{stage.title}<span className="ml-2 text-xs text-stone-400">权重 {stage.weight}{stage.isCompleted && completionDateLabel(stage.completedAt) && ' · ' + completionDateLabel(stage.completedAt)}</span>{stage.note && <span className="mt-1 block text-xs text-stone-400">{stage.note}</span>}</span><span className={`shrink-0 text-[10px] ${stage.isCompleted ? 'text-stone-500' : 'text-stone-300'}`}>{stage.isCompleted ? '已完成' : '待推进'}</span></div>)}{stages.length > (visibleItemCounts[item.id] || 12) && <button type="button" onClick={() => setVisibleItemCounts((previous) => ({ ...previous, [item.id]: (previous[item.id] || 12) + 12 }))} className="py-3 text-xs text-stone-500">再显示 12 个阶段</button>}</div>
     </div>;
   };
 

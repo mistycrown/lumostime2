@@ -32,4 +32,12 @@ describe('validateGoalV2', () => {
     expect(validateGoalV2(goal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'habit', targetRate: 0, weight: 1, order: 0 }]))).toContain('达成率');
     expect(validateGoalV2(goal([{ id: 'milestone', title: 'Milestone', kind: 'manual_milestone', inputType: 'stages', stages: [], weight: 1, order: 0 }]))).toContain('里程碑阶段');
   });
+
+  it('stores actual milestone completion timestamps instead of planned stage dates', () => {
+    const item = { id: 'milestone', title: 'Milestone', kind: 'manual_milestone', inputType: 'stages', weight: 1, order: 0, stages: [
+      { id: 'stage', title: 'Submit draft', isCompleted: true, completedAt: '2026-01-10T12:00:00.000Z', weight: 1 }
+    ] } satisfies GoalV2['items'][number];
+    expect(validateGoalV2(goal([item]))).toBeNull();
+    expect(validateGoalV2(goal([{ ...item, stages: [{ ...item.stages[0], completedAt: 'not-a-timestamp' }] }]))).toContain('完成日期');
+  });
 });

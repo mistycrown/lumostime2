@@ -383,7 +383,6 @@ export interface MilestoneStage {
   title: string;
   isCompleted: boolean;
   completedAt?: string;
-  dueDate?: string;
   weight: number;
   note?: string;
 }
@@ -392,6 +391,7 @@ export interface ManualMilestoneGoalItem extends GoalItemBase {
   kind: 'manual_milestone';
   inputType: 'boolean' | 'stages';
   isCompleted?: boolean;
+  completedAt?: string;
   stages?: MilestoneStage[];
 }
 

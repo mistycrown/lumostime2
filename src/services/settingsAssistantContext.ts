@@ -179,7 +179,7 @@ export function readSettingsAssistantContext(
                 ? { mode: item.mode, parentTodoId: item.parentTodoId, targetValue: item.targetValue, filterExpression: item.filterExpression }
                 : item.kind === 'habit_rate'
                   ? { habitId: item.habitId, targetRate: item.targetRate }
-                  : { inputType: item.inputType, isCompleted: item.isCompleted, stages: item.stages?.map((stage) => ({ id: stage.id, title: stage.title, weight: stage.weight, dueDate: stage.dueDate })) })
+                  : { inputType: item.inputType, isCompleted: item.isCompleted, completedAt: item.completedAt, stages: item.stages?.map((stage) => ({ id: stage.id, title: stage.title, weight: stage.weight, completedAt: stage.completedAt })) })
           }))
         }));
         return { ...pageItems(source, items, request.offset, request.limit), offset: request.offset ?? 0, collectionRevision: revisionOf(items) };

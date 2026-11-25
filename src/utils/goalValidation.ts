@@ -39,9 +39,12 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
     } else if (item.kind === 'habit_rate') {
       if (!text(item.habitId) || !finite(item.targetRate) || item.targetRate < 0.01 || item.targetRate > 1) return '请选择日课，目标达成率须为 1% 至 100%';
     } else if (item.kind === 'manual_milestone') {
-      if (item.inputType === 'boolean') { if (item.isCompleted !== undefined && typeof item.isCompleted !== 'boolean') return '勾选状态无效'; }
+      if (item.inputType === 'boolean') {
+        if (item.isCompleted !== undefined && typeof item.isCompleted !== 'boolean') return '勾选状态无效';
+        if (item.completedAt !== undefined && (typeof item.completedAt !== 'string' || !Number.isFinite(Date.parse(item.completedAt)))) return '完成日期无效';
+      }
       else if (item.inputType === 'stages') {
-        if (!Array.isArray(item.stages) || !item.stages.length || item.stages.some((stage) => !object(stage) || !text(stage.id) || !text(stage.title) || !positive(stage.weight) || typeof stage.isCompleted !== 'boolean' || stage.dueDate !== undefined && !isGoalCalendarDate(stage.dueDate))) return '里程碑阶段须有名称、正数权重和合法预期日期';
+        if (!Array.isArray(item.stages) || !item.stages.length || item.stages.some((stage) => !object(stage) || !text(stage.id) || !text(stage.title) || !positive(stage.weight) || typeof stage.isCompleted !== 'boolean' || stage.completedAt !== undefined && (typeof stage.completedAt !== 'string' || !Number.isFinite(Date.parse(stage.completedAt))))) return '里程碑阶段须有名称和正数权重；完成日期由勾选自动记录';
         if (new Set(item.stages.map((stage) => stage.id)).size !== item.stages.length) return '里程碑阶段 ID 不能重复';
       } else return '里程碑形态无效';
     } else return '推进项类型无效';
