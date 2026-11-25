@@ -1,5 +1,6 @@
 /**
  * @file DesktopMonthCalendar.tsx
+ * @updated 2026-11-25: Draws drop targets with a thin neutral outline instead of a heavy dark ring.
  * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
  * @updated 2026-11-20: Uses current task completion for month cells and trace bars.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
@@ -459,7 +460,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                         `relative z-0 flex min-h-0 flex-col border-b border-r ${isDark ? 'border-stone-800/50' : 'border-stone-200/35'} bg-transparent text-left transition-colors duration-200`,
                         isToday ? `z-10 ring-1 ring-inset ${isDark ? 'ring-stone-500/80' : 'ring-stone-400'}` : '',
                         selectedDateKey === dateKey ? 'bg-stone-200/20 ring-1 ring-inset ring-stone-400' : '',
-                        dragTargetDate === dateKey ? (isDark ? 'bg-stone-800/35 ring-2 ring-inset ring-stone-500/60' : 'bg-[rgba(250,249,246,0.32)] ring-2 ring-inset ring-stone-800/75') : ''
+                        dragTargetDate === dateKey ? (isDark ? 'bg-stone-800/35 ring-1 ring-inset ring-stone-500/60' : 'bg-stone-200/30 ring-1 ring-inset ring-stone-400') : ''
                       ].join(' ')}
                       style={{
                         paddingTop: `${MONTH_CELL_VERTICAL_PADDING_PX}px`,

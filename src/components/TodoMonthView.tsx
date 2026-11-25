@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-25: Matches month drop targets to the thin neutral outline used by the desktop calendar.
  * @updated 2026-11-25: Derives each month entry's completion from its own occurrence date and distinguishes recurring completion.
  * @updated 2026-11-20: Uses current task completion for month cells, trace bars, and expanded-day titles.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
@@ -1470,7 +1471,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
                             !isCurrentMonth ? 'bg-[rgba(245,244,240,0.14)]' : 'bg-transparent',
                             isToday ? 'z-10 ring-1 ring-inset ring-stone-400' : '',
                             isSelected && !isToday ? 'bg-[rgba(255,255,255,0.22)]' : '',
-                            dragTargetDate === dateKey ? 'bg-[rgba(250,249,246,0.32)] ring-2 ring-inset ring-stone-800/75' : ''
+                            dragTargetDate === dateKey ? 'bg-stone-200/30 ring-1 ring-inset ring-stone-400' : ''
                           ].join(' ')}
                           style={{
                             paddingTop: `${MONTH_VIEW_CELL_VERTICAL_PADDING_PX}px`,
