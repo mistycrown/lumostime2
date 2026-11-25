@@ -1,5 +1,6 @@
 /**
  * @file DesktopMonthCalendar.tsx
+ * @updated 2026-11-25: Removes date-cell selection callbacks and keeps double-click day creation.
  * @updated 2026-11-25: Draws drop targets with a thin neutral outline instead of a heavy dark ring.
  * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
  * @updated 2026-11-20: Uses current task completion for month cells and trace bars.
@@ -89,9 +90,6 @@ interface DesktopMonthCalendarProps {
   todoCategories?: TodoCategory[];
   entryBackgroundOpacity?: number;
   hideTraceTypes?: boolean;
-  selectedDateKey?: string | null;
-  onSelectDay?: (dateKey: string) => void;
-  onSelectedDayEntriesChange?: (entries: TodoDateEntry[]) => void;
   onOpenDay?: (dateKey: string) => void;
 }
 
@@ -138,9 +136,6 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
   entryBackgroundOpacity = 0.08,
   hideTraceTypes = false,
   onWheelPageChange,
-  selectedDateKey,
-  onSelectDay,
-  onSelectedDayEntriesChange,
   onOpenDay
 }) => {
   const { protectText } = usePrivacyText();
@@ -269,9 +264,6 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
     ]));
   }, [dateKeys, hideTraceTypes, logs, todos]);
 
-  useEffect(() => {
-    onSelectedDayEntriesChange?.(selectedDateKey ? entriesByDate[selectedDateKey] || [] : []);
-  }, [entriesByDate, onSelectedDayEntriesChange, selectedDateKey]);
   const calendarWeeks = useMemo(
     () => Array.from({ length: weeksPerPage }, (_, index) => (
       calendarDays.slice(index * 7, (index + 1) * 7)
@@ -433,7 +425,6 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                     <div
                       key={dateKey}
                       data-month-drop-date={dateKey}
-                      onClick={onSelectDay ? () => onSelectDay(dateKey) : undefined}
                       onDoubleClick={onOpenDay ? (event) => {
                         if ((event.target as HTMLElement).closest('button, [draggable="true"]')) return;
                         onOpenDay(dateKey);
@@ -459,7 +450,6 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                       className={[
                         `relative z-0 flex min-h-0 flex-col border-b border-r ${isDark ? 'border-stone-800/50' : 'border-stone-200/35'} bg-transparent text-left transition-colors duration-200`,
                         isToday ? `z-10 ring-1 ring-inset ${isDark ? 'ring-stone-500/80' : 'ring-stone-400'}` : '',
-                        selectedDateKey === dateKey ? 'bg-stone-200/20 ring-1 ring-inset ring-stone-400' : '',
                         dragTargetDate === dateKey ? (isDark ? 'bg-stone-800/35 ring-1 ring-inset ring-stone-500/60' : 'bg-stone-200/30 ring-1 ring-inset ring-stone-400') : ''
                       ].join(' ')}
                       style={{
@@ -471,9 +461,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                         className="flex justify-start px-2"
                         style={{ minHeight: `${MONTH_DAY_NUMBER_ROW_HEIGHT_PX}px` }}
                       >
-                        <button type="button" disabled={!onSelectDay} aria-label={onSelectDay ? `查看 ${dateKey} 排期` : undefined}
-                          onClick={onSelectDay ? (event) => { event.stopPropagation(); onSelectDay(dateKey); } : undefined}
-                          className="flex items-center gap-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400">
+                        <span className="flex items-center gap-1">
                           <span
                             className={`rounded-sm text-[1.02rem] leading-none ${isDark ? 'text-stone-100' : 'text-stone-800'}`}
                             style={{
@@ -488,7 +476,7 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                               {getCalendarLunarLabel(day)}
                             </span>
                           )}
-                        </button>
+                        </span>
                       </div>
 
                       <div
@@ -598,11 +586,9 @@ export const DesktopMonthCalendar: React.FC<DesktopMonthCalendarProps> = ({
                         })}
 
                         {hiddenCount > 0 && (
-                          <button type="button" disabled={!onSelectDay}
-                            onClick={onSelectDay ? (event) => { event.stopPropagation(); onSelectDay(dateKey); } : undefined}
-                            className={`text-left pl-[5px] pt-0.5 text-[0.53rem] font-bold uppercase tracking-[0.14em] ${isDark ? 'text-stone-500' : 'text-stone-400'}`}>
+                          <span className={`text-left pl-[5px] pt-0.5 text-[0.53rem] font-bold uppercase tracking-[0.14em] ${isDark ? 'text-stone-500' : 'text-stone-400'}`}>
                             +{hiddenCount}
-                          </button>
+                          </span>
                         )}
                       </div>
 

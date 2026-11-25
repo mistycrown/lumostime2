@@ -181,9 +181,7 @@ async function run() {
       targetDate = today;
       const cell = document.querySelector<HTMLElement>(`[data-month-drop-date="${targetDate}"]`);
       check(cell, 'Missing month cell');
-      cell!.click();
-      await delay();
-      trigger = document.querySelector<HTMLElement>('.desktop-month-day-entry') || Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === '每日阅读');
+      trigger = Array.from(cell!.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === '每日阅读');
     }
     check(trigger && targetDate, 'Missing ' + mode + ' dated action trigger');
     trigger!.click();

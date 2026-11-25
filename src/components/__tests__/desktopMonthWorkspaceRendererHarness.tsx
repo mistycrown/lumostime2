@@ -95,14 +95,11 @@ async function run() {
   check(document.querySelector('.desktop-month-sidebar-tabs')?.textContent === 'maybearrangedue', 'Desktop planning labels');
   checkTitleDecoration(document.querySelector(`[data-month-drop-date="${dayKey}"]`)!, '提交项目报告', 'line-through');
   await click(`[data-month-drop-date="${dayKey}"]`);
-  await until(() => document.querySelector('.desktop-month-day-entry'), 'Desktop day details');
-  check(document.querySelector('.desktop-month-sidebar')?.textContent?.includes('准备研究资料'), 'Day details contain the actual task');
-  const desktopDayDetails = document.querySelector('.desktop-month-sidebar')!;
-  checkTitleDecoration(desktopDayDetails, '提交项目报告', 'line-through');
-  checkTitleDecoration(desktopDayDetails, '准备研究资料', 'none');
-  await click('[aria-label="返回待排期列表"]');
+  check(Boolean(document.querySelector('.desktop-month-sidebar-tabs')), 'Planning tabs stay visible after a date click');
+  check(!document.querySelector('.desktop-month-day-heading'), 'Date click no longer opens day details');
+  check(document.querySelector('.desktop-month-sidebar')?.textContent?.includes('准备研究资料'), 'Planning list stays visible after a date click');
   await capture('desktop-month');
-  passed.push('Desktop planning/day-detail sidebars share the week-paged calendar');
+  passed.push('Desktop month sidebar always shows the grouped planning list');
 
   await click('[data-schedule-calendar-trigger]');
   await click('button[title="快速切换月份"]');
@@ -147,7 +144,7 @@ async function run() {
   check(localStorage.getItem('todoMonthViewMarkerColorMode') === 'category', 'Shared color mode is persisted');
   check(!document.querySelector(`[data-month-drop-date="${dayKey}"]`)?.textContent?.includes('隐藏事项'), 'Hidden filter applies to calendar entries');
   await click(`[data-month-drop-date="${dayKey}"]`);
-  check(!document.querySelector('.desktop-month-sidebar')?.textContent?.includes('隐藏事项'), 'Day details use the same filter');
+  check(Boolean(document.querySelector('.desktop-month-sidebar-tabs')), 'Date click keeps the planning sidebar');
   await click('[aria-label="显示设置"]');
   await clickText('显示筛选');
   check(document.querySelector('.desktop-month-display-settings')?.textContent?.includes('保留事项'), 'Existing display-filter presets are available on desktop');
@@ -166,7 +163,7 @@ async function run() {
   await click('[aria-label="显示设置"]');
   await clickText('不筛选');
   await click('[aria-label="显示设置"]');
-  passed.push('Desktop shares mobile color settings and both filter modes; day details honor filters');
+  passed.push('Desktop shares mobile color settings and both filter modes; the month rail stays on the planning list');
 
   await resize(390);
   await until(() => !document.querySelector('.desktop-month-workspace'), 'Original mobile calendar mounted');

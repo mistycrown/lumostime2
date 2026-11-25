@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-25: The wide-screen month planner keeps its right rail on the grouped planning list; date clicks no longer switch it to a single-day schedule view.
+
 Update 2026-11-25: The wide-screen `待办视图` menu shows a `批量管理` entry in list mode that opens `TodoBatchManageView` through the existing todo-management route; schedule subviews keep the menu view-only.
 
 Update 2026-11-24: The goal overview uses the approved guide titled “新版目标功能使用说明”. Goal detail has details, items and progress-chart tabs with no bottom navigation. Manual milestones expose only boolean and stage checkboxes. See `docs/design/goal-frontend-demo-brief.md` for the current data and interaction contract.

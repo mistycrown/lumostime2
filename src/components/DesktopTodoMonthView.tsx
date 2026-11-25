@@ -1,6 +1,6 @@
 /**
  * @file DesktopTodoMonthView.tsx
- * @updated 2026-11-25: Groups selected-day entries by category with the same compact rows as the planning sidebar.
+ * @updated 2026-11-25: Keeps the sidebar on the grouped planning list and removes the date-click day-detail panel.
  * @updated 2026-11-25: Uses the selected entry's occurrence date for completed styling.
  * @updated 2026-11-20: Strikes through completed task titles in the selected-day sidebar.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
@@ -20,12 +20,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTodoScheduleRail } from '../hooks/useTodoScheduleRail';
 import { TodoScheduleRailDivider } from './TodoScheduleRailDivider';
 import { addWeeks, format, startOfWeek, subWeeks } from 'date-fns';
-import { ChevronDown, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ChevronDown, PanelRightClose, PanelRightOpen, Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { TodoCategoryMarker } from './TodoCategoryMarker';
 import { DesktopMonthCalendar } from '../views/desktop/DesktopMonthCalendar';
 import { buildDesktopMonthSidebarSections, DesktopMonthSidebarTab } from '../utils/desktopMonthWidgetSidebarUtils';
-import { formatTodoOccurrenceTitle, getTodayDateKey, isTodoScheduleEntryCompleted, parseDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
-import { TODO_SCHEDULE_BADGES } from '../utils/todoScheduleLabels';
+import { TodoDateEntry } from '../utils/todoScheduleUtils';
 import { TodoScheduleToolbar, TodoScheduleLockButton, TODO_SCHEDULE_TOOL_CLASS } from './TodoScheduleToolbar';
 import { TodoMonthViewProps } from './TodoMonthView';
 import { TodoScheduleTypeColorSettings as TodoScheduleTypeColorSettingsPanel } from './TodoScheduleTypeColorSettings';
@@ -47,14 +46,11 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
   const { protectText } = usePrivacyText();
   const workspaceRef = useRef<HTMLElement>(null);
   const rail = useTodoScheduleRail(workspaceRef);
-  const { todos, logs, todoCategories, activityCategories, scopes, referenceDate, entryJumpSignal, onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false } = props;
-  const todayDateKey = getTodayDateKey();
+  const { todos, logs, todoCategories, activityCategories, scopes, referenceDate, onMoveScheduleEntry, onOpenTodo, onOpenDay, isScheduleLocked = false } = props;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('todoDesktopMonthSidebarCollapsed') === 'true');
   const [activeTab, setActiveTab] = useState<DesktopMonthSidebarTab>('scheduled');
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingType, setDraggingType] = useState<DesktopMonthSidebarTab | null>(null);
-  const [dayEntries, setDayEntries] = useState<TodoDateEntry[]>([]);
   const [showDisplaySettings, setShowDisplaySettings] = useState(false);
   const [pageStartDate, setPageStartDate] = useState(() => startOfWeek(referenceDate, { weekStartsOn: 1 }));
   const [markerColorMode, setMarkerColorMode] = useState<'schedule' | 'category'>(() => localStorage.getItem(COLOR_MODE_KEY) === 'category' ? 'category' : 'schedule');
@@ -80,7 +76,6 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
   const [collapsedParentsState, setCollapsedParentsState] = useState<Set<string>>(() => new Set());
   const referenceTime = referenceDate.getTime();
 
-  useEffect(() => { setSelectedDay(null); }, [referenceTime, entryJumpSignal]);
   useEffect(() => { localStorage.setItem('todoDesktopMonthSidebarCollapsed', String(sidebarCollapsed)); }, [sidebarCollapsed]);
   useEffect(() => { if (isScheduleLocked) { setDraggingId(null); setDraggingType(null); } }, [isScheduleLocked]);
   useEffect(() => { setPageStartDate(startOfWeek(referenceDate, { weekStartsOn: 1 })); }, [referenceTime]);
@@ -102,19 +97,6 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
     });
   }, [activityCategories, filterExpression, filterMode, scopes, todoCategories, todos]);
   const sections = useMemo(() => buildDesktopMonthSidebarSections(todos, todoCategories, activeTab), [todos, todoCategories, activeTab]);
-  const daySections = useMemo(() => {
-    const categoryLookup = new Map(todoCategories.map((category) => [category.id, category]));
-    const categoryOrder = new Map(todoCategories.map((category, index) => [category.id, index]));
-    const groups = new Map<string, TodoDateEntry[]>();
-    dayEntries.forEach(entry => {
-      const key = entry.todo.categoryId || '__uncategorized__';
-      groups.set(key, [...(groups.get(key) || []), entry]);
-    });
-    return Array.from(groups.entries())
-      .sort(([leftId], [rightId]) => (categoryOrder.get(leftId) ?? Number.MAX_SAFE_INTEGER) - (categoryOrder.get(rightId) ?? Number.MAX_SAFE_INTEGER))
-      .map(([categoryId, entries]) => ({ categoryId, title: categoryLookup.get(categoryId)?.name || '未分组', entries }));
-  }, [dayEntries, todoCategories]);
-  const showDay = (dateKey: string | null) => { setSelectedDay(dateKey); if (dateKey) setSidebarCollapsed(false); };
   const stopDrag = () => { setDraggingId(null); setDraggingType(null); };
   const externalDraggingEntry = useMemo<TodoDateEntry | null>(() => {
     const todo = todos.find(item => item.id === draggingId);
@@ -228,49 +210,28 @@ export const DesktopTodoMonthView: React.FC<TodoMonthViewProps> = props => {
             onMoveScheduleEntry={moveEntry} externalDraggingTodoId={draggingId} externalDraggingType={draggingType}
             onOpenTodo={(todo, _anchor, occurrenceDateKey) => onOpenTodo?.(todo, occurrenceDateKey)}
             isScheduleLocked={isScheduleLocked} markerColorMode={markerColorMode} todoCategories={todoCategories} hideTraceTypes={hideTraceTypes}
-            selectedDateKey={selectedDay} onSelectDay={showDay} onOpenDay={onOpenDay}
-            onSelectedDayEntriesChange={setDayEntries}
+            onOpenDay={onOpenDay}
             onWheelPageChange={direction => setPageStartDate(value => direction === 'next' ? addWeeks(value, 1) : subWeeks(value, 1))} />
         </div>
-        {!sidebarCollapsed && <aside data-schedule-rail className="desktop-month-sidebar" aria-label={selectedDay ? '当日排期详情' : '待排期任务'}>
+        {!sidebarCollapsed && <aside data-schedule-rail className="desktop-month-sidebar" aria-label="待排期任务">
           <TodoScheduleRailDivider {...rail} />
-          {selectedDay ? <>
-            <div className="desktop-month-day-heading"><h3>{format(parseDateKey(selectedDay)!, 'M月d日')}<span>{dayEntries.length} 项</span></h3><div className="desktop-month-day-actions"><button type="button" aria-label="返回待排期列表" title="返回待排期列表" onClick={() => setSelectedDay(null)}><X size={16} /></button><button type="button" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div></div>
-            <div className="desktop-month-sidebar-scroll">
-              {daySections.length ? daySections.map(section => <section key={section.categoryId} className="desktop-month-task-group">
-                <h3><PrivacyText kind="group">{section.title}</PrivacyText></h3>
-                {section.entries.map((entry) => (
-                  <button type="button" key={`${entry.todo.id}-${entry.occurrenceDateKey || ''}-${entry.primaryKind}`} className="desktop-month-day-entry"
-                    onClick={() => onOpenTodo?.(entry.todo, entry.occurrenceDateKey || selectedDay || undefined)}>
-                    <TodoCategoryMarker categoryId={entry.todo.categoryId} color={todoCategories.find((category) => category.id === entry.todo.categoryId)?.color} />
-                    <span className={`desktop-month-day-entry-title ${isTodoScheduleEntryCompleted(entry, selectedDay || todayDateKey) ? 'line-through' : ''}`}>
-                      <PrivacyText>{formatTodoOccurrenceTitle(entry.todo, entry.occurrenceDateKey)}</PrivacyText>
-                    </span>
-                    <small>{TODO_SCHEDULE_BADGES.filter(badge => entry.badges[badge.key]).map(badge => badge.label).join(' / ')}</small>
-                  </button>
-                ))}
-              </section>) : <p className="desktop-month-empty">当天暂无排期</p>}
-            </div>
-            <button type="button" className="desktop-month-add-day" onClick={() => onOpenDay?.(selectedDay)}><Plus size={15} />添加排期</button>
-          </> : <>
-            <div className="desktop-month-sidebar-tabs" role="group" aria-label="排期类型">{tabs.map(tab => <button type="button" key={tab.value} aria-pressed={activeTab === tab.value} onClick={() => { stopDrag(); setActiveTab(tab.value); }}>{tab.label}</button>)}<button type="button" className="!flex-none !w-7 text-stone-400" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div>
-            <div className="desktop-month-sidebar-scroll">
-              {sections.length ? sections.map(section => <section key={section.categoryId} className="desktop-month-task-group"><h3><PrivacyText kind="group">{section.title}</PrivacyText></h3>
-                {section.rows.filter(row => row.level !== 1 || !row.todo.parentTodoId || !collapsedParentsState.has(row.todo.parentTodoId)).map(row => {
-                  const hasChildren = section.rows.some(child => child.level === 1 && child.todo.parentTodoId === row.todo.id);
-                  return <div key={row.todo.id} className="desktop-month-sidebar-row" data-todo-id={row.todo.id} data-child={row.level === 1} draggable={!isScheduleLocked} onDragStart={event => {
-                    if (isScheduleLocked) { event.preventDefault(); return; }
-                    event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', row.todo.id);
-                    setDraggingId(row.todo.id); setDraggingType(activeTab);
-                  }} onDragEnd={stopDrag}>
-                    <TodoCategoryMarker categoryId={row.todo.categoryId} color={todoCategories.find((category) => category.id === row.todo.categoryId)?.color} /><button type="button" className="desktop-month-sidebar-task" onClick={() => onOpenTodo?.(row.todo)} title={protectText(row.displayTitle, 'todo')}><PrivacyText>{row.displayTitle}</PrivacyText></button>
-                    {row.trailingDateText && <time>{row.trailingDateText}</time>}
-                    {hasChildren && <button type="button" aria-label={`展开或收起${protectText(row.todo.title)}的子任务`} aria-expanded={!collapsedParentsState.has(row.todo.id)} onClick={() => setCollapsedParentsState(previous => { const next = new Set(previous); next.has(row.todo.id) ? next.delete(row.todo.id) : next.add(row.todo.id); return next; })}><ChevronDown size={13} className={collapsedParentsState.has(row.todo.id) ? '-rotate-90' : ''} /></button>}
-                  </div>;
-                })}
-              </section>) : <p className="desktop-month-empty">无待排期事项</p>}
-            </div>
-          </>}
+          <div className="desktop-month-sidebar-tabs" role="group" aria-label="排期类型">{tabs.map(tab => <button type="button" key={tab.value} aria-pressed={activeTab === tab.value} onClick={() => { stopDrag(); setActiveTab(tab.value); }}>{tab.label}</button>)}<button type="button" className="!flex-none !w-7 text-stone-400" aria-label="收起排期栏" title="收起排期栏" onClick={() => { stopDrag(); setSidebarCollapsed(true); }}><PanelRightClose size={14} /></button></div>
+          <div className="desktop-month-sidebar-scroll">
+            {sections.length ? sections.map(section => <section key={section.categoryId} className="desktop-month-task-group"><h3><PrivacyText kind="group">{section.title}</PrivacyText></h3>
+              {section.rows.filter(row => row.level !== 1 || !row.todo.parentTodoId || !collapsedParentsState.has(row.todo.parentTodoId)).map(row => {
+                const hasChildren = section.rows.some(child => child.level === 1 && child.todo.parentTodoId === row.todo.id);
+                return <div key={row.todo.id} className="desktop-month-sidebar-row" data-todo-id={row.todo.id} data-child={row.level === 1} draggable={!isScheduleLocked} onDragStart={event => {
+                  if (isScheduleLocked) { event.preventDefault(); return; }
+                  event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', row.todo.id);
+                  setDraggingId(row.todo.id); setDraggingType(activeTab);
+                }} onDragEnd={stopDrag}>
+                  <TodoCategoryMarker categoryId={row.todo.categoryId} color={todoCategories.find((category) => category.id === row.todo.categoryId)?.color} /><button type="button" className="desktop-month-sidebar-task" onClick={() => onOpenTodo?.(row.todo)} title={protectText(row.displayTitle, 'todo')}><PrivacyText>{row.displayTitle}</PrivacyText></button>
+                  {row.trailingDateText && <time>{row.trailingDateText}</time>}
+                  {hasChildren && <button type="button" aria-label={`展开或收起${protectText(row.todo.title)}的子任务`} aria-expanded={!collapsedParentsState.has(row.todo.id)} onClick={() => setCollapsedParentsState(previous => { const next = new Set(previous); next.has(row.todo.id) ? next.delete(row.todo.id) : next.add(row.todo.id); return next; })}><ChevronDown size={13} className={collapsedParentsState.has(row.todo.id) ? '-rotate-90' : ''} /></button>}
+                </div>;
+              })}
+            </section>) : <p className="desktop-month-empty">无待排期事项</p>}
+          </div>
         </aside>}
         {sidebarCollapsed && <aside data-schedule-rail-collapsed className="desktop-month-collapsed-rail border-l border-stone-200/70 dark:border-stone-700"><button type="button" className={TODO_SCHEDULE_TOOL_CLASS} aria-label="展开排期栏" title="展开排期栏" onClick={() => setSidebarCollapsed(false)}><PanelRightOpen size={14} /></button></aside>}
       </div>

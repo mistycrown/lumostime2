@@ -1,5 +1,7 @@
 # Desktop Widget Views
 
+Update 2026-11-25: `DesktopMonthCalendar` no longer exposes date-cell selection; single clicks are inert while double-clicking a day still opens the day editor.
+
 Update 2026-11-25: `DesktopMonthCalendar` uses a thin neutral inset outline and light fill for drag drop targets instead of the previous heavy dark ring.
 
 Update 2026-11-20: `DesktopMonthCalendar` strikes through currently completed task titles in schedule cells and trace bars across dates.
