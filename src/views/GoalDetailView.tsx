@@ -5,6 +5,7 @@
  * @pos View (Goal Detail)
  * @updated 2026-11-24: Adds blur-save goal fields, themed goal charts and aggregate progress layouts.
  * @updated 2026-11-25: Applies the appearance swatches to progress graphics.
+ * @updated 2026-11-26: Aligns contribution charts to a shared scale and reorganizes detail sections.
  */
 import React, { useEffect, useState } from 'react';
 import { Palette, Pencil } from 'lucide-react';
@@ -61,17 +62,6 @@ const dateOrdinal = (value: string): number => {
   return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
 };
 const localDateKey = (date: Date): string => `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-const ProgressRing: React.FC<{ progress: number; label: string; size?: number; color?: string; showValue?: boolean }> = ({ progress, label, size = 58, color = '#57534e', showValue = true }) => {
-  const bounded = Math.max(0, Math.min(100, progress));
-  const radius = 21;
-  const circumference = radius * 2 * Math.PI;
-  return <svg role="img" aria-label={`${label} ${bounded.toFixed(1)}%`} width={size} height={size} viewBox="0 0 48 48" className="shrink-0 -rotate-90">
-    <circle cx="24" cy="24" r={radius} fill="none" stroke="#e7e5e4" strokeWidth="3" />
-    <circle cx="24" cy="24" r={radius} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${circumference * bounded / 100} ${circumference}`} />
-    {showValue && <text x="24" y="25" textAnchor="middle" dominantBaseline="middle" transform="rotate(90 24 24)" className="fill-stone-700 font-mono text-[8px]">{Math.round(bounded)}%</text>}
-  </svg>;
-};
-
 const metricUnit = (item: Extract<GoalItem, { kind: 'log_metric' }>): string => (
   item.metric.startsWith('duration_') || item.metric === 'duration_limit' ? 'h'
     : item.metric === 'frequency_days' ? '天'
@@ -164,8 +154,11 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
   const effectivePaletteId = isSponsorshipUnlocked ? (goal.statisticPalette || 'theme') : 'default';
   const chartPalette = getChartPalette(effectivePaletteId, customSequences);
   const timestamp = () => new Date().toISOString();
-  const itemResults = goal.items.map((item) => ({ item, result: evaluation.items.find((entry) => entry.itemId === item.id) })).filter((entry) => entry.result);
-  const totalWeight = itemResults.reduce((sum, entry) => sum + entry.item.weight, 0) || 1;
+  const itemResults = goal.items.flatMap((item) => {
+    const result = evaluation.items.find((entry) => entry.itemId === item.id);
+    return result ? [{ item, result }] : [];
+  });
+  const totalWeight = itemResults.reduce((sum, { item }) => sum + Math.max(0, item.weight), 0) || 1;
 
   const toggleTodoItemList = (itemId: string) => setExpandedTodoItems((previous) => {
     const next = new Set(previous);
@@ -259,61 +252,100 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
 
   const selectedProgressColor = getSelectedGoalProgressColor(goal);
   const selectProgressColor = (progressColor: string) => onUpdateGoal({ progressColor, backgroundColor: undefined });
-  return <div id="goal-detail-content" className="goal-detail-page h-full w-full max-w-none overflow-y-auto bg-[#faf9f6] px-7 pb-12 pt-4 no-scrollbar">
-    <div className="mb-6"><div className="flex items-center gap-3"><ProgressRing progress={evaluation.progress} label="目标总进度" size={28} color={getGoalProgressColor(goal)} showValue={false} /><h1 className="min-w-0 text-2xl font-bold text-stone-900">{goal.title}</h1></div><p className="ml-10 mt-1 flex flex-wrap gap-x-2 text-sm font-medium text-stone-400"><span>{scopeName}</span><span>{goal.startDate} – {goal.endDate}</span></p></div>
-    <div className="mb-8 flex gap-6 overflow-x-auto border-b border-stone-200 no-scrollbar" role="tablist" aria-label="目标详情分组">{tabs.map((value) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`whitespace-nowrap pb-3 text-sm font-serif transition-colors ${tab === value ? 'border-b-2 border-stone-900 font-bold text-stone-900' : 'text-stone-400 hover:text-stone-600'}`}>{value}</button>)}</div>
+  const progressColor = getGoalProgressColor(goal) || 'var(--goal-default-ink)';
+  const activeTabIndex = tabs.indexOf(tab);
+  return <div id="goal-detail-content" className="goal-detail-page h-full w-full overflow-y-auto px-5 pb-12 pt-6 sm:px-8 sm:pt-8">
+    <div className="mx-auto w-full max-w-5xl">
+    <div className="mb-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,14rem)] sm:items-end sm:gap-8">
+      <div className="min-w-0"><h1 className="break-words font-serif text-2xl font-bold leading-snug text-stone-900 sm:text-3xl">{goal.title || '新目标'}</h1><p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-stone-600"><span>{scopeName}</span><span className="tabular-nums">{goal.startDate} – {goal.endDate}</span></p></div>
+      <div className="pb-0.5">
+        <p className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-stone-600"><span>目标进度</span><strong className="font-mono text-lg font-medium leading-none tabular-nums text-stone-900">{evaluation.progress.toFixed(1)}%</strong></p>
+        <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-sm bg-stone-200"><div className="h-full" style={{ width: evaluation.progress + '%', backgroundColor: progressColor }} /></div>
+      </div>
+    </div>
+    <div className="mb-7 flex gap-2 border-b border-stone-200 sm:gap-5" role="tablist" aria-label="目标详情分组" onKeyDown={(event) => {
+      const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : event.key === 'ArrowLeft' ? (activeTabIndex + tabs.length - 1) % tabs.length : event.key === 'ArrowRight' ? (activeTabIndex + 1) % tabs.length : -1;
+      if (index < 0) return;
+      event.preventDefault();
+      setTab(tabs[index]);
+      event.currentTarget.querySelectorAll('button')[index]?.focus();
+    }}>
+      {tabs.map((value, index) => <button key={value} type="button" id={'goal-detail-tab-' + index} role="tab" aria-controls="goal-detail-panel" aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} onClick={() => setTab(value)} className={'min-h-11 whitespace-nowrap border-b-2 px-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-500 ' + (tab === value ? 'border-stone-600 font-bold text-stone-900' : 'border-transparent text-stone-600 hover:text-stone-900')}>{value}</button>)}
+    </div>
+    <div role="tabpanel" id="goal-detail-panel" aria-labelledby={'goal-detail-tab-' + activeTabIndex}>
 
-    {tab === '细节' && <section role="tabpanel" className="w-full">
-      <div className="mb-4"><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">01 / Identity</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">基本信息</h2></div>
+    {tab === '细节' && <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <section className="min-w-0">
+      <h2 className="border-b border-stone-200 pb-2.5 text-lg font-semibold text-stone-900">基本信息</h2>
       <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onSelectChange={(patch) => { const next = { ...draft, ...patch }; setDraft(next); saveDetails(next); }} onBlur={() => saveDetails()} />
       {!goal.items.length && <button type="button" onClick={() => onEditItem('')} className="mt-5 border-b border-stone-300 py-2 text-sm text-stone-700">+ 添加第一条推进项</button>}
-      <div className="flex justify-center gap-8 border-t border-stone-200 py-5 text-xs text-stone-500">{goal.status !== 'archived' && <button type="button" onClick={onArchive}>归档目标</button>}<button type="button" onClick={onDelete} className="text-stone-400">删除目标</button></div>
-    </section>}
+    </section>
 
-    {tab === '细节' && <section role="tabpanel" className="w-full border-t border-stone-200 pt-6">
-      <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">02 / Appearance</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">外观</h2></div>
+    <section className="min-w-0">
+      <h2 className="mb-5 border-b border-stone-200 pb-2.5 text-lg font-semibold text-stone-900">外观</h2>
       <div className="border-b border-stone-200 pb-6"><p className="mb-3 text-sm font-semibold text-stone-600">目标进度颜色</p><div className="flex flex-wrap gap-2">
         {COLOR_OPTIONS.map((option) => { const selected = isStoredColorSelected(selectedProgressColor, option.hex); return <button key={option.id} type="button" onClick={() => selectProgressColor(option.hex)} title={option.label} aria-label={`选择${option.label}进度颜色`} aria-pressed={selected} className={`h-7 w-7 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500 ${selected ? 'ring-1 ring-stone-400 ring-offset-1' : ''}`} style={{ backgroundColor: softenGoalProgressColor(option.hex) }} />; })}
         {customColors.map(({ id, color }) => <button key={id} type="button" onClick={() => selectProgressColor(color)} title={color} aria-label={`选择自定义进度颜色 ${color}`} aria-pressed={isStoredColorSelected(selectedProgressColor, color)} className={`h-7 w-7 rounded-full border border-stone-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500 ${isStoredColorSelected(selectedProgressColor, color) ? 'ring-1 ring-stone-400 ring-offset-1' : ''}`} style={{ backgroundColor: softenGoalProgressColor(color) }} />)}
       </div></div>
       {isSponsorshipUnlocked && <div className="pt-6"><div className="mb-3 flex items-center gap-2 text-sm font-semibold text-stone-600"><Palette size={14} />图表色彩序列</div><ChartPaletteSelector compact value={effectivePaletteId} onChange={(value: ActivityStatisticPaletteId) => onUpdateGoal({ statisticPalette: value })} customSequences={customSequences} unlocked /></div>}
+    </section>
+    <div className="flex flex-wrap gap-x-7 border-t border-stone-200 pt-1 text-sm text-stone-600 lg:col-span-2">{goal.status !== 'archived' && <button type="button" onClick={onArchive} className="min-h-11 hover:underline">归档目标</button>}<button type="button" onClick={onDelete} className="min-h-11 hover:underline">删除目标</button></div>
+    </div>}
+
+    {tab === '推进项' && <section className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
+      {itemResults.map(({ item, result }, index) => <article key={item.id} className="min-w-0 border-b border-stone-200 pb-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0"><h2 className="break-words text-lg font-semibold text-stone-900">{item.title}</h2><p className="mt-1 text-xs text-stone-600">{kindNames[item.kind]} · 权重 {item.weight}</p></div>
+          <button type="button" onClick={() => onEditItem(item.id)} aria-label={`编辑推进项：${item.title}`} title="编辑推进项" className="grid h-11 w-11 shrink-0 place-items-center rounded text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500"><Pencil size={16} /></button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm tabular-nums text-stone-700">
+          <span>{unitValue(item, result.current)}{result.target !== undefined && ' / ' + unitValue(item, result.target)}</span><strong className="font-mono font-medium text-stone-900">{result.progress.toFixed(1)}%</strong>
+        </div>
+        <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-sm bg-stone-200"><div className="h-full" style={{ width: result.progress + '%', backgroundColor: getItemColor(index) }} /></div>
+        {renderEvidence(item, result, getItemColor(index))}
+      </article>)}
+      {!itemResults.length && <div className="py-12 text-center lg:col-span-2"><p className="text-sm text-stone-600">尚未添加推进项</p><button type="button" onClick={() => onEditItem('')} className="mt-2 min-h-11 text-sm text-stone-800 underline underline-offset-4">添加推进项</button></div>}
     </section>}
 
-    {tab === '推进项' && <section role="tabpanel" className="goal-detail-item-grid w-full divide-y divide-stone-200">{itemResults.map(({ item, result }, index) => <article key={item.id} className="py-6">
-      <div className="flex items-center gap-4"><ProgressRing progress={result!.progress} label={`${item.title}进度`} size={64} color={getItemColor(index)} /><div className="min-w-0 flex-1"><p className="mb-1 text-[10px] tracking-widest text-stone-400">{String(index + 1).padStart(2, '0')} / {kindNames[item.kind]} · 权重 {item.weight}</p><h2 className="text-base font-semibold text-stone-800">{item.title}</h2><p className="mt-1 font-mono text-sm tabular-nums text-stone-500">{unitValue(item, result!.current)}{result!.target !== undefined && ` / ${unitValue(item, result!.target)}`}</p></div><button type="button" onClick={() => onEditItem(item.id)} aria-label={`编辑推进项：${item.title}`} className="shrink-0 p-2 text-stone-400 hover:text-stone-800"><Pencil size={15} /></button></div>
-      {renderEvidence(item, result!, getItemColor(index))}
-    </article>)}</section>}
-
-    {tab === '进度构成' && <section role="tabpanel" className="mx-auto w-full max-w-5xl space-y-8">
+    {tab === '进度构成' && <section className="w-full space-y-8">
       <div>
-        <div className="mb-2 flex items-end justify-between gap-4">
-          <div><h2 className="text-xl font-semibold text-stone-900">进度构成</h2><p className="mt-1 text-xs text-stone-400">各推进项按权重折算，单项完成度最高按 100% 计入。</p></div>
-          <span className="shrink-0 font-mono text-lg tabular-nums text-stone-700">{evaluation.progress.toFixed(1)}%</span>
-        </div>
-        <div role="img" aria-label={'目标当前进度 ' + evaluation.progress.toFixed(1) + '%；彩色部分为已完成，浅灰部分为尚未完成'} className="mt-5 flex h-3 gap-1 overflow-hidden rounded-full">
+        <h2 className="text-lg font-semibold text-stone-900">权重分布</h2>
+        {itemResults.length > 0 ? <>
+        <p className="mt-1 text-xs text-stone-600">总权重为 100%。每段宽度表示权重，彩色部分表示已完成。</p>
+        <div role="img" aria-label={'目标进度构成，' + itemResults.map(({ item, result }) => item.title + '，权重 ' + item.weight + '，完成 ' + result.progress.toFixed(1) + '%').join('。')} className="mt-4 flex h-6 overflow-hidden rounded-sm bg-stone-100">
           {itemResults.map(({ item, result }, index) => {
-            const allocated = totalWeight > 0 ? item.weight / totalWeight * 100 : 0;
-            const completed = Math.max(0, Math.min(100, result!.progress));
-            const color = chartPalette.colors[index % chartPalette.colors.length] || chartPalette.accent;
-            return <div key={item.id} title={item.title + ' · 完成 ' + completed.toFixed(1) + '%'} className="h-full min-w-0 flex-1 overflow-hidden rounded-full bg-stone-200" style={{ flexGrow: allocated, flexBasis: 0 }}><div className="h-full rounded-full" style={{ width: completed + '%', backgroundColor: color }} /></div>;
+            const weight = Math.max(0, item.weight);
+            if (weight === 0) return null;
+            return <div key={item.id} title={item.title + ' · 完成 ' + result.progress.toFixed(1) + '%'} className="relative min-w-0 overflow-hidden bg-stone-200" style={{ flex: weight + ' 1 0%' }}>
+              <div className="h-full" style={{ width: result.progress + '%', backgroundColor: getItemColor(index) }} />
+              <span className="goal-segment-rule pointer-events-none absolute inset-y-0 right-0 w-px" />
+            </div>;
           })}
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[10px] text-stone-400"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-stone-500" />彩色：已完成部分</span><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-stone-200" />浅灰：尚未完成部分</span></div>
+        </> : <p className="mt-4 text-sm text-stone-600">尚未添加推进项</p>}
       </div>
-      <div className="divide-y divide-stone-200 border-t border-stone-200">
+      {itemResults.length > 0 && <div>
+        <h2 className="border-b border-stone-200 pb-2.5 text-lg font-semibold text-stone-900">各项贡献</h2>
+        <div className="divide-y divide-stone-200">
         {itemResults.map(({ item, result }, index) => {
-          const allocated = totalWeight > 0 ? item.weight / totalWeight * 100 : 0;
-          const completed = Math.max(0, Math.min(100, result!.progress));
-          const contribution = completed * item.weight / (totalWeight || 1);
-          const color = chartPalette.colors[index % chartPalette.colors.length] || chartPalette.accent;
-          return <article key={item.id} className="py-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1"><h3 className="min-w-0 truncate text-sm font-medium text-stone-700">{item.title}</h3><span className="shrink-0 font-mono text-xs tabular-nums text-stone-500">完成 {completed.toFixed(1)}%</span></div>
-            <div className="mt-1 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[10px] text-stone-400"><span>权重 {item.weight}</span><span>折算贡献 {contribution.toFixed(1)} / {allocated.toFixed(1)} 个百分点</span></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-200" role="img" aria-label={item.title + '完成度 ' + completed.toFixed(1) + '%，计入总进度 ' + contribution.toFixed(1) + ' 个百分点'}><div className="h-full rounded-full transition-[width]" style={{ width: completed + '%', backgroundColor: color }} /></div>
+          const weight = Math.max(0, item.weight);
+          const allocated = weight / totalWeight * 100;
+          const contribution = result.progress * weight / totalWeight;
+          return <article key={item.id} className="grid items-center gap-3 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_8rem] sm:gap-5">
+            <div className="min-w-0"><h3 className="flex items-baseline gap-2 text-sm font-semibold text-stone-900"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: getItemColor(index) }} /><span className="min-w-0 break-words">{item.title}</span></h3><p className="mt-1 text-xs tabular-nums text-stone-600">完成 {result.progress.toFixed(1)}% · 权重 {weight}</p></div>
+            <div className="relative h-3 overflow-hidden rounded-sm bg-stone-100" aria-hidden="true">
+              <div className="absolute inset-y-0 left-0 bg-stone-200" style={{ width: allocated + '%' }} />
+              <div className="absolute inset-y-0 left-0" style={{ width: contribution + '%', backgroundColor: getItemColor(index) }} />
+              {[25, 50, 75].map((tick) => <span key={tick} className="goal-segment-rule absolute inset-y-0 w-px" style={{ left: tick + '%' }} />)}
+            </div>
+            <p className="text-xs tabular-nums text-stone-600 sm:text-right"><strong className="font-mono text-sm font-medium text-stone-900">{contribution.toFixed(2)}</strong> / {allocated.toFixed(2)} 个百分点</p>
           </article>;
         })}
-      </div>
+        </div>
+      </div>}
     </section>}
 
+    </div>
+    </div>
   </div>;
 };

@@ -4,6 +4,7 @@
  * @output Scope-grouped goal list and full-page goal detail navigation
  * @pos View (Original Scope Entry)
  * @updated 2026-11-24: Places the usage hint beside the first goal, removes overview top spacer and add button, and always shows every progress item.
+ * @updated 2026-11-26: Renders goals under domain headings using the same evaluations as goal details.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import type { GoalAlertRecord, GoalItem, GoalV2 } from '../types';
@@ -12,7 +13,7 @@ import { useData } from '../contexts/DataContext';
 import { useReview } from '../contexts/ReviewContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { evaluateGoal } from '../utils/goalEvaluation';
-import { ScopeGoalList } from '../components/ScopeGoalList';
+import { GoalOverviewGroups } from '../components/ScopeGoalList';
 import { GoalV2Editor } from '../components/GoalV2Editor';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { mergeGoalAlerts, readGoalAlerts, saveGoalAlerts } from '../utils/goalAlertStorage';
@@ -78,9 +79,6 @@ export const GoalOverviewView: React.FC = () => {
   };
   const selected = rows.find(({ goal }) => goal.id === selectedGoalId);
   const groups = [...new Set([...scopes.map((scope) => scope.id), ...rows.map(({ goal }) => goal.scopeId)])].map((id) => ({ id, name: scopes.find((scope) => scope.id === id)?.name || '未关联领域', rows: rows.filter(({ goal }) => goal.scopeId === id) })).filter((group) => group.rows.length);
-  const firstGoalId = groups[0]?.rows[0]?.goal.id;
-  const overviewGoals = groups.flatMap((group) => group.rows.map(({ goal }) => goal));
-  const scopeNames = Object.fromEntries(groups.map((group) => [group.id, group.name]));
   const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setDraftGoal(undefined); setEditingGoal(undefined); setEditingItemId(undefined); setSelectedGoalId(next.id); };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
     const timestamp = new Date().toISOString();
@@ -105,8 +103,7 @@ export const GoalOverviewView: React.FC = () => {
     }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-2 md:px-10 md:pt-3">
       <div className="w-full max-w-none">
         {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-7 divide-y divide-stone-200 border-b border-stone-200">{visibleAlerts.map((alert) => { const goal = rows.find(({ goal }) => goal.id === alert.goalId)?.goal; if (!goal) return null; return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-start justify-between gap-4 py-3 text-xs leading-6 text-stone-500"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">◌ {goal.title} · {alert.alertType === 'expiring_soon' ? `${goal.endDate} 到期` : alert.alertType === 'limit_exceeded' ? '本阶段已超出时长上限，目标进度会相应下调' : statusNames[alert.alertType]}</button><button type="button" onClick={() => dismissAlert(alert)} aria-label={`关闭${goal.title}提醒`} className="shrink-0 text-stone-400">×</button></div>; })}</section>}
-        <ScopeGoalList goals={overviewGoals} context={context} scopeNames={scopeNames} showScopeLabels onOpenGoal={(next) => setSelectedGoalId(next.id)} includeArchived hintGoalId={firstGoalId} />
-        {!rows.length && <p className="py-20 text-center text-sm text-stone-400">暂无目标</p>}
+        <GoalOverviewGroups groups={groups} onOpenGoal={(goal) => setSelectedGoalId(goal.id)} />
       </div>
     </div>}
     {editingGoal !== undefined && <GoalV2Editor goal={editingGoal} scopes={scopes} categories={categories} todos={todos} todoCategories={todoCategories} checkTemplates={checkTemplates} logs={logs} focusItemId={editingItemId} onSave={saveGoal} onCancel={() => { setEditingGoal(undefined); setEditingItemId(undefined); }} />}

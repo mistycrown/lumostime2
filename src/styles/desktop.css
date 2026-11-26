@@ -1,5 +1,6 @@
 /**
  * @file desktop.css
+ * @updated 2026-11-26: Adds theme-aware goal chart ink and removes the old detail grid override.
  * @updated 2026-11-25: Matches selected-day entries to the compact grouped rows used by the planning sidebar.
  * @updated 2026-11-18: Restores visible vertical spacing between scope cards in desktop columns.
  * @updated 2026-11-12: Preserves a narrow reopen strip for collapsed month rails and highlights cross-day drop destinations.
@@ -36,6 +37,9 @@
  * @updated 2026-11-11: Shares the responsive navigation width with the AI pane so its header stays inside the visible area.
  */
 
+:root { --goal-default-ink: #586d61; --goal-paper: #faf9f6; }
+html[data-theme-mode=dark] { --goal-default-ink: #a9c1ae; --goal-paper: #1c1917; }
+#goal-detail-content { background-color: var(--goal-paper); }
 .desktop-navigation,
 .desktop-today-panel,
 .desktop-timeline-date,
@@ -46,6 +50,7 @@
   display: none;
 }
 .focus-detail-desktop-title { display: none; }
+.goal-segment-rule { background-color: var(--goal-paper); }
 .goal-summary-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -497,20 +502,9 @@
     column-gap: clamp(28px, 3vw, 48px);
     row-gap: 8px;
   }
-  .app-workspace .goal-detail-item-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: clamp(32px, 4vw, 64px);
-    row-gap: 0;
-  }
   .app-workspace #goal-detail-content {
     max-width: 1680px;
     margin-inline: auto;
-  }
-  .app-workspace .goal-detail-item-grid > article {
-    min-width: 0;
-    border-top: 1px solid var(--desktop-rule);
-    padding: 24px 12px;
   }
   .app-workspace .desktop-stats-content {
     width: 100%;
