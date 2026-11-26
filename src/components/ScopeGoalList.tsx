@@ -4,7 +4,7 @@
  * @output Responsive goal summaries for the goals overview and scope details.
  * @pos Component (Scope goals)
  * @updated 2026-11-25: Reworks goal summaries into a responsive dashboard with visualizations selected by item type.
- * @updated 2026-11-26: Adds domain-grouped goal titles and removes hover-only treatments from goal summaries.
+ * @updated 2026-11-26: Adds domain-grouped goal titles, removes hover-only treatments, and keeps metric endpoint dots round.
  */
 import React from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -63,21 +63,23 @@ const MetricTrend: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; r
   }));
   const path = points.map((point, index) => (index ? 'L' : 'M') + point.x + ',' + point.y).join(' ');
   const area = path + ' L' + (points.at(-1)?.x || 236) + ',38 L' + (points[0]?.x || 4) + ',38 Z';
+  const lastPoint = points.at(-1);
   const baseline = 34 - ((0 - min) / range) * 27;
   const targetY = 34 - ((target - min) / range) * 27;
   const pacePath = 'M4,' + baseline + ' L236,' + targetY;
   const checkpoints = result.details.checkpoints || [];
   const checkpoint = checkpoints.find((entry) => entry.isCurrent) || checkpoints.find((entry) => !entry.behind && entry.progress < 100) || checkpoints.at(-1);
   return <div className="mt-2">
-    <svg viewBox="0 0 240 42" preserveAspectRatio="none" className="mt-1 block h-10 w-full overflow-visible" role="img" aria-label={'周期内 ' + buckets.length + ' 段累计进度与目标节奏'}>
-      <path d="M4 38 H236" fill="none" stroke="#e7e5e4" strokeWidth="1" />
-      <path d={pacePath} fill="none" stroke="#a8a29e" strokeWidth="1.2" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
-      <path d={area} fill={color} opacity="0.12" />
-      <path d={path} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      {points.at(-1) && <circle cx={points.at(-1)?.x} cy={points.at(-1)?.y} r="3" fill={color} />}
-      <title>{buckets.map((bucket, index) => bucket.startDate + ': 累计 ' + valueLabel(item, values[index])).join(' · ')}</title>
-    </svg>
-    <div className="mt-1 flex justify-between font-mono text-[9px] tabular-nums text-stone-400"><span>{buckets[0]?.startDate.slice(5)}</span><span className="text-stone-300">虚线为目标节奏</span><span>{buckets.at(-1)?.startDate.slice(5)}</span></div>
+    <div className="relative mt-1 h-10 w-full">
+      <svg viewBox="0 0 240 42" preserveAspectRatio="none" className="absolute inset-0 block h-full w-full overflow-visible" role="img" aria-label={'周期内 ' + buckets.length + ' 段累计进度与目标节奏'}>
+        <path d="M4 38 H236" fill="none" stroke="#e7e5e4" strokeWidth="1" />
+        <path d={pacePath} fill="none" stroke="#a8a29e" strokeWidth="1.2" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+        <path d={area} fill={color} opacity="0.12" />
+        <path d={path} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {lastPoint && <span aria-hidden="true" className="pointer-events-none absolute h-[6px] w-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: lastPoint.x / 240 * 100 + '%', top: lastPoint.y / 42 * 100 + '%', backgroundColor: color }} />}
+    </div>
+    <div className="mt-1 flex justify-between font-mono text-[9px] tabular-nums text-stone-400"><span>{buckets[0]?.startDate.slice(5)}</span><span>{buckets.at(-1)?.startDate.slice(5)}</span></div>
     {checkpoint && <div className="mt-1.5 flex items-center gap-2 text-[10px] text-stone-400"><span className="shrink-0">当前 · {checkpoint.title}</span><div className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full" style={{ width: Math.min(100, checkpoint.progress) + '%', backgroundColor: color }} /></div><span className="font-mono tabular-nums">{checkpoint.progress.toFixed(0)}%</span></div>}
   </div>;
 };

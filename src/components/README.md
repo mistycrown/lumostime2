@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-26: Goal metric trend charts keep a fixed-size endpoint dot outside the stretched SVG and omit the explanatory dashed-line caption.
+
 Update 2026-11-25: TodoBentoWeekView keeps an icon switch beside the month or FOCUS label, including for empty weeks; TodoView matches single-column focus rows to normal todo entry styling.
 
 Update 2026-11-25: `DesktopTodoMonthView` keeps the month rail on the grouped planning list; clicking a date no longer opens a day-detail panel.
