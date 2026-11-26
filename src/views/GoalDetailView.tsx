@@ -5,7 +5,7 @@
  * @pos View (Goal Detail)
  * @updated 2026-11-24: Adds blur-save goal fields, themed goal charts and aggregate progress layouts.
  * @updated 2026-11-25: Applies the appearance swatches to progress graphics.
- * @updated 2026-11-26: Aligns contribution charts to a shared scale and reorganizes detail sections.
+ * @updated 2026-11-26: Aligns contribution charts to a shared scale, compacts habit heatmap cells, and reorganizes detail sections.
  */
 import React, { useEffect, useState } from 'react';
 import { Palette, Pencil } from 'lucide-react';
@@ -231,7 +231,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
       <div className="flex items-baseline justify-between gap-3"><p className="font-mono text-lg tabular-nums text-stone-800">{result.current}<span className="text-sm text-stone-400"> / {result.target} 次</span></p><span className="text-xs text-stone-500">保持 {details.notStarted ? '未开始' : `${((details.keepRate || 0) * 100).toFixed(0)}%`} · 目标 {(item.targetRate * 100).toFixed(0)}%</span></div>
       <p className="mt-2 text-[11px] text-stone-400">每周约 {details.weeklyExpected || 0} 次 · 每月约 {details.monthlyExpected || 0} 次</p>
       <div className="mt-4 space-y-2" aria-label="日课每周打卡统计">{weeks.map((week, index) => { const expected = week.filter((day) => day.expected).length; const completed = week.filter((day) => day.expected && day.completed).length; const rate = expected ? completed / expected : 0; return <div key={week[0]?.date || index} className="grid grid-cols-[5rem_1fr_3.5rem] items-center gap-3 text-xs"><span className="text-stone-400">{week[0]?.date.slice(5)} 周</span><div className="h-1.5 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ backgroundColor: color, width: `${rate * 100}%` }} /></div><span className="text-right font-mono tabular-nums text-stone-500">{completed}/{expected}</span></div>; })}</div>
-      <div className="mt-4 grid grid-cols-7 gap-1.5" aria-label="目标周期每日打卡日历">{recentDays.map((day) => <span key={day.date} title={`${day.date} · ${day.completed ? '已打卡' : day.expected ? '待打卡' : '非计划日'}`} style={{ backgroundColor: day.completed ? color : undefined }} className={`aspect-square rounded-sm ${day.completed ? 'bg-stone-700' : day.expected ? 'bg-stone-200' : 'bg-transparent'}`} />)}</div>
+      <div className="mt-4 grid w-fit max-w-full grid-cols-7 gap-1" role="img" aria-label={`最近 ${recentDays.length} 天的日课打卡情况`}>{recentDays.map((day) => <span key={day.date} title={`${day.date} · ${day.completed ? '已打卡' : day.expected ? '待打卡' : '非计划日'}`} style={{ backgroundColor: day.completed ? color : undefined }} className={`h-5 w-5 shrink-0 rounded-sm ${day.completed ? 'bg-stone-700' : day.expected ? 'bg-stone-200' : 'bg-transparent'}`} />)}</div>
     </div>;
   };
 

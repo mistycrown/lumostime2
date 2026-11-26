@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-26: Goal detail habit heatmap uses fixed 20px cells rather than stretching across narrow windows. Recent dates and date hover labels are preserved.
+
 Update 2026-11-25: The wide-screen month planner keeps its right rail on the grouped planning list; date clicks no longer switch it to a single-day schedule view.
 
 Update 2026-11-25: The wide-screen `待办视图` menu shows a `批量管理` entry in list mode that opens `TodoBatchManageView` through the existing todo-management route; schedule subviews keep the menu view-only.
