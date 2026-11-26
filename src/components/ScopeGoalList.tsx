@@ -4,7 +4,7 @@
  * @output Responsive goal summaries for the goals overview and scope details.
  * @pos Component (Scope goals)
  * @updated 2026-11-25: Reworks goal summaries into a responsive dashboard with visualizations selected by item type.
- * @updated 2026-11-26: Adds the overview's domain sections and shares item summaries with the scope view.
+ * @updated 2026-11-26: Adds domain-grouped goal titles and removes hover-only treatments from goal summaries.
  */
 import React from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -87,23 +87,23 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
     const stages = result.details.stages || [];
     const stage = stages.find((entry) => entry.id === result.details.currentStageId);
     const usage = result.details.waterLevel || 0;
-    if (stages.length > 1) return <div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段的时长上限使用情况'}>{stages.map((entry) => <div key={entry.id} title={entry.title + ' · ' + valueLabel(item, entry.used) + ' / ' + valueLabel(item, entry.targetValue)} className={'h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100 ' + (entry.id === result.details.currentStageId ? 'ring-1 ring-stone-400 ring-offset-1' : '')}><div className="h-full rounded-full" style={{ width: Math.min(100, entry.ratio * 100) + '%', backgroundColor: entry.ratio > 1 ? '#b45353' : entry.ratio >= 0.8 ? '#c28a42' : color }} /></div>)}</div>;
+    if (stages.length > 1) return <div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段的时长上限使用情况'}>{stages.map((entry) => <div key={entry.id} className={'h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100 ' + (entry.id === result.details.currentStageId ? 'ring-1 ring-stone-400 ring-offset-1' : '')}><div className="h-full rounded-full" style={{ width: Math.min(100, entry.ratio * 100) + '%', backgroundColor: entry.ratio > 1 ? '#b45353' : entry.ratio >= 0.8 ? '#c28a42' : color }} /></div>)}</div>;
     return <div className="mt-2"><div className="relative h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={'本阶段已用时长为上限的 ' + (usage * 100).toFixed(0) + '%'}><div className="h-full rounded-full" style={{ width: Math.min(100, usage * 100) + '%', backgroundColor: usage > 1 ? '#b45353' : usage >= 0.8 ? '#c28a42' : color }} /><span className="absolute inset-y-0 left-[80%] w-px bg-stone-500/60" /></div>{stage && <p className="mt-1 text-[10px] text-stone-400">{stage.title} · 已用上限 {(usage * 100).toFixed(0)}%</p>}</div>;
   }
   if (item.kind === 'log_metric') return <MetricTrend item={item} result={result} color={color} />;
   if (item.kind === 'todo_project') {
     const checkpoints = item.checkpoints || [];
     const current = result.details.checkpoints?.find((entry) => entry.isCurrent) || result.details.checkpoints?.find((entry) => !entry.behind && entry.progress < 100) || result.details.checkpoints?.at(-1);
-    return <>{checkpoints.length > 0 ? <><div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段完成情况'}>{result.details.checkpoints?.map((entry) => <div key={entry.id} title={entry.title + ' · ' + entry.current + ' / ' + entry.targetValue} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: Math.min(100, entry.progress) + '%', backgroundColor: color }} /></div>)}</div>{current && <p className="mt-1 text-[10px] text-stone-400">当前 · {current.title} · {current.progress.toFixed(0)}%</p>}</> : <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={result.current + ' 项完成，共 ' + (result.target || 0) + ' 项'}><span style={{ width: Math.min(100, result.progress) + '%', backgroundColor: color }} /><span className="bg-stone-200" style={{ width: Math.max(0, 100 - Math.min(100, result.progress)) + '%' }} /></div>}</>;
+    return <>{checkpoints.length > 0 ? <><div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段完成情况'}>{result.details.checkpoints?.map((entry) => <div key={entry.id} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: Math.min(100, entry.progress) + '%', backgroundColor: color }} /></div>)}</div>{current && <p className="mt-1 text-[10px] text-stone-400">当前 · {current.title} · {current.progress.toFixed(0)}%</p>}</> : <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={result.current + ' 项完成，共 ' + (result.target || 0) + ' 项'}><span style={{ width: Math.min(100, result.progress) + '%', backgroundColor: color }} /><span className="bg-stone-200" style={{ width: Math.max(0, 100 - Math.min(100, result.progress)) + '%' }} /></div>}</>;
   }
   if (item.kind === 'habit_rate') {
     const days = (result.details.calendar || []).slice(-21);
-    return <div className="mt-2 grid grid-cols-[repeat(21,minmax(0,1fr))] gap-[3px]" role="img" aria-label={item.title + '最近 ' + days.length + ' 天的打卡情况'}>{days.map((day) => <span key={day.date} title={day.date + ' · ' + (day.completed ? '已完成' : day.expected ? '未完成' : '非计划日')} className={'aspect-square rounded-[2px] ' + (day.completed ? '' : day.expected ? 'bg-stone-200' : 'bg-transparent')} style={day.completed ? { backgroundColor: color } : undefined} />)}</div>;
+    return <div className="mt-2 grid grid-cols-[repeat(21,minmax(0,1fr))] gap-[3px]" role="img" aria-label={item.title + '最近 ' + days.length + ' 天的打卡情况'}>{days.map((day) => <span key={day.date} className={'aspect-square rounded-[2px] ' + (day.completed ? '' : day.expected ? 'bg-stone-200' : 'bg-transparent')} style={day.completed ? { backgroundColor: color } : undefined} />)}</div>;
   }
   if (item.inputType === 'stages') {
     const stages = item.stages || [];
     const next = stages.find((stage) => !stage.isCompleted);
-    return <div className="mt-2"><div className="flex h-2 gap-1" role="img" aria-label={item.title + '按权重划分的里程碑阶段'}>{stages.map((stage) => <span key={stage.id} title={stage.title + ' · ' + (stage.isCompleted ? '已完成' : '待推进') + ' · 权重 ' + stage.weight} className="min-w-0 rounded-full bg-stone-100" style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : undefined }} />)}</div>{next && <p className="mt-1 truncate text-[10px] text-stone-400">下一步 · {next.title}</p>}</div>;
+    return <div className="mt-2"><div className="flex h-2 gap-1" role="img" aria-label={item.title + '按权重划分的里程碑阶段'}>{stages.map((stage) => <span key={stage.id} className="min-w-0 rounded-full bg-stone-100" style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : undefined }} />)}</div>{next && <p className="mt-1 truncate text-[10px] text-stone-400">下一步 · {next.title}</p>}</div>;
   }
   return <div className="mt-2 flex items-center gap-1.5 text-[10px] text-stone-400"><span className={'grid h-4 w-4 place-items-center rounded-full ' + (item.isCompleted ? '' : 'border border-stone-300')} style={item.isCompleted ? { backgroundColor: color, color: '#fff' } : undefined}>{item.isCompleted ? <Check size={10} strokeWidth={2.5} /> : null}</span>{item.isCompleted ? '成果已完成' : '等待完成'}</div>;
 };
@@ -115,9 +115,9 @@ const goalStatus = (goal: GoalV2, evaluation: GoalEvaluation): string => goal.st
 const GoalSummary: React.FC<{ goal: GoalV2; evaluation: GoalEvaluation; onOpenGoal?: (goal: GoalV2) => void }> = ({ goal, evaluation, onOpenGoal }) => {
   const color = getGoalProgressColor(goal) || 'var(--goal-default-ink)';
   const status = goalStatus(goal, evaluation);
-  return <article className="group min-w-0 border-t border-stone-200 bg-transparent px-3 py-3 transition-colors hover:bg-stone-900/[0.015] sm:px-4">
+  return <article className="min-w-0 border-t border-stone-200 bg-transparent px-3 py-3 sm:px-4">
     <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0"><button type="button" onClick={() => onOpenGoal?.(goal)} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"><GoalProgressMark progress={evaluation.progress} color={color} /><span className="truncate text-[15px] font-semibold tracking-tight text-stone-800 group-hover:text-stone-950">{goal.title}</span></button><p className="ml-[25px] mt-1 text-[10px] text-stone-400">{goal.endDate} <span className="mx-1">·</span>{status}</p></div>
+      <div className="min-w-0"><button type="button" onClick={() => onOpenGoal?.(goal)} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"><GoalProgressMark progress={evaluation.progress} color={color} /><span className="truncate text-[15px] font-semibold tracking-tight text-stone-800">{goal.title}</span></button><p className="ml-[25px] mt-1 text-[10px] text-stone-400">{goal.endDate} <span className="mx-1">·</span>{status}</p></div>
       <div className="shrink-0 text-right"><p className="font-mono text-sm font-medium tabular-nums text-stone-700">{evaluation.progress.toFixed(1)}%</p><p className="mt-0.5 text-[9px] text-stone-400">{goal.items.length} 项</p></div>
     </div>
     <div className="ml-[25px] mt-2 h-[3px] overflow-hidden rounded-full bg-stone-100" role="img" aria-label={'目标完成 ' + evaluation.progress.toFixed(1) + '%'}><div className="h-full rounded-full" style={{ width: Math.min(100, evaluation.progress) + '%', backgroundColor: color }} /></div>
@@ -160,7 +160,7 @@ export const GoalOverviewGroups = ({ groups, onOpenGoal }: {
             <div className="flex items-start gap-2">
               <h3 className="min-w-0 flex-1">
                 <button type="button" onClick={() => onOpenGoal(goal)} className="group flex min-h-11 w-full items-center gap-2 rounded-sm text-left font-serif text-base font-semibold text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500">
-                  <span className="min-w-0 break-words group-hover:underline">{goal.title}</span><ChevronRight aria-hidden="true" size={16} className="shrink-0 text-stone-600" />
+                  <span className="shrink-0 font-normal" aria-hidden="true">◌</span><span className="min-w-0 break-words">{goal.title}</span><ChevronRight aria-hidden="true" size={16} className="shrink-0 text-stone-600" />
                 </button>
               </h3>
               {groupIndex === 0 && index === 0 && <FeatureHint hintId="goal-overview" title={GOAL_GUIDE_TITLE} message={GOAL_CONTAINER_HINT} className="mt-2 shrink-0 p-1" />}

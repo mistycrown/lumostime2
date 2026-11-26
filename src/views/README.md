@@ -1,6 +1,6 @@
 # Views Layer
 
-Update 2026-11-26: Goal detail habit heatmap uses fixed 20px cells rather than stretching across narrow windows. Recent dates and date hover labels are preserved.
+Update 2026-11-26: Goal detail habit heatmap uses fixed 20px cells rather than stretching across narrow windows; date labels are available to screen readers without hover.
 
 Update 2026-11-25: The wide-screen month planner keeps its right rail on the grouped planning list; date clicks no longer switch it to a single-day schedule view.
 
