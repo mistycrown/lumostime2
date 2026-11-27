@@ -10,6 +10,7 @@
  * @updated 2026-11-27: Surfaces the current evaluated stage on goal summaries.
  * @updated 2026-11-27: Shows recent habit check-ins and places current stages after the overall visual.
  * @updated 2026-11-27: Fits recent habit days to each item column's available width.
+ * @updated 2026-11-27: Spreads the available habit days across the full row.
  */
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -118,11 +119,12 @@ const RecentHabitDays: React.FC<{ result: GoalItemEvaluation; color: string }> =
         <span>最近 {days.length} 天</span>
         <span className="tabular-nums">{first.date.slice(5)}{days.length > 1 && ' – ' + last.date.slice(5)}</span>
       </div>
-      <ul role="list" aria-label="最近的日课完成情况" className="flex" style={{ gap: habitCellGap }}>
-        {days.map(({ date, status }) => <li key={date} className={'grid shrink-0 place-items-center rounded-sm ' + (status === 'unscheduled' ? 'border border-dashed border-stone-300' : status === 'missed' ? 'bg-stone-200' : '')}
-          style={{ width: habitCellSize, height: habitCellSize, backgroundColor: status === 'completed' ? color : undefined }}>
+      <ul role="list" aria-label="最近的日课完成情况" className="grid"
+        style={{ gap: habitCellGap, gridTemplateColumns: 'repeat(' + days.length + ', minmax(0, 1fr))' }}>
+        {days.map(({ date, status }) => <li key={date} className={'grid aspect-square max-h-7 w-full place-items-center rounded-sm ' + (status === 'unscheduled' ? 'border border-dashed border-stone-300' : status === 'missed' ? 'bg-stone-200' : '')}
+          style={status === 'completed' ? { backgroundColor: color } : undefined}>
           <span className="sr-only">{date} {habitDayLabels[status]}</span>
-          {status === 'completed' && <Check aria-hidden="true" className="h-3/4 w-3/4 text-stone-50 dark:text-stone-900" strokeWidth={2} />}
+          {status === 'completed' && <Check aria-hidden="true" className="h-3.5 w-3.5 text-stone-50 dark:text-stone-900" strokeWidth={2} />}
         </li>)}
       </ul>
     </>}
