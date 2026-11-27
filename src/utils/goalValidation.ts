@@ -4,6 +4,7 @@
  * @output Shared calendar and goal validation at data boundaries
  * @pos Utility (Goal Validation)
  * @updated 2026-11-24: Rejects removed numeric milestone forms at persistence and AI boundaries.
+ * @updated 2026-11-27: Validates custom habit phase ranges at persistence boundaries.
  */
 import type { GoalV2 } from '../types';
 
@@ -38,6 +39,14 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
       if (item.mode === 'bound_parent_todo' ? !text(item.parentTodoId) : item.mode !== 'filter_count' || !positive(item.targetValue)) return '请选择父待办或设置正数统计目标';
     } else if (item.kind === 'habit_rate') {
       if (!text(item.habitId) || !finite(item.targetRate) || item.targetRate < 0.01 || item.targetRate > 1) return '请选择日课，目标达成率须为 1% 至 100%';
+      if (item.phaseMode !== undefined && !['auto', 'week', 'month', 'quarter', 'year', 'custom'].includes(String(item.phaseMode))) return '日课阶段方式无效';
+      if (item.phaseMode === 'custom' && (!Array.isArray(item.phases) || item.phases.length === 0)) return '自定义阶段至少需要一个阶段';
+      if (item.phases !== undefined) {
+        if (item.phaseMode !== 'custom' || !Array.isArray(item.phases) || item.phases.some((phase) => !object(phase) || !text(phase.id) || !text(phase.title) || !range(phase.startDate, phase.endDate))) return '请填写有效的日课阶段名称、开始日期和结束日期';
+        if (new Set(item.phases.map((phase) => phase.id)).size !== item.phases.length) return '日课阶段 ID 不能重复';
+        const ordered = [...item.phases].sort((left, right) => String(left.startDate).localeCompare(String(right.startDate)));
+        if (ordered.some((phase, index) => index > 0 && phase.startDate <= ordered[index - 1].endDate)) return '日课阶段日期不能重叠';
+      }
     } else if (item.kind === 'manual_milestone') {
       if (item.inputType === 'boolean') {
         if (item.isCompleted !== undefined && typeof item.isCompleted !== 'boolean') return '勾选状态无效';

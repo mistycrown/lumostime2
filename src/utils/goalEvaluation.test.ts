@@ -118,7 +118,7 @@ describe('evaluateGoal', () => {
       checkTemplates: [{ id: 'template', title: 'Habits', enabled: true, order: 0, isDaily: true, items: [{ id: 'weekly-check', content: 'Weekly', repeatRule: { frequency: 'weekly', weekdays: [1] } }] }]
     }, new Date('2026-01-14T12:00:00'));
     expect(result.items[0].target).toBe(2);
-    expect((result.items[0].details as { calendar: Array<{ expected: boolean }> }).calendar.filter((day) => day.expected)).toHaveLength(2);
+    expect(result.items[0].details.habit?.phases.map((phase) => phase.scheduled)).toEqual([0, 1, 1]);
   });
 
   it('counts only non-abandoned todo leaves and calculates a daily-check target against the full period', () => {
@@ -143,7 +143,53 @@ describe('evaluateGoal', () => {
     expect(result.items[1].current).toBe(1);
     expect(result.items[1].target).toBe(24);
     expect(result.items[1].progress).toBeCloseTo(100 / 24);
-    expect(result.items[1].details.keepRate).toBe(1);
+    expect(result.items[1].details.habit?.rate).toBe(1);
+  });
+
+  it('covers a full year in twelve phases and distinguishes future phases from zero completion', () => {
+    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0 }], ['2028-01-01', '2028-12-31']);
+    const { target, details } = evaluateGoal(goal, { logs: [], todos: [] }, new Date('2028-03-12T12:00:00')).items[0];
+    expect(target).toBe(293);
+    expect(details.habit?.phases).toHaveLength(12);
+    expect(details.habit?.phases.reduce((total, phase) => total + phase.scheduled, 0)).toBe(366);
+    expect(details.habit?.phases[0]).toMatchObject({ status: 'ended', rate: 0 });
+    expect(details.habit?.phases[2]).toMatchObject({ status: 'current', scheduledToDate: 12, rate: 0 });
+    expect(details.habit?.phases.at(-1)).toMatchObject({ endDate: '2028-12-31', status: 'upcoming', rate: null });
+  });
+
+  it('uses annual phases for long goals instead of expanding into daily or weekly records', () => {
+    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0 }], ['2020-01-01', '2030-12-31']);
+    const phases = evaluateGoal(goal, { logs: [], todos: [] }, new Date('2025-06-15T12:00:00')).items[0].details.habit?.phases || [];
+    expect(phases).toHaveLength(11);
+    expect(phases[0]).toMatchObject({ title: '2020 年', startDate: '2020-01-01' });
+    expect(phases.at(-1)).toMatchObject({ title: '2030 年', endDate: '2030-12-31' });
+  });
+
+  it('marks the final phase ended after the goal deadline', () => {
+    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0 }], ['2026-01-01', '2026-01-14']);
+    const phase = evaluateGoal(goal, { logs: [], todos: [] }, new Date('2026-01-16T12:00:00')).items[0].details.habit?.phases.at(-1);
+    expect(phase).toMatchObject({ endDate: '2026-01-14', status: 'ended' });
+  });
+
+  it('keeps the original repeat cadence and overall totals across custom phase boundaries', () => {
+    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0, phaseMode: 'custom', phases: [
+      { id: 'later', title: 'Later', startDate: '2026-01-08', endDate: '2026-01-14' },
+      { id: 'first', title: 'First', startDate: '2026-01-01', endDate: '2026-01-07' }
+    ] }]);
+    const review = (id: string, date: string) => ({ id, date, createdAt: 1, updatedAt: 1, answers: [], checkItems: [{ id: 'check', content: 'Habit', isCompleted: true }] });
+    const context = {
+      logs: [], todos: [],
+      dailyReviews: [review('a', '2026-01-05'), review('duplicate', '2026-01-05'), review('b', '2026-01-12'), review('future', '2026-01-19')],
+      checkTemplates: [{ id: 'template', title: 'Habits', enabled: true, order: 0, isDaily: true, items: [{ id: 'check', content: 'Habit', repeatRule: { frequency: 'weekly' as const, interval: 2, weekdays: [1] } }] }]
+    };
+    const now = new Date('2026-01-16T12:00:00');
+    const { current, target, details } = evaluateGoal(goal, context, now).items[0];
+    expect({ current, target }).toEqual({ current: 1, target: 2 });
+    expect(details.habit?.rate).toBe(1);
+    expect(details.habit?.phases).toMatchObject([
+      { id: 'first', status: 'ended', scheduled: 1, required: 1, rate: 1 },
+      { id: 'later', status: 'ended', scheduled: 0, completed: 0, rate: null }
+    ]);
   });
 
   it('includes nested descendants for project investment but counts only non-abandoned leaves', () => {

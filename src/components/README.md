@@ -1,5 +1,9 @@
 # Components Directory
 
+Update 2026-11-27: Goal detail uses a selectable phase chart for habit adherence, displays explicit time-limit balances, and lets the whole milestone row toggle completion.
+
+Update 2026-11-26: GoalV2Editor labels each progress-item field and separates checkpoint names, date ranges, and automatically allocated quotas into a compact responsive layout.
+
 Update 2026-11-26: Goal metric trend charts keep a fixed-size endpoint dot outside the stretched SVG and omit the explanatory dashed-line caption.
 
 Update 2026-11-25: TodoBentoWeekView keeps an icon switch beside the month or FOCUS label, including for empty weeks; TodoView matches single-column focus rows to normal todo entry styling.

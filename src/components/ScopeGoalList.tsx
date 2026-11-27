@@ -5,6 +5,7 @@
  * @pos Component (Scope goals)
  * @updated 2026-11-25: Reworks goal summaries into a responsive dashboard with visualizations selected by item type.
  * @updated 2026-11-26: Adds domain-grouped goal titles, removes hover-only treatments, and keeps metric endpoint dots round.
+ * @updated 2026-11-26: Replaces daily check-in cells with a compact adherence-rate bar in goal summaries.
  */
 import React from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -12,6 +13,7 @@ import type { GoalItem, GoalV2 } from '../types';
 import { getGoalProgressColor } from '../utils/goalProgressColor';
 import { evaluateGoal, type GoalEvaluation, type GoalEvaluationContext, type GoalItemEvaluation } from '../utils/goalEvaluation';
 import { FeatureHint } from './FeatureHint';
+import { GoalLimitUsage, goalLimitBalance } from './GoalLimitUsage';
 import { GOAL_CONTAINER_HINT, GOAL_GUIDE_TITLE } from '../constants/goalHints';
 
 const statusLabels: Record<GoalV2['status'], string> = { active: '进行中', completed: '已达成', failed: '未完全达成', paused: '已暂停', archived: '已归档' };
@@ -26,12 +28,8 @@ const valueLabel = (item: GoalItem, value: number): string => {
 
 const itemSummary = (item: GoalItem, result: GoalItemEvaluation): string => {
   if (item.kind === 'log_metric' && item.metric === 'duration_limit') {
-    const stage = result.details.stages?.find((entry) => entry.id === result.details.currentStageId);
-    const used = stage?.used ?? result.current;
-    const limit = stage?.targetValue ?? item.targetValue;
-    const usage = limit > 0 ? used / limit : 0;
-    const state = usage > 1 ? '已超上限' : usage >= 0.8 ? '接近上限' : '正常';
-    return '本阶段 ' + valueLabel(item, used) + ' / ' + valueLabel(item, limit) + ' · ' + state;
+    const limit = result.target ?? item.targetValue;
+    return valueLabel(item, result.current) + ' / ' + valueLabel(item, limit);
   }
   if (item.kind === 'log_metric') return valueLabel(item, result.current) + ' / ' + valueLabel(item, result.target ?? item.targetValue);
   if (item.kind === 'todo_project') return result.current + ' / ' + (result.target || 0) + ' 项完成';
@@ -86,11 +84,12 @@ const MetricTrend: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; r
 
 const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; color: string }> = ({ item, result, color }) => {
   if (item.kind === 'log_metric' && item.metric === 'duration_limit') {
-    const stages = result.details.stages || [];
-    const stage = stages.find((entry) => entry.id === result.details.currentStageId);
-    const usage = result.details.waterLevel || 0;
-    if (stages.length > 1) return <div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段的时长上限使用情况'}>{stages.map((entry) => <div key={entry.id} className={'h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100 ' + (entry.id === result.details.currentStageId ? 'ring-1 ring-stone-400 ring-offset-1' : '')}><div className="h-full rounded-full" style={{ width: Math.min(100, entry.ratio * 100) + '%', backgroundColor: entry.ratio > 1 ? '#b45353' : entry.ratio >= 0.8 ? '#c28a42' : color }} /></div>)}</div>;
-    return <div className="mt-2"><div className="relative h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={'本阶段已用时长为上限的 ' + (usage * 100).toFixed(0) + '%'}><div className="h-full rounded-full" style={{ width: Math.min(100, usage * 100) + '%', backgroundColor: usage > 1 ? '#b45353' : usage >= 0.8 ? '#c28a42' : color }} /><span className="absolute inset-y-0 left-[80%] w-px bg-stone-500/60" /></div>{stage && <p className="mt-1 text-[10px] text-stone-400">{stage.title} · 已用上限 {(usage * 100).toFixed(0)}%</p>}</div>;
+    const stage = result.details.stages?.find((entry) => entry.id === result.details.currentStageId);
+    const limit = result.target ?? item.targetValue;
+    return <div className="mt-2 space-y-1">
+      <GoalLimitUsage used={result.current} limit={limit} color={color} />
+      <p className="flex flex-wrap justify-between gap-x-3 text-[11px] text-stone-600"><span>{stage?.title}</span><span>{goalLimitBalance(result.current, limit)}</span></p>
+    </div>;
   }
   if (item.kind === 'log_metric') return <MetricTrend item={item} result={result} color={color} />;
   if (item.kind === 'todo_project') {
@@ -98,10 +97,8 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
     const current = result.details.checkpoints?.find((entry) => entry.isCurrent) || result.details.checkpoints?.find((entry) => !entry.behind && entry.progress < 100) || result.details.checkpoints?.at(-1);
     return <>{checkpoints.length > 0 ? <><div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段完成情况'}>{result.details.checkpoints?.map((entry) => <div key={entry.id} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: Math.min(100, entry.progress) + '%', backgroundColor: color }} /></div>)}</div>{current && <p className="mt-1 text-[10px] text-stone-400">当前 · {current.title} · {current.progress.toFixed(0)}%</p>}</> : <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={result.current + ' 项完成，共 ' + (result.target || 0) + ' 项'}><span style={{ width: Math.min(100, result.progress) + '%', backgroundColor: color }} /><span className="bg-stone-200" style={{ width: Math.max(0, 100 - Math.min(100, result.progress)) + '%' }} /></div>}</>;
   }
-  if (item.kind === 'habit_rate') {
-    const days = (result.details.calendar || []).slice(-21);
-    return <div className="mt-2 grid grid-cols-[repeat(21,minmax(0,1fr))] gap-[3px]" role="img" aria-label={item.title + '最近 ' + days.length + ' 天的打卡情况'}>{days.map((day) => <span key={day.date} className={'aspect-square rounded-[2px] ' + (day.completed ? '' : day.expected ? 'bg-stone-200' : 'bg-transparent')} style={day.completed ? { backgroundColor: color } : undefined} />)}</div>;
-  }
+  if (item.kind === 'habit_rate') return <div className="mt-2 h-1.5 overflow-hidden rounded-sm bg-stone-200" role="img" aria-label={item.title + ' 已完成 ' + result.current + ' 次，共 ' + (result.target || 0) + ' 次，当前保持率 ' + ((result.details.habit?.rate || 0) * 100).toFixed(0) + '%'}><div className="h-full" style={{ width: Math.min(100, (result.details.habit?.rate || 0) * 100) + '%', backgroundColor: color }} /></div>;
+
   if (item.inputType === 'stages') {
     const stages = item.stages || [];
     const next = stages.find((stage) => !stage.isCompleted);

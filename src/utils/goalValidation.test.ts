@@ -40,4 +40,15 @@ describe('validateGoalV2', () => {
     expect(validateGoalV2(goal([item]))).toBeNull();
     expect(validateGoalV2(goal([{ ...item, stages: [{ ...item.stages[0], completedAt: 'not-a-timestamp' }] }]))).toContain('完成日期');
   });
+
+  it('permits gaps between custom routine phases and rejects overlaps', () => {
+    const habit = { id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'habit-id', targetRate: 0.8, weight: 1, order: 0, phaseMode: 'custom', phases: [
+      { id: 'a', title: 'Phase A', startDate: '2026-01-01', endDate: '2026-01-14' },
+      { id: 'b', title: 'Phase B', startDate: '2026-01-15', endDate: '2026-01-31' }
+    ] } satisfies GoalV2['items'][number];
+    expect(validateGoalV2(goal([habit]))).toBeNull();
+    expect(validateGoalV2(goal([{ ...habit, phases: undefined }]))).toContain('自定义阶段');
+    expect(validateGoalV2(goal([{ ...habit, phases: [{ ...habit.phases[0], endDate: '2026-01-13' }, habit.phases[1]] }]))).toBeNull();
+    expect(validateGoalV2(goal([{ ...habit, phases: [{ ...habit.phases[0], endDate: '2026-01-16' }, habit.phases[1]] }]))).toContain('不能重叠');
+  });
 });

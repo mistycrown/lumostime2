@@ -1,11 +1,12 @@
 /**
  * @file goalEvaluation.ts
  * @input GoalV2 plus logs, todos, filters and daily-review context
- * @output One authoritative progress and lifecycle result for a v2 goal
+ * @output One authoritative progress, phase summary and lifecycle result for a v2 goal
  * @pos Utility (Goal Engine)
  * @description Pure v2 goal evaluation. All date windows are local-calendar half-open ranges.
  * @updated 2026-11-24: Evaluates only boolean and staged manual milestones.
  * @updated 2026-11-24: Returns bounded period buckets and aggregate counts instead of per-log detail copies.
+ * @updated 2026-11-26: Aggregates daily-habit adherence by bounded phases instead of retaining a row for every calendar day.
  */
 import {
   Category,
@@ -21,6 +22,7 @@ import {
   TodoItem
 } from '../types';
 import { filterCountableLogs } from './statLogUtils';
+import { buildHabitPhases } from './goalHabitPhases';
 import { matchesFilter, matchesTodoFilter, parseFilterExpression } from './filterUtils';
 
 export interface GoalEvaluationContext {
@@ -60,10 +62,22 @@ export interface GoalItemDetails {
   expected?: number;
   notStarted?: boolean;
   keepRate?: number;
-  weeklyExpected?: number;
-  monthlyExpected?: number;
   habitFound?: boolean;
-  calendar?: Array<{ date: string; expected: boolean; completed: boolean }>;
+  habit?: {
+    rate: number;
+    phases: Array<{
+      id: string;
+      title: string;
+      startDate: string;
+      endDate: string;
+      scheduled: number;
+      scheduledToDate: number;
+      completed: number;
+      required: number;
+      rate: number | null;
+      status: 'ended' | 'current' | 'upcoming';
+    }>;
+  };
 }
 
 export interface GoalEvaluation {
@@ -394,54 +408,50 @@ const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo
 
 const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate' }>, context: GoalEvaluationContext, now: Date): GoalItemEvaluation => {
   const window = resolveWindow(goal, item.startDate, item.endDate);
-  const reviews = context.dailyReviews || [];
   const start = new Date(window.start);
-  const end = new Date(window.end);
-  let expected = 0;
-  let completed = 0;
   const habitTemplate = context.checkTemplates?.flatMap((template) => template.items).find((entry) => entry.id === item.habitId);
   const repeatRule = habitTemplate?.repeatRule;
   const dayOrdinal = (date: Date): number => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
-  const shouldCount = (date: Date): boolean => {
+  const shouldCount = (date: Date, anchor: Date): boolean => {
     if (!repeatRule || repeatRule.frequency === 'daily') return true;
     const weekdays = repeatRule.weekdays?.length ? repeatRule.weekdays : [date.getDay()];
     if (!weekdays.includes(date.getDay())) return false;
     const interval = Math.max(1, repeatRule.interval || 1);
-    const anchor = new Date(window.start);
     return Math.floor((dayOrdinal(date) - dayOrdinal(anchor)) / 7) % interval === 0;
   };
-  for (const date = new Date(start); date.getTime() < end.getTime(); date.setDate(date.getDate() + 1)) {
-    if (!shouldCount(date)) continue;
-    expected += 1;
-    const review = reviews.find((entry) => entry.date === localDateKey(date.getTime()));
-    if (review?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted)) completed += 1;
-  }
-  const todayKey = localDateKey(Math.min(now.getTime(), window.end - 1));
   const elapsedUntil = Math.min(now.getTime(), window.end - 1);
-  let elapsedExpected = 0;
-  for (const date = new Date(start); date.getTime() < end.getTime() && date.getTime() <= elapsedUntil; date.setDate(date.getDate() + 1)) if (shouldCount(date)) elapsedExpected += 1;
-  const elapsedCompleted = reviews.filter((entry) => entry.date >= localDateKey(window.start) && entry.date <= todayKey)
-    .filter((entry) => shouldCount(new Date(`${entry.date}T00:00:00`)))
-    .filter((entry) => entry.checkItems?.some((check) => check.id === item.habitId && check.isCompleted)).length;
-  const target = Math.max(1, Math.ceil(expected * item.targetRate));
-  const calendar = Array.from({ length: Math.ceil((window.end - window.start) / 86400000) }, (_, index) => {
-    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
-    const dateKey = localDateKey(date.getTime());
-    const expectedDay = shouldCount(date);
-    const didComplete = reviews.find((entry) => entry.date === dateKey)?.checkItems?.some((check) => check.id === item.habitId && check.isCompleted) || false;
-    return { date: dateKey, expected: expectedDay, completed: expectedDay && didComplete };
+  const elapsedUntilDate = new Date(elapsedUntil);
+  const elapsedToday = new Date(elapsedUntilDate.getFullYear(), elapsedUntilDate.getMonth(), elapsedUntilDate.getDate());
+  const actualToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayKey = localDateKey(elapsedUntil);
+  const completedCheckIns = new Set((context.dailyReviews || [])
+    .filter((review) => review.date >= localDateKey(window.start) && review.date <= todayKey)
+    .filter((review) => review.checkItems?.some((check) => check.id === item.habitId && check.isCompleted))
+    .map((review) => review.date));
+  const phaseDates = buildHabitPhases({ ...item, startDate: localDateKey(window.start), endDate: localDateKey(window.end - 1) });
+  const countCheckIns = (phaseStart: Date, phaseEnd: Date) => {
+    let scheduled = 0;
+    let scheduledToDate = 0;
+    let completed = 0;
+    for (const date = new Date(phaseStart); date <= phaseEnd; date.setDate(date.getDate() + 1)) {
+      if (!shouldCount(date, start)) continue;
+      scheduled += 1;
+      if (date <= elapsedToday) scheduledToDate += 1;
+      if (completedCheckIns.has(localDateKey(date.getTime()))) completed += 1;
+    }
+    return { scheduled, scheduledToDate, completed, rate: scheduledToDate ? completed / scheduledToDate : null };
+  };
+  const phases = phaseDates.map((phase) => {
+    const phaseStart = parseDate(phase.startDate);
+    const phaseEnd = parseDate(phase.endDate);
+    const status: 'ended' | 'current' | 'upcoming' = phaseEnd < actualToday ? 'ended' : phaseStart <= actualToday ? 'current' : 'upcoming';
+    const counts = countCheckIns(phaseStart, phaseEnd);
+    return { ...phase, ...counts, required: Math.ceil(counts.scheduled * item.targetRate), status };
   });
-  const weeklyExpected = new Map<string, number>();
-  const monthlyExpected = new Map<string, number>();
-  for (const day of calendar.filter((entry) => entry.expected)) {
-    const date = new Date(`${day.date}T00:00:00`);
-    const weekStart = new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
-    const weekKey = localDateKey(weekStart.getTime());
-    const monthKey = day.date.slice(0, 7);
-    weeklyExpected.set(weekKey, (weeklyExpected.get(weekKey) || 0) + 1);
-    monthlyExpected.set(monthKey, (monthlyExpected.get(monthKey) || 0) + 1);
-  }
-  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, habitFound: Boolean(habitTemplate), notStarted: now.getTime() < window.start, keepRate: elapsedExpected ? elapsedCompleted / elapsedExpected : 0, weeklyExpected: Math.max(0, ...weeklyExpected.values()), monthlyExpected: Math.max(0, ...monthlyExpected.values()), calendar } };
+  const { scheduled: expected, completed, rate: periodRate } = countCheckIns(start, new Date(window.end - 1));
+  const target = Math.max(1, Math.ceil(expected * item.targetRate));
+  const rate = periodRate ?? 0;
+  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, habitFound: Boolean(habitTemplate), notStarted: now.getTime() < window.start, keepRate: rate, habit: { rate, phases } } };
 };
 
 const evaluateMilestone = (item: Extract<GoalItem, { kind: 'manual_milestone' }>): GoalItemEvaluation => {
