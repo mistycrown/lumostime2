@@ -13,6 +13,7 @@
  * @updated 2026-11-27: Uses one progress summary per item and compact milestone controls.
  * @updated 2026-11-27: Opens existing goals on items and puts a progress ring beside each item heading.
  * @updated 2026-11-27: Removes retired notes from milestone rows.
+ * @updated 2026-11-27: Opens bound task lists by default.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Palette, Pencil } from 'lucide-react';
@@ -194,7 +195,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
   const [tab, setTab] = useState<Tab>(() => goal.title.trim() ? '推进项' : '细节');
   const [draft, setDraft] = useState<GoalDetailDraft>({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '' });
   const [detailsError, setDetailsError] = useState('');
-  const [expandedTodoItems, setExpandedTodoItems] = useState<Set<string>>(() => new Set());
+  const [collapsedTodoItems, setCollapsedTodoItems] = useState<Set<string>>(() => new Set());
   const [visibleItemCounts, setVisibleItemCounts] = useState<Record<string, number>>({});
   useEffect(() => setDraft({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '' }), [goal.endDate, goal.motivation, goal.scopeId, goal.startDate, goal.title]);
   const customColors = useCustomColors();
@@ -209,7 +210,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
   });
   const totalWeight = itemResults.reduce((sum, { item }) => sum + Math.max(0, item.weight), 0) || 1;
 
-  const toggleTodoItemList = (itemId: string) => setExpandedTodoItems((previous) => {
+  const toggleTodoItemList = (itemId: string) => setCollapsedTodoItems((previous) => {
     const next = new Set(previous);
     if (next.has(itemId)) next.delete(itemId);
     else next.add(itemId);
@@ -241,7 +242,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     </>;
     const leafIds = details.leafTodoIds || [];
     const abandonedCount = details.abandonedTodoIds?.length || 0;
-    const isExpanded = expandedTodoItems.has(item.id);
+    const isExpanded = !collapsedTodoItems.has(item.id);
     const visibleCount = visibleItemCounts[item.id] || 12;
     const renderTodos = (ids: string[]) => ids.slice(0, visibleCount).map((id) => {
       const todo = todos.find((entry) => entry.id === id);
