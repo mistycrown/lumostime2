@@ -10,6 +10,7 @@
  * @updated 2026-11-27: Labels time-limit balances directly and makes compact milestone rows fully tappable.
  * @updated 2026-11-27: Shows the same allocated checkpoint targets used by goal evaluation.
  * @updated 2026-11-27: Replaces duplicate todo progress bars with counted todo evidence for filter-based items.
+ * @updated 2026-11-27: Uses one progress summary per item and compact milestone controls.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Palette, Pencil } from 'lucide-react';
@@ -119,16 +120,14 @@ const CountedTodoList: React.FC<{ todoIds?: string[]; todos: TodoItem[] }> = ({ 
 const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; colors: string[] }> = ({ item, result, colors }) => {
   const buckets = result.details.buckets || [];
   const unit = metricUnit(item);
-  const current = metricCurrent(item, result.current);
-  const target = metricCurrent(item, result.target ?? item.targetValue);
   const maxValue = Math.max(1, ...buckets.map((bucket) => bucket.value));
   const matchedCount = result.details.matchedRecordCount || 0;
   return <div className="mt-5 border-y border-stone-100 py-4">
     <p className="text-xs text-stone-400">汇总 {matchedCount} 条记录{result.details.activeDays ? ` · ${result.details.activeDays} 个活跃日` : ''}</p>
-    {item.metric === 'duration_limit' ? <ul className="mt-3 divide-y divide-stone-200" aria-label="各阶段时长使用量">
-      {(result.details.stages || []).map((stage) => <li key={stage.id} className="space-y-1.5 py-2">
+    {item.metric === 'duration_limit' ? <ul className="mt-3" aria-label={item.checkpoints?.length ? '各阶段时长使用量' : '时长使用量'}>
+      {(result.details.stages || []).map((stage) => <li key={stage.id} className="space-y-1.5 border-b border-stone-200 py-2 last:border-b-0">
         <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="min-w-0 break-words font-medium text-stone-800">{stage.title}{stage.id === result.details.currentStageId && <span className="ml-2 text-xs font-normal text-stone-600">当前</span>}</span>
+          <span className="min-w-0 break-words font-medium text-stone-800">{item.checkpoints?.length ? stage.title : '时长使用量'}{item.checkpoints?.length && stage.id === result.details.currentStageId ? <span className="ml-2 text-xs font-normal text-stone-600">当前</span> : null}</span>
           <span className={'shrink-0 text-xs tabular-nums ' + (stage.used > stage.targetValue ? 'font-semibold text-stone-900' : 'text-stone-600')}>{goalLimitBalance(stage.used, stage.targetValue)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -248,28 +247,39 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
 
 
 
-  const renderMilestoneSummary = (item: Extract<GoalItem, { kind: 'manual_milestone' }>, result: GoalItemEvaluation, color: string) => {
-    if (item.inputType === 'boolean') return <div className="mt-5 flex items-center gap-3 border-y border-stone-100 py-4"><GoalCheckbox color={color} checked={item.isCompleted === true} onChange={(checked) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: checked, completedAt: checked ? timestamp() : undefined } : current)} label="完成此成果" /><span className="text-sm text-stone-600">完成此成果{item.isCompleted && item.completedAt && <span className="ml-2 text-xs text-stone-400">{completionDateLabel(item.completedAt)}</span>}</span></div>;
+  const renderMilestoneSummary = (item: Extract<GoalItem, { kind: 'manual_milestone' }>, color: string) => {
+    const rowClass = 'min-h-8 w-full gap-2.5 py-1 text-left text-sm text-stone-800';
+    if (item.inputType === 'boolean') {
+      const completedOn = item.isCompleted ? completionDateLabel(item.completedAt) : '';
+      return <div className="mt-1">
+        <GoalCheckbox color={color} checked={item.isCompleted === true} label="完成此成果" className={rowClass}
+          onChange={(checked) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: checked, completedAt: checked ? timestamp() : undefined } : current)}>
+          <span className="min-w-0 flex-1">完成此成果</span>
+          {completedOn && <span className="shrink-0 text-right text-xs tabular-nums text-stone-600">{completedOn}</span>}
+        </GoalCheckbox>
+      </div>;
+    }
     const stages = item.stages || [];
-    return <div className="mt-5 border-y border-stone-100 py-4"><div><p className="font-mono text-lg text-stone-800">{result.current}<span className="text-sm text-stone-400"> / {stages.length} 阶段</span></p><div role="img" aria-label={`${item.title}阶段权重进度`} className="mt-2 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-stone-100">{stages.map((stage) => <span key={stage.id} className={`h-full ${stage.isCompleted ? 'bg-stone-600' : 'bg-stone-200'}`} style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : undefined }} />)}</div></div>
-      <div className="mt-2 divide-y divide-stone-100">
+    if (!stages.length) return null;
+    return <div className="mt-2">
+      <ul aria-label="里程碑阶段">
         {stages.slice(0, visibleItemCounts[item.id] || 12).map((stage) => {
           const completedOn = stage.isCompleted ? completionDateLabel(stage.completedAt) : '';
-          return <GoalCheckbox key={stage.id} color={color} checked={stage.isCompleted}
+          return <li key={stage.id} className="border-b border-stone-100 last:border-b-0"><GoalCheckbox color={color} checked={stage.isCompleted}
             label={'完成阶段：' + stage.title}
             onChange={(completed) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone'
               ? { ...current, stages: current.stages?.map((entry) => entry.id === stage.id
                 ? { ...entry, isCompleted: completed, completedAt: completed ? timestamp() : undefined }
                 : entry) }
               : current)}
-            className="min-h-11 w-full gap-2.5 py-1.5 text-left text-sm text-stone-800"
+            className={rowClass}
           >
             <span className="min-w-0 flex-1 break-words">{stage.title}<span className="ml-2 text-xs text-stone-600">权重 {stage.weight}</span>{stage.note && <span className="block text-xs text-stone-600">{stage.note}</span>}</span>
             {completedOn && <span className="max-w-[40%] shrink-0 text-right text-xs tabular-nums text-stone-600">{completedOn}</span>}
-          </GoalCheckbox>;
+          </GoalCheckbox></li>;
         })}
-        {stages.length > (visibleItemCounts[item.id] || 12) && <button type="button" onClick={() => setVisibleItemCounts((previous) => ({ ...previous, [item.id]: (previous[item.id] || 12) + 12 }))} className="min-h-11 text-xs text-stone-600">再显示 12 个阶段</button>}
-      </div>
+      </ul>
+      {stages.length > (visibleItemCounts[item.id] || 12) && <button type="button" onClick={() => setVisibleItemCounts((previous) => ({ ...previous, [item.id]: (previous[item.id] || 12) + 12 }))} className="min-h-11 text-xs text-stone-600">再显示 12 个阶段</button>}
     </div>;
   };
 
@@ -277,7 +287,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     if (item.kind === 'log_metric') return <MetricSummary item={item} result={result} colors={item.metric === 'duration_limit' ? [color] : chartPalette.colors} />;
     if (item.kind === 'todo_project') return renderTodoSummary(item, result, color);
     if (item.kind === 'habit_rate') return <GoalHabitPhaseChart item={item} result={result} color={color} />;
-    return renderMilestoneSummary(item, result, color);
+    return renderMilestoneSummary(item, color);
   };
 
   const selectedProgressColor = getSelectedGoalProgressColor(goal);
@@ -323,17 +333,25 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     </div>}
 
     {tab === '推进项' && <section className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
-      {itemResults.map(({ item, result }, index) => <article key={item.id} className={'min-w-0 border-b border-stone-200 pb-5 ' + (item.kind === 'habit_rate' ? 'lg:col-span-2' : '')}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0"><h2 className="break-words text-lg font-semibold text-stone-900">{item.title}</h2><p className="mt-1 text-xs text-stone-600">{kindNames[item.kind]} · 权重 {item.weight}</p></div>
-          <button type="button" onClick={() => onEditItem(item.id)} aria-label={`编辑推进项：${item.title}`} className="grid h-11 w-11 shrink-0 place-items-center rounded text-stone-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500"><Pencil size={16} /></button>
-        </div>
-        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm tabular-nums text-stone-700">
-          <span>{unitValue(item, result.current)}{result.target !== undefined && ' / ' + unitValue(item, result.target)}</span><strong className="font-mono font-medium text-stone-900">{result.progress.toFixed(1)}%</strong>
-        </div>
-        <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-sm bg-stone-200"><div className="h-full" style={{ width: result.progress + '%', backgroundColor: getItemColor(index) }} /></div>
-        {renderEvidence(item, result, getItemColor(index))}
-      </article>)}
+      {itemResults.map(({ item, result }, index) => {
+        const isDurationLimit = item.kind === 'log_metric' && item.metric === 'duration_limit';
+        const isSingleMilestone = item.kind === 'manual_milestone' && item.inputType === 'boolean';
+        const color = getItemColor(index);
+        return <article key={item.id} className={'min-w-0 border-b border-stone-200 pb-5 ' + (item.kind === 'habit_rate' ? 'lg:col-span-2' : '')}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0"><h2 className="break-words text-lg font-semibold text-stone-900">{item.title}</h2><p className="mt-1 text-xs text-stone-600">{kindNames[item.kind]} · 权重 {item.weight}</p></div>
+            <button type="button" onClick={() => onEditItem(item.id)} aria-label={`编辑推进项：${item.title}`} className="grid h-11 w-11 shrink-0 place-items-center rounded text-stone-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500"><Pencil size={16} /></button>
+          </div>
+          {!isSingleMilestone && <>
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm tabular-nums text-stone-700">
+              <span>{isDurationLimit ? '综合进度' : <>{unitValue(item, result.current)}{result.target !== undefined && ' / ' + unitValue(item, result.target)}{item.kind === 'manual_milestone' && ' 阶段'}</>}</span>
+              <strong className="font-mono font-medium text-stone-900">{result.progress.toFixed(1)}%</strong>
+            </div>
+            {!isDurationLimit && <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-sm bg-stone-200"><div className="h-full" style={{ width: result.progress + '%', backgroundColor: color }} /></div>}
+          </>}
+          {renderEvidence(item, result, color)}
+        </article>;
+      })}
       {!itemResults.length && <div className="py-12 text-center lg:col-span-2"><p className="text-sm text-stone-600">尚未添加推进项</p><button type="button" onClick={() => onEditItem('')} className="mt-2 min-h-11 text-sm text-stone-800 underline underline-offset-4">添加推进项</button></div>}
     </section>}
 
@@ -361,14 +379,9 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
           const weight = Math.max(0, item.weight);
           const allocated = weight / totalWeight * 100;
           const contribution = result.progress * weight / totalWeight;
-          return <article key={item.id} className="grid items-center gap-3 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_8rem] sm:gap-5">
+          return <article key={item.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 py-3">
             <div className="min-w-0"><h3 className="flex items-baseline gap-2 text-sm font-semibold text-stone-900"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: getItemColor(index) }} /><span className="min-w-0 break-words">{item.title}</span></h3><p className="mt-1 text-xs tabular-nums text-stone-600">完成 {result.progress.toFixed(1)}% · 权重 {weight}</p></div>
-            <div className="relative h-3 overflow-hidden rounded-sm bg-stone-100" aria-hidden="true">
-              <div className="absolute inset-y-0 left-0 bg-stone-200" style={{ width: allocated + '%' }} />
-              <div className="absolute inset-y-0 left-0" style={{ width: contribution + '%', backgroundColor: getItemColor(index) }} />
-              {[25, 50, 75].map((tick) => <span key={tick} className="goal-segment-rule absolute inset-y-0 w-px" style={{ left: tick + '%' }} />)}
-            </div>
-            <p className="text-xs tabular-nums text-stone-600 sm:text-right"><strong className="font-mono text-sm font-medium text-stone-900">{contribution.toFixed(2)}</strong> / {allocated.toFixed(2)} 个百分点</p>
+            <p className="ml-auto shrink-0 text-xs tabular-nums text-stone-600"><strong className="font-mono text-sm font-medium text-stone-900">{contribution.toFixed(2)}</strong> / {allocated.toFixed(2)} 个百分点</p>
           </article>;
         })}
         </div>

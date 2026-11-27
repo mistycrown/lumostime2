@@ -6,9 +6,10 @@
  * @updated 2026-11-25: Reworks goal summaries into a responsive dashboard with visualizations selected by item type.
  * @updated 2026-11-26: Adds domain-grouped goal titles, removes hover-only treatments, and keeps metric endpoint dots round.
  * @updated 2026-11-26: Replaces daily check-in cells with a compact adherence-rate bar in goal summaries.
+ * @updated 2026-11-27: Keeps a single progress bar per goal and a single status for boolean milestones.
  */
 import React from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import type { GoalItem, GoalV2 } from '../types';
 import { getGoalProgressColor } from '../utils/goalProgressColor';
 import { evaluateGoal, type GoalEvaluation, type GoalEvaluationContext, type GoalItemEvaluation } from '../utils/goalEvaluation';
@@ -35,16 +36,6 @@ const itemSummary = (item: GoalItem, result: GoalItemEvaluation): string => {
   if (item.kind === 'todo_project') return result.current + ' / ' + (result.target || 0) + ' 项完成';
   if (item.kind === 'habit_rate') return result.current + ' / ' + (result.target || 0) + ' 次 · 保持 ' + ((result.details.keepRate || 0) * 100).toFixed(0) + '%';
   return item.inputType === 'stages' ? result.current + ' / ' + (result.target || 0) + ' 个阶段' : item.isCompleted ? '已完成' : '待完成';
-};
-
-const GoalProgressMark: React.FC<{ progress: number; color: string }> = ({ progress, color }) => {
-  const radius = 8;
-  const circumference = radius * 2 * Math.PI;
-  const bounded = Math.max(0, Math.min(100, progress));
-  return <svg width="19" height="19" viewBox="0 0 20 20" className="shrink-0 -rotate-90" role="img" aria-label={'目标完成 ' + bounded.toFixed(1) + '%'}>
-    <circle cx="10" cy="10" r={radius} fill="none" stroke="#e7e5e4" strokeWidth="1.8" />
-    <circle cx="10" cy="10" r={radius} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - bounded / 100)} />
-  </svg>;
 };
 
 const MetricTrend: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; color: string }> = ({ item, result, color }) => {
@@ -104,7 +95,7 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
     const next = stages.find((stage) => !stage.isCompleted);
     return <div className="mt-2"><div className="flex h-2 gap-1" role="img" aria-label={item.title + '按权重划分的里程碑阶段'}>{stages.map((stage) => <span key={stage.id} className="min-w-0 rounded-full bg-stone-100" style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : undefined }} />)}</div>{next && <p className="mt-1 truncate text-[10px] text-stone-400">下一步 · {next.title}</p>}</div>;
   }
-  return <div className="mt-2 flex items-center gap-1.5 text-[10px] text-stone-400"><span className={'grid h-4 w-4 place-items-center rounded-full ' + (item.isCompleted ? '' : 'border border-stone-300')} style={item.isCompleted ? { backgroundColor: color, color: '#fff' } : undefined}>{item.isCompleted ? <Check size={10} strokeWidth={2.5} /> : null}</span>{item.isCompleted ? '成果已完成' : '等待完成'}</div>;
+  return null;
 };
 
 const goalStatus = (goal: GoalV2, evaluation: GoalEvaluation): string => goal.status === 'archived' && goal.outcomeBeforeArchive
@@ -116,10 +107,10 @@ const GoalSummary: React.FC<{ goal: GoalV2; evaluation: GoalEvaluation; onOpenGo
   const status = goalStatus(goal, evaluation);
   return <article className="min-w-0 border-t border-stone-200 bg-transparent px-3 py-3 sm:px-4">
     <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0"><button type="button" onClick={() => onOpenGoal?.(goal)} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"><GoalProgressMark progress={evaluation.progress} color={color} /><span className="truncate text-[15px] font-semibold tracking-tight text-stone-800">{goal.title}</span></button><p className="ml-[25px] mt-1 text-[10px] text-stone-400">{goal.endDate} <span className="mx-1">·</span>{status}</p></div>
-      <div className="shrink-0 text-right"><p className="font-mono text-sm font-medium tabular-nums text-stone-700">{evaluation.progress.toFixed(1)}%</p><p className="mt-0.5 text-[9px] text-stone-400">{goal.items.length} 项</p></div>
+      <div className="min-w-0"><button type="button" onClick={() => onOpenGoal?.(goal)} className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-400"><span aria-hidden="true" className="w-[17px] shrink-0">◌</span><span className="truncate text-[15px] font-semibold tracking-tight text-stone-800">{goal.title}</span></button><p className="ml-[25px] mt-1 text-[10px] text-stone-400">{goal.endDate} <span className="mx-1">·</span>{status}</p></div>
+      <div className="shrink-0 text-right"><p className="font-mono text-sm font-medium tabular-nums text-stone-700"><span className="sr-only">目标进度 </span>{evaluation.progress.toFixed(1)}%</p><p className="mt-0.5 text-[9px] text-stone-400">{goal.items.length} 项</p></div>
     </div>
-    <div className="ml-[25px] mt-2 h-[3px] overflow-hidden rounded-full bg-stone-100" role="img" aria-label={'目标完成 ' + evaluation.progress.toFixed(1) + '%'}><div className="h-full rounded-full" style={{ width: Math.min(100, evaluation.progress) + '%', backgroundColor: color }} /></div>
+    <div className="ml-[25px] mt-2 h-[3px] overflow-hidden rounded-full bg-stone-100" aria-hidden="true"><div className="h-full rounded-full" style={{ width: Math.min(100, evaluation.progress) + '%', backgroundColor: color }} /></div>
     <div className="ml-[25px] mt-2 divide-y divide-stone-100">{evaluation.items.map((result) => {
       const item = goal.items.find((candidate) => candidate.id === result.itemId);
       if (!item) return null;
