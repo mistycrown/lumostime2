@@ -11,6 +11,7 @@
  * @updated 2026-11-27: Shows the same allocated checkpoint targets used by goal evaluation.
  * @updated 2026-11-27: Replaces duplicate todo progress bars with counted todo evidence for filter-based items.
  * @updated 2026-11-27: Uses one progress summary per item and compact milestone controls.
+ * @updated 2026-11-27: Opens existing goals on items and puts a progress ring beside each item heading.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Palette, Pencil } from 'lucide-react';
@@ -78,6 +79,17 @@ const metricCurrent = (item: Extract<GoalItem, { kind: 'log_metric' }>, value: n
 const unitValue = (item: GoalItem, value: number): string => item.kind === 'log_metric'
   ? `${round(metricCurrent(item, value))}${metricUnit(item)}`
   : `${round(value)}`;
+
+const ItemProgressRing: React.FC<{ progress: number; color: string }> = ({ progress, color }) => {
+  const label = progress.toFixed(1) + '%';
+  return <div role="img" aria-label={'推进项进度 ' + label} className="relative grid h-12 w-12 shrink-0 place-items-center">
+    <svg aria-hidden="true" viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="2.5">
+      <circle cx="24" cy="24" r="22" className="stroke-stone-200 dark:stroke-stone-600" />
+      {progress > 0 && <circle cx="24" cy="24" r="22" pathLength="100" stroke={color} strokeLinecap="round" strokeDasharray={progress + ' 100'} />}
+    </svg>
+    <span aria-hidden="true" className="font-mono text-[10px] font-medium tabular-nums text-stone-800">{label}</span>
+  </div>;
+};
 
 
 const COUNTED_TODOS_PER_PAGE = 10;
@@ -178,7 +190,7 @@ const GoalDetailsEditor: React.FC<{
 };
 
 export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, scopes, todos, onEditItem, onUpdateGoal, onDelete, onArchive, onUpdateItem, onToggleTodo }) => {
-  const [tab, setTab] = useState<Tab>('细节');
+  const [tab, setTab] = useState<Tab>(() => goal.title.trim() ? '推进项' : '细节');
   const [draft, setDraft] = useState<GoalDetailDraft>({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '' });
   const [detailsError, setDetailsError] = useState('');
   const [expandedTodoItems, setExpandedTodoItems] = useState<Set<string>>(() => new Set());
@@ -338,17 +350,19 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
         const isSingleMilestone = item.kind === 'manual_milestone' && item.inputType === 'boolean';
         const color = getItemColor(index);
         return <article key={item.id} className={'min-w-0 border-b border-stone-200 pb-5 ' + (item.kind === 'habit_rate' ? 'lg:col-span-2' : '')}>
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0"><h2 className="break-words text-lg font-semibold text-stone-900">{item.title}</h2><p className="mt-1 text-xs text-stone-600">{kindNames[item.kind]} · 权重 {item.weight}</p></div>
-            <button type="button" onClick={() => onEditItem(item.id)} aria-label={`编辑推进项：${item.title}`} className="grid h-11 w-11 shrink-0 place-items-center rounded text-stone-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500"><Pencil size={16} /></button>
-          </div>
-          {!isSingleMilestone && <>
-            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm tabular-nums text-stone-700">
-              <span>{isDurationLimit ? '综合进度' : <>{unitValue(item, result.current)}{result.target !== undefined && ' / ' + unitValue(item, result.target)}{item.kind === 'manual_milestone' && ' 阶段'}</>}</span>
-              <strong className="font-mono font-medium text-stone-900">{result.progress.toFixed(1)}%</strong>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <h2 className="min-w-0 break-words text-lg font-semibold text-stone-900">{item.title}</h2>
+                <button type="button" onClick={() => onEditItem(item.id)} aria-label={`编辑推进项：${item.title}`} className="grid h-8 w-8 shrink-0 place-items-center rounded text-stone-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500"><Pencil aria-hidden="true" size={14} /></button>
+              </div>
+              <p className="text-xs text-stone-600">{kindNames[item.kind]} · 权重 {item.weight}</p>
+              {!isDurationLimit && !isSingleMilestone && <p className="mt-2 text-sm tabular-nums text-stone-700">
+                {unitValue(item, result.current)}{result.target !== undefined && ' / ' + unitValue(item, result.target)}{item.kind === 'manual_milestone' && ' 阶段'}
+              </p>}
             </div>
-            {!isDurationLimit && <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-sm bg-stone-200"><div className="h-full" style={{ width: result.progress + '%', backgroundColor: color }} /></div>}
-          </>}
+            <ItemProgressRing progress={result.progress} color={color} />
+          </div>
           {renderEvidence(item, result, color)}
         </article>;
       })}

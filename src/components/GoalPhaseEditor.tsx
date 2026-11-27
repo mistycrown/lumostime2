@@ -2,6 +2,7 @@
  * @file GoalPhaseEditor.tsx
  * @input Editable dated stages and optional statistic labels
  * @output Shared phase editor for record metrics and habits
+ * @updated 2026-11-27: Aligns the section heading with the phase actions.
  */
 import React from 'react';
 import { X } from 'lucide-react';
@@ -28,17 +29,15 @@ const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 te
 
 export function GoalPhaseEditor({ heading, description, phases, dateDrafts, onGenerate, onAdd, onRemove, onRename, onDateChange, renderStats }: Props) {
   return <section aria-label={heading} className="border-t border-stone-200 pt-4 md:col-span-2">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h4 className="text-sm font-semibold text-stone-800">{heading}</h4>
-        {description && <p className="mt-1 max-w-md text-xs leading-5 text-stone-600">{description}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <h4 className="text-sm font-semibold text-stone-800">{heading}</h4>
+      <div className="ml-auto flex flex-wrap justify-end gap-x-2">
         <button type="button" onClick={() => onGenerate('week')} className={actionClass}>按周生成</button>
         <button type="button" onClick={() => onGenerate('month')} className={actionClass}>按月生成</button>
         <button type="button" onClick={onAdd} className={actionClass}>添加阶段</button>
       </div>
     </div>
+    {description && <p className="max-w-md text-xs leading-5 text-stone-600">{description}</p>}
     {phases?.map((phase, index) => <div key={phase.id} className="mt-4 border-t border-stone-200 pt-4">
       <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
         <h5 className="text-sm font-medium text-stone-800">阶段 {index + 1}</h5>
