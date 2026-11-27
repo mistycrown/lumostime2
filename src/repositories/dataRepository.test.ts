@@ -1,5 +1,6 @@
 /**
  * @file dataRepository.test.ts
+ * @updated 2026-11-27: Covers removing retired milestone notes without changing stage completion.
  * @updated 2026-11-23: Covers concurrent goal migration readers and genuine source conflicts.
  * @updated 2026-11-08: Covers retrying initialization after a transient storage failure.
  * @updated 2026-10-07: Tests legacy category defaults and classification round-trips.
@@ -385,20 +386,26 @@ describe('DataRepository', () => {
     expect((await repository.loadCategoryScopeSnapshot()).goalsV2).toEqual([]);
   });
 
-  it('drops retired goal and milestone edit histories when hydrating v2 goals', async () => {
+  it('drops retired histories and stage notes when loading and saving v2 goals', async () => {
     const storage = new InMemoryStorageRepository();
+    const stage = { id: 'draft', title: 'Draft', weight: 2, isCompleted: true, completedAt: '2026-01-01T00:00:00Z' };
     const legacyHistory = {
       id: 'goal', title: 'Goal', scopeId: 'scope', startDate: '2026-01-01', endDate: '2026-01-02', status: 'active',
-      items: [{ id: 'milestone', title: 'Milestone', kind: 'manual_milestone', inputType: 'boolean', weight: 1, order: 0, logs: [{ id: 'history', updatedAt: '2026-01-01T00:00:00Z', value: true }] }],
+      items: [{ id: 'milestone', title: 'Milestone', kind: 'manual_milestone' as const, inputType: 'stages' as const, weight: 1, order: 0,
+        logs: [{ id: 'history', updatedAt: '2026-01-01T00:00:00Z', value: true }], stages: [{ ...stage, note: 'Retired' }] }],
       adjustments: [{ id: 'adjustment', type: 'change_target', summary: 'retired' }], order: 0,
       createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', schemaVersion: 2
-    } as unknown as GoalV2;
+    } satisfies Omit<GoalV2, 'items'> & { items: unknown[]; adjustments: unknown[] };
     storage.data.set(REPOSITORY_KEYS.GOALS_V2, [legacyHistory]);
 
-    const snapshot = await new DataRepository(storage, createLegacyStorageAdapter(new Map()).adapter).loadCategoryScopeSnapshot();
+    const repository = new DataRepository(storage, createLegacyStorageAdapter(new Map()).adapter);
+    const snapshot = await repository.loadCategoryScopeSnapshot();
 
     expect(snapshot.goalsV2[0]).not.toHaveProperty('adjustments');
     expect(snapshot.goalsV2[0].items[0]).not.toHaveProperty('logs');
+    expect(snapshot.goalsV2[0].items[0]).toHaveProperty('stages', [stage]);
+    await repository.saveGoalsV2([legacyHistory]);
+    expect(storage.data.get(REPOSITORY_KEYS.GOALS_V2)).toEqual(snapshot.goalsV2);
   });
 
   it('hydrates archived achievement bottles and carryover meta for the seal-and-shatter flow', async () => {

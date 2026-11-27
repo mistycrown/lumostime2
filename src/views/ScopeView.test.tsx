@@ -58,6 +58,9 @@ describe('goal overview current stages', () => {
     expect(html).toContain('1 / 2 项');
     expect(html).toContain('保持 0% · 目标 80%');
     expect(html).toContain('下一步 · 交付初稿');
+    expect(html).toContain('2026-10-03 未完成');
+    expect(html.indexOf('累计进度与目标节奏')).toBeLessThan(html.indexOf('当前 · 写作阶段'));
+    expect(html.indexOf('最近的日课完成情况')).toBeLessThan(html.indexOf('当前 · 日课阶段'));
   });
 
   test('only shows current data while today belongs to a saved phase', () => {

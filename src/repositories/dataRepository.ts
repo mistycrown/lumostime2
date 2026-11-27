@@ -1,5 +1,6 @@
 ﻿/**
  * @file dataRepository.ts
+ * @updated 2026-11-27: Clears retired milestone stage notes on load and save.
  * @updated 2026-11-24: Retries legacy goal migration after a source edit races the conditional write and strips retired history data.
  * @updated 2026-11-11: Exposes persisted-source flags so Dream excludes first-install samples.
  * @updated 2026-11-23: Backs up and conditionally migrates legacy goals to the v2 collection.
@@ -72,7 +73,12 @@ const normalizeGoalV2 = (goal: GoalV2): GoalV2 => {
     items: normalized.items.map((item) => {
       if (item.kind !== 'manual_milestone') return item;
       const { logs: _retiredLogs, ...milestone } = item as typeof item & { logs?: unknown };
-      return milestone;
+      if (!Array.isArray(milestone.stages)) return milestone;
+      return { ...milestone, stages: milestone.stages.map((stage) => {
+        if (!stage || typeof stage !== 'object' || !('note' in stage)) return stage;
+        const { note: _retiredNote, ...normalizedStage } = stage;
+        return normalizedStage;
+      }) };
     })
   };
 };

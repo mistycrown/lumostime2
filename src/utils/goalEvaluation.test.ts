@@ -191,6 +191,11 @@ describe('evaluateGoal', () => {
     const { current, target, details } = evaluateGoal(goal, context, now).items[0];
     expect({ current, target }).toEqual({ current: 1, target: 2 });
     expect(details.habit?.rate).toBe(1);
+    expect(details.habit?.recentDays).toHaveLength(14);
+    expect(details.habit?.recentDays[0]?.date).toBe('2026-01-03');
+    expect(details.habit?.recentDays.at(-1)?.date).toBe('2026-01-16');
+    expect(details.habit?.recentDays.filter((day) => day.status === 'completed')).toEqual([{ date: '2026-01-05', status: 'completed' }]);
+    expect(details.habit?.recentDays.find((day) => day.date === '2026-01-12')?.status).toBe('unscheduled');
     expect(details.habit?.phases).toMatchObject([
       { id: 'first', status: 'ended', scheduled: 1, required: 1, rate: 1 },
       { id: 'later', status: 'ended', scheduled: 0, completed: 0, rate: null }

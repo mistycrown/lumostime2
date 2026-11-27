@@ -8,9 +8,10 @@
  * @updated 2026-11-26: Replaces daily check-in cells with a compact adherence-rate bar in goal summaries.
  * @updated 2026-11-27: Keeps a single progress bar per goal and a single status for boolean milestones.
  * @updated 2026-11-27: Surfaces the current evaluated stage on goal summaries.
+ * @updated 2026-11-27: Shows recent habit check-ins and places current stages after the overall visual.
  */
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import type { GoalItem, GoalV2 } from '../types';
 import { getGoalProgressColor } from '../utils/goalProgressColor';
 import { evaluateGoal, type GoalEvaluation, type GoalEvaluationContext, type GoalItemEvaluation } from '../utils/goalEvaluation';
@@ -36,7 +37,7 @@ const itemSummary = (item: GoalItem, result: GoalItemEvaluation): string => {
   }
   if (item.kind === 'log_metric') return valueLabel(item, result.current) + ' / ' + valueLabel(item, result.target ?? item.targetValue);
   if (item.kind === 'todo_project') return result.current + ' / ' + (result.target || 0) + ' 项完成';
-  if (item.kind === 'habit_rate') return result.current + ' / ' + (result.target || 0) + ' 次 · 保持 ' + ((result.details.keepRate || 0) * 100).toFixed(0) + '%';
+  if (item.kind === 'habit_rate') return '累计 ' + result.current + ' / ' + (result.target || 0) + ' 次 · 保持 ' + (result.details.notStarted ? '—' : ((result.details.keepRate || 0) * 100).toFixed(0) + '%');
   return item.inputType === 'stages' ? result.current + ' / ' + (result.target || 0) + ' 个阶段' : item.isCompleted ? '已完成' : '待完成';
 };
 
@@ -90,6 +91,28 @@ const StageBar: React.FC<{ progress: number; color: string }> = ({ progress, col
   </div>
 );
 
+const habitDayLabels = { completed: '已完成', missed: '未完成', unscheduled: '无需打卡' };
+
+const RecentHabitDays: React.FC<{ result: GoalItemEvaluation; color: string }> = ({ result, color }) => {
+  const days = result.details.habit?.recentDays;
+  if (!days?.length) return null;
+  const first = days[0];
+  const last = days[days.length - 1];
+  return <div className="mt-2 max-w-sm space-y-1.5">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-stone-600">
+      <span>最近 {days.length} 天</span>
+      <span className="tabular-nums">{first.date.slice(5)}{days.length > 1 && ' – ' + last.date.slice(5)}</span>
+    </div>
+    <ul role="list" aria-label="最近的日课完成情况" className="flex gap-1">
+      {days.map(({ date, status }) => <li key={date} className={'grid aspect-square min-w-0 max-w-6 flex-1 place-items-center rounded-sm ' + (status === 'unscheduled' ? 'border border-dashed border-stone-300' : status === 'missed' ? 'bg-stone-200' : '')}
+        style={status === 'completed' ? { backgroundColor: color } : undefined}>
+        <span className="sr-only">{date} {habitDayLabels[status]}</span>
+        {status === 'completed' && <Check aria-hidden="true" className="h-3/4 w-3/4 text-stone-50 dark:text-stone-900" strokeWidth={2} />}
+      </li>)}
+    </ul>
+  </div>;
+};
+
 const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; color: string }> = ({ item, result, color }) => {
   if (item.kind === 'log_metric' && item.metric === 'duration_limit') {
     if (item.checkpoints?.length) {
@@ -114,25 +137,24 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
         ? stage.current + ' / ' + stage.targetValue + ' 项'
         : valueLabel(item, stage.current) + ' / ' + valueLabel(item, stage.targetValue));
       return <>
+        {item.kind === 'log_metric' && <MetricTrend item={item} result={result} color={color} />}
         <StageProgress title={stage?.title} summary={summary}>
           {stage && <StageBar progress={stage.progress} color={color} />}
         </StageProgress>
-        {item.kind === 'log_metric' && <MetricTrend item={item} result={result} color={color} />}
       </>;
     }
     if (item.kind === 'log_metric') return <MetricTrend item={item} result={result} color={color} />;
     return <div className="mt-2"><StageBar progress={result.progress} color={color} /></div>;
   }
   if (item.kind === 'habit_rate') {
-    if (item.phases?.length) {
-      const stage = result.details.habit?.phases.find((entry) => entry.status === 'current');
-      if (!stage) return <StageProgress />;
-      const actual = stage.rate === null ? '暂无计划' : '保持 ' + (stage.rate * 100).toFixed(0) + '%';
-      return <StageProgress title={stage.title} summary={actual + ' · 目标 ' + (item.targetRate * 100).toFixed(0) + '%'}>
-        {stage.rate !== null && <StageBar progress={stage.rate * 100} color={color} />}
-      </StageProgress>;
-    }
-    return <div className="mt-2"><StageBar progress={(result.details.habit?.rate || 0) * 100} color={color} /></div>;
+    const stage = result.details.habit?.phases.find((entry) => entry.status === 'current');
+    const actual = stage?.rate == null ? '暂无计划' : '保持 ' + (stage.rate * 100).toFixed(0) + '%';
+    return <>
+      <RecentHabitDays result={result} color={color} />
+      {item.phases?.length ? <StageProgress title={stage?.title} summary={actual + ' · 目标 ' + (item.targetRate * 100).toFixed(0) + '%'}>
+        {stage?.rate != null && <StageBar progress={stage.rate * 100} color={color} />}
+      </StageProgress> : null}
+    </>;
   }
 
   if (item.inputType === 'stages') {

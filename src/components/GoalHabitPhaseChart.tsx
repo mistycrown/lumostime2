@@ -3,6 +3,7 @@
  * @input A habit goal and evaluated phase counts
  * @output A full-width adherence chart with tap-to-inspect phases
  * @updated 2026-11-27: Marks the target with a short tick on each phase bar.
+ * @updated 2026-11-27: Marks the selected phase by bolding its date.
  */
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -46,7 +47,7 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
               </span>
               <span className="absolute left-1/2 h-1 w-3 -translate-x-1/2 translate-y-1/2 rounded-full border border-white/90 bg-stone-500 dark:border-stone-900/80 dark:bg-stone-400" style={{ bottom: targetPosition }} />
             </span>
-            <span className={'block whitespace-nowrap border-t py-1.5 text-[10px] tabular-nums ' + (phase.id === selected.id ? 'border-stone-700 font-semibold text-stone-900' : 'border-stone-200 text-stone-600')}>{Number(phase.startDate.slice(5, 7))}/{Number(phase.startDate.slice(8))}</span>
+            <span className={'block whitespace-nowrap py-1.5 text-[10px] tabular-nums text-stone-600' + (phase.id === selected.id ? ' font-semibold' : '')}>{Number(phase.startDate.slice(5, 7))}/{Number(phase.startDate.slice(8))}</span>
           </button>)}
         </div>
       </div>

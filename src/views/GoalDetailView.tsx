@@ -12,6 +12,7 @@
  * @updated 2026-11-27: Replaces duplicate todo progress bars with counted todo evidence for filter-based items.
  * @updated 2026-11-27: Uses one progress summary per item and compact milestone controls.
  * @updated 2026-11-27: Opens existing goals on items and puts a progress ring beside each item heading.
+ * @updated 2026-11-27: Removes retired notes from milestone rows.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Palette, Pencil } from 'lucide-react';
@@ -286,7 +287,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
               : current)}
             className={rowClass}
           >
-            <span className="min-w-0 flex-1 break-words">{stage.title}<span className="ml-2 text-xs text-stone-600">权重 {stage.weight}</span>{stage.note && <span className="block text-xs text-stone-600">{stage.note}</span>}</span>
+            <span className="min-w-0 flex-1 break-words">{stage.title}<span className="ml-2 text-xs text-stone-600">权重 {stage.weight}</span></span>
             {completedOn && <span className="max-w-[40%] shrink-0 text-right text-xs tabular-nums text-stone-600">{completedOn}</span>}
           </GoalCheckbox></li>;
         })}

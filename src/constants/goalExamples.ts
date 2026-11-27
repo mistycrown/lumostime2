@@ -4,6 +4,7 @@
  * @output Editable v2 examples covering every progress source and milestone shape
  * @pos Constants (Goal Examples)
  * @updated 2026-11-24: Shows multi-source data with boolean and staged milestones only.
+ * @updated 2026-11-27: Removes the retired milestone stage note from the sample.
  */
 import type { GoalV2 } from '../types';
 
@@ -24,7 +25,7 @@ export function createGoalExamples(now = new Date()): GoalV2[] {
         { id: 'example-habit', title: '学习日课保持 80%', kind: 'habit_rate', habitId: 'i5', targetRate: 0.8, weight: 1, order: 2 },
         { id: 'example-stages', title: '初稿结果节点', kind: 'manual_milestone', inputType: 'stages', weight: 1, order: 3,
           stages: [
-            { id: 'example-outline', title: '确认提纲', weight: 1, isCompleted: true, completedAt: now.toISOString(), note: '导师已确认方向。' },
+            { id: 'example-outline', title: '确认提纲', weight: 1, isCompleted: true, completedAt: now.toISOString() },
             { id: 'example-draft', title: '完成初稿', weight: 1, isCompleted: true, completedAt: now.toISOString() },
             { id: 'example-revision', title: '完成修改并提交', weight: 2, isCompleted: false }
           ] }

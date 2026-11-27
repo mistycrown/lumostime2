@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-27: Removes milestone stage notes.
  * @updated 2026-11-24: Removes numeric manual milestones; boolean and weighted stages remain.
  * @updated 2026-11-23: Adds optional daily-check cadence metadata used by goal habit-rate evaluation.
  * @updated 2026-11-23: Adds v2 goal containers, weighted progress items and migration records.
@@ -386,7 +387,6 @@ export interface MilestoneStage {
   isCompleted: boolean;
   completedAt?: string;
   weight: number;
-  note?: string;
 }
 
 export interface ManualMilestoneGoalItem extends GoalItemBase {
