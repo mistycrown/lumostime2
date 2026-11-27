@@ -168,6 +168,33 @@ describe('evaluateGoal', () => {
     expect(result.details.expected).toBe(4018);
   });
 
+  it('moves quota between scheduled habit phases without spending the uncovered share', () => {
+    const range = ['2026-01-05', '2026-02-01'] as const;
+    const phases = [
+      { id: 'early', title: 'Early', startDate: '2026-01-05', endDate: '2026-01-18' },
+      { id: 'later', title: 'Later', startDate: '2026-01-19', endDate: '2026-01-25' },
+      { id: 'weekend', title: 'Weekend', startDate: '2026-01-31', endDate: '2026-02-01' }
+    ];
+    const habit = { id: 'habit', title: 'Habit', kind: 'habit_rate' as const, habitId: 'check', targetRate: 0.8, weight: 1, order: 0 };
+    const context = { logs: [], todos: [], checkTemplates: [
+      { id: 'template', title: 'Habits', enabled: true, order: 0, isDaily: true, items: [{ id: 'check', content: 'Habit', repeatRule: { frequency: 'weekly' as const, weekdays: [1, 3, 5] } }] }
+    ] };
+    const now = new Date('2026-01-20T12:00:00');
+    const results = (item: typeof habit & { phases: Array<(typeof phases)[number] & { quotaWeight?: number }> }) =>
+      evaluateGoal(makeGoal([item], [...range]), context, now).items[0];
+    const baseline = results({ ...habit, phases });
+    const adjusted = results({ ...habit, phases: phases.map((phase, index) => ({ ...phase, quotaWeight: [180, 60, 180][index] })) });
+    expect(baseline.details.habit?.phases.map(({ required }) => required)).toEqual([5, 3, 0]);
+    expect(adjusted.details.habit?.phases).toMatchObject([
+      { scheduled: 6, required: 6, targetRate: 1 },
+      { scheduled: 3, required: 2, targetRate: expect.closeTo(0.4) },
+      { scheduled: 0, required: 0, targetRate: null }
+    ]);
+    expect(adjusted.details.expected).toBe(12);
+    expect(adjusted.target).toBe(10);
+    expect(adjusted.progress).toBe(baseline.progress);
+  });
+
   it('marks the final phase ended after the goal deadline', () => {
     const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0,
       phases: [{ id: 'last', title: 'Last', startDate: '2026-01-01', endDate: '2026-01-14' }]

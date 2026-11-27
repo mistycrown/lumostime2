@@ -11,6 +11,7 @@
  * @updated 2026-11-27: Shows recent habit check-ins and places current stages after the overall visual.
  * @updated 2026-11-27: Fits recent habit days to each item column's available width.
  * @updated 2026-11-27: Spreads the available habit days across the full row.
+ * @updated 2026-11-27: Shows the allocated habit target for the current phase.
  */
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -167,9 +168,10 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
   if (item.kind === 'habit_rate') {
     const stage = result.details.habit?.phases.find((entry) => entry.status === 'current');
     const actual = stage?.rate == null ? '暂无计划' : '保持 ' + (stage.rate * 100).toFixed(0) + '%';
+    const target = stage?.targetRate == null ? '' : ' · 目标 ' + Number((stage.targetRate * 100).toFixed(1)) + '%';
     return <>
       <RecentHabitDays result={result} color={color} />
-      {item.phases?.length ? <StageProgress title={stage?.title} summary={actual + ' · 目标 ' + (item.targetRate * 100).toFixed(0) + '%'}>
+      {item.phases?.length ? <StageProgress title={stage?.title} summary={actual + target}>
         {stage?.rate != null && <StageBar progress={stage.rate * 100} color={color} />}
       </StageProgress> : null}
     </>;

@@ -380,7 +380,7 @@ export interface HabitRateGoalItem extends GoalItemBase {
   targetRate: number;
   startDate?: string;
   endDate?: string;
-  phases?: Array<Pick<GoalMetricCheckpoint, 'id' | 'title' | 'startDate' | 'endDate'>>;
+  phases?: Array<Pick<GoalMetricCheckpoint, 'id' | 'title' | 'startDate' | 'endDate' | 'quotaWeight'>>;
 }
 
 export interface MilestoneStage {

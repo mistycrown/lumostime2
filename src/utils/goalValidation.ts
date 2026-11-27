@@ -20,6 +20,7 @@ export const isGoalCalendarDate = (value: unknown): value is string => {
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+export const isGoalQuotaWeight = (value: unknown): value is number => finite(value) && value >= GOAL_QUOTA_WEIGHT.min && value <= GOAL_QUOTA_WEIGHT.max;
 const positive = (value: unknown): value is number => finite(value) && value > 0;
 const range = (start: unknown, end: unknown) => isGoalCalendarDate(start) && isGoalCalendarDate(end) && start <= end;
 
@@ -46,6 +47,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
       if (!text(item.habitId) || !finite(item.targetRate) || item.targetRate < 0.01 || item.targetRate > 1) return '请选择日课，目标达成率须为 1% 至 100%';
       if (item.phases !== undefined) {
         if (!Array.isArray(item.phases) || item.phases.some((phase) => !object(phase) || !text(phase.id) || !text(phase.title) || !range(phase.startDate, phase.endDate))) return '请填写有效的日课阶段名称、开始日期和结束日期';
+        if (item.phases.some((phase) => phase.quotaWeight !== undefined && !isGoalQuotaWeight(phase.quotaWeight))) return '阶段配额比例无效';
         if (new Set(item.phases.map((phase) => phase.id)).size !== item.phases.length) return '日课阶段 ID 不能重复';
         const ordered = [...item.phases].sort((left, right) => String(left.startDate).localeCompare(String(right.startDate)));
         if (ordered.some((phase, index) => index > 0 && phase.startDate <= ordered[index - 1].endDate)) return '日课阶段日期不能重叠';
@@ -63,7 +65,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
     if (item.checkpoints !== undefined) {
       const checkpoints = item.checkpoints;
       if (!Array.isArray(checkpoints) || checkpoints.some((point) => !object(point) || !text(point.id) || !text(point.title) || !range(point.startDate, point.endDate) || !positive(point.targetValue) || point.weight !== undefined && !positive(point.weight))) return '检查点日期、配额或权重无效';
-      if (item.kind === 'log_metric' && checkpoints.some((point) => point.quotaWeight !== undefined && (!finite(point.quotaWeight) || point.quotaWeight < GOAL_QUOTA_WEIGHT.min || point.quotaWeight > GOAL_QUOTA_WEIGHT.max))) return '阶段配额比例无效';
+      if (item.kind === 'log_metric' && checkpoints.some((point) => point.quotaWeight !== undefined && !isGoalQuotaWeight(point.quotaWeight))) return '阶段配额比例无效';
       if (new Set(checkpoints.map((point) => point.id)).size !== checkpoints.length) return '检查点 ID 不能重复';
       if (!allowLegacyOverlap && item.metric === 'duration_limit' && checkpoints.some((left, index) => checkpoints.slice(index + 1).some((right) => left.startDate <= right.endDate && right.startDate <= left.endDate))) return '时长上限项的分段日期不能重叠';
     }

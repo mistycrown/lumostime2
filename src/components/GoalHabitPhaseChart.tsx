@@ -4,6 +4,7 @@
  * @output A full-width adherence chart with tap-to-inspect phases
  * @updated 2026-11-27: Marks the target with a short tick on each phase bar.
  * @updated 2026-11-27: Marks the selected phase by bolding its date.
+ * @updated 2026-11-27: Shows the quota curve's target for each phase.
  */
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -26,7 +27,6 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
   const page = phases.slice(pageStart, pageStart + pageSize);
   const selected = phases[index];
   const target = percent(item.targetRate);
-  const targetPosition = `${item.targetRate * 100}%`;
   const summary = <>累计 {result.details.notStarted || habit?.rate == null ? '—' : percent(habit.rate)}<span className="mx-2" aria-hidden="true">·</span>目标 {target}</>;
 
   if (!selected) return <p className="mt-3 text-xs tabular-nums text-stone-600">{summary}</p>;
@@ -45,7 +45,7 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
               <span className={'absolute inset-0 overflow-hidden rounded-t-sm ' + (phase.rate === null ? 'border border-dashed border-stone-300' : 'bg-stone-100')}>
                 {phase.rate !== null && <span className="absolute inset-x-0 bottom-0 block min-h-0.5" style={{ height: percent(phase.rate), backgroundColor: color }} />}
               </span>
-              <span className="absolute left-1/2 h-1 w-3 -translate-x-1/2 translate-y-1/2 rounded-full border border-white/90 bg-stone-500 dark:border-stone-900/80 dark:bg-stone-400" style={{ bottom: targetPosition }} />
+              {phase.targetRate !== null && <span className="absolute left-1/2 h-1 w-3 -translate-x-1/2 translate-y-1/2 rounded-full border border-white/90 bg-stone-500 dark:border-stone-900/80 dark:bg-stone-400" style={{ bottom: phase.targetRate * 100 + '%' }} />}
             </span>
             <span className={'block whitespace-nowrap py-1.5 text-[10px] tabular-nums text-stone-600' + (phase.id === selected.id ? ' font-semibold' : '')}>{Number(phase.startDate.slice(5, 7))}/{Number(phase.startDate.slice(8))}</span>
           </button>)}
@@ -62,7 +62,7 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
           <p className="shrink-0 text-sm tabular-nums text-stone-800">{selected.status === 'upcoming' ? '尚未开始' : selected.rate === null ? '暂无计划' : percent(selected.rate)}</p>
         </div>
         <p className="mt-1 text-xs tabular-nums text-stone-600">{selected.startDate} 至 {selected.endDate}</p>
-        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-stone-600"><span>完成 {selected.completed} 次</span><span>计划 {selected.scheduled} 次{selected.status === 'current' && '（截至今日 ' + selected.scheduledToDate + ' 次）'}</span><span>达标需 {selected.required} 次</span></p>
+        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-stone-600"><span>完成 {selected.completed} 次</span><span>计划 {selected.scheduled} 次{selected.status === 'current' && '（截至今日 ' + selected.scheduledToDate + ' 次）'}</span>{selected.targetRate !== null && <span>达标需 {selected.required} 次（目标 {percent(selected.targetRate)}）</span>}</p>
       </div>
   </section>;
 };

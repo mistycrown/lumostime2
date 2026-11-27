@@ -11,6 +11,7 @@
  * @updated 2026-11-27: Identifies active time-limit stages independently of the summary fallback.
  * @updated 2026-11-27: Returns a bounded calendar strip using the same schedule as habit progress.
  * @updated 2026-11-27: Evaluates only the calendar days requested by the responsive habit strip.
+ * @updated 2026-11-27: Distributes habit phase quotas using the saved curve and scheduled check-ins.
  */
 import {
   Category,
@@ -19,6 +20,7 @@ import {
   GoalItem,
   GoalMetricCheckpoint,
   GoalV2,
+  HabitRateGoalItem,
   Log,
   ParsedFilterCondition,
   Scope,
@@ -27,6 +29,7 @@ import {
 } from '../types';
 import { filterCountableLogs } from './statLogUtils';
 import { matchesFilter, matchesTodoFilter, parseFilterExpression } from './filterUtils';
+import { GOAL_QUOTA_WEIGHT, isGoalQuotaWeight } from './goalValidation';
 
 export interface GoalEvaluationContext {
   logs: Log[];
@@ -76,10 +79,12 @@ export interface GoalItemDetails {
       title: string;
       startDate: string;
       endDate: string;
+      quotaWeight?: number;
       scheduled: number;
       scheduledToDate: number;
       completed: number;
       required: number;
+      targetRate: number | null;
       rate: number | null;
       status: 'ended' | 'current' | 'upcoming';
     }>;
@@ -120,7 +125,7 @@ const dateWindow = (startDate: string, endDate: string): DateWindow => {
   return { start: start.getTime(), end: endExclusive.getTime() };
 };
 
-const resolveWindow = (goal: GoalV2, startDate?: string, endDate?: string): DateWindow => (
+const resolveWindow = (goal: Pick<GoalV2, 'startDate' | 'endDate'>, startDate?: string, endDate?: string): DateWindow => (
   dateWindow(startDate || goal.startDate, endDate || goal.endDate)
 );
 
@@ -413,7 +418,34 @@ const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo
   } };
 };
 
-const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate' }>, context: GoalEvaluationContext, now: Date): GoalItemEvaluation => {
+const allocateHabitPhaseRates = (phases: Array<{ scheduled: number; quotaWeight?: number }>, targetRate: number): Array<number | null> => {
+  const rates = phases.map((phase) => phase.scheduled > 0 ? targetRate : null);
+  const scheduledPhases = phases.flatMap(({ scheduled, quotaWeight }, index) => scheduled > 0
+    ? [{ index, scheduled, weight: isGoalQuotaWeight(quotaWeight) ? quotaWeight : GOAL_QUOTA_WEIGHT.baseline }]
+    : []);
+  if (scheduledPhases.every(({ weight }) => weight === scheduledPhases[0]?.weight)) return rates;
+
+  // Redistribute any quota above 100% to the remaining phases, keeping the covered budget.
+  let remainingQuota = scheduledPhases.reduce((total, phase) => total + phase.scheduled * targetRate, 0);
+  let remainingWeight = scheduledPhases.reduce((total, phase) => total + phase.scheduled * phase.weight, 0);
+  scheduledPhases.sort((left, right) => right.weight - left.weight);
+  for (const phase of scheduledPhases) {
+    const rate = clamp(remainingQuota / remainingWeight * phase.weight, 0, 1);
+    rates[phase.index] = rate;
+    if (rate === 1) {
+      remainingQuota -= phase.scheduled;
+      remainingWeight -= phase.scheduled * phase.weight;
+    }
+  }
+  return rates;
+};
+
+export const evaluateGoalHabit = (
+  goal: Pick<GoalV2, 'startDate' | 'endDate'>,
+  item: HabitRateGoalItem,
+  context: Pick<GoalEvaluationContext, 'checkTemplates' | 'dailyReviews'>,
+  now: Date
+): GoalItemEvaluation => {
   const window = resolveWindow(goal, item.startDate, item.endDate);
   const start = new Date(window.start);
   const habitTemplate = context.checkTemplates?.flatMap((template) => template.items).find((entry) => entry.id === item.habitId);
@@ -459,7 +491,7 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
     return { scheduled, scheduledToDate, completed, rate: scheduledToDate ? completed / scheduledToDate : null };
   };
   const end = parseDate(localDateKey(window.end - 1));
-  const phases = [...(item.phases || [])].sort((left, right) => left.startDate.localeCompare(right.startDate)).flatMap((phase) => {
+  const countedPhases = [...(item.phases || [])].sort((left, right) => left.startDate.localeCompare(right.startDate)).flatMap((phase) => {
     const savedStart = parseDate(phase.startDate);
     const savedEnd = parseDate(phase.endDate);
     const phaseStart = savedStart < start ? start : savedStart;
@@ -467,7 +499,13 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
     if (phaseEnd < phaseStart) return [];
     const status: 'ended' | 'current' | 'upcoming' = phaseEnd < actualToday ? 'ended' : phaseStart <= actualToday ? 'current' : 'upcoming';
     const counts = countCheckIns(phaseStart, phaseEnd);
-    return [{ ...phase, startDate: localDateKey(phaseStart.getTime()), endDate: localDateKey(phaseEnd.getTime()), ...counts, required: Math.ceil(counts.scheduled * item.targetRate), status }];
+    return [{ ...phase, startDate: localDateKey(phaseStart.getTime()), endDate: localDateKey(phaseEnd.getTime()), ...counts, status }];
+  });
+  const phaseRates = allocateHabitPhaseRates(countedPhases, item.targetRate);
+  const phases = countedPhases.map((phase, index) => {
+    const targetRate = phaseRates[index];
+    const quota = phase.scheduled * (targetRate ?? 0);
+    return { ...phase, targetRate, required: Math.ceil(Number(quota.toFixed(10))) };
   });
   const { scheduled: expected, completed, rate: periodRate } = countCheckIns(start, end);
   const target = Math.max(1, Math.ceil(expected * item.targetRate));
@@ -495,7 +533,7 @@ export const evaluateGoal = (goal: GoalV2, context: GoalEvaluationContext, now: 
     switch (item.kind) {
       case 'log_metric': return evaluateLogMetric(goal, item, context, now);
       case 'todo_project': return evaluateTodoProject(goal, item, context, now);
-      case 'habit_rate': return evaluateHabit(goal, item, context, now);
+      case 'habit_rate': return evaluateGoalHabit(goal, item, context, now);
       case 'manual_milestone': return evaluateMilestone(item);
       default: {
         const exhaustive: never = item;

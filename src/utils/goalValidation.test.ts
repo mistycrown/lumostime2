@@ -48,6 +48,8 @@ describe('validateGoalV2', () => {
     ] } satisfies GoalV2['items'][number];
     expect(validateGoalV2(goal([habit]))).toBeNull();
     expect(validateGoalV2(goal([{ ...habit, phases: [] }]))).toBeNull();
+    expect(validateGoalV2(goal([{ ...habit, phases: [{ ...habit.phases[0], quotaWeight: 150 }, habit.phases[1]] }]))).toBeNull();
+    expect(validateGoalV2(goal([{ ...habit, phases: [{ ...habit.phases[0], quotaWeight: 181 }, habit.phases[1]] }]))).toContain('配额比例无效');
     expect(validateGoalV2(goal([{ ...habit, phases: [{ ...habit.phases[0], endDate: '2026-01-13' }, habit.phases[1]] }]))).toBeNull();
     expect(validateGoalV2(goal([{ ...habit, phases: [{ ...habit.phases[0], endDate: '2026-01-16' }, habit.phases[1]] }]))).toContain('不能重叠');
   });

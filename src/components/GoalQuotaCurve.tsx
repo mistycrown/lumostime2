@@ -9,8 +9,7 @@ import type { GoalMetricCheckpoint } from '../types';
 import { GOAL_QUOTA_WEIGHT } from '../utils/goalValidation';
 
 interface Props {
-  checkpoints: GoalMetricCheckpoint[];
-  formatQuota: (value: number) => string;
+  stages: Array<Pick<GoalMetricCheckpoint, 'id' | 'title' | 'startDate' | 'quotaWeight'> & { quota: string }>;
   onChange: (id: string, weight: number) => void;
   onReset: () => void;
 }
@@ -21,10 +20,10 @@ const plotHeight = 120;
 const pointY = (weight: number) => padding + (max - weight) / (max - min) * (plotHeight - 2 * padding);
 const clampWeight = (weight: number) => Math.min(max, Math.max(min, weight));
 
-export function GoalQuotaCurve({ checkpoints, formatQuota, onChange, onReset }: Props) {
+export function GoalQuotaCurve({ stages, onChange, onReset }: Props) {
   const headingId = useId();
-  const stages = [...checkpoints].sort((left, right) => left.startDate.localeCompare(right.startDate));
-  const points = stages.map((stage, index) => (index * 100 + 50) + ',' + pointY(clampWeight(stage.quotaWeight ?? baseline))).join(' ');
+  const ordered = [...stages].sort((left, right) => left.startDate.localeCompare(right.startDate));
+  const points = ordered.map((stage, index) => (index * 100 + 50) + ',' + pointY(clampWeight(stage.quotaWeight ?? baseline))).join(' ');
   const baselineY = pointY(baseline);
 
   return <section aria-labelledby={headingId} className="mt-3 min-w-0 border-y border-stone-200 pb-3">
@@ -42,9 +41,9 @@ export function GoalQuotaCurve({ checkpoints, formatQuota, onChange, onReset }: 
           <line x1="0" x2={stages.length * 100} y1={baselineY} y2={baselineY} strokeDasharray="3 4" vectorEffect="non-scaling-stroke" className="stroke-stone-300 dark:stroke-stone-600" />
           <polyline points={points} strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="stroke-stone-600 dark:stroke-stone-300" />
         </svg>
-        {stages.map((stage, index) => {
+        {ordered.map((stage, index) => {
           const weight = clampWeight(stage.quotaWeight ?? baseline);
-          const quota = formatQuota(stage.targetValue);
+          const { quota } = stage;
           return <div key={stage.id} className="min-w-0 pb-2 text-center">
             <div className="relative" style={{ height: plotHeight }}>
               <div role="slider" tabIndex={0} aria-label={(stage.title.trim() || '阶段 ' + (index + 1)) + '配额比例'}

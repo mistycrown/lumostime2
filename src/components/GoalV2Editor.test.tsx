@@ -8,7 +8,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { createGoalExamples } from '../constants/goalExamples';
-import type { GoalV2 } from '../types';
+import type { CheckTemplate, GoalV2 } from '../types';
+import { evaluateGoal } from '../utils/goalEvaluation';
+import { GoalHabitPhaseChart } from './GoalHabitPhaseChart';
 import { GoalV2Editor } from './GoalV2Editor';
 
 it.each([
@@ -63,4 +65,29 @@ it('previews saved curve weights and uses the same quota label in the date rows'
   expect(markup).toContain('aria-valuetext="150%，配额 7.5 小时"');
   expect(markup).toContain('aria-label="自动计算的本阶段配额：7.5 小时"');
   expect(markup).toContain('aria-label="自动计算的本阶段配额：2.5 小时"');
+});
+
+it('shows the same weighted check-in quotas in the habit curve, date rows and detail chart', () => {
+  const [example] = createGoalExamples(new Date(2026, 10, 25));
+  const item = {
+    id: 'habit', title: '日课', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0,
+    phases: [
+      { id: 'early', title: '前段', startDate: '2026-01-05', endDate: '2026-01-18', quotaWeight: 180 },
+      { id: 'later', title: '后段', startDate: '2026-01-19', endDate: '2026-01-25', quotaWeight: 60 }
+    ]
+  } satisfies GoalV2['items'][number];
+  const goal: GoalV2 = { ...example, startDate: '2026-01-05', endDate: '2026-01-25', items: [item] };
+  const checkTemplates: CheckTemplate[] = [{ id: 'template', title: '日课', enabled: true, order: 0, isDaily: true,
+    items: [{ id: 'check', content: '练习', repeatRule: { frequency: 'weekly', weekdays: [1, 3, 5] } }] }];
+  const markup = renderToStaticMarkup(
+    <GoalV2Editor goal={goal} focusItemId={item.id} scopes={[]} categories={[]} todos={[]}
+      todoCategories={[]} checkTemplates={checkTemplates} logs={[]} onSave={() => {}} onCancel={() => {}} />
+  );
+  expect(markup).toContain('aria-valuetext="180%，配额 6 / 6 次"');
+  expect(markup).toContain('aria-valuetext="60%，配额 2 / 3 次"');
+  expect(markup).toContain('aria-label="自动计算的本阶段配额：2 / 3 次"');
+
+  const { items: [result] } = evaluateGoal(goal, { logs: [], todos: [], checkTemplates }, new Date(2026, 0, 20));
+  const chart = renderToStaticMarkup(<GoalHabitPhaseChart item={item} result={result} color="#507360" />);
+  expect(chart).toContain('达标需 2 次（目标 40%）');
 });
