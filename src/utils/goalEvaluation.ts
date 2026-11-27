@@ -9,6 +9,7 @@
  * @updated 2026-11-26: Aggregates daily-habit adherence by bounded phases instead of retaining a row for every calendar day.
  * @updated 2026-11-27: Evaluates explicitly saved habit phases alongside the full-period rate.
  * @updated 2026-11-27: Identifies active time-limit stages independently of the summary fallback.
+ * @updated 2026-11-27: Applies preserved legacy activity and todo-category ID filters.
  * @updated 2026-11-27: Returns a bounded calendar strip using the same schedule as habit progress.
  * @updated 2026-11-27: Evaluates only the calendar days requested by the responsive habit strip.
  * @updated 2026-11-27: Distributes habit phase quotas using the saved curve and scheduled check-ins.
@@ -148,6 +149,7 @@ const matchesLogItem = (
   parsedCondition?: ParsedFilterCondition
 ): boolean => {
   if (log.isPlanned === true || !log.scopeIds?.includes(goal.scopeId)) return false;
+  if (!item.filterExpression?.trim() && item.filterActivityIds?.length && !item.filterActivityIds.includes(log.activityId)) return false;
   if (!item.filterExpression?.trim()) return true;
   const condition = parsedCondition || parseFilterExpression(item.filterExpression);
   return matchesFilter(log, condition, {
@@ -401,6 +403,7 @@ const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo
   const condition = item.filterExpression?.trim() ? parseFilterExpression(item.filterExpression) : null;
   const matched = context.todos.filter((todo) => {
     if (!todo.isCompleted || todo.abandonedAt || !todo.completedAt || !todo.defaultScopeIds?.includes(goal.scopeId)) return false;
+    if (!item.filterExpression?.trim() && item.filterTodoCategories?.length && !item.filterTodoCategories.includes(todo.categoryId)) return false;
     const completedAt = new Date(todo.completedAt).getTime();
     if (completedAt < window.start || completedAt >= window.end) return false;
     return condition ? matchesTodoFilter(todo, condition, { categories: context.categories || [], scopes: context.scopes || [], todoCategories: context.todoCategories || [] }) : true;

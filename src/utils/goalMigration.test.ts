@@ -43,13 +43,26 @@ describe('migrateLegacyGoals', () => {
     expect(goal.items[0].kind === 'todo_project' && goal.items[0].mode).toBe('filter_count');
   });
 
-  it('converts legacy activity ID filters into equivalent tag expressions', () => {
+  it('preserves legacy ID filters even when their catalog entries are missing', () => {
     const independent: Goal = { id: 'filtered', title: 'Filtered', scopeId: 'scope', metric: 'duration_raw', targetValue: 1, startDate: '20260101', endDate: '20260102', status: 'active', filterActivityIds: ['activity'] };
-    const [goal] = migrateLegacyGoals({ goals: [independent], majorGoals: [], context: {
-      logs: [], todos: [], categories: [{ id: 'category', name: 'Category', icon: '', themeColor: '', activities: [{ id: 'activity', name: 'Running', icon: '', color: '' }] }]
-    } });
+    const [goal] = migrateLegacyGoals({ goals: [independent], majorGoals: [] });
     expect(goal.startDate).toBe('2026-01-01');
-    expect(goal.items[0].kind === 'log_metric' && goal.items[0].filterExpression).toBe('#Running');
+    expect(goal.items[0].kind === 'log_metric' && goal.items[0].filterActivityIds).toEqual(['activity']);
+  });
+
+  it('preserves todo-category ID filters when their category cannot be resolved', () => {
+    const taskGoal: Goal = { id: 'tasks-filtered', title: 'Filtered tasks', scopeId: 'scope', metric: 'task_count', targetValue: 3, startDate: '20260101', endDate: '20260102', status: 'active', filterTodoCategories: ['missing-category'] };
+    const [goal] = migrateLegacyGoals({ goals: [taskGoal], majorGoals: [] });
+    expect(goal.items[0].kind === 'todo_project' && goal.items[0].filterTodoCategories).toEqual(['missing-category']);
+  });
+
+  it('normalizes impossible legacy calendar days and reversed phase dates before rendering', () => {
+    const invalidDate = { ...phase('invalid-date', '20260230', '20260201') };
+    const [goal] = migrateLegacyGoals({ goals: [invalidDate], majorGoals: [] });
+    expect(goal.startDate).toBe('2026-02-01');
+    expect(goal.endDate).toBe('2026-02-28');
+    expect(goal.items[0].kind === 'log_metric' && goal.items[0].startDate).toBe('2026-02-01');
+    expect(goal.items[0].kind === 'log_metric' && goal.items[0].endDate).toBe('2026-02-28');
   });
 
   it('locks archived outcomes as abandoned when no historical data context is supplied', () => {

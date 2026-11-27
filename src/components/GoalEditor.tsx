@@ -8,6 +8,7 @@
  *   - phase: Create/edit phase goals within a major goal (inherits metric and filters)
  *   - majorGoal: Create/edit major goals (no target value, time range auto-calculated)
  * @updated 2026-06-16: Added a current-week quick date range shortcut that fills the goal date window from Monday through Sunday.
+ * @updated 2026-11-27: Rejects impossible calendar dates and reversed goal ranges.
  * 
  * ⚠️ Once I am updated, be sure to update my header comment and the folder's md.
  */
@@ -44,6 +45,16 @@ const metricOptions: { value: Goal['metric']; label: string; hint: string }[] = 
     { value: 'duration_limit', label: '时长上限', hint: '不超过时长（小时）' },
     { value: 'record_count', label: '记录条数', hint: '限定标签中的记录有多少条' }
 ];
+
+const isValidDateDigits = (value: string): boolean => {
+    if (!/^\d{8}$/.test(value)) return false;
+    const year = Number(value.slice(0, 4));
+    const month = Number(value.slice(4, 6));
+    const day = Number(value.slice(6, 8));
+    if (year < 1 || month < 1 || month > 12) return false;
+    const calendarYear = year < 100 ? year + 400 : year;
+    return day >= 1 && day <= new Date(calendarYear, month, 0).getDate();
+};
 
 export const GoalEditor: React.FC<GoalEditorProps> = ({ 
     goal, 
@@ -181,6 +192,10 @@ export const GoalEditor: React.FC<GoalEditorProps> = ({
                 alert('请输入8位日期格式（YYYYMMDD）');
                 return;
             }
+            if (!isValidDateDigits(startDateStr) || !isValidDateDigits(endDateStr) || endDateStr < startDateStr) {
+                alert('请输入有效日期，并确保结束日期不早于开始日期');
+                return;
+            }
 
             if (targetValue <= 0) {
                 alert('请填写目标值');
@@ -223,6 +238,10 @@ export const GoalEditor: React.FC<GoalEditorProps> = ({
         // 验证日期格式
         if (startDateStr.length !== 8 || endDateStr.length !== 8) {
             alert('请输入8位日期格式（YYYYMMDD）');
+            return;
+        }
+        if (!isValidDateDigits(startDateStr) || !isValidDateDigits(endDateStr) || endDateStr < startDateStr) {
+            alert('请输入有效日期，并确保结束日期不早于开始日期');
             return;
         }
 

@@ -2,6 +2,7 @@
  * @file types.ts
  * @updated 2026-11-27: Adds an optional relative quota weight to metric checkpoints.
  * @updated 2026-11-27: Removes milestone stage notes.
+ * @updated 2026-11-27: Retains legacy ID-based filters on migrated v2 metric items.
  * @updated 2026-11-24: Removes numeric manual milestones; boolean and weighted stages remain.
  * @updated 2026-11-23: Adds optional daily-check cadence metadata used by goal habit-rate evaluation.
  * @updated 2026-11-23: Adds v2 goal containers, weighted progress items and migration records.
@@ -358,6 +359,7 @@ export interface LogMetricGoalItem extends GoalItemBase {
   startDate?: string;
   endDate?: string;
   filterExpression?: string;
+  filterActivityIds?: string[];
   attributeConfig?: { activityId: string; attributeId: string; unit: string };
   checkpointPeriod?: 'week' | 'month';
   checkpoints?: GoalMetricCheckpoint[];
@@ -371,6 +373,7 @@ export interface TodoProjectGoalItem extends GoalItemBase {
   startDate?: string;
   endDate?: string;
   filterExpression?: string;
+  filterTodoCategories?: string[];
   checkpoints?: GoalMetricCheckpoint[];
 }
 

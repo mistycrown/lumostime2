@@ -6,6 +6,7 @@
  * @file AppRoutes.tsx
  * @updated 2026-11-24: Uses the original scope route for goals and moves scope data into Tags.
  * @updated 2026-11-24: Routes scope goal management exclusively to the migrated workspace.
+ * @updated 2026-11-27: Routes legacy timeline goal links to their migrated v2 containers.
  * @updated 2026-11-15: Passes share feedback to individual daily-check details.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-11-12: Routes the multi-day workspace through Todo with shared record, plan and review actions.
@@ -52,8 +53,6 @@ import { useAchievement } from '../contexts/AchievementContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { useSession } from '../contexts/SessionContext';
-import { useGoalManager } from '../hooks/useGoalManager';
-import { useMajorGoalManager } from '../hooks/useMajorGoalManager';
 import { useReviewManager } from '../hooks/useReviewManager';
 import { useTodoQuickActions } from '../hooks/useTodoQuickActions';
 import { aiService } from '../services/aiService';
@@ -379,15 +378,6 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         return impacts;
     }, [addToast, buildActivityMigrationInput, categories, handleUpdateCategories, replaceAchievementRules, setActiveSessions, setAppAwarenessActiveRun, setAppAwarenessTemplates, setAppRules, setAutoLinkRules, setFilters, setGoals, setLogs, setMajorGoals, setMemoirFilterConfig, setTodos]);
     // Import hooks
-    const { handleAddGoal, handleEditGoal, handleSaveGoal, handleDeleteGoal, handleArchiveGoal, handleExtendGoal, handleIncreaseGoalTarget } = useGoalManager();
-    const { 
-        addMajorGoal, 
-        updateMajorGoal, 
-        deleteMajorGoal, 
-        archiveMajorGoal,
-        addChildGoal,
-        removeChildGoal
-    } = useMajorGoalManager();
 
     // We need to instantiate ReviewManager here.
     // Note: useReviewManager requires many args.
@@ -947,8 +937,11 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     }}
                     onToggleTodoCompletion={handleToggleTimelineTodoCompletion}
                     onNavigateToGoal={(goal) => {
-                        // 直接打开目标编辑器
-                        handleEditGoal(goal);
+                        const goalId = `v2-goal-${encodeURIComponent(goal.majorGoalId || goal.id)}`;
+                        if (goalsV2.some((candidate) => candidate.id === goalId)) {
+                            setGoalV2DetailId(goalId);
+                            setCurrentView(AppView.SCOPE);
+                        }
                     }}
                     onNavigateToGoalV2={(goal) => {
                         setGoalV2DetailId(goal.id);

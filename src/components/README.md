@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-27: The legacy goal editor rejects invalid or reversed calendar ranges. The timeline routes retained legacy goal links into their migrated v2 containers.
+
 Update 2026-11-27: Goal detail uses a selectable phase chart for habit adherence, displays explicit time-limit balances, and lets the whole milestone row toggle completion.
 
 Update 2026-11-26: GoalV2Editor labels each progress-item field and separates checkpoint names, date ranges, and automatically allocated quotas into a compact responsive layout.

@@ -26,6 +26,19 @@ describe('evaluateGoal', () => {
     expect('records' in result.items[0].details).toBe(false);
   });
 
+  it('keeps migrated activity ID filters exact when the activity catalog has changed', () => {
+    const goal = makeGoal([metric('filtered', { filterActivityIds: ['other-activity'] })]);
+    const result = evaluateGoal(goal, { todos: [], logs: [log('record', '2026-01-02T10:00:00', '2026-01-02T11:00:00', 3600)] }, new Date('2026-01-02T12:00:00'));
+    expect(result.items[0].current).toBe(0);
+  });
+
+  it('keeps migrated todo-category ID filters exact when the category catalog has changed', () => {
+    const item = { id: 'tasks', title: 'Tasks', kind: 'todo_project' as const, mode: 'filter_count' as const, targetValue: 1, filterTodoCategories: ['other-category'], weight: 1, order: 0 };
+    const todos = [{ id: 'done', title: 'Task', categoryId: 'todo-category', isCompleted: true, completedAt: '2026-01-02T12:00:00.000Z', defaultScopeIds: ['scope'] }];
+    const result = evaluateGoal(makeGoal([item]), { logs: [], todos }, new Date('2026-01-02T13:00:00'));
+    expect(result.items[0].current).toBe(0);
+  });
+
   it('returns bounded period aggregates rather than retaining one detail row per log', () => {
     const start = new Date('2026-01-01T10:00:00').getTime();
     const logs = Array.from({ length: 120 }, (_, index) => ({

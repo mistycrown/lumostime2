@@ -5,6 +5,7 @@
  * @pos Utility (Data Migration)
  * @description Converts legacy metric goals without turning phase targets into parallel progress dimensions.
  * @updated 2026-11-24: Resolves legacy imports while preserving explicit v2 collections and local tombstones.
+ * @updated 2026-11-27: Clamps malformed legacy calendar days and preserves ID-based filters.
  */
 import { Goal, GoalV2, GoalMetricCheckpoint, MajorGoal } from '../types';
 import { evaluateGoal, GoalEvaluationContext } from './goalEvaluation';
@@ -19,8 +20,18 @@ interface LegacyMigrationInput {
 const deterministicId = (kind: string, sourceId: string): string => `v2-${kind}-${encodeURIComponent(sourceId)}`;
 
 const normalizeLegacyDate = (date: string): string => {
-  if (/^\d{8}$/.test(date)) return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
-  return date;
+  if (!/^\d{8}$/.test(date)) return date;
+  const year = Math.max(1, Number(date.slice(0, 4)));
+  const month = Math.min(12, Math.max(1, Number(date.slice(4, 6))));
+  const calendarYear = year < 100 ? year + 400 : year;
+  const daysInMonth = new Date(calendarYear, month, 0).getDate();
+  const day = Math.min(daysInMonth, Math.max(1, Number(date.slice(6, 8))));
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+const normalizeLegacyRange = (start: string, end: string): { startDate: string; endDate: string } => {
+  const startDate = normalizeLegacyDate(start);
+  const endDate = normalizeLegacyDate(end);
+  return startDate <= endDate ? { startDate, endDate } : { startDate: endDate, endDate: startDate };
 };
 const startOf = (date: string): number => new Date(`${normalizeLegacyDate(date)}T00:00:00`).getTime();
 const endOf = (date: string): number => new Date(`${normalizeLegacyDate(date)}T00:00:00`).getTime();
@@ -35,8 +46,7 @@ const dateBounds = (goals: Goal[], fallbackStart: string, fallbackEnd: string): 
 const checkpointFrom = (goal: Goal): GoalMetricCheckpoint => ({
   id: deterministicId('checkpoint', goal.id),
   title: goal.title,
-  startDate: normalizeLegacyDate(goal.startDate),
-  endDate: normalizeLegacyDate(goal.endDate),
+  ...normalizeLegacyRange(goal.startDate, goal.endDate),
   targetValue: goal.targetValue,
   motivation: goal.motivation
 });
@@ -46,21 +56,7 @@ const normalizedStatus = (status: Goal['status'] | MajorGoal['status']): GoalV2[
   return 'active';
 };
 
-const legacyFilterExpression = (source: Goal | MajorGoal, context?: GoalEvaluationContext): string | undefined => {
-  if (source.filterExpression?.trim()) return source.filterExpression.trim();
-  if (source.metric === 'task_count') {
-    const names = (source.filterTodoCategories || []).flatMap((id) => {
-      const category = context?.todoCategories?.find((candidate) => candidate.id === id);
-      return category ? [`@${category.name}`] : [];
-    });
-    return names.length ? names.join(' OR ') : undefined;
-  }
-  const names = (source.filterActivityIds || []).flatMap((id) => {
-    const activity = context?.categories?.flatMap((category) => category.activities).find((candidate) => candidate.id === id);
-    return activity ? [`#${activity.name}`] : [];
-  });
-  return names.length ? names.join(' OR ') : undefined;
-};
+const hasExplicitFilter = (source: Goal | MajorGoal): boolean => Boolean(source.filterExpression?.trim());
 
 const makeItem = (source: Goal | MajorGoal, checkpoints: GoalMetricCheckpoint[] = [], context?: GoalEvaluationContext) => {
   const base = {
@@ -69,15 +65,16 @@ const makeItem = (source: Goal | MajorGoal, checkpoints: GoalMetricCheckpoint[] 
     weight: 1,
     order: 0
   };
+  const range = normalizeLegacyRange(source.startDate, source.endDate);
   if (source.metric === 'task_count') {
     return {
       ...base,
       kind: 'todo_project' as const,
       mode: 'filter_count' as const,
       targetValue: source.targetValue,
-      startDate: normalizeLegacyDate(source.startDate),
-      endDate: normalizeLegacyDate(source.endDate),
-      filterExpression: legacyFilterExpression(source, context),
+      ...range,
+      filterExpression: hasExplicitFilter(source) ? source.filterExpression?.trim() : undefined,
+      filterTodoCategories: hasExplicitFilter(source) ? undefined : source.filterTodoCategories,
       checkpoints: checkpoints.length ? checkpoints : undefined
     };
   }
@@ -86,9 +83,9 @@ const makeItem = (source: Goal | MajorGoal, checkpoints: GoalMetricCheckpoint[] 
     kind: 'log_metric' as const,
     metric: source.metric,
     targetValue: source.targetValue,
-    startDate: normalizeLegacyDate(source.startDate),
-    endDate: normalizeLegacyDate(source.endDate),
-    filterExpression: legacyFilterExpression(source, context),
+    ...range,
+    filterExpression: hasExplicitFilter(source) ? source.filterExpression?.trim() : undefined,
+    filterActivityIds: hasExplicitFilter(source) ? undefined : source.filterActivityIds,
     checkpoints: checkpoints.length ? checkpoints : undefined
   };
 };
@@ -103,14 +100,14 @@ const makeContainer = (
   context?: GoalEvaluationContext
 ): GoalV2 => {
   const status = normalizedStatus(source.status);
+  const range = normalizeLegacyRange(bounds.startDate, bounds.endDate);
   const createdAt = 'createdAt' in source ? source.createdAt : now.toISOString();
   const goal: GoalV2 = {
     id: deterministicId('goal', source.id),
     title,
     scopeId: source.scopeId,
     motivation: source.motivation,
-    startDate: normalizeLegacyDate(bounds.startDate),
-    endDate: normalizeLegacyDate(bounds.endDate),
+    ...range,
     status,
     completedAt: status === 'completed' ? now.toISOString() : undefined,
     failedAt: status === 'failed' ? now.toISOString() : undefined,
@@ -137,8 +134,9 @@ export const migrateLegacyGoals = ({ goals, majorGoals, now = new Date(), contex
     const phases = goals.filter((goal) => goal.majorGoalId === majorGoal.id);
     phases.forEach((phase) => consumedGoalIds.add(phase.id));
     const bounds = dateBounds(phases, majorGoal.startDate, majorGoal.endDate);
-    const source = { ...majorGoal, startDate: normalizeLegacyDate(bounds.startDate), endDate: normalizeLegacyDate(bounds.endDate) };
-    const itemSource = { ...majorGoal, startDate: normalizeLegacyDate(bounds.startDate), endDate: normalizeLegacyDate(bounds.endDate) };
+    const range = normalizeLegacyRange(bounds.startDate, bounds.endDate);
+    const source = { ...majorGoal, ...range };
+    const itemSource = { ...majorGoal, ...range };
     const item = makeItem(itemSource, phases.map(checkpointFrom), context);
     migrated.push(makeContainer(source, majorGoal.title, bounds, item, majorGoal.order ?? index, now, context));
   });
@@ -146,7 +144,7 @@ export const migrateLegacyGoals = ({ goals, majorGoals, now = new Date(), contex
   goals.filter((goal) => !consumedGoalIds.has(goal.id)).forEach((goal, index) => {
     const isOrphan = Boolean(goal.majorGoalId && !knownMajorIds.has(goal.majorGoalId));
     const item = makeItem(goal, [], context);
-    migrated.push(makeContainer(goal, goal.title, { startDate: normalizeLegacyDate(goal.startDate), endDate: normalizeLegacyDate(goal.endDate) }, item, goal.order ?? index, now, context));
+    migrated.push(makeContainer(goal, goal.title, normalizeLegacyRange(goal.startDate, goal.endDate), item, goal.order ?? index, now, context));
     if (isOrphan) consumedGoalIds.add(goal.id);
   });
 
