@@ -5,6 +5,7 @@
  * @pos Utility (Goal Validation)
  * @updated 2026-11-24: Rejects removed numeric milestone forms at persistence and AI boundaries.
  * @updated 2026-11-27: Validates custom habit phase ranges at persistence boundaries.
+ * @updated 2026-11-27: Validates metric checkpoint calendar periods.
  */
 import type { GoalV2 } from '../types';
 
@@ -34,6 +35,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
     if (item.filterExpression !== undefined && typeof item.filterExpression !== 'string') return '筛选表达式无效';
     if (item.kind === 'log_metric') {
       if (!['duration_raw', 'duration_weighted', 'frequency_days', 'record_count', 'attribute_sum', 'duration_limit'].includes(String(item.metric)) || !positive(item.targetValue)) return '记录指标无效或目标值不是有限正数';
+      if (item.checkpointPeriod !== undefined && item.checkpointPeriod !== 'week' && item.checkpointPeriod !== 'month') return '记录统计分段周期无效';
       if (item.metric === 'attribute_sum' && (!object(item.attributeConfig) || !text(item.attributeConfig.activityId) || !text(item.attributeConfig.attributeId) || typeof item.attributeConfig.unit !== 'string')) return '请选择活动和数值属性';
     } else if (item.kind === 'todo_project') {
       if (item.mode === 'bound_parent_todo' ? !text(item.parentTodoId) : item.mode !== 'filter_count' || !positive(item.targetValue)) return '请选择父待办或设置正数统计目标';

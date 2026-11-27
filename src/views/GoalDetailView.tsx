@@ -8,6 +8,7 @@
  * @updated 2026-11-26: Aligns contribution charts, uses the shared goal mark and numbered detail headings, and removes hover-only behavior.
  * @updated 2026-11-27: Replaces daily-habit heatmaps with a selectable phase chart.
  * @updated 2026-11-27: Labels time-limit balances directly and makes compact milestone rows fully tappable.
+ * @updated 2026-11-27: Shows the same allocated checkpoint targets used by goal evaluation.
  */
 import React, { useEffect, useState } from 'react';
 import { Palette, Pencil } from 'lucide-react';
@@ -61,10 +62,6 @@ const completionDateLabel = (timestamp?: string): string => {
   const day = String(date.getDate()).padStart(2, '0');
   return '完成于 ' + year + '-' + month + '-' + day;
 };
-const dateOrdinal = (value: string): number => {
-  const [year, month, day] = value.split('-').map(Number);
-  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
-};
 const metricUnit = (item: Extract<GoalItem, { kind: 'log_metric' }>): string => (
   item.metric.startsWith('duration_') || item.metric === 'duration_limit' ? 'h'
     : item.metric === 'frequency_days' ? '天'
@@ -79,15 +76,8 @@ const unitValue = (item: GoalItem, value: number): string => item.kind === 'log_
   ? `${round(metricCurrent(item, value))}${metricUnit(item)}`
   : `${round(value)}`;
 
-const checkpointTarget = (item: Extract<GoalItem, { kind: 'log_metric' }>, startDate: string, endDate: string, goal: GoalV2): number => {
-  const itemStart = item.startDate || goal.startDate;
-  const itemEnd = item.endDate || goal.endDate;
-  const fullDays = Math.max(1, dateOrdinal(itemEnd) - dateOrdinal(itemStart) + 1);
-  const stageDays = Math.max(1, dateOrdinal(endDate) - dateOrdinal(startDate) + 1);
-  return item.targetValue * stageDays / fullDays;
-};
 
-const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; colors: string[]; goal: GoalV2 }> = ({ item, result, colors, goal }) => {
+const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; colors: string[] }> = ({ item, result, colors }) => {
   const buckets = result.details.buckets || [];
   const unit = metricUnit(item);
   const current = metricCurrent(item, result.current);
@@ -109,7 +99,7 @@ const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>;
       </li>)}
     </ul> : <div>
       {result.details.checkpoints?.length ? <div className="mt-5 space-y-3" role="img" aria-label={`${item.title}分阶段配额完成情况`}>
-        {result.details.checkpoints.map((checkpoint, index) => { const stageTarget = checkpointTarget(item, checkpoint.startDate, checkpoint.endDate, goal); return <div key={checkpoint.id} className="space-y-1.5">
+        {result.details.checkpoints.map((checkpoint, index) => { const stageTarget = checkpoint.targetValue; return <div key={checkpoint.id} className="space-y-1.5">
           <div className="flex justify-between gap-3 text-[11px]"><span className="truncate text-stone-500">{checkpoint.title} · {checkpoint.startDate} – {checkpoint.endDate}</span><span className="shrink-0 font-mono text-stone-500">{round(metricCurrent(item, checkpoint.current))} / {round(metricCurrent(item, stageTarget))}{unit}</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: `${Math.min(100, stageTarget > 0 ? checkpoint.current / stageTarget * 100 : 0)}%`, backgroundColor: colors[index % colors.length] }} /></div>
         </div>; })}
@@ -247,7 +237,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
   };
 
   const renderEvidence = (item: GoalItem, result: GoalItemEvaluation, color: string) => {
-    if (item.kind === 'log_metric') return <MetricSummary item={item} result={result} colors={item.metric === 'duration_limit' ? [color] : chartPalette.colors} goal={goal} />;
+    if (item.kind === 'log_metric') return <MetricSummary item={item} result={result} colors={item.metric === 'duration_limit' ? [color] : chartPalette.colors} />;
     if (item.kind === 'todo_project') return renderTodoSummary(item, result, color);
     if (item.kind === 'habit_rate') return <GoalHabitPhaseChart item={item} result={result} color={color} />;
     return renderMilestoneSummary(item, result, color);

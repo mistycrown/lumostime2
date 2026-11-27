@@ -356,6 +356,7 @@ export interface LogMetricGoalItem extends GoalItemBase {
   endDate?: string;
   filterExpression?: string;
   attributeConfig?: { activityId: string; attributeId: string; unit: string };
+  checkpointPeriod?: 'week' | 'month';
   checkpoints?: GoalMetricCheckpoint[];
 }
 

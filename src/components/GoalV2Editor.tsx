@@ -10,10 +10,11 @@
  * @updated 2026-11-23: Adds period presets, todo search/filter previews and checkpoint generation.
  * @updated 2026-11-27: Edits daily-habit reporting intervals and custom phases.
  * @updated 2026-11-27: Displays duration checkpoint quotas in hours.
+ * @updated 2026-11-27: Generates natural-calendar checkpoints and prorates partial periods.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log, HabitRateGoalItem } from '../types';
+import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log, HabitRateGoalItem, LogMetricGoalItem } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { GoalCheckbox } from './GoalCheckbox';
 import { formatGoalHours } from './GoalLimitUsage';
@@ -21,6 +22,7 @@ import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { validateGoalV2 } from '../utils/goalValidation';
 import { buildHabitPhases } from '../utils/goalHabitPhases';
+import { allocateGoalMetricCheckpoints, splitGoalMetricCheckpoints } from '../utils/goalMetricCheckpoints';
 
 interface GoalV2EditorProps {
   goal: GoalV2 | null;
@@ -51,10 +53,6 @@ const dateOrdinal = (value: string): number => {
   return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
 };
 const inclusiveDays = (startDate: string, endDate: string): number => Math.max(1, dateOrdinal(endDate) - dateOrdinal(startDate) + 1);
-const checkpointTarget = (item: Extract<GoalItem, { kind: 'log_metric' }>, startDate: string, endDate: string, goalStart: string, goalEnd: string): number => {
-  if (!validDate(dateDigits(startDate)) || !validDate(dateDigits(endDate)) || endDate < startDate) return item.targetValue;
-  return item.targetValue * inclusiveDays(startDate, endDate) / inclusiveDays(goalStart, goalEnd);
-};
 const newId = (): string => crypto.randomUUID();
 const metricOptions: Array<{ value: GoalMetric; label: string }> = [
   { value: 'duration_raw', label: '投入时长' },
@@ -128,10 +126,15 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     return true;
   }), [endDigits, logs, scopeId, startDigits]);
 
-  const getMetricPreview = (item: Extract<GoalItem, { kind: 'log_metric' }>) => {
+  const getItemRange = (item: Exclude<GoalItem, { kind: 'manual_milestone' }>) => {
     const draft = itemDateDrafts[item.id];
     const startDate = draft?.start !== undefined ? (draft.start ? asDate(draft.start) : asDate(startDigits)) : item.startDate || asDate(startDigits);
     const endDate = draft?.end !== undefined ? (draft.end ? asDate(draft.end) : asDate(endDigits)) : item.endDate || asDate(endDigits);
+    return { startDate, endDate };
+  };
+
+  const getMetricPreview = (item: LogMetricGoalItem) => {
+    const { startDate, endDate } = getItemRange(item);
     if (!validDate(dateDigits(startDate)) || !validDate(dateDigits(endDate)) || endDate < startDate) return { hits: 0 };
     const start = new Date(`${startDate}T00:00:00`).getTime();
     const end = new Date(`${endDate}T00:00:00`).getTime() + 86400000;
@@ -167,26 +170,20 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     ? { ...item, stages: item.stages?.map((stage) => stage.id === stageId ? { ...stage, ...patch } : stage) }
     : item));
 
-  const generateCheckpoints = (item: Extract<GoalItem, { kind: 'log_metric' }>, period: 'week' | 'month') => {
-    const startValue = item.startDate || (validDate(startDigits) ? asDate(startDigits) : '');
-    const endValue = item.endDate || (validDate(endDigits) ? asDate(endDigits) : '');
-    if (!validDate(dateDigits(startValue)) || !validDate(dateDigits(endValue)) || startValue > endValue) return setError('请先设置有效的统计区间');
-    const endExclusive = new Date(`${endValue}T00:00:00`);
-    endExclusive.setDate(endExclusive.getDate() + 1);
-    const cursor = new Date(`${startValue}T00:00:00`);
-    const segments: Array<{ startDate: string; endDate: string }> = [];
-    while (cursor < endExclusive) {
-      const segmentStart = new Date(cursor);
-      const segmentEnd = new Date(cursor);
-      if (period === 'week') {
-        segmentEnd.setDate(segmentEnd.getDate() + (6 - ((segmentEnd.getDay() + 6) % 7)));
-      } else segmentEnd.setMonth(segmentEnd.getMonth() + 1, 0);
-      if (segmentEnd >= endExclusive) segmentEnd.setTime(endExclusive.getTime() - 86400000);
-      segments.push({ startDate: asDate(dateToDigits(segmentStart)), endDate: asDate(dateToDigits(segmentEnd)) });
-      cursor.setTime(segmentEnd.getTime());
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    updateItem(item.id, { checkpoints: segments.map((segment, index) => ({ id: newId(), title: period === 'week' ? `第 ${index + 1} 周` : `${Number(segment.startDate.slice(5, 7))} 月`, ...segment, targetValue: checkpointTarget(item, segment.startDate, segment.endDate, startValue, endValue) })) });
+  const generateCheckpoints = (item: LogMetricGoalItem, checkpointPeriod: NonNullable<LogMetricGoalItem['checkpointPeriod']>) => {
+    const range = getItemRange(item);
+    const segments = splitGoalMetricCheckpoints(range, checkpointPeriod);
+    if (!segments.length) return setError('请先设置有效的统计区间');
+    const checkpoints = segments.map((segment) => ({ ...segment, id: newId(), targetValue: item.targetValue }));
+    updateItem(item.id, { checkpointPeriod, checkpoints });
+    setError('');
+  };
+
+  const addMetricCheckpoint = (item: LogMetricGoalItem) => {
+    const range = getItemRange(item);
+    updateItem(item.id, { checkpoints: [...(item.checkpoints || []), {
+      ...range, id: newId(), title: '阶段 ' + ((item.checkpoints || []).length + 1), targetValue: item.targetValue
+    }] });
   };
 
   const save = () => {
@@ -208,14 +205,8 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
       items: items.map((item, index) => {
         if (item.kind === 'manual_milestone') return { ...item, order: index };
         const draft = itemDateDrafts[item.id];
-        const itemStartDate = itemDateDrafts[item.id]?.start !== undefined
-          ? itemDateDrafts[item.id]?.start ? asDate(itemDateDrafts[item.id].start!) : startDate
-          : item.startDate || startDate;
-        const itemEndDate = itemDateDrafts[item.id]?.end !== undefined
-          ? itemDateDrafts[item.id]?.end ? asDate(itemDateDrafts[item.id].end!) : endDate
-          : item.endDate || endDate;
         const withAutomaticCheckpointTargets = item.kind === 'log_metric' && item.checkpoints?.length
-          ? { ...item, checkpoints: item.checkpoints.map((checkpoint) => ({ ...checkpoint, targetValue: checkpointTarget(item, checkpoint.startDate, checkpoint.endDate, itemStartDate, itemEndDate) })) }
+          ? { ...item, checkpoints: allocateGoalMetricCheckpoints({ ...item, ...getItemRange(item) }) }
           : item;
         return { ...withAutomaticCheckpointTargets, order: index,
           startDate: draft?.start !== undefined ? (draft.start ? asDate(draft.start) : undefined) : item.startDate,
@@ -294,18 +285,16 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-semibold text-stone-800">分段配额</h4>
-                      <p className="mt-1 max-w-md text-xs leading-5 text-stone-600">按每段日期占整个统计区间的比例，自动分配目标值。</p>
+                      <p className="mt-1 max-w-md text-xs leading-5 text-stone-600">{item.checkpointPeriod ? '完整周期等额，首尾不足一个周期时按覆盖天数折算。' : '自定义阶段按天数比例分配。'}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => generateCheckpoints(item, 'week')} className="min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">按周生成</button>
                       <button type="button" onClick={() => generateCheckpoints(item, 'month')} className="min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">按月生成</button>
-                      <button type="button" onClick={() => updateItem(item.id, { checkpoints: [...(item.checkpoints || []), { id: newId(), title: '阶段 ' + ((item.checkpoints || []).length + 1), startDate: startDigits.length === 8 ? asDate(startDigits) : '', endDate: endDigits.length === 8 ? asDate(endDigits) : '', targetValue: checkpointTarget(item, startDigits.length === 8 ? asDate(startDigits) : '', endDigits.length === 8 ? asDate(endDigits) : '', startDigits.length === 8 ? asDate(startDigits) : '', endDigits.length === 8 ? asDate(endDigits) : '') }] })} className="min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">添加阶段</button>
+                      <button type="button" onClick={() => addMetricCheckpoint(item)} className="min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">添加阶段</button>
                     </div>
                   </div>
-                  {item.checkpoints?.map((checkpoint, index) => {
-                    const stageStart = checkpointDateDrafts[checkpoint.id]?.start ? asDate(checkpointDateDrafts[checkpoint.id].start!) : checkpoint.startDate;
-                    const stageEnd = checkpointDateDrafts[checkpoint.id]?.end ? asDate(checkpointDateDrafts[checkpoint.id].end!) : checkpoint.endDate;
-                    const autoTarget = checkpointTarget(item, stageStart, stageEnd, item.startDate || (startDigits.length === 8 ? asDate(startDigits) : ''), item.endDate || (endDigits.length === 8 ? asDate(endDigits) : ''));
+                  {allocateGoalMetricCheckpoints({ ...item, ...getItemRange(item) })?.map((checkpoint, index) => {
+                    const autoTarget = checkpoint.targetValue;
                     const unit = item.metric === 'frequency_days' ? '天' : item.metric === 'record_count' ? '条' : item.attributeConfig?.unit;
                     const quotaLabel = item.metric.includes('duration')
                       ? formatGoalHours(autoTarget)
