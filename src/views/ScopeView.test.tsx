@@ -17,7 +17,7 @@ import { evaluateGoal } from '../utils/goalEvaluation';
 import { migrateLegacyGoals } from '../utils/goalMigration';
 import { ScopeView } from './ScopeView';
 
-vi.mock('../components/IconRenderer', () => ({ IconRenderer: () => null }));
+vi.mock('../components/IconRenderer', () => ({ IconRenderer: ({ icon, uiIcon }: { icon: string; uiIcon?: string }) => <span data-icon={icon} data-ui-icon={uiIcon} /> }));
 const scopes = [{ id: 'scope', name: '学习', icon: '', order: 0 }] as Scope[];
 const categories = [{ id: 'cat', name: '活动', activities: [
   { id: 'read', name: '阅读' }, { id: 'write', name: '写作' }
@@ -47,11 +47,12 @@ describe('goal overview current stages', () => {
   };
   const renderOverview = (day: number) => {
     const evaluation = evaluateGoal(goal, { logs: [logs[0]], todos }, new Date(2026, 9, day, 12));
-    return renderToStaticMarkup(<GoalOverviewGroups groups={[{ id: 'scope', name: '学习', rows: [{ goal, evaluation }] }]} onOpenGoal={vi.fn()} />);
+    return renderToStaticMarkup(<GoalOverviewGroups groups={[{ id: 'scope', name: '学习', icon: '📚', uiIcon: 'ui:book', rows: [{ goal, evaluation }] }]} onOpenGoal={vi.fn()} />);
   };
 
   test('shows evaluated progress for the active stages and the next milestone', () => {
     const html = renderOverview(3);
+    expect(html).toContain('data-icon="📚" data-ui-icon="ui:book"');
     for (const title of ['写作阶段', '额度阶段', '待办阶段', '日课阶段']) expect(html).toContain('当前 · ' + title);
     expect(html).toContain('0.5 h / 2.0 h');
     expect(html).toContain('剩余 4.5 小时');

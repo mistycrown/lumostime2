@@ -78,7 +78,10 @@ export const GoalOverviewView: React.FC = () => {
     setAlerts(next); saveGoalAlerts(next, window.localStorage);
   };
   const selected = rows.find(({ goal }) => goal.id === selectedGoalId);
-  const groups = [...new Set([...scopes.map((scope) => scope.id), ...rows.map(({ goal }) => goal.scopeId)])].map((id) => ({ id, name: scopes.find((scope) => scope.id === id)?.name || '未关联领域', rows: rows.filter(({ goal }) => goal.scopeId === id) })).filter((group) => group.rows.length);
+  const groups = [...new Set([...scopes.map((scope) => scope.id), ...rows.map(({ goal }) => goal.scopeId)])].map((id) => {
+    const scope = scopes.find((entry) => entry.id === id);
+    return { id, name: scope?.name || '未关联领域', icon: scope?.icon, uiIcon: scope?.uiIcon, rows: rows.filter(({ goal }) => goal.scopeId === id) };
+  }).filter((group) => group.rows.length);
   const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setDraftGoal(undefined); setEditingGoal(undefined); setEditingItemId(undefined); setSelectedGoalId(next.id); };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
     const timestamp = new Date().toISOString();

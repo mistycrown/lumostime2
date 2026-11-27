@@ -19,6 +19,7 @@ import type { GoalItem, GoalV2 } from '../types';
 import { getGoalProgressColor } from '../utils/goalProgressColor';
 import { evaluateGoal, type GoalEvaluation, type GoalEvaluationContext, type GoalItemEvaluation } from '../utils/goalEvaluation';
 import { FeatureHint } from './FeatureHint';
+import { IconRenderer } from './IconRenderer';
 import { formatGoalHours, GoalLimitUsage, goalLimitBalance } from './GoalLimitUsage';
 import { GOAL_CONTAINER_HINT, GOAL_GUIDE_TITLE } from '../constants/goalHints';
 
@@ -225,14 +226,15 @@ export const ScopeGoalList = ({ goals, scopeId, context, onOpenGoal, includeArch
 };
 
 export const GoalOverviewGroups = ({ groups, onOpenGoal }: {
-  groups: { id: string; name: string; rows: { goal: GoalV2; evaluation: GoalEvaluation }[] }[];
+  groups: { id: string; name: string; icon?: string; uiIcon?: string; rows: { goal: GoalV2; evaluation: GoalEvaluation }[] }[];
   onOpenGoal: (goal: GoalV2) => void;
 }) => {
   if (!groups.length) return <p className="py-20 text-center text-sm text-stone-600">暂无目标</p>;
 
   return <div className="space-y-9 pb-4 pt-3">
-    {groups.map(({ id, name, rows }, groupIndex) => <section key={id} aria-label={name}>
-      <h2 className="flex items-baseline gap-3 border-b border-stone-300 pb-2.5 font-serif text-lg font-semibold text-stone-900">
+    {groups.map(({ id, name, icon, uiIcon, rows }, groupIndex) => <section key={id} aria-label={name}>
+      <h2 className="flex items-center gap-2 border-b border-stone-300 pb-2.5 font-serif text-lg font-semibold text-stone-900">
+        {(icon || uiIcon) && <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center"><IconRenderer icon={icon || ''} uiIcon={uiIcon} size={18} /></span>}
         <span className="min-w-0 break-words">{name}</span><span className="shrink-0 text-xs font-normal tabular-nums text-stone-600">{rows.length} 个目标</span>
       </h2>
       <div className="grid items-start gap-x-10 lg:grid-cols-2">
