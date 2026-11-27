@@ -377,7 +377,6 @@ export interface HabitRateGoalItem extends GoalItemBase {
   targetRate: number;
   startDate?: string;
   endDate?: string;
-  phaseMode?: 'auto' | 'week' | 'month' | 'quarter' | 'year' | 'custom';
   phases?: Array<Pick<GoalMetricCheckpoint, 'id' | 'title' | 'startDate' | 'endDate'>>;
 }
 

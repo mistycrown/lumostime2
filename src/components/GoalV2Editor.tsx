@@ -11,17 +11,18 @@
  * @updated 2026-11-27: Edits daily-habit reporting intervals and custom phases.
  * @updated 2026-11-27: Displays duration checkpoint quotas in hours.
  * @updated 2026-11-27: Generates natural-calendar checkpoints and prorates partial periods.
+ * @updated 2026-11-27: Shares dated stage editing between records and daily habits.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log, HabitRateGoalItem, LogMetricGoalItem } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { GoalCheckbox } from './GoalCheckbox';
+import { GoalPhaseEditor } from './GoalPhaseEditor';
 import { formatGoalHours } from './GoalLimitUsage';
 import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { validateGoalV2 } from '../utils/goalValidation';
-import { buildHabitPhases } from '../utils/goalHabitPhases';
 import { allocateGoalMetricCheckpoints, splitGoalMetricCheckpoints } from '../utils/goalMetricCheckpoints';
 
 interface GoalV2EditorProps {
@@ -48,11 +49,6 @@ const validDate = (digits: string): boolean => {
 };
 const asDate = (digits: string): string => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
 const dateToDigits = (date: Date): string => `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
-const dateOrdinal = (value: string): number => {
-  const [year, month, day] = value.split('-').map(Number);
-  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
-};
-const inclusiveDays = (startDate: string, endDate: string): number => Math.max(1, dateOrdinal(endDate) - dateOrdinal(startDate) + 1);
 const newId = (): string => crypto.randomUUID();
 const metricOptions: Array<{ value: GoalMetric; label: string }> = [
   { value: 'duration_raw', label: '投入时长' },
@@ -89,8 +85,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   const [endDigits, setEndDigits] = useState(dateDigits(goal?.endDate || todayString));
   const [motivation, setMotivation] = useState(goal?.motivation || '');
   const [items, setItems] = useState<GoalItem[]>(goal?.items || []);
-  const [checkpointDateDrafts, setCheckpointDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
-  const [habitPhaseDateDrafts, setHabitPhaseDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
+  const [phaseDateDrafts, setPhaseDateDrafts] = useState<Record<string, Record<string, Partial<Record<'startDate' | 'endDate', string>>>>>({});
   const [itemDateDrafts, setItemDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
   const [todoQuery, setTodoQuery] = useState('');
   const [todoCategoryId, setTodoCategoryId] = useState('all');
@@ -150,40 +145,58 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   };
 
   const updateItem = (id: string, patch: Record<string, unknown>) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } as GoalItem : item));
-  const updateHabitPhase = (itemId: string, phaseId: string, patch: Record<string, string>) => setItems((previous) => previous.map((item) => item.id === itemId && item.kind === 'habit_rate'
-    ? { ...item, phases: item.phases?.map((phase) => phase.id === phaseId ? { ...phase, ...patch } : phase) }
-    : item));
-  const addHabitPhase = (item: HabitRateGoalItem) => {
-    const startDate = item.startDate || (validDate(startDigits) ? asDate(startDigits) : '');
-    const endDate = item.endDate || (validDate(endDigits) ? asDate(endDigits) : '');
-    const phases = item.phases || [{ id: newId(), title: '阶段 1', startDate, endDate }];
-    const splittable = phases.map((phase) => ({ phase, days: inclusiveDays(phase.startDate, phase.endDate) })).filter(({ days }) => days > 1).sort((left, right) => right.days - left.days)[0];
-    if (!splittable) return setError('阶段至少需要两天才能继续拆分');
-    const start = new Date(splittable.phase.startDate + 'T00:00:00');
-    const split = new Date(start.getFullYear(), start.getMonth(), start.getDate() + Math.floor(splittable.days / 2) - 1);
-    const nextStart = new Date(split.getFullYear(), split.getMonth(), split.getDate() + 1);
-    const left = { ...splittable.phase, title: splittable.phase.title + ' A', endDate: asDate(dateToDigits(split)) };
-    const right = { id: newId(), title: splittable.phase.title + ' B', startDate: asDate(dateToDigits(nextStart)), endDate: splittable.phase.endDate };
-    updateItem(item.id, { phaseMode: 'custom', phases: phases.flatMap((phase) => phase.id === splittable.phase.id ? [left, right] : [phase]) });
-  };
   const updateStage = (itemId: string, stageId: string, patch: Record<string, unknown>) => setItems((previous) => previous.map((item) => item.id === itemId && item.kind === 'manual_milestone' && item.inputType === 'stages'
     ? { ...item, stages: item.stages?.map((stage) => stage.id === stageId ? { ...stage, ...patch } : stage) }
     : item));
 
-  const generateCheckpoints = (item: LogMetricGoalItem, checkpointPeriod: NonNullable<LogMetricGoalItem['checkpointPeriod']>) => {
+  const renderPhaseEditor = (item: LogMetricGoalItem | HabitRateGoalItem) => {
+    const phases = item.kind === 'habit_rate' ? item.phases : item.checkpoints;
+    const dateDrafts = phaseDateDrafts[item.id] || {};
     const range = getItemRange(item);
-    const segments = splitGoalMetricCheckpoints(range, checkpointPeriod);
-    if (!segments.length) return setError('请先设置有效的统计区间');
-    const checkpoints = segments.map((segment) => ({ ...segment, id: newId(), targetValue: item.targetValue }));
-    updateItem(item.id, { checkpointPeriod, checkpoints });
-    setError('');
-  };
+    const allocated = item.kind === 'log_metric' ? allocateGoalMetricCheckpoints({ ...item, ...range }) : undefined;
+    const updatePhase = (id: string, patch: Partial<Pick<NonNullable<HabitRateGoalItem['phases']>[number], 'title' | 'startDate' | 'endDate'>>) => {
+      if (item.kind === 'habit_rate') updateItem(item.id, { phases: item.phases?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
+      else updateItem(item.id, { checkpoints: item.checkpoints?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
+    };
 
-  const addMetricCheckpoint = (item: LogMetricGoalItem) => {
-    const range = getItemRange(item);
-    updateItem(item.id, { checkpoints: [...(item.checkpoints || []), {
-      ...range, id: newId(), title: '阶段 ' + ((item.checkpoints || []).length + 1), targetValue: item.targetValue
-    }] });
+    return <GoalPhaseEditor heading={item.kind === 'habit_rate' ? '分阶段统计' : '分段配额'}
+      description={item.kind === 'log_metric' ? (item.checkpointPeriod ? '完整周期等额，首尾不足一个周期时按覆盖天数折算。' : '自定义阶段按天数比例分配。') : undefined}
+      phases={phases} dateDrafts={dateDrafts}
+      onGenerate={(period) => {
+        const segments = splitGoalMetricCheckpoints(range, period);
+        if (!segments.length) return setError('请先设置有效的统计区间');
+        const generated = segments.map((segment) => ({ ...segment, id: newId() }));
+        if (item.kind === 'habit_rate') updateItem(item.id, { phases: generated });
+        else updateItem(item.id, { checkpointPeriod: period, checkpoints: generated.map((phase) => ({ ...phase, targetValue: item.targetValue })) });
+        setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: {} }));
+        setError('');
+      }}
+      onAdd={() => {
+        if (!validDate(dateDigits(range.startDate)) || !validDate(dateDigits(range.endDate)) || range.startDate > range.endDate) return setError('请先设置有效的统计区间');
+        const phase = { ...range, id: newId(), title: '阶段 ' + ((phases?.length || 0) + 1) };
+        if (item.kind === 'habit_rate') updateItem(item.id, { phases: [...(item.phases || []), phase] });
+        else updateItem(item.id, { checkpoints: [...(item.checkpoints || []), { ...phase, targetValue: item.targetValue }] });
+        setError('');
+      }}
+      onRemove={(id) => {
+        if (item.kind === 'habit_rate') updateItem(item.id, { phases: item.phases?.filter((phase) => phase.id !== id) });
+        else updateItem(item.id, { checkpoints: item.checkpoints?.filter((phase) => phase.id !== id) });
+      }}
+      onRename={(id, title) => updatePhase(id, { title })}
+      onDateChange={(id, field, digits) => {
+        setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: { ...previous[item.id], [id]: { ...previous[item.id]?.[id], [field]: digits } } }));
+        if (validDate(digits)) updatePhase(id, { [field]: asDate(digits) });
+      }}
+      renderStats={(id) => {
+        const checkpoint = allocated?.find((phase) => phase.id === id);
+        if (item.kind !== 'log_metric' || !checkpoint) return null;
+        const unit = item.metric === 'frequency_days' ? '天' : item.metric === 'record_count' ? '条' : item.attributeConfig?.unit;
+        const quotaLabel = item.metric.includes('duration') ? formatGoalHours(checkpoint.targetValue) : checkpoint.targetValue.toFixed(1) + (unit ? ' ' + unit : '');
+        return <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-stone-600" aria-label={'自动计算的本阶段配额：' + quotaLabel}>
+          <span>自动配额</span><strong className="font-mono text-sm font-medium tabular-nums text-stone-800">{quotaLabel}</strong>
+        </div>;
+      }}
+    />;
   };
 
   const save = () => {
@@ -195,9 +208,11 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     if (endDate < startDate) return setError('结束日期不能早于开始日期');
     if (!items.length) return setError('至少添加一条推进项');
     const invalidItemDate = items.some((item) => Object.values(itemDateDrafts[item.id] || {}).some((digits) => digits !== undefined && digits !== '' && !validDate(digits)));
-    const invalidCheckpointDate = items.some((item) => (item.kind === 'log_metric' || item.kind === 'todo_project') && item.checkpoints?.some((point) => Object.values(checkpointDateDrafts[point.id] || {}).some((digits) => digits !== undefined && !validDate(digits))));
-    const invalidHabitPhaseDate = items.some((item) => item.kind === 'habit_rate' && item.phases?.some((phase) => Object.values(habitPhaseDateDrafts[phase.id] || {}).some((digits) => digits !== undefined && !validDate(digits))));
-    if (invalidItemDate || invalidCheckpointDate || invalidHabitPhaseDate) return setError('请填写有效的 8 位日期');
+    const invalidPhaseDate = items.some((item) => {
+      const phases = item.kind === 'habit_rate' ? item.phases : item.kind === 'log_metric' ? item.checkpoints : undefined;
+      return phases?.some((phase) => Object.values(phaseDateDrafts[item.id]?.[phase.id] || {}).some((digits) => !validDate(digits)));
+    });
+    if (invalidItemDate || invalidPhaseDate) return setError('请填写有效的 8 位日期');
     const now = new Date().toISOString();
     const next: GoalV2 = {
       ...(goal || { id: newId(), status: 'active' as const, createdAt: now, order: Date.now(), schemaVersion: 2 as const }),
@@ -281,60 +296,13 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
                 </>}
                 <label className="text-xs text-stone-600 md:col-span-2">筛选表达式<input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} placeholder="#标签 %领域 @待办" className={fieldClass} /><span className="mt-1 block text-xs text-stone-500">筛选符合标签、领域或待办条件的记录</span></label>
                 <p className="text-xs text-stone-600 md:col-span-2">当前统计区间匹配 <span className="font-medium tabular-nums text-stone-800">{getMetricPreview(item).hits}</span> 条记录</p>
-                <section className="md:col-span-2 border-t border-stone-200 pt-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h4 className="text-sm font-semibold text-stone-800">分段配额</h4>
-                      <p className="mt-1 max-w-md text-xs leading-5 text-stone-600">{item.checkpointPeriod ? '完整周期等额，首尾不足一个周期时按覆盖天数折算。' : '自定义阶段按天数比例分配。'}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => generateCheckpoints(item, 'week')} className="min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">按周生成</button>
-                      <button type="button" onClick={() => generateCheckpoints(item, 'month')} className="min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">按月生成</button>
-                      <button type="button" onClick={() => addMetricCheckpoint(item)} className="min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">添加阶段</button>
-                    </div>
-                  </div>
-                  {allocateGoalMetricCheckpoints({ ...item, ...getItemRange(item) })?.map((checkpoint, index) => {
-                    const autoTarget = checkpoint.targetValue;
-                    const unit = item.metric === 'frequency_days' ? '天' : item.metric === 'record_count' ? '条' : item.attributeConfig?.unit;
-                    const quotaLabel = item.metric.includes('duration')
-                      ? formatGoalHours(autoTarget)
-                      : autoTarget.toFixed(1) + (unit ? ' ' + unit : '');
-                    return <div key={checkpoint.id} className="mt-4 border-t border-stone-200 pt-4">
-                      <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
-                        <h5 className="text-sm font-medium text-stone-800">阶段 {index + 1}</h5>
-                        <button type="button" aria-label={'删除阶段：' + (checkpoint.title || '未命名')} onClick={() => updateItem(item.id, { checkpoints: item.checkpoints?.filter((entry) => entry.id !== checkpoint.id) })} className="grid h-11 w-11 shrink-0 place-items-center text-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500"><X size={16} /></button>
-                      </div>
-                      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                        <label className="text-xs text-stone-600 sm:col-span-2">阶段名称<input value={checkpoint.title} onChange={(event) => updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, title: event.target.value } : entry) })} className={fieldClass} placeholder="例如：第 1 周" /></label>
-                        <label className="text-xs text-stone-600">开始日期<input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.start ?? dateDigits(checkpoint.startDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], start: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, startDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="YYYYMMDD" /></label>
-                        <label className="text-xs text-stone-600">结束日期<input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.end ?? dateDigits(checkpoint.endDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], end: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, endDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="YYYYMMDD" /></label>
-                      </div>
-                      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-stone-600" aria-label={'自动计算的本阶段配额：' + quotaLabel}>
-                        <span>自动配额</span><strong className="font-mono text-sm font-medium tabular-nums text-stone-800">{quotaLabel}</strong>
-                      </div>
-                    </div>;
-                  })}
-                </section>
+                {renderPhaseEditor(item)}
               </div>}
               {item.kind === 'todo_project' && <div className="mt-3 space-y-3"><div className="grid gap-3 md:grid-cols-2"><CustomSelect value={item.mode} options={[{ value: 'bound_parent_todo', label: '绑定父待办' }, { value: 'filter_count', label: '筛选已完成待办数' }]} onChange={(mode) => updateItem(item.id, mode === 'bound_parent_todo' ? { mode: 'bound_parent_todo', parentTodoId: undefined } : { mode: 'filter_count', targetValue: item.targetValue || 1 })} ariaLabel="任务项目模式" />{item.mode === 'bound_parent_todo' ? <><input value={todoQuery} onChange={(event) => setTodoQuery(event.target.value)} placeholder="搜索父待办" className={fieldClass} /><CustomSelect value={todoCategoryId} options={[{ value: 'all', label: '全部分类' }, ...todoCategories.map((category) => ({ value: category.id, label: category.name }))]} onChange={setTodoCategoryId} ariaLabel="待办分类" /><CustomSelect value={item.parentTodoId || ''} options={filteredRootTodos.map((todo) => ({ value: todo.id, label: `${todo.title} · ${todoCategories.find((category) => category.id === todo.categoryId)?.name || '未分类'}` }))} onChange={(parentTodoId) => updateItem(item.id, { parentTodoId })} ariaLabel="绑定父待办" placeholder="选择父待办" /></> : <label className="text-[11px] text-stone-400">目标完成数<input type="number" min="1" value={item.targetValue || ''} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>}</div>{item.mode === 'bound_parent_todo' && item.parentTodoId && <p className="text-xs text-stone-500">当前叶任务 {(() => { const leaves = todoTree(item.parentTodoId); return `${leaves.filter((todo) => todo.isCompleted).length} / ${leaves.length}`; })()}</p>}</div>}
               {item.kind === 'todo_project' && item.mode === 'filter_count' && <label className="mt-3 block text-[11px] text-stone-400">筛选表达式<input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} className={fieldClass} /></label>}
               {item.kind === 'habit_rate' && <div className="mt-3 space-y-5">
                 <div className="grid gap-3 md:grid-cols-2"><CustomSelect value={item.habitId} options={habits} onChange={(habitId) => updateItem(item.id, { habitId })} ariaLabel="绑定日课" placeholder="选择日课" /><label className="text-[11px] text-stone-500">目标保持率（%）<input type="number" min="1" max="100" value={Math.round(item.targetRate * 100)} onChange={(event) => updateItem(item.id, { targetRate: Number(event.target.value) / 100 })} className={fieldClass} /></label></div>
-                <section aria-label="日课统计阶段" className="border-t border-stone-200 pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-sm font-medium text-stone-700">分阶段统计</h4><p className="mt-1 text-xs text-stone-500">每阶段显示计划次数、实际完成和达成率。</p></div><CustomSelect value={item.phaseMode || 'auto'} options={[{ value: 'auto', label: '自动分段' }, { value: 'week', label: '按周' }, { value: 'month', label: '按月' }, { value: 'quarter', label: '按季度' }, { value: 'year', label: '按年' }, { value: 'custom', label: '自定义阶段' }]} onChange={(phaseMode) => {
-                    const start = item.startDate || (validDate(startDigits) ? asDate(startDigits) : '');
-                    const end = item.endDate || (validDate(endDigits) ? asDate(endDigits) : '');
-                    if (!validDate(dateDigits(start)) || !validDate(dateDigits(end)) || end < start) return setError('请先设置有效的统计区间');
-                    if (phaseMode === 'auto') return updateItem(item.id, { phaseMode, phases: undefined });
-                    if (phaseMode === 'custom') return updateItem(item.id, { phaseMode, phases: buildHabitPhases({ startDate: start, endDate: end, phaseMode: item.phaseMode }).map((phase) => ({ ...phase, id: newId() })) });
-                    if (phaseMode === 'week' || phaseMode === 'month' || phaseMode === 'quarter' || phaseMode === 'year') return updateItem(item.id, { phaseMode, phases: undefined });
-                  }} ariaLabel="日课阶段方式" /></div>
-                  {(item.phases || []).map((phase, index) => <div key={phase.id} className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-b border-stone-100 pb-2">
-                    {item.phaseMode === 'custom' ? <label className="col-span-2 text-xs text-stone-500">第 {index + 1} 阶段<input value={phase.title} onChange={(event) => updateHabitPhase(item.id, phase.id, { title: event.target.value })} className={fieldClass} placeholder="阶段名称" /></label> : <p className="col-span-2 text-xs text-stone-500">{phase.title}</p>}
-                    {item.phaseMode === 'custom' ? <><label className="text-xs text-stone-500">开始日期<input inputMode="numeric" autoComplete="off" maxLength={8} value={habitPhaseDateDrafts[phase.id]?.start ?? dateDigits(phase.startDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setHabitPhaseDateDrafts((previous) => ({ ...previous, [phase.id]: { ...previous[phase.id], start: digits } })); if (validDate(digits)) updateHabitPhase(item.id, phase.id, { startDate: asDate(digits) }); }} className={fieldClass} placeholder="YYYYMMDD" /></label><label className="text-xs text-stone-500">结束日期<input inputMode="numeric" autoComplete="off" maxLength={8} value={habitPhaseDateDrafts[phase.id]?.end ?? dateDigits(phase.endDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setHabitPhaseDateDrafts((previous) => ({ ...previous, [phase.id]: { ...previous[phase.id], end: digits } })); if (validDate(digits)) updateHabitPhase(item.id, phase.id, { endDate: asDate(digits) }); }} className={fieldClass} placeholder="YYYYMMDD" /></label></> : <p className="col-span-2 font-mono text-[11px] tabular-nums text-stone-500">{phase.startDate} — {phase.endDate}</p>}
-                  </div>)}
-                  {item.phaseMode === 'custom' && <button type="button" onClick={() => addHabitPhase(item)} className="mt-3 min-h-11 text-sm text-stone-600">+ 拆分最长阶段</button>}
-                </section>
+                {renderPhaseEditor(item)}
               </div>}
               {item.kind === 'manual_milestone' && <div className="mt-3 space-y-3"><CustomSelect value={item.inputType} options={[{ value: 'boolean', label: '单次勾选' }, { value: 'stages', label: '多阶段勾选' }]} onChange={(inputType) => updateItem(item.id, inputType === 'boolean' ? { inputType: 'boolean', isCompleted: false, completedAt: undefined } : { inputType: 'stages', isCompleted: undefined, completedAt: undefined, stages: [{ id: newId(), title: '', isCompleted: false, weight: 1 }] })} ariaLabel="里程碑形态" />{item.inputType === 'stages' && <div className="space-y-2">{item.stages?.map((stage) => <div key={stage.id} className="grid grid-cols-[auto_minmax(0,1fr)_80px_auto] items-center gap-2"><GoalCheckbox checked={stage.isCompleted} onChange={(completed) => updateStage(item.id, stage.id, { isCompleted: completed, completedAt: completed ? new Date().toISOString() : undefined })} label={`完成${stage.title || '阶段'}`} /><input value={stage.title} onChange={(event) => updateStage(item.id, stage.id, { title: event.target.value })} placeholder="阶段名称" className={fieldClass} /><input type="number" min="0.01" step="any" aria-label="阶段权重" value={stage.weight} onChange={(event) => updateStage(item.id, stage.id, { weight: Number(event.target.value) })} className={fieldClass} /><button type="button" aria-label="删除阶段" onClick={() => updateItem(item.id, { stages: item.stages?.filter((entry) => entry.id !== stage.id) })} className="text-stone-400">×</button></div>)}<button type="button" onClick={() => updateItem(item.id, { stages: [...(item.stages || []), { id: newId(), title: '', isCompleted: false, weight: 1 }] })} className="text-xs text-stone-500">+ 添加阶段</button></div>}</div>}
             </article>)}

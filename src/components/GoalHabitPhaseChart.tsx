@@ -2,6 +2,7 @@
  * @file GoalHabitPhaseChart.tsx
  * @input A habit goal and evaluated phase counts
  * @output A full-width adherence chart with tap-to-inspect phases
+ * @updated 2026-11-27: Shows the overall rate without a chart when no phases are saved.
  */
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -24,13 +25,15 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
   const page = phases.slice(pageStart, pageStart + pageSize);
   const selected = phases[index];
   const target = percent(item.targetRate);
+  const summary = <>累计 {result.details.notStarted || habit?.rate == null ? '—' : percent(habit.rate)}<span className="mx-2" aria-hidden="true">·</span>目标 {target}</>;
+
+  if (!selected) return <p className="mt-3 text-xs tabular-nums text-stone-600">{summary}</p>;
 
   return <section aria-label="日课分阶段统计" className="mt-5 border-t border-stone-200 pt-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h3 className="text-sm font-semibold text-stone-800">阶段达成率</h3>
-      <p className="text-xs tabular-nums text-stone-600">累计 {habit?.rate == null ? '—' : percent(habit.rate)}<span className="mx-2" aria-hidden="true">·</span>目标 {target}</p>
+      <p className="text-xs tabular-nums text-stone-600">{summary}</p>
     </div>
-    {!selected ? <p className="mt-3 text-sm text-stone-600">统计区间内暂无阶段</p> : <>
       <div className="relative mt-4">
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-10 border-t border-stone-500" style={{ top: (5 * (1 - item.targetRate)) + 'rem' }} />
         <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(' + page.length + ', minmax(0, 1fr))' }}>
@@ -57,6 +60,5 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
         <p className="mt-1 text-xs tabular-nums text-stone-600">{selected.startDate} 至 {selected.endDate}</p>
         <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-stone-600"><span>完成 {selected.completed} 次</span><span>计划 {selected.scheduled} 次{selected.status === 'current' && '（截至今日 ' + selected.scheduledToDate + ' 次）'}</span><span>达标需 {selected.required} 次</span></p>
       </div>
-    </>}
   </section>;
 };

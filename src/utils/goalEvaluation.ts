@@ -7,6 +7,7 @@
  * @updated 2026-11-24: Evaluates only boolean and staged manual milestones.
  * @updated 2026-11-24: Returns bounded period buckets and aggregate counts instead of per-log detail copies.
  * @updated 2026-11-26: Aggregates daily-habit adherence by bounded phases instead of retaining a row for every calendar day.
+ * @updated 2026-11-27: Evaluates explicitly saved habit phases alongside the full-period rate.
  */
 import {
   Category,
@@ -22,7 +23,6 @@ import {
   TodoItem
 } from '../types';
 import { filterCountableLogs } from './statLogUtils';
-import { buildHabitPhases } from './goalHabitPhases';
 import { matchesFilter, matchesTodoFilter, parseFilterExpression } from './filterUtils';
 
 export interface GoalEvaluationContext {
@@ -428,7 +428,6 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
     .filter((review) => review.date >= localDateKey(window.start) && review.date <= todayKey)
     .filter((review) => review.checkItems?.some((check) => check.id === item.habitId && check.isCompleted))
     .map((review) => review.date));
-  const phaseDates = buildHabitPhases({ ...item, startDate: localDateKey(window.start), endDate: localDateKey(window.end - 1) });
   const countCheckIns = (phaseStart: Date, phaseEnd: Date) => {
     let scheduled = 0;
     let scheduledToDate = 0;
@@ -441,14 +440,18 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
     }
     return { scheduled, scheduledToDate, completed, rate: scheduledToDate ? completed / scheduledToDate : null };
   };
-  const phases = phaseDates.map((phase) => {
-    const phaseStart = parseDate(phase.startDate);
-    const phaseEnd = parseDate(phase.endDate);
+  const end = parseDate(localDateKey(window.end - 1));
+  const phases = [...(item.phases || [])].sort((left, right) => left.startDate.localeCompare(right.startDate)).flatMap((phase) => {
+    const savedStart = parseDate(phase.startDate);
+    const savedEnd = parseDate(phase.endDate);
+    const phaseStart = savedStart < start ? start : savedStart;
+    const phaseEnd = savedEnd > end ? end : savedEnd;
+    if (phaseEnd < phaseStart) return [];
     const status: 'ended' | 'current' | 'upcoming' = phaseEnd < actualToday ? 'ended' : phaseStart <= actualToday ? 'current' : 'upcoming';
     const counts = countCheckIns(phaseStart, phaseEnd);
-    return { ...phase, ...counts, required: Math.ceil(counts.scheduled * item.targetRate), status };
+    return [{ ...phase, startDate: localDateKey(phaseStart.getTime()), endDate: localDateKey(phaseEnd.getTime()), ...counts, required: Math.ceil(counts.scheduled * item.targetRate), status }];
   });
-  const { scheduled: expected, completed, rate: periodRate } = countCheckIns(start, new Date(window.end - 1));
+  const { scheduled: expected, completed, rate: periodRate } = countCheckIns(start, end);
   const target = Math.max(1, Math.ceil(expected * item.targetRate));
   const rate = periodRate ?? 0;
   return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, habitFound: Boolean(habitTemplate), notStarted: now.getTime() < window.start, keepRate: rate, habit: { rate, phases } } };

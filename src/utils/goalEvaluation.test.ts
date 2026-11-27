@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GoalV2, Log } from '../types';
 import { evaluateGoal } from './goalEvaluation';
+import { splitGoalMetricCheckpoints } from './goalMetricCheckpoints';
 
 const makeGoal = (items: GoalV2['items'], dates = ['2026-01-01', '2026-01-28']): GoalV2 => ({
   id: 'goal', title: 'Test', scopeId: 'scope', startDate: dates[0], endDate: dates[1], status: 'active',
@@ -118,7 +119,7 @@ describe('evaluateGoal', () => {
       checkTemplates: [{ id: 'template', title: 'Habits', enabled: true, order: 0, isDaily: true, items: [{ id: 'weekly-check', content: 'Weekly', repeatRule: { frequency: 'weekly', weekdays: [1] } }] }]
     }, new Date('2026-01-14T12:00:00'));
     expect(result.items[0].target).toBe(2);
-    expect(result.items[0].details.habit?.phases.map((phase) => phase.scheduled)).toEqual([0, 1, 1]);
+    expect(result.items[0].details.habit?.phases).toEqual([]);
   });
 
   it('counts only non-abandoned todo leaves and calculates a daily-check target against the full period', () => {
@@ -146,8 +147,10 @@ describe('evaluateGoal', () => {
     expect(result.items[1].details.habit?.rate).toBe(1);
   });
 
-  it('covers a full year in twelve phases and distinguishes future phases from zero completion', () => {
-    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0 }], ['2028-01-01', '2028-12-31']);
+  it('covers a full year in twelve saved phases and distinguishes future phases from zero completion', () => {
+    const range = { startDate: '2028-01-01', endDate: '2028-12-31' };
+    const phases = splitGoalMetricCheckpoints(range, 'month').map((phase) => ({ ...phase, id: phase.startDate }));
+    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0, phases }], [range.startDate, range.endDate]);
     const { target, details } = evaluateGoal(goal, { logs: [], todos: [] }, new Date('2028-03-12T12:00:00')).items[0];
     expect(target).toBe(293);
     expect(details.habit?.phases).toHaveLength(12);
@@ -157,22 +160,24 @@ describe('evaluateGoal', () => {
     expect(details.habit?.phases.at(-1)).toMatchObject({ endDate: '2028-12-31', status: 'upcoming', rate: null });
   });
 
-  it('uses annual phases for long goals instead of expanding into daily or weekly records', () => {
-    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0 }], ['2020-01-01', '2030-12-31']);
-    const phases = evaluateGoal(goal, { logs: [], todos: [] }, new Date('2025-06-15T12:00:00')).items[0].details.habit?.phases || [];
-    expect(phases).toHaveLength(11);
-    expect(phases[0]).toMatchObject({ title: '2020 年', startDate: '2020-01-01' });
-    expect(phases.at(-1)).toMatchObject({ title: '2030 年', endDate: '2030-12-31' });
+  it('does not generate phase data from an old habit period preference alone', () => {
+    const habit = { id: 'habit', title: 'Habit', kind: 'habit_rate' as const, habitId: 'check', targetRate: 0.8, weight: 1, order: 0, phaseMode: 'month' };
+    const goal = makeGoal([habit], ['2020-01-01', '2030-12-31']);
+    const result = evaluateGoal(goal, { logs: [], todos: [] }, new Date('2025-06-15T12:00:00')).items[0];
+    expect(result.details.habit?.phases).toEqual([]);
+    expect(result.details.expected).toBe(4018);
   });
 
   it('marks the final phase ended after the goal deadline', () => {
-    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0 }], ['2026-01-01', '2026-01-14']);
+    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0,
+      phases: [{ id: 'last', title: 'Last', startDate: '2026-01-01', endDate: '2026-01-14' }]
+    }], ['2026-01-01', '2026-01-14']);
     const phase = evaluateGoal(goal, { logs: [], todos: [] }, new Date('2026-01-16T12:00:00')).items[0].details.habit?.phases.at(-1);
     expect(phase).toMatchObject({ endDate: '2026-01-14', status: 'ended' });
   });
 
   it('keeps the original repeat cadence and overall totals across custom phase boundaries', () => {
-    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0, phaseMode: 'custom', phases: [
+    const goal = makeGoal([{ id: 'habit', title: 'Habit', kind: 'habit_rate', habitId: 'check', targetRate: 0.8, weight: 1, order: 0, phases: [
       { id: 'later', title: 'Later', startDate: '2026-01-08', endDate: '2026-01-14' },
       { id: 'first', title: 'First', startDate: '2026-01-01', endDate: '2026-01-07' }
     ] }]);
