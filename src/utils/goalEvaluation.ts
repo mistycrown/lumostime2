@@ -10,6 +10,7 @@
  * @updated 2026-11-27: Evaluates explicitly saved habit phases alongside the full-period rate.
  * @updated 2026-11-27: Identifies active time-limit stages independently of the summary fallback.
  * @updated 2026-11-27: Returns a bounded calendar strip using the same schedule as habit progress.
+ * @updated 2026-11-27: Evaluates only the calendar days requested by the responsive habit strip.
  */
 import {
   Category,
@@ -46,6 +47,8 @@ export interface GoalItemEvaluation {
   details: GoalItemDetails;
 }
 
+type HabitDay = { date: string; status: 'completed' | 'missed' | 'unscheduled' };
+
 export interface GoalItemDetails {
   matchedRecordCount?: number;
   activeDays?: number;
@@ -67,7 +70,7 @@ export interface GoalItemDetails {
   habitFound?: boolean;
   habit?: {
     rate: number;
-    recentDays: Array<{ date: string; status: 'completed' | 'missed' | 'unscheduled' }>;
+    getRecentDays: (count: number) => HabitDay[];
     phases: Array<{
       id: string;
       title: string;
@@ -432,14 +435,17 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
     .filter((review) => review.date >= localDateKey(window.start) && review.date <= todayKey)
     .filter((review) => review.checkItems?.some((check) => check.id === item.habitId && check.isCompleted))
     .map((review) => review.date));
-  const recentStart = new Date(elapsedToday);
-  recentStart.setDate(recentStart.getDate() - 13);
-  const recentDays: NonNullable<GoalItemDetails['habit']>['recentDays'] = [];
-  for (const date = recentStart < start ? new Date(start) : recentStart; date <= elapsedToday; date.setDate(date.getDate() + 1)) {
-    const key = localDateKey(date.getTime());
-    const status = !shouldCount(date, start) ? 'unscheduled' : completedCheckIns.has(key) ? 'completed' : 'missed';
-    recentDays.push({ date: key, status });
-  }
+  const getRecentDays = (count: number): HabitDay[] => {
+    const days: HabitDay[] = [];
+    const date = new Date(elapsedToday);
+    while (date >= start && days.length < count) {
+      const key = localDateKey(date.getTime());
+      const status = !shouldCount(date, start) ? 'unscheduled' : completedCheckIns.has(key) ? 'completed' : 'missed';
+      days.push({ date: key, status });
+      date.setDate(date.getDate() - 1);
+    }
+    return days.reverse();
+  };
   const countCheckIns = (phaseStart: Date, phaseEnd: Date) => {
     let scheduled = 0;
     let scheduledToDate = 0;
@@ -466,7 +472,7 @@ const evaluateHabit = (goal: GoalV2, item: Extract<GoalItem, { kind: 'habit_rate
   const { scheduled: expected, completed, rate: periodRate } = countCheckIns(start, end);
   const target = Math.max(1, Math.ceil(expected * item.targetRate));
   const rate = periodRate ?? 0;
-  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, habitFound: Boolean(habitTemplate), notStarted: now.getTime() < window.start, keepRate: rate, habit: { rate, recentDays, phases } } };
+  return { itemId: item.id, kind: item.kind, progress: clamp((completed / target) * 100), current: completed, target, details: { expected, habitFound: Boolean(habitTemplate), notStarted: now.getTime() < window.start, keepRate: rate, habit: { rate, getRecentDays, phases } } };
 };
 
 const evaluateMilestone = (item: Extract<GoalItem, { kind: 'manual_milestone' }>): GoalItemEvaluation => {

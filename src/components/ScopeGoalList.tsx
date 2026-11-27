@@ -9,8 +9,9 @@
  * @updated 2026-11-27: Keeps a single progress bar per goal and a single status for boolean milestones.
  * @updated 2026-11-27: Surfaces the current evaluated stage on goal summaries.
  * @updated 2026-11-27: Shows recent habit check-ins and places current stages after the overall visual.
+ * @updated 2026-11-27: Fits recent habit days to each item column's available width.
  */
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import type { GoalItem, GoalV2 } from '../types';
 import { getGoalProgressColor } from '../utils/goalProgressColor';
@@ -92,24 +93,39 @@ const StageBar: React.FC<{ progress: number; color: string }> = ({ progress, col
 );
 
 const habitDayLabels = { completed: '已完成', missed: '未完成', unscheduled: '无需打卡' };
+const habitCellSize = 18;
+const habitCellGap = 4;
 
 const RecentHabitDays: React.FC<{ result: GoalItemEvaluation; color: string }> = ({ result, color }) => {
-  const days = result.details.habit?.recentDays;
-  if (!days?.length) return null;
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [cellCount, setCellCount] = useState(1);
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const update = (width: number) => setCellCount(Math.floor((width + habitCellGap) / (habitCellSize + habitCellGap)));
+    update(strip.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => update(entry.contentRect.width));
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, []);
+
+  const days = result.details.habit?.getRecentDays(cellCount) ?? [];
   const first = days[0];
-  const last = days[days.length - 1];
-  return <div className="mt-2 max-w-sm space-y-1.5">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-stone-600">
-      <span>最近 {days.length} 天</span>
-      <span className="tabular-nums">{first.date.slice(5)}{days.length > 1 && ' – ' + last.date.slice(5)}</span>
-    </div>
-    <ul role="list" aria-label="最近的日课完成情况" className="flex gap-1">
-      {days.map(({ date, status }) => <li key={date} className={'grid aspect-square min-w-0 max-w-6 flex-1 place-items-center rounded-sm ' + (status === 'unscheduled' ? 'border border-dashed border-stone-300' : status === 'missed' ? 'bg-stone-200' : '')}
-        style={status === 'completed' ? { backgroundColor: color } : undefined}>
-        <span className="sr-only">{date} {habitDayLabels[status]}</span>
-        {status === 'completed' && <Check aria-hidden="true" className="h-3/4 w-3/4 text-stone-50 dark:text-stone-900" strokeWidth={2} />}
-      </li>)}
-    </ul>
+  const last = days.at(-1);
+  return <div ref={stripRef} className={first && last ? 'mt-2 space-y-1.5' : undefined}>
+    {first && last && <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-stone-600">
+        <span>最近 {days.length} 天</span>
+        <span className="tabular-nums">{first.date.slice(5)}{days.length > 1 && ' – ' + last.date.slice(5)}</span>
+      </div>
+      <ul role="list" aria-label="最近的日课完成情况" className="flex" style={{ gap: habitCellGap }}>
+        {days.map(({ date, status }) => <li key={date} className={'grid shrink-0 place-items-center rounded-sm ' + (status === 'unscheduled' ? 'border border-dashed border-stone-300' : status === 'missed' ? 'bg-stone-200' : '')}
+          style={{ width: habitCellSize, height: habitCellSize, backgroundColor: status === 'completed' ? color : undefined }}>
+          <span className="sr-only">{date} {habitDayLabels[status]}</span>
+          {status === 'completed' && <Check aria-hidden="true" className="h-3/4 w-3/4 text-stone-50 dark:text-stone-900" strokeWidth={2} />}
+        </li>)}
+      </ul>
+    </>}
   </div>;
 };
 
