@@ -6,8 +6,11 @@
  * @updated 2026-11-24: Rejects removed numeric milestone forms at persistence and AI boundaries.
  * @updated 2026-11-27: Validates custom habit phase ranges at persistence boundaries.
  * @updated 2026-11-27: Validates metric checkpoint calendar periods.
+ * @updated 2026-11-27: Validates saved relative quota weights.
  */
 import type { GoalV2 } from '../types';
+
+export const GOAL_QUOTA_WEIGHT = { min: 20, baseline: 100, max: 180, step: 5 } as const;
 
 export const isGoalCalendarDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -60,7 +63,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
     if (item.checkpoints !== undefined) {
       const checkpoints = item.checkpoints;
       if (!Array.isArray(checkpoints) || checkpoints.some((point) => !object(point) || !text(point.id) || !text(point.title) || !range(point.startDate, point.endDate) || !positive(point.targetValue) || point.weight !== undefined && !positive(point.weight))) return '检查点日期、配额或权重无效';
-      if (!Array.isArray(checkpoints)) return '检查点必须是数组';
+      if (item.kind === 'log_metric' && checkpoints.some((point) => point.quotaWeight !== undefined && (!finite(point.quotaWeight) || point.quotaWeight < GOAL_QUOTA_WEIGHT.min || point.quotaWeight > GOAL_QUOTA_WEIGHT.max))) return '阶段配额比例无效';
       if (new Set(checkpoints.map((point) => point.id)).size !== checkpoints.length) return '检查点 ID 不能重复';
       if (!allowLegacyOverlap && item.metric === 'duration_limit' && checkpoints.some((left, index) => checkpoints.slice(index + 1).some((right) => left.startDate <= right.endDate && right.startDate <= left.endDate))) return '时长上限项的分段日期不能重叠';
     }

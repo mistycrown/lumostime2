@@ -2,6 +2,7 @@
  * @file GoalV2Editor.test.tsx
  * @input The four-week goal examples
  * @output Rendering regressions for automatic stage quota units
+ * @updated 2026-11-27: Verifies that the quota curve and stage rows show the same allocations.
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -47,4 +48,19 @@ it('previews equal quotas for full natural months and prorates partial months', 
 
   expect([...markup.matchAll(/aria-label="自动计算的本阶段配额：([^"]+)"/g)].map((match) => match[1]))
     .toEqual(['16 小时', '31 小时', '31 小时', '15.5 小时']);
+});
+
+it('previews saved curve weights and uses the same quota label in the date rows', () => {
+  const [example] = createGoalExamples(new Date(2026, 10, 25));
+  const goal: GoalV2 = { ...example, items: example.items.map((item) => item.kind === 'log_metric'
+    ? { ...item, checkpoints: item.checkpoints?.map((checkpoint, index) => ({ ...checkpoint, quotaWeight: [150, 50, 100, 100][index] })) }
+    : item) };
+  const markup = renderToStaticMarkup(
+    <GoalV2Editor goal={goal} focusItemId="example-writing" scopes={[]} categories={[]} todos={[]}
+      todoCategories={[]} checkTemplates={[]} logs={[]} onSave={() => {}} onCancel={() => {}} />
+  );
+
+  expect(markup).toContain('aria-valuetext="150%，配额 7.5 小时"');
+  expect(markup).toContain('aria-label="自动计算的本阶段配额：7.5 小时"');
+  expect(markup).toContain('aria-label="自动计算的本阶段配额：2.5 小时"');
 });

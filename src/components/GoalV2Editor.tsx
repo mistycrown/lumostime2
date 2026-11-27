@@ -12,6 +12,7 @@
  * @updated 2026-11-27: Displays duration checkpoint quotas in hours.
  * @updated 2026-11-27: Generates natural-calendar checkpoints and prorates partial periods.
  * @updated 2026-11-27: Shares dated stage editing between records and daily habits.
+ * @updated 2026-11-27: Previews and saves quota weights for metric checkpoints.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, X } from 'lucide-react';
@@ -19,10 +20,11 @@ import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, 
 import { CustomSelect } from './CustomSelect';
 import { GoalCheckbox } from './GoalCheckbox';
 import { GoalPhaseEditor } from './GoalPhaseEditor';
+import { GoalQuotaCurve } from './GoalQuotaCurve';
 import { formatGoalHours } from './GoalLimitUsage';
 import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
 import { filterCountableLogs } from '../utils/statLogUtils';
-import { validateGoalV2 } from '../utils/goalValidation';
+import { GOAL_QUOTA_WEIGHT, validateGoalV2 } from '../utils/goalValidation';
 import { allocateGoalMetricCheckpoints, splitGoalMetricCheckpoints } from '../utils/goalMetricCheckpoints';
 
 interface GoalV2EditorProps {
@@ -65,6 +67,12 @@ const metricTargetLabels: Record<GoalMetric, string> = {
   record_count: '记录条数目标',
   attribute_sum: '属性值目标',
   duration_limit: '时长上限（小时）'
+};
+
+const formatCheckpointQuota = (item: LogMetricGoalItem, value: number): string => {
+  if (item.metric.includes('duration')) return formatGoalHours(value);
+  const unit = item.metric === 'frequency_days' ? '天' : item.metric === 'record_count' ? '条' : item.attributeConfig?.unit;
+  return value.toFixed(1) + (unit ? ' ' + unit : '');
 };
 
 const makeItem = (kind: GoalItem['kind'], order: number): GoalItem => {
@@ -154,20 +162,35 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
     const dateDrafts = phaseDateDrafts[item.id] || {};
     const range = getItemRange(item);
     const allocated = item.kind === 'log_metric' ? allocateGoalMetricCheckpoints({ ...item, ...range }) : undefined;
+    const updateQuotaWeights = (id?: string, weight?: number) => setItems((previous) => previous.map((entry) => {
+      if (entry.id !== item.id || entry.kind !== 'log_metric') return entry;
+      return { ...entry, checkpoints: entry.checkpoints?.map((phase) => id === undefined || id === phase.id
+        ? { ...phase, quotaWeight: weight === GOAL_QUOTA_WEIGHT.baseline ? undefined : weight }
+        : phase) };
+    }));
     const updatePhase = (id: string, patch: Partial<Pick<NonNullable<HabitRateGoalItem['phases']>[number], 'title' | 'startDate' | 'endDate'>>) => {
       if (item.kind === 'habit_rate') updateItem(item.id, { phases: item.phases?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
       else updateItem(item.id, { checkpoints: item.checkpoints?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
     };
 
     return <GoalPhaseEditor heading={item.kind === 'habit_rate' ? '分阶段统计' : '分段配额'}
-      description={item.kind === 'log_metric' ? (item.checkpointPeriod ? '完整周期等额，首尾不足一个周期时按覆盖天数折算。' : '自定义阶段按天数比例分配。') : undefined}
+      description={item.kind === 'log_metric' ? (item.checkpointPeriod ? '默认完整周期等额，首尾不足一个周期时按覆盖天数折算。' : '默认按阶段天数比例分配。') : undefined}
+      allocationControl={item.kind === 'log_metric' && allocated && allocated.length > 1
+        ? <GoalQuotaCurve checkpoints={allocated} formatQuota={(value) => formatCheckpointQuota(item, value)}
+            onChange={updateQuotaWeights} onReset={() => updateQuotaWeights()} />
+        : undefined}
       phases={phases} dateDrafts={dateDrafts}
       onGenerate={(period) => {
         const segments = splitGoalMetricCheckpoints(range, period);
         if (!segments.length) return setError('请先设置有效的统计区间');
         const generated = segments.map((segment) => ({ ...segment, id: newId() }));
         if (item.kind === 'habit_rate') updateItem(item.id, { phases: generated });
-        else updateItem(item.id, { checkpointPeriod: period, checkpoints: generated.map((phase) => ({ ...phase, targetValue: item.targetValue })) });
+        else {
+          const previousWeights = new Map(item.checkpoints?.map((phase) => [phase.startDate + '/' + phase.endDate, phase.quotaWeight]));
+          updateItem(item.id, { checkpointPeriod: period, checkpoints: generated.map((phase) => ({
+            ...phase, targetValue: item.targetValue, quotaWeight: previousWeights.get(phase.startDate + '/' + phase.endDate)
+          })) });
+        }
         setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: {} }));
         setError('');
       }}
@@ -190,8 +213,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
       renderStats={(id) => {
         const checkpoint = allocated?.find((phase) => phase.id === id);
         if (item.kind !== 'log_metric' || !checkpoint) return null;
-        const unit = item.metric === 'frequency_days' ? '天' : item.metric === 'record_count' ? '条' : item.attributeConfig?.unit;
-        const quotaLabel = item.metric.includes('duration') ? formatGoalHours(checkpoint.targetValue) : checkpoint.targetValue.toFixed(1) + (unit ? ' ' + unit : '');
+        const quotaLabel = formatCheckpointQuota(item, checkpoint.targetValue);
         return <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-stone-600" aria-label={'自动计算的本阶段配额：' + quotaLabel}>
           <span>自动配额</span><strong className="font-mono text-sm font-medium tabular-nums text-stone-800">{quotaLabel}</strong>
         </div>;

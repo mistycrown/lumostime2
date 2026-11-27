@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-27: Adds an optional relative quota weight to metric checkpoints.
  * @updated 2026-11-27: Removes milestone stage notes.
  * @updated 2026-11-24: Removes numeric manual milestones; boolean and weighted stages remain.
  * @updated 2026-11-23: Adds optional daily-check cadence metadata used by goal habit-rate evaluation.
@@ -345,6 +346,7 @@ export interface GoalMetricCheckpoint {
   startDate: string;
   endDate: string;
   targetValue: number;
+  quotaWeight?: number; // Relative allocation percentage, independent of scoring weight.
   weight?: number;
   motivation?: string;
 }

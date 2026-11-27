@@ -3,6 +3,7 @@
  * @input Editable dated stages and optional statistic labels
  * @output Shared phase editor for record metrics and habits
  * @updated 2026-11-27: Aligns the section heading with the phase actions.
+ * @updated 2026-11-27: Places quota controls above the editable date rows.
  */
 import React from 'react';
 import { X } from 'lucide-react';
@@ -14,6 +15,7 @@ type DateDrafts = Record<string, { startDate?: string; endDate?: string }>;
 interface Props {
   heading: string;
   description?: string;
+  allocationControl?: React.ReactNode;
   phases?: Phase[];
   dateDrafts: DateDrafts;
   onGenerate: (period: 'week' | 'month') => void;
@@ -27,7 +29,7 @@ interface Props {
 const actionClass = 'min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500';
 const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none focus:border-stone-500';
 
-export function GoalPhaseEditor({ heading, description, phases, dateDrafts, onGenerate, onAdd, onRemove, onRename, onDateChange, renderStats }: Props) {
+export function GoalPhaseEditor({ heading, description, allocationControl, phases, dateDrafts, onGenerate, onAdd, onRemove, onRename, onDateChange, renderStats }: Props) {
   return <section aria-label={heading} className="border-t border-stone-200 pt-4 md:col-span-2">
     <div className="flex flex-wrap items-center justify-between gap-x-3">
       <h4 className="text-sm font-semibold text-stone-800">{heading}</h4>
@@ -38,6 +40,7 @@ export function GoalPhaseEditor({ heading, description, phases, dateDrafts, onGe
       </div>
     </div>
     {description && <p className="max-w-md text-xs leading-5 text-stone-600">{description}</p>}
+    {allocationControl}
     {phases?.map((phase, index) => <div key={phase.id} className="mt-4 border-t border-stone-200 pt-4">
       <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
         <h5 className="text-sm font-medium text-stone-800">阶段 {index + 1}</h5>

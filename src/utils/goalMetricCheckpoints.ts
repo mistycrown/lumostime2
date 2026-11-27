@@ -2,10 +2,11 @@
  * @file goalMetricCheckpoints.ts
  * @input A metric target, inclusive date ranges, and an optional calendar period
  * @output Natural-week or natural-month checkpoint ranges and prorated targets
+ * @updated 2026-11-27: Redistributes the covered allocation using optional stage weights.
  */
 import { addDays, differenceInCalendarDays, endOfMonth, endOfWeek, format, getDaysInMonth, parseISO, startOfDay } from 'date-fns';
 import type { GoalMetricCheckpoint, LogMetricGoalItem } from '../types';
-import { isGoalCalendarDate } from './goalValidation';
+import { GOAL_QUOTA_WEIGHT, isGoalCalendarDate } from './goalValidation';
 
 type DateRange = Pick<GoalMetricCheckpoint, 'startDate' | 'endDate'>;
 type CalendarPeriod = NonNullable<LogMetricGoalItem['checkpointPeriod']>;
@@ -46,7 +47,21 @@ export function allocateGoalMetricCheckpoints({ checkpoints, targetValue, checkp
   const range = { startDate, endDate };
   if (!checkpoints?.length || !isValidRange(range)) return checkpoints;
   const totalWeight = quotaWeight(range, checkpointPeriod);
-  return checkpoints.map((checkpoint) => isValidRange(checkpoint)
-    ? { ...checkpoint, targetValue: targetValue * quotaWeight(checkpoint, checkpointPeriod) / totalWeight }
+  const baseWeights = checkpoints.map((checkpoint) => isValidRange(checkpoint) ? quotaWeight(checkpoint, checkpointPeriod) : 0);
+  const { baseline, min, max } = GOAL_QUOTA_WEIGHT;
+  const relativeWeights = checkpoints.map(({ quotaWeight: weight }) => weight !== undefined && weight >= min && weight <= max ? weight : baseline);
+  if (relativeWeights.every((weight) => weight === baseline)) {
+    return checkpoints.map((checkpoint, index) => baseWeights[index] > 0
+      ? { ...checkpoint, targetValue: targetValue * baseWeights[index] / totalWeight }
+      : checkpoint);
+  }
+
+  // Keep the date-based share of the goal assigned to the saved stages when there are gaps.
+  const covered = baseWeights.reduce((sum, weight) => sum + weight, 0);
+  const budget = targetValue * Math.min(1, covered / totalWeight);
+  const adjusted = baseWeights.map((weight, index) => weight * relativeWeights[index] / baseline);
+  const adjustedTotal = adjusted.reduce((sum, weight) => sum + weight, 0);
+  return checkpoints.map((checkpoint, index) => adjusted[index] > 0
+    ? { ...checkpoint, targetValue: budget * (adjusted[index] / adjustedTotal) }
     : checkpoint);
 }
