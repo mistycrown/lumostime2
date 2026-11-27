@@ -9,9 +9,10 @@
  * @updated 2026-11-27: Replaces daily-habit heatmaps with a selectable phase chart.
  * @updated 2026-11-27: Labels time-limit balances directly and makes compact milestone rows fully tappable.
  * @updated 2026-11-27: Shows the same allocated checkpoint targets used by goal evaluation.
+ * @updated 2026-11-27: Replaces duplicate todo progress bars with counted todo evidence for filter-based items.
  */
-import React, { useEffect, useState } from 'react';
-import { Palette, Pencil } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Palette, Pencil } from 'lucide-react';
 import type { ActivityStatisticPaletteId, GoalItem, GoalV2, Scope, TodoItem } from '../types';
 import type { GoalEvaluation, GoalItemEvaluation } from '../utils/goalEvaluation';
 import { CustomSelect } from '../components/CustomSelect';
@@ -19,6 +20,7 @@ import { ChartPaletteSelector } from '../components/ChartPaletteSelector';
 import { GoalCheckbox } from '../components/GoalCheckbox';
 import { GoalHabitPhaseChart } from '../components/GoalHabitPhaseChart';
 import { formatGoalHours, GoalLimitUsage, goalLimitBalance } from '../components/GoalLimitUsage';
+import { PrivacyText } from '../components/PrivacyText';
 import { COLOR_OPTIONS } from '../constants';
 import { useCustomColors } from '../hooks/useCustomColors';
 import { isStoredColorSelected } from '../utils/colorUtils';
@@ -76,6 +78,43 @@ const unitValue = (item: GoalItem, value: number): string => item.kind === 'log_
   ? `${round(metricCurrent(item, value))}${metricUnit(item)}`
   : `${round(value)}`;
 
+
+const COUNTED_TODOS_PER_PAGE = 10;
+const countedTodoNavClass = 'grid h-11 w-11 place-items-center rounded text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500 disabled:opacity-40';
+
+const CountedTodoList: React.FC<{ todoIds?: string[]; todos: TodoItem[] }> = ({ todoIds, todos }) => {
+  const [page, setPage] = useState(1);
+  const countedTodos = useMemo(() => {
+    const byId = new Map(todos.map((todo) => [todo.id, todo]));
+    return (todoIds || []).flatMap((id) => {
+      const todo = byId.get(id);
+      if (!todo) return [];
+      const timestamp = Date.parse(todo.completedAt || '');
+      return [{ todo, completedTime: Number.isFinite(timestamp) ? timestamp : -Infinity }];
+    }).sort((first, second) => second.completedTime - first.completedTime);
+  }, [todoIds, todos]);
+  const pageCount = Math.max(1, Math.ceil(countedTodos.length / COUNTED_TODOS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * COUNTED_TODOS_PER_PAGE;
+  useEffect(() => setPage((current) => Math.min(current, pageCount)), [pageCount]);
+
+  if (!countedTodos.length) return <p className="mt-5 border-t border-stone-200 pt-3 text-xs text-stone-600">暂无计入统计的待办</p>;
+
+  return <section aria-label="计入统计的待办" className="mt-5 border-t border-stone-200 pt-3">
+    <h3 className="text-sm font-semibold text-stone-800">计入统计的待办</h3>
+    <ul className="mt-1 list-none">
+      {countedTodos.slice(pageStart, pageStart + COUNTED_TODOS_PER_PAGE).map(({ todo, completedTime }) => <li key={todo.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-stone-200 py-2 last:border-b-0">
+        <span className="min-w-0 flex-1 basis-36 [overflow-wrap:anywhere] text-sm text-stone-800"><PrivacyText>{todo.title}</PrivacyText></span>
+        {Number.isFinite(completedTime) && <time dateTime={todo.completedAt} className="shrink-0 whitespace-nowrap text-xs tabular-nums text-stone-600">{completionDateLabel(todo.completedAt)}</time>}
+      </li>)}
+    </ul>
+    {pageCount > 1 && <nav aria-label="计入统计的待办分页" className="flex items-center justify-between border-t border-stone-200 text-xs tabular-nums text-stone-600">
+      <button type="button" className={countedTodoNavClass} aria-label="上一页" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></button>
+      <span aria-live="polite">{currentPage} / {pageCount}</span>
+      <button type="button" className={countedTodoNavClass} aria-label="下一页" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></button>
+    </nav>}
+  </section>;
+};
 
 const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; result: GoalItemEvaluation; colors: string[] }> = ({ item, result, colors }) => {
   const buckets = result.details.buckets || [];
@@ -184,6 +223,10 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
 
   const renderTodoSummary = (item: Extract<GoalItem, { kind: 'todo_project' }>, result: GoalItemEvaluation, color: string) => {
     const details = result.details;
+    if (item.mode === 'filter_count') return <>
+      <CountedTodoList todoIds={details.leafTodoIds} todos={todos} />
+      {details.checkpoints && details.checkpoints.length > 0 && <div role="img" aria-label={item.title + '阶段完成度'} className="mt-4 flex h-8 items-end gap-1.5">{details.checkpoints.map((checkpoint) => <div key={checkpoint.id} className={`min-w-1 flex-1 rounded-t-sm ${checkpoint.behind ? 'bg-amber-600/70' : 'bg-stone-500/70'}`} style={{ height: `${Math.max(6, Math.min(100, checkpoint.progress))}%` }} />)}</div>}
+    </>;
     const leafIds = details.leafTodoIds || [];
     const abandonedCount = details.abandonedTodoIds?.length || 0;
     const isExpanded = expandedTodoItems.has(item.id);
@@ -195,17 +238,11 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
         <span className={todo.isCompleted ? 'text-stone-400 line-through' : 'text-stone-600'}>{todo.title}</span>
       </div> : null;
     });
-    if (item.mode === 'bound_parent_todo' && !details.parentTodoFound) return <div className="mt-5 border-y border-stone-100 py-4"><p className="text-sm text-amber-700">关联父待办已删除</p><button type="button" onClick={() => onEditItem(item.id)} className="mt-2 text-xs text-stone-500">重新绑定父待办</button></div>;
+    if (!details.parentTodoFound) return <div className="mt-5 border-y border-stone-100 py-4"><p className="text-sm text-amber-700">关联父待办已删除</p><button type="button" onClick={() => onEditItem(item.id)} className="mt-2 text-xs text-stone-500">重新绑定父待办</button></div>;
 
     return <div className="mt-5 border-y border-stone-100 py-4">
-      <div className="flex items-center gap-4">
-        <div className="min-w-0 flex-1"><p className="font-mono text-lg tabular-nums text-stone-800">{result.current}<span className="text-sm text-stone-400"> / {result.target}</span></p>
-          <div role="img" aria-label={`${result.current} 项已完成，${Math.max(0, (result.target || 0) - result.current)} 项待完成`} className="mt-2 flex h-2 overflow-hidden rounded-full bg-stone-100"><div style={{ backgroundColor: color, width: `${Math.min(100, result.progress)}%` }} /><div className="bg-stone-300" style={{ width: `${Math.max(0, 100 - Math.min(100, result.progress))}%` }} /></div>
-        </div>
-      </div>
-      {item.mode === 'bound_parent_todo' && <p className="mt-3 text-xs text-stone-400">项目已投入 {((details.investedSeconds || 0) / 3600).toFixed(1)} 小时 · {abandonedCount} 项已排除</p>}
-      {item.mode === 'bound_parent_todo' && leafIds.length + abandonedCount > 0 && <><button type="button" aria-expanded={isExpanded} onClick={() => toggleTodoItemList(item.id)} className="mt-3 text-xs text-stone-500">{isExpanded ? '收起任务清单' : `展开任务清单 · ${leafIds.length + abandonedCount} 项`}</button>{isExpanded && <div className="mt-2 max-h-60 overflow-y-auto pr-2">{renderTodos(leafIds)}{renderTodos(details.abandonedTodoIds || [])}{leafIds.length + abandonedCount > visibleCount && <button type="button" onClick={() => setVisibleItemCounts((previous) => ({ ...previous, [item.id]: visibleCount + 12 }))} className="py-3 text-xs text-stone-500">再显示 12 项</button>}</div>}</>}
-      {item.mode === 'filter_count' && result.details.checkpoints && result.details.checkpoints.length > 0 && <div role="img" aria-label={`${item.title}阶段完成度`} className="mt-4 flex h-8 items-end gap-1.5">{result.details.checkpoints.map((checkpoint) => <div key={checkpoint.id} className={`min-w-1 flex-1 rounded-t-sm ${checkpoint.behind ? 'bg-amber-600/70' : 'bg-stone-500/70'}`} style={{ height: `${Math.max(6, Math.min(100, checkpoint.progress))}%` }} />)}</div>}
+      <p className="text-xs text-stone-600">项目已投入 {((details.investedSeconds || 0) / 3600).toFixed(1)} 小时 · {abandonedCount} 项已排除</p>
+      {leafIds.length + abandonedCount > 0 && <><button type="button" aria-expanded={isExpanded} onClick={() => toggleTodoItemList(item.id)} className="mt-3 text-xs text-stone-500">{isExpanded ? '收起任务清单' : `展开任务清单 · ${leafIds.length + abandonedCount} 项`}</button>{isExpanded && <div className="mt-2 max-h-60 overflow-y-auto pr-2">{renderTodos(leafIds)}{renderTodos(details.abandonedTodoIds || [])}{leafIds.length + abandonedCount > visibleCount && <button type="button" onClick={() => setVisibleItemCounts((previous) => ({ ...previous, [item.id]: visibleCount + 12 }))} className="py-3 text-xs text-stone-500">再显示 12 项</button>}</div>}</>}
     </div>;
   };
 
