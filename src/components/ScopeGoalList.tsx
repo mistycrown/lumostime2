@@ -7,6 +7,7 @@
  * @updated 2026-11-26: Adds domain-grouped goal titles, removes hover-only treatments, and keeps metric endpoint dots round.
  * @updated 2026-11-26: Replaces daily check-in cells with a compact adherence-rate bar in goal summaries.
  * @updated 2026-11-27: Keeps a single progress bar per goal and a single status for boolean milestones.
+ * @updated 2026-11-27: Surfaces the current evaluated stage on goal summaries.
  */
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
@@ -14,7 +15,7 @@ import type { GoalItem, GoalV2 } from '../types';
 import { getGoalProgressColor } from '../utils/goalProgressColor';
 import { evaluateGoal, type GoalEvaluation, type GoalEvaluationContext, type GoalItemEvaluation } from '../utils/goalEvaluation';
 import { FeatureHint } from './FeatureHint';
-import { GoalLimitUsage, goalLimitBalance } from './GoalLimitUsage';
+import { formatGoalHours, GoalLimitUsage, goalLimitBalance } from './GoalLimitUsage';
 import { GOAL_CONTAINER_HINT, GOAL_GUIDE_TITLE } from '../constants/goalHints';
 
 const statusLabels: Record<GoalV2['status'], string> = { active: '进行中', completed: '已达成', failed: '未完全达成', paused: '已暂停', archived: '已归档' };
@@ -29,6 +30,7 @@ const valueLabel = (item: GoalItem, value: number): string => {
 
 const itemSummary = (item: GoalItem, result: GoalItemEvaluation): string => {
   if (item.kind === 'log_metric' && item.metric === 'duration_limit') {
+    if (item.checkpoints?.length) return '综合进度 ' + result.progress.toFixed(1) + '%';
     const limit = result.target ?? item.targetValue;
     return valueLabel(item, result.current) + ' / ' + valueLabel(item, limit);
   }
@@ -56,8 +58,6 @@ const MetricTrend: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; r
   const baseline = 34 - ((0 - min) / range) * 27;
   const targetY = 34 - ((target - min) / range) * 27;
   const pacePath = 'M4,' + baseline + ' L236,' + targetY;
-  const checkpoints = result.details.checkpoints || [];
-  const checkpoint = checkpoints.find((entry) => entry.isCurrent) || checkpoints.find((entry) => !entry.behind && entry.progress < 100) || checkpoints.at(-1);
   return <div className="mt-2">
     <div className="relative mt-1 h-10 w-full">
       <svg viewBox="0 0 240 42" preserveAspectRatio="none" className="absolute inset-0 block h-full w-full overflow-visible" role="img" aria-label={'周期内 ' + buckets.length + ' 段累计进度与目标节奏'}>
@@ -69,31 +69,81 @@ const MetricTrend: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>; r
       {lastPoint && <span aria-hidden="true" className="pointer-events-none absolute h-[6px] w-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: lastPoint.x / 240 * 100 + '%', top: lastPoint.y / 42 * 100 + '%', backgroundColor: color }} />}
     </div>
     <div className="mt-1 flex justify-between font-mono text-[9px] tabular-nums text-stone-400"><span>{buckets[0]?.startDate.slice(5)}</span><span>{buckets.at(-1)?.startDate.slice(5)}</span></div>
-    {checkpoint && <div className="mt-1.5 flex items-center gap-2 text-[10px] text-stone-400"><span className="shrink-0">当前 · {checkpoint.title}</span><div className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full" style={{ width: Math.min(100, checkpoint.progress) + '%', backgroundColor: color }} /></div><span className="font-mono tabular-nums">{checkpoint.progress.toFixed(0)}%</span></div>}
   </div>;
 };
 
+const StageProgress: React.FC<{ title?: string; summary?: string; children?: React.ReactNode }> = ({ title, summary, children }) => (
+  <div className="mt-2 space-y-1.5 text-xs">
+    {title === undefined ? <p className="text-stone-600">暂无进行中的阶段</p> : <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <p className="min-w-0 break-words font-medium text-stone-700">当前 · {title}</p>
+        <p className="text-stone-600 tabular-nums">{summary}</p>
+      </div>
+      {children}
+    </>}
+  </div>
+);
+
+const StageBar: React.FC<{ progress: number; color: string }> = ({ progress, color }) => (
+  <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-sm bg-stone-200">
+    <div className="h-full" style={{ width: progress + '%', backgroundColor: color }} />
+  </div>
+);
+
 const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; color: string }> = ({ item, result, color }) => {
   if (item.kind === 'log_metric' && item.metric === 'duration_limit') {
-    const stage = result.details.stages?.find((entry) => entry.id === result.details.currentStageId);
+    if (item.checkpoints?.length) {
+      const stage = result.details.stages?.find((entry) => entry.isCurrent);
+      if (!stage) return <StageProgress />;
+      const summary = '已用 ' + formatGoalHours(stage.used) + ' · ' + goalLimitBalance(stage.used, stage.targetValue);
+      return <StageProgress title={stage.title} summary={summary}>
+        <GoalLimitUsage used={stage.used} limit={stage.targetValue} color={color} />
+      </StageProgress>;
+    }
     const limit = result.target ?? item.targetValue;
     return <div className="mt-2 space-y-1">
       <GoalLimitUsage used={result.current} limit={limit} color={color} />
-      <p className="flex flex-wrap justify-between gap-x-3 text-[11px] text-stone-600"><span>{stage?.title}</span><span>{goalLimitBalance(result.current, limit)}</span></p>
+      <p className="text-right text-[11px] text-stone-600">{goalLimitBalance(result.current, limit)}</p>
     </div>;
   }
-  if (item.kind === 'log_metric') return <MetricTrend item={item} result={result} color={color} />;
-  if (item.kind === 'todo_project') {
-    const checkpoints = item.checkpoints || [];
-    const current = result.details.checkpoints?.find((entry) => entry.isCurrent) || result.details.checkpoints?.find((entry) => !entry.behind && entry.progress < 100) || result.details.checkpoints?.at(-1);
-    return <>{checkpoints.length > 0 ? <><div className="mt-2 flex gap-1" role="img" aria-label={item.title + '各阶段完成情况'}>{result.details.checkpoints?.map((entry) => <div key={entry.id} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: Math.min(100, entry.progress) + '%', backgroundColor: color }} /></div>)}</div>{current && <p className="mt-1 text-[10px] text-stone-400">当前 · {current.title} · {current.progress.toFixed(0)}%</p>}</> : <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-stone-100" role="img" aria-label={result.current + ' 项完成，共 ' + (result.target || 0) + ' 项'}><span style={{ width: Math.min(100, result.progress) + '%', backgroundColor: color }} /><span className="bg-stone-200" style={{ width: Math.max(0, 100 - Math.min(100, result.progress)) + '%' }} /></div>}</>;
+  if (item.kind === 'log_metric' || item.kind === 'todo_project') {
+    const hasCheckpoints = item.checkpoints?.length && (item.kind === 'log_metric' || item.mode === 'filter_count');
+    if (hasCheckpoints) {
+      const stage = result.details.checkpoints?.find((entry) => entry.isCurrent);
+      const summary = stage && (item.kind === 'todo_project'
+        ? stage.current + ' / ' + stage.targetValue + ' 项'
+        : valueLabel(item, stage.current) + ' / ' + valueLabel(item, stage.targetValue));
+      return <>
+        <StageProgress title={stage?.title} summary={summary}>
+          {stage && <StageBar progress={stage.progress} color={color} />}
+        </StageProgress>
+        {item.kind === 'log_metric' && <MetricTrend item={item} result={result} color={color} />}
+      </>;
+    }
+    if (item.kind === 'log_metric') return <MetricTrend item={item} result={result} color={color} />;
+    return <div className="mt-2"><StageBar progress={result.progress} color={color} /></div>;
   }
-  if (item.kind === 'habit_rate') return <div className="mt-2 h-1.5 overflow-hidden rounded-sm bg-stone-200" role="img" aria-label={item.title + ' 已完成 ' + result.current + ' 次，共 ' + (result.target || 0) + ' 次，当前保持率 ' + ((result.details.habit?.rate || 0) * 100).toFixed(0) + '%'}><div className="h-full" style={{ width: Math.min(100, (result.details.habit?.rate || 0) * 100) + '%', backgroundColor: color }} /></div>;
+  if (item.kind === 'habit_rate') {
+    if (item.phases?.length) {
+      const stage = result.details.habit?.phases.find((entry) => entry.status === 'current');
+      if (!stage) return <StageProgress />;
+      const actual = stage.rate === null ? '暂无计划' : '保持 ' + (stage.rate * 100).toFixed(0) + '%';
+      return <StageProgress title={stage.title} summary={actual + ' · 目标 ' + (item.targetRate * 100).toFixed(0) + '%'}>
+        {stage.rate !== null && <StageBar progress={stage.rate * 100} color={color} />}
+      </StageProgress>;
+    }
+    return <div className="mt-2"><StageBar progress={(result.details.habit?.rate || 0) * 100} color={color} /></div>;
+  }
 
   if (item.inputType === 'stages') {
     const stages = item.stages || [];
     const next = stages.find((stage) => !stage.isCompleted);
-    return <div className="mt-2"><div className="flex h-2 gap-1" role="img" aria-label={item.title + '按权重划分的里程碑阶段'}>{stages.map((stage) => <span key={stage.id} className="min-w-0 rounded-full bg-stone-100" style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : undefined }} />)}</div>{next && <p className="mt-1 truncate text-[10px] text-stone-400">下一步 · {next.title}</p>}</div>;
+    return <div className="mt-2">
+      <div className="flex h-2 gap-1" role="img" aria-label={item.title + '按权重划分的里程碑阶段'}>
+        {stages.map((stage) => <span key={stage.id} className={'min-w-0 rounded-full' + (stage.isCompleted ? '' : ' bg-stone-100')} style={{ flex: stage.weight, backgroundColor: stage.isCompleted ? color : undefined }} />)}
+      </div>
+      {next && <p className="mt-1 break-words text-xs text-stone-700">下一步 · {next.title}</p>}
+    </div>;
   }
   return null;
 };

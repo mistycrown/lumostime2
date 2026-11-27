@@ -6,12 +6,14 @@
  * @pos View test
  * @updated 2026-11-03: Verify compact cards use detail-card filter context and current series inheritance.
  * @updated 2026-11-18: Cover current-period cards, expired alerts and spacing above goal-state prompts.
+ * @updated 2026-11-27: Covers current and inactive stages on the goal overview.
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { Category, Goal, Log, MajorGoal, Scope, TodoCategory, TodoItem } from '../types';
-import { ScopeGoalList } from '../components/ScopeGoalList';
+import type { Category, Goal, GoalV2, Log, MajorGoal, Scope, TodoCategory, TodoItem } from '../types';
+import { GoalOverviewGroups, ScopeGoalList } from '../components/ScopeGoalList';
+import { evaluateGoal } from '../utils/goalEvaluation';
 import { migrateLegacyGoals } from '../utils/goalMigration';
 import { ScopeView } from './ScopeView';
 
@@ -26,6 +28,45 @@ const todos = [{ id: 'todo', title: '完成文章', categoryId: 'project', isCom
 const record = (id: string, activityId: string, patch: Partial<Log> = {}): Log => ({
   id, activityId, categoryId: 'cat', scopeIds: ['scope'], note: '深度', linkedTodoId: 'todo',
   startTime: new Date(2026, 9, 1, 9).getTime(), endTime: new Date(2026, 9, 1, 9, 30).getTime(), duration: 1800, ...patch
+});
+
+describe('goal overview current stages', () => {
+  const dates = { startDate: '2026-10-01', endDate: '2026-10-07' };
+  const base = { weight: 1, order: 0 };
+  const goal: GoalV2 = {
+    id: 'overview', title: '学习计划', scopeId: 'scope', startDate: '2026-09-01', endDate: '2026-11-30',
+    status: 'active', order: 0, createdAt: '2026-09-01', updatedAt: '2026-09-01', schemaVersion: 2,
+    items: [
+      { ...base, id: 'duration', title: '写作时长', kind: 'log_metric', metric: 'duration_raw', targetValue: 14400, checkpoints: [{ ...dates, id: 'hours', title: '写作阶段', targetValue: 7200 }] },
+      { ...base, id: 'limit', title: '时长上限', kind: 'log_metric', metric: 'duration_limit', targetValue: 18000, checkpoints: [{ ...dates, id: 'budget', title: '额度阶段', targetValue: 18000 }] },
+      { ...base, id: 'todos', title: '完成复盘待办', kind: 'todo_project', mode: 'filter_count', targetValue: 4, checkpoints: [{ ...dates, id: 'tasks', title: '待办阶段', targetValue: 2 }] },
+      { ...base, id: 'habit', title: '日课统计', kind: 'habit_rate', habitId: 'habit', targetRate: 0.8, phases: [{ ...dates, id: 'habit-phase', title: '日课阶段' }] },
+      { ...base, id: 'milestone', title: '写作里程碑', kind: 'manual_milestone', inputType: 'stages', stages: [{ ...base, id: 'done', title: '确立提纲', isCompleted: true }, { ...base, id: 'next', title: '交付初稿', isCompleted: false }] },
+      { ...base, id: 'plain', title: '未分阶段日课', kind: 'habit_rate', habitId: 'plain-habit', targetRate: 0.8 }
+    ]
+  };
+  const renderOverview = (day: number) => {
+    const evaluation = evaluateGoal(goal, { logs: [logs[0]], todos }, new Date(2026, 9, day, 12));
+    return renderToStaticMarkup(<GoalOverviewGroups groups={[{ id: 'scope', name: '学习', rows: [{ goal, evaluation }] }]} onOpenGoal={vi.fn()} />);
+  };
+
+  test('shows evaluated progress for the active stages and the next milestone', () => {
+    const html = renderOverview(3);
+    for (const title of ['写作阶段', '额度阶段', '待办阶段', '日课阶段']) expect(html).toContain('当前 · ' + title);
+    expect(html).toContain('0.5 h / 2.0 h');
+    expect(html).toContain('剩余 4.5 小时');
+    expect(html).toContain('1 / 2 项');
+    expect(html).toContain('保持 0% · 目标 80%');
+    expect(html).toContain('下一步 · 交付初稿');
+  });
+
+  test('only shows current data while today belongs to a saved phase', () => {
+    for (const day of [0, 8]) {
+      const html = renderOverview(day);
+      expect(html).not.toContain('当前 ·');
+      expect(html.match(/暂无进行中的阶段/g)).toHaveLength(4);
+    }
+  });
 });
 const logs = [record('read', 'read'), record('write', 'write'),
   record('excluded', 'read', { note: '深度 草稿' }), record('plan', 'read', { isPlanned: true }),

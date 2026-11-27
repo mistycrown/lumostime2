@@ -8,6 +8,7 @@
  * @updated 2026-11-24: Returns bounded period buckets and aggregate counts instead of per-log detail copies.
  * @updated 2026-11-26: Aggregates daily-habit adherence by bounded phases instead of retaining a row for every calendar day.
  * @updated 2026-11-27: Evaluates explicitly saved habit phases alongside the full-period rate.
+ * @updated 2026-11-27: Identifies active time-limit stages independently of the summary fallback.
  */
 import {
   Category,
@@ -49,7 +50,7 @@ export interface GoalItemDetails {
   activeDays?: number;
   missingAttributeValueCount?: number;
   buckets?: Array<{ startDate: string; value: number }>;
-  stages?: Array<GoalMetricCheckpoint & { used: number; score: number; weight: number; ratio: number; state: string }>;
+  stages?: Array<GoalMetricCheckpoint & { used: number; score: number; weight: number; ratio: number; state: string; isCurrent: boolean }>;
   checkpoints?: Array<GoalMetricCheckpoint & { current: number; progress: number; isCurrent: boolean; behind: boolean }>;
   overlappingCheckpoints?: boolean;
   currentStageId?: string;
@@ -297,6 +298,7 @@ const evaluateLogMetric = (
       const used = relevantLogs(goal, item, context, stageWindow).reduce((sum, row) => sum + row.overlap, 0);
       const start = stageWindow.start;
       const end = stageWindow.end;
+      const isCurrent = now.getTime() >= start && now.getTime() < end;
       const elapsed = now.getTime() <= start ? 0 : now.getTime() >= end ? 1 : (now.getTime() - start) / (end - start);
       const ratio = stage.targetValue > 0 ? used / stage.targetValue : Number.POSITIVE_INFINITY;
       const score = now.getTime() < start
@@ -307,13 +309,13 @@ const evaluateLogMetric = (
       const ordinal = (timestamp: number) => { const date = new Date(timestamp); return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()); };
       const days = Math.max(1, (ordinal(end) - ordinal(start)) / 86400000);
       const state = now.getTime() < start ? 'not_started' : now.getTime() >= end ? (ratio > 1 ? 'over_limit' : 'kept') : ratio > 1 ? 'over_limit' : 'in_progress';
-      return { ...stage, used, score, weight: stage.weight ?? days, ratio, state };
+      return { ...stage, used, score, weight: stage.weight ?? days, ratio, state, isCurrent };
     });
     const totalWeight = stageResults.reduce((sum, stage) => sum + stage.weight, 0);
     const progress = totalWeight > 0
       ? stageResults.reduce((sum, stage) => sum + stage.score * stage.weight, 0) / totalWeight
       : 0;
-    const currentStage = stageResults.find((stage) => now.getTime() >= dateWindow(stage.startDate, stage.endDate).start && now.getTime() < dateWindow(stage.startDate, stage.endDate).end)
+    const currentStage = stageResults.find((stage) => stage.isCurrent)
       || [...stageResults].sort((a, b) => b.endDate.localeCompare(a.endDate)).find((stage) => now.getTime() >= dateWindow(stage.startDate, stage.endDate).end)
       || stageResults[0];
     return {
