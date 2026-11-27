@@ -2,7 +2,7 @@
  * @file GoalHabitPhaseChart.tsx
  * @input A habit goal and evaluated phase counts
  * @output A full-width adherence chart with tap-to-inspect phases
- * @updated 2026-11-27: Shows the overall rate without a chart when no phases are saved.
+ * @updated 2026-11-27: Marks the target with a short tick on each phase bar.
  */
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -25,6 +25,7 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
   const page = phases.slice(pageStart, pageStart + pageSize);
   const selected = phases[index];
   const target = percent(item.targetRate);
+  const targetPosition = `${item.targetRate * 100}%`;
   const summary = <>累计 {result.details.notStarted || habit?.rate == null ? '—' : percent(habit.rate)}<span className="mx-2" aria-hidden="true">·</span>目标 {target}</>;
 
   if (!selected) return <p className="mt-3 text-xs tabular-nums text-stone-600">{summary}</p>;
@@ -34,14 +35,16 @@ export const GoalHabitPhaseChart: React.FC<{ item: HabitRateGoalItem; result: Go
       <h3 className="text-sm font-semibold text-stone-800">阶段达成率</h3>
       <p className="text-xs tabular-nums text-stone-600">{summary}</p>
     </div>
-      <div className="relative mt-4">
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-10 border-t border-stone-500" style={{ top: (5 * (1 - item.targetRate)) + 'rem' }} />
+      <div className="mt-4">
         <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(' + page.length + ', minmax(0, 1fr))' }}>
           {page.map((phase) => <button key={phase.id} type="button" aria-pressed={phase.id === selected.id}
             aria-label={phase.title + '，' + phase.startDate + ' 至 ' + phase.endDate + '，' + (phase.rate === null ? '暂无达成率' : percent(phase.rate))}
             onClick={() => setSelectedId(phase.id)} className="min-w-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">
-            <span aria-hidden="true" className={'relative mx-auto block h-20 w-full max-w-24 overflow-hidden rounded-t-sm ' + (phase.rate === null ? 'border border-dashed border-stone-300' : 'bg-stone-100')}>
-              {phase.rate !== null && <span className="absolute inset-x-0 bottom-0 block min-h-0.5" style={{ height: percent(phase.rate), backgroundColor: color }} />}
+            <span aria-hidden="true" className="relative mx-auto block h-20 w-full max-w-24">
+              <span className={'absolute inset-0 overflow-hidden rounded-t-sm ' + (phase.rate === null ? 'border border-dashed border-stone-300' : 'bg-stone-100')}>
+                {phase.rate !== null && <span className="absolute inset-x-0 bottom-0 block min-h-0.5" style={{ height: percent(phase.rate), backgroundColor: color }} />}
+              </span>
+              <span className="absolute left-1/2 h-1 w-3 -translate-x-1/2 translate-y-1/2 rounded-full border border-white/90 bg-stone-500 dark:border-stone-900/80 dark:bg-stone-400" style={{ bottom: targetPosition }} />
             </span>
             <span className={'block whitespace-nowrap border-t py-1.5 text-[10px] tabular-nums ' + (phase.id === selected.id ? 'border-stone-700 font-semibold text-stone-900' : 'border-stone-200 text-stone-600')}>{Number(phase.startDate.slice(5, 7))}/{Number(phase.startDate.slice(8))}</span>
           </button>)}
