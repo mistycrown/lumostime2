@@ -9,12 +9,14 @@
  * @updated 2026-11-23: Adds matching-log previews and decimal-hour duration input.
  * @updated 2026-11-23: Adds period presets, todo search/filter previews and checkpoint generation.
  * @updated 2026-11-27: Edits daily-habit reporting intervals and custom phases.
+ * @updated 2026-11-27: Displays duration checkpoint quotas in hours.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log, HabitRateGoalItem } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { GoalCheckbox } from './GoalCheckbox';
+import { formatGoalHours } from './GoalLimitUsage';
 import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { validateGoalV2 } from '../utils/goalValidation';
@@ -304,7 +306,10 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
                     const stageStart = checkpointDateDrafts[checkpoint.id]?.start ? asDate(checkpointDateDrafts[checkpoint.id].start!) : checkpoint.startDate;
                     const stageEnd = checkpointDateDrafts[checkpoint.id]?.end ? asDate(checkpointDateDrafts[checkpoint.id].end!) : checkpoint.endDate;
                     const autoTarget = checkpointTarget(item, stageStart, stageEnd, item.startDate || (startDigits.length === 8 ? asDate(startDigits) : ''), item.endDate || (endDigits.length === 8 ? asDate(endDigits) : ''));
-                    const unit = item.metric === 'frequency_days' ? ' 天' : item.metric === 'record_count' ? ' 条' : item.metric === 'attribute_sum' ? ' ' + (item.attributeConfig?.unit || '') : ' 小时';
+                    const unit = item.metric === 'frequency_days' ? '天' : item.metric === 'record_count' ? '条' : item.attributeConfig?.unit;
+                    const quotaLabel = item.metric.includes('duration')
+                      ? formatGoalHours(autoTarget)
+                      : autoTarget.toFixed(1) + (unit ? ' ' + unit : '');
                     return <div key={checkpoint.id} className="mt-4 border-t border-stone-200 pt-4">
                       <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
                         <h5 className="text-sm font-medium text-stone-800">阶段 {index + 1}</h5>
@@ -315,8 +320,8 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
                         <label className="text-xs text-stone-600">开始日期<input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.start ?? dateDigits(checkpoint.startDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], start: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, startDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="YYYYMMDD" /></label>
                         <label className="text-xs text-stone-600">结束日期<input inputMode="numeric" maxLength={8} value={checkpointDateDrafts[checkpoint.id]?.end ?? dateDigits(checkpoint.endDate)} onChange={(event) => { const digits = event.target.value.replace(/\D/g, '').slice(0, 8); setCheckpointDateDrafts((previous) => ({ ...previous, [checkpoint.id]: { ...previous[checkpoint.id], end: digits } })); if (validDate(digits)) updateItem(item.id, { checkpoints: item.checkpoints?.map((entry) => entry.id === checkpoint.id ? { ...entry, endDate: asDate(digits) } : entry) }); }} className={fieldClass} placeholder="YYYYMMDD" /></label>
                       </div>
-                      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-stone-600" aria-label={'自动计算的本阶段配额：' + autoTarget.toFixed(1) + unit}>
-                        <span>自动配额</span><strong className="font-mono text-sm font-medium tabular-nums text-stone-800">{autoTarget.toFixed(1)}{unit}</strong>
+                      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-stone-600" aria-label={'自动计算的本阶段配额：' + quotaLabel}>
+                        <span>自动配额</span><strong className="font-mono text-sm font-medium tabular-nums text-stone-800">{quotaLabel}</strong>
                       </div>
                     </div>;
                   })}
