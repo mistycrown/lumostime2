@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-30: Lets log metric goal items opt out of the goal's implicit scope filter.
  * @updated 2026-11-27: Adds an optional relative quota weight to metric checkpoints.
  * @updated 2026-11-27: Removes milestone stage notes.
  * @updated 2026-11-27: Retains legacy ID-based filters on migrated v2 metric items.
@@ -354,6 +355,7 @@ export interface GoalMetricCheckpoint {
 
 export interface LogMetricGoalItem extends GoalItemBase {
   kind: 'log_metric';
+  requireGoalScope?: boolean; // Defaults to true for existing and new items.
   metric: GoalMetric;
   targetValue: number;
   startDate?: string;

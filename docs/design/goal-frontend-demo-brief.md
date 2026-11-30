@@ -155,6 +155,7 @@ LumosTime 是个人时间管理与生活记录应用。用户从活动标签或�
 | metric | duration_raw、duration_weighted、frequency_days、record_count、attribute_sum、duration_limit |
 | targetValue | 正数，时长以秒存储，其他按天/条/属性单位 |
 | startDate / endDate | 可选独立统计起止日 |
+| requireGoalScope | 默认要求记录关联目标所属领域。设为 false 时允许跨领域统计，筛选表达式中的领域条件照常生效 |
 | filterExpression | 可选筛选表达式，不与旧 filterActivityIds 双轨读取 |
 | attributeConfig | 仅数值累加必填：activityId、attributeId、unit |
 | checkpoints | 内部分段：id、title、startDate、endDate、targetValue、可选 weight、motivation |

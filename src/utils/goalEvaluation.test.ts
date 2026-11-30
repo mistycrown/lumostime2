@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GoalV2, Log } from '../types';
 import { evaluateGoal } from './goalEvaluation';
+import { buildGoalLogAssociations } from './goalLogAssociations';
 import { splitGoalMetricCheckpoints } from './goalMetricCheckpoints';
 
 const makeGoal = (items: GoalV2['items'], dates = ['2026-01-01', '2026-01-28']): GoalV2 => ({
@@ -30,6 +31,33 @@ describe('evaluateGoal', () => {
     const goal = makeGoal([metric('filtered', { filterActivityIds: ['other-activity'] })]);
     const result = evaluateGoal(goal, { todos: [], logs: [log('record', '2026-01-02T10:00:00', '2026-01-02T11:00:00', 3600)] }, new Date('2026-01-02T12:00:00'));
     expect(result.items[0].current).toBe(0);
+  });
+
+  it('applies the optional goal scope requirement per metric while honoring expression filters', () => {
+    const goal = makeGoal([
+      metric('default', { filterExpression: 'writing' }),
+      metric('cross-scope', { requireGoalScope: false, filterExpression: 'writing' }),
+      metric('explicit-scope', { requireGoalScope: false, filterExpression: 'writing %Other' })
+    ]);
+    const record = { ...log('base', '2026-01-02T10:00:00', '2026-01-02T11:00:00', 3600), note: 'writing' };
+    const outsidePeriod = log('outside-period', '2026-02-02T10:00:00', '2026-02-02T11:00:00', 3600);
+    const logs = [
+      { ...record, id: 'goal-scope' },
+      { ...record, id: 'other-scope', scopeIds: ['other'] },
+      { ...record, id: 'unlinked', scopeIds: undefined },
+      { ...record, id: 'wrong-note', note: 'reading' },
+      { ...record, id: 'planned', isPlanned: true },
+      { ...outsidePeriod, note: 'writing' }
+    ];
+    const context = { logs, todos: [], scopes: [{ id: 'other', name: 'Other', icon: '', themeColor: '', isArchived: false, order: 0 }] };
+    const result = evaluateGoal(goal, context, new Date('2026-01-03T12:00:00'));
+    expect(result.items.map((item) => item.current)).toEqual([3600, 10800, 3600]);
+    const associations = buildGoalLogAssociations(logs, [goal], context);
+    expect([...associations].map(([id, entries]) => [id, entries.map(({ itemId }) => itemId)])).toEqual([
+      ['goal-scope', ['default', 'cross-scope']],
+      ['other-scope', ['cross-scope', 'explicit-scope']],
+      ['unlinked', ['cross-scope']]
+    ]);
   });
 
   it('keeps migrated todo-category ID filters exact when the category catalog has changed', () => {

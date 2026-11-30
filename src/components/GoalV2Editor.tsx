@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.tsx
+ * @updated 2026-11-30: Lets each record metric include matching records across domains.
  * @updated 2026-11-30: Prefills the creation scope and keeps all form fields reachable in the scrollable editor.
  * @updated 2026-11-25: Records milestone completion dates on check-off; milestone stages no longer have planned dates.
  * @updated 2026-11-26: Adds explicit labels and a compact, readable layout for individual progress-item editing.
@@ -24,11 +25,9 @@ import { GoalCheckbox } from './GoalCheckbox';
 import { GoalPhaseEditor } from './GoalPhaseEditor';
 import { GoalQuotaCurve } from './GoalQuotaCurve';
 import { formatGoalHours } from './GoalLimitUsage';
-import { parseFilterExpression, matchesFilter } from '../utils/filterUtils';
-import { filterCountableLogs } from '../utils/statLogUtils';
 import { GOAL_QUOTA_WEIGHT, isGoalCalendarDate, validateGoalV2 } from '../utils/goalValidation';
 import { allocateGoalMetricCheckpoints, splitGoalMetricCheckpoints } from '../utils/goalMetricCheckpoints';
-import { evaluateGoalHabit } from '../utils/goalEvaluation';
+import { createGoalMetricLogMatcher, evaluateGoalHabit } from '../utils/goalEvaluation';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
 interface GoalV2EditorProps {
@@ -136,10 +135,6 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
     return leaves.length ? leaves : [rootTodos.find((todo) => todo.id === rootId)].filter((todo): todo is TodoItem => Boolean(todo));
   };
   const activityOptions = categories.flatMap((category) => category.activities.map((activity) => ({ value: activity.id, label: `${category.name} · ${activity.name}` })));
-  const previewLogs = useMemo(() => filterCountableLogs(logs).filter((log) => {
-    if (!scopeId || !log.scopeIds?.includes(scopeId) || !validDate(startDigits) || !validDate(endDigits) || endDigits < startDigits) return false;
-    return true;
-  }), [endDigits, logs, scopeId, startDigits]);
 
   const getItemRange = (item: Exclude<GoalItem, { kind: 'manual_milestone' }>) => {
     const draft = itemDateDrafts[item.id];
@@ -149,19 +144,10 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
   };
 
   const getMetricPreview = (item: LogMetricGoalItem) => {
-    const { startDate, endDate } = getItemRange(item);
-    if (!validDate(dateDigits(startDate)) || !validDate(dateDigits(endDate)) || endDate < startDate) return { hits: 0 };
-    const start = new Date(`${startDate}T00:00:00`).getTime();
-    const end = new Date(`${endDate}T00:00:00`).getTime() + 86400000;
-    const condition = item.filterExpression?.trim() ? parseFilterExpression(item.filterExpression) : null;
-    const hits = previewLogs.filter((log) => {
-      if (item.metric === 'record_count' || item.metric === 'attribute_sum') {
-        if (log.startTime < start || log.startTime >= end) return false;
-      } else if (log.endTime <= start || log.startTime >= end) return false;
-      if (condition && !matchesFilter(log, condition, { categories, scopes, todos, todoCategories })) return false;
-      return item.metric !== 'attribute_sum' || (item.attributeConfig && log.activityId === item.attributeConfig.activityId);
-    });
-    return { hits: hits.length };
+    const range = getItemRange(item);
+    if (!scopeId || !validDate(dateDigits(range.startDate)) || !validDate(dateDigits(range.endDate)) || range.endDate < range.startDate) return 0;
+    const matches = createGoalMetricLogMatcher({ scopeId, startDate: asDate(startDigits), endDate: asDate(endDigits) }, { ...item, ...range }, { categories, scopes, todos, todoCategories });
+    return logs.filter(matches).length;
   };
 
   const updateItem = (id: string, patch: Record<string, unknown>) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } as GoalItem : item));
@@ -335,7 +321,10 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
                 }} ariaLabel="数值属性" label="数值属性" placeholder="选择数值属性" />
                 </>}
                 <label className="text-xs text-stone-600 md:col-span-2">筛选表达式<input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} placeholder="#标签 %领域 @待办" className={fieldClass} /><span className="mt-1 block text-xs text-stone-500">筛选符合标签、领域或待办条件的记录</span></label>
-                <p className="text-xs text-stone-600 md:col-span-2">当前统计区间匹配 <span className="font-medium tabular-nums text-stone-800">{getMetricPreview(item).hits}</span> 条记录</p>
+                <GoalCheckbox checked={item.requireGoalScope !== false} onChange={(requireGoalScope) => updateItem(item.id, { requireGoalScope })} className="min-h-11 gap-2 text-left text-sm text-stone-700 md:col-span-2">
+                  仅统计关联目标所属领域的记录
+                </GoalCheckbox>
+                <p className="text-xs text-stone-600 md:col-span-2">当前统计区间匹配 <span className="font-medium tabular-nums text-stone-800">{getMetricPreview(item)}</span> 条记录</p>
                 {renderPhaseEditor(item)}
               </div>}
               {item.kind === 'todo_project' && <div className="mt-3 space-y-3"><div className="grid gap-3 md:grid-cols-2"><CustomSelect value={item.mode} options={[{ value: 'bound_parent_todo', label: '绑定父待办' }, { value: 'filter_count', label: '筛选已完成待办数' }]} onChange={(mode) => updateItem(item.id, mode === 'bound_parent_todo' ? { mode: 'bound_parent_todo', parentTodoId: undefined } : { mode: 'filter_count', targetValue: item.targetValue || 1 })} ariaLabel="任务项目模式" />{item.mode === 'bound_parent_todo' ? <><input value={todoQuery} onChange={(event) => setTodoQuery(event.target.value)} placeholder="搜索父待办" className={fieldClass} /><CustomSelect value={todoCategoryId} options={[{ value: 'all', label: '全部分类' }, ...todoCategories.map((category) => ({ value: category.id, label: category.name }))]} onChange={setTodoCategoryId} ariaLabel="待办分类" /><CustomSelect value={item.parentTodoId || ''} options={filteredRootTodos.map((todo) => ({ value: todo.id, label: `${todo.title} · ${todoCategories.find((category) => category.id === todo.categoryId)?.name || '未分类'}` }))} onChange={(parentTodoId) => updateItem(item.id, { parentTodoId })} ariaLabel="绑定父待办" placeholder="选择父待办" /></> : <label className="text-[11px] text-stone-400">目标完成数<input type="number" min="1" value={item.targetValue || ''} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>}</div>{item.mode === 'bound_parent_todo' && item.parentTodoId && <p className="text-xs text-stone-500">当前叶任务 {(() => { const leaves = todoTree(item.parentTodoId); return `${leaves.filter((todo) => todo.isCompleted).length} / ${leaves.length}`; })()}</p>}</div>}

@@ -1,5 +1,6 @@
 /**
  * @file goalEvaluation.ts
+ * @updated 2026-11-30: Shares log matching across evaluation, editor previews and timeline links.
  * @input GoalV2 plus logs, todos, filters and daily-review context
  * @output One authoritative progress, phase summary and lifecycle result for a v2 goal
  * @pos Utility (Goal Engine)
@@ -23,7 +24,7 @@ import {
   GoalV2,
   HabitRateGoalItem,
   Log,
-  ParsedFilterCondition,
+  LogMetricGoalItem,
   Scope,
   TodoCategory,
   TodoItem
@@ -141,52 +142,35 @@ const localDateKey = (timestamp: number): string => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
-const matchesLogItem = (
-  log: Log,
-  goal: GoalV2,
-  item: Extract<GoalItem, { kind: 'log_metric' }>,
-  context: GoalEvaluationContext,
-  parsedCondition?: ParsedFilterCondition
-): boolean => {
-  if (log.isPlanned === true || !log.scopeIds?.includes(goal.scopeId)) return false;
-  if (!item.filterExpression?.trim() && item.filterActivityIds?.length && !item.filterActivityIds.includes(log.activityId)) return false;
-  if (!item.filterExpression?.trim()) return true;
-  const condition = parsedCondition || parseFilterExpression(item.filterExpression);
-  return matchesFilter(log, condition, {
+const createLogItemMatcher = (
+  scopeId: string,
+  item: LogMetricGoalItem,
+  context: Omit<GoalEvaluationContext, 'logs'>,
+  window: DateWindow
+): (log: Log) => boolean => {
+  const expression = item.filterExpression?.trim();
+  const condition = expression ? parseFilterExpression(expression) : undefined;
+  const filterContext = {
     categories: context.categories || [],
     scopes: context.scopes || [],
     todos: context.todos,
     todoCategories: context.todoCategories || []
-  });
-};
-
-const relevantLogs = (
-  goal: GoalV2,
-  item: Extract<GoalItem, { kind: 'log_metric' }>,
-  context: GoalEvaluationContext,
-  window: DateWindow
-): Array<{ log: Log; overlap: number }> => filterCountableLogs(context.logs)
-  .filter((log) => log.endTime > window.start && log.startTime < window.end && matchesLogItem(log, goal, item, context))
-  .map((log) => ({ log, overlap: overlapSeconds(log, window) }))
-  .filter(({ overlap }) => overlap > 0);
-
-export const createGoalMetricLogMatcher = (
-  goal: GoalV2,
-  item: Extract<GoalItem, { kind: 'log_metric' }>,
-  context: GoalEvaluationContext
-): (log: Log) => boolean => {
-  const window = resolveWindow(goal, item.startDate, item.endDate);
-  const parsedCondition = item.filterExpression?.trim() ? parseFilterExpression(item.filterExpression) : undefined;
+  };
   return (log) => {
-    if (!matchesLogItem(log, goal, item, context, parsedCondition)) return false;
-    if (item.metric === 'record_count' || item.metric === 'attribute_sum') {
-      if (log.startTime < window.start || log.startTime >= window.end) return false;
-    } else if (overlapSeconds(log, window) <= 0) {
-      return false;
-    }
-    return item.metric !== 'attribute_sum' || Boolean(item.attributeConfig && log.activityId === item.attributeConfig.activityId);
+    if (log.isPlanned === true || !(overlapSeconds(log, window) > 0)) return false;
+    if (item.requireGoalScope !== false && !log.scopeIds?.includes(scopeId)) return false;
+    if ((item.metric === 'record_count' || item.metric === 'attribute_sum') && log.startTime < window.start) return false;
+    if (item.metric === 'attribute_sum' && (!item.attributeConfig || log.activityId !== item.attributeConfig.activityId)) return false;
+    if (condition) return matchesFilter(log, condition, filterContext);
+    return !item.filterActivityIds?.length || item.filterActivityIds.includes(log.activityId);
   };
 };
+
+export const createGoalMetricLogMatcher = (
+  goal: Pick<GoalV2, 'scopeId' | 'startDate' | 'endDate'>,
+  item: LogMetricGoalItem,
+  context: Omit<GoalEvaluationContext, 'logs'>
+): ((log: Log) => boolean) => createLogItemMatcher(goal.scopeId, item, context, resolveWindow(goal, item.startDate, item.endDate));
 
 export const doesLogContributeToMetricItem = (
   goal: GoalV2,
@@ -214,8 +198,8 @@ const attributeValueState = (log: Log, attributeId: string): 'valid' | 'missing'
 };
 
 const buildMetricSummary = (
-  rows: Array<{ log: Log; overlap: number }>,
-  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  logs: Log[],
+  item: LogMetricGoalItem,
   window: DateWindow
 ): { currentValue: number; matchedRecordCount: number; activeDays: number; missingAttributeValueCount: number; buckets: Array<{ startDate: string; value: number }> } => {
   const firstDay = new Date(window.start);
@@ -234,10 +218,8 @@ const buildMetricSummary = (
   let missingAttributeValueCount = 0;
   let currentValue = 0;
 
-  for (const { log, overlap } of rows) {
+  for (const log of logs) {
     const isCountMetric = item.metric === 'record_count' || item.metric === 'attribute_sum';
-    if (isCountMetric && (log.startTime < window.start || log.startTime >= window.end)) continue;
-    if (item.metric === 'attribute_sum' && (!item.attributeConfig || log.activityId !== item.attributeConfig.activityId)) continue;
     matchedRecordCount += 1;
 
     if (isCountMetric) {
@@ -294,20 +276,21 @@ const buildMetricSummary = (
 
 const evaluateLogMetric = (
   goal: GoalV2,
-  item: Extract<GoalItem, { kind: 'log_metric' }>,
+  item: LogMetricGoalItem,
   context: GoalEvaluationContext,
   now: Date
 ): GoalItemEvaluation => {
   const window = resolveWindow(goal, item.startDate, item.endDate);
-  const rows = relevantLogs(goal, item, context, window);
-  const summary = buildMetricSummary(rows, item, window);
+  const matchingLogs = context.logs.filter(createLogItemMatcher(goal.scopeId, item, context, window));
+  const summary = buildMetricSummary(matchingLogs, item, window);
   if (item.metric === 'duration_limit') {
     const stages: GoalMetricCheckpoint[] = item.checkpoints?.length
       ? item.checkpoints
       : [{ id: `${item.id}:stage`, title: item.title, startDate: item.startDate || goal.startDate, endDate: item.endDate || goal.endDate, targetValue: item.targetValue }];
     const stageResults = stages.map((stage) => {
       const stageWindow = dateWindow(stage.startDate, stage.endDate);
-      const used = relevantLogs(goal, item, context, stageWindow).reduce((sum, row) => sum + row.overlap, 0);
+      const used = context.logs.filter(createLogItemMatcher(goal.scopeId, item, context, stageWindow))
+        .reduce((sum, log) => sum + overlapSeconds(log, stageWindow), 0);
       const start = stageWindow.start;
       const end = stageWindow.end;
       const isCurrent = now.getTime() >= start && now.getTime() < end;

@@ -1,5 +1,6 @@
 /**
  * @file goalValidation.ts
+ * @updated 2026-11-30: Validates the optional goal scope requirement for log metrics.
  * @input Untrusted goal containers from editors, AI proposals or synchronization
  * @output Shared calendar and goal validation at data boundaries
  * @pos Utility (Goal Validation)
@@ -38,6 +39,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
     }
     if (item.filterExpression !== undefined && typeof item.filterExpression !== 'string') return '筛选表达式无效';
     if (item.kind === 'log_metric') {
+      if (item.requireGoalScope !== undefined && typeof item.requireGoalScope !== 'boolean') return '记录所属领域设置无效';
       if (item.filterActivityIds !== undefined && (!Array.isArray(item.filterActivityIds) || item.filterActivityIds.some((id) => !text(id)))) return '活动筛选无效';
       if (!['duration_raw', 'duration_weighted', 'frequency_days', 'record_count', 'attribute_sum', 'duration_limit'].includes(String(item.metric)) || !positive(item.targetValue)) return '记录指标无效或目标值不是有限正数';
       if (item.checkpointPeriod !== undefined && item.checkpointPeriod !== 'week' && item.checkpointPeriod !== 'month') return '记录统计分段周期无效';
