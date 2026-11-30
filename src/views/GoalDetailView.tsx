@@ -53,7 +53,7 @@ type GoalDetailDraft = Pick<GoalV2, 'title' | 'scopeId' | 'startDate' | 'endDate
 
 const tabs: Tab[] = ['细节', '推进项', '进度构成'];
 const kindNames: Record<GoalItem['kind'], string> = {
-  log_metric: '记录统计', todo_project: '任务项目', habit_rate: '日课达成', manual_milestone: '手动里程碑'
+  log_metric: '记录统计', todo_project: '任务项目', habit_rate: '日课达成', manual_milestone: '里程碑'
 };
 const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none transition-colors focus:border-stone-500';
 const dateDigits = (value: string): string => value.replaceAll('-', '');
@@ -266,9 +266,9 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     if (item.inputType === 'boolean') {
       const completedOn = item.isCompleted ? completionDateLabel(item.completedAt) : '';
       return <div className="mt-1">
-        <GoalCheckbox color={color} checked={item.isCompleted === true} label="完成此成果" className={rowClass}
+        <GoalCheckbox color={color} checked={item.isCompleted === true} label="完成此里程碑" className={rowClass}
           onChange={(checked) => onUpdateItem(item.id, (current) => current.kind === 'manual_milestone' ? { ...current, isCompleted: checked, completedAt: checked ? timestamp() : undefined } : current)}>
-          <span className="min-w-0 flex-1">完成此成果</span>
+          <span className="min-w-0 flex-1">完成此里程碑</span>
           {completedOn && <span className="shrink-0 text-right text-xs tabular-nums text-stone-600">{completedOn}</span>}
         </GoalCheckbox>
       </div>;

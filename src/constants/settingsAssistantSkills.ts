@@ -138,7 +138,7 @@ export const GOAL_BREAKDOWN_SKILL = {
     '仅使用 v2Goals 提案；不要写 majorGoals、goals、majorGoalRef 或旧删除字段。旧集合仅为只读回滚快照。旧系列已迁移为一个容器内的一条推进项，阶段在该项 checkpoints 中。',
     '容器必须保留 scopeId、起止日期、status、order、createdAt、updatedAt、schemaVersion=2。推进项可为 log_metric、todo_project、habit_rate、manual_milestone。',
     '更改已有目标须保留未指定字段、推进项和统计窗口；先读取真实ID和现有内容，生成完整目标的预览，用户确认后原子写入并支持撤销。',
-    '仅按用户指定的时间、数值属性和里程碑设置；缺少必要字段时先询问。手动里程碑仅支持 boolean 单次勾选和 stages 多阶段勾选。时长目标存秒，日课 targetRate 为 0.01 至 1，权重与目标值必须大于0。'
+    '仅按用户指定的时间、数值属性和里程碑设置；缺少必要字段时先询问。里程碑仅支持 boolean 单次勾选和 stages 多阶段勾选。时长目标存秒，日课 targetRate 为 0.01 至 1，权重与目标值必须大于0。'
   ],
   schema: {
     kind: 'goal_proposal',
