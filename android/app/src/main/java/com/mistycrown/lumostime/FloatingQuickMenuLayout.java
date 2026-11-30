@@ -1,5 +1,6 @@
 /**
  * @file FloatingQuickMenuLayout.java
+ * @updated 2026-11-30: Insets both endpoints of the wide fan to improve touch clearance at screen edges.
  * @updated 2026-11-18: Keeps the action radius fixed while choosing the sweep and direction that fit the viewport.
  * @updated 2026-11-18: Keeps the fan centered on the bubble, aligns half-circle endpoints on one axis and places labels radially outward so corner fans stay close.
  * @input Usable viewport, anchor bounds, action radius and icon/label dimensions
@@ -11,8 +12,9 @@
 package com.mistycrown.lumostime;
 
 public final class FloatingQuickMenuLayout {
-    // Slightly narrower arcs keep the end touch targets inside when the ball is flush to an edge.
-    private static final int[] SWEEP_CANDIDATES = {180, 176, 90, 88, 75, 60, 45};
+    private static final int WIDE_FAN_END_INSET_DEGREES = 12;
+    private static final int WIDE_FAN_SWEEP_DEGREES = 180 - 2 * WIDE_FAN_END_INSET_DEGREES;
+    private static final int[] SWEEP_CANDIDATES = {WIDE_FAN_SWEEP_DEGREES, 90, 88, 75, 60, 45};
     private static final int MAX_LABEL_GAP_STEPS = 4;
 
     public static final class Placement {
@@ -45,7 +47,7 @@ public final class FloatingQuickMenuLayout {
         double centerY = anchor[1] + size / 2.0;
         double inward = Math.toDegrees(Math.atan2(height / 2.0 - centerY, width / 2.0 - centerX));
 
-        int maxSweep = count == 1 ? 0 : count == 2 ? 90 : 180;
+        int maxSweep = count == 1 ? 0 : count == 2 ? 90 : WIDE_FAN_SWEEP_DEGREES;
         for (int sweep : sweepsFor(maxSweep)) {
             Placement[] best = null;
             double bestAngle = Double.MAX_VALUE;

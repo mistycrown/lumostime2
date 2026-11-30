@@ -1,9 +1,10 @@
 /**
  * @file FloatingQuickMenuLayoutTest.java
+ * @updated 2026-11-30: Checks that wide fans keep their endpoint touch targets clear of the screen edge.
  * @updated 2026-11-18: Checks fixed reach, uniform angular spacing and separated touch targets across opening directions.
  * @updated 2026-11-18: Verifies bubble-centered semicircles, compact corner quarter-circles and radially outward labels.
  * @input Portrait, landscape, split-screen and scaled display dimensions
- * @output Fan span, centered radius, endpoint alignment, bounds and label direction checks
+ * @output Fan span, centered radius, endpoint clearance, bounds and label direction checks
  * @updated 2026-11-04: Covers hidden/customized button counts and invalid counts.
  * @updated 2026-11-03: Covers edge/corner placement without an Android runtime.
  */
@@ -55,11 +56,27 @@ public class FloatingQuickMenuLayoutTest {
         }
     }
 
-    @Test public void openSpaceUsesAnAlignedSemicircle() {
-        assertAlignedSemicircle(392, 760, 6, 330);
-        assertAlignedSemicircle(392, 760, 174, 70);
-        assertAlignedSemicircle(392, 760, 174, 330);
-        assertAlignedSemicircle(392, 760, 340, 330);
+    @Test public void wideFansKeepEndpointTouchTargetsAwayFromScreenEdges() {
+        int width = 392;
+        int height = 760;
+        int size = 45;
+        int[][] anchors = {{0, 330}, {width - size, 330}, {174, 0}, {174, height - size}};
+        for (int[] anchor : anchors) {
+            for (int count : new int[]{3, 4}) {
+                FloatingQuickMenuLayout.Placement[] placements =
+                        place(width, height, anchor[0], anchor[1], count);
+                String context = "count=" + count + " anchor=" + Arrays.toString(anchor);
+                assertEquals(context, count, placements.length);
+                for (int index : new int[]{0, count - 1}) {
+                    int[] icon = placements[index].icon;
+                    int clearance = Math.min(Math.min(icon[0], width - icon[0] - icon[2]),
+                            Math.min(icon[1], height - icon[1] - icon[3]));
+                    assertTrue(context + " endpoint clearance=" + clearance, clearance >= 18);
+                }
+                double span = fanSpan(placements, anchor[0], anchor[1], size, ICON_SIZE);
+                assertTrue(context + " fan span=" + span, span >= 150 && span <= 160);
+            }
+        }
     }
 
     @Test public void cornersUseACompactQuarterCircle() {
@@ -146,14 +163,6 @@ public class FloatingQuickMenuLayoutTest {
                 ICON_SIZE, GAP, labelWidths, LABEL_HEIGHT);
     }
 
-    private void assertAlignedSemicircle(int width, int height, int x, int y) {
-        FloatingQuickMenuLayout.Placement[] placements = place(width, height, x, y, 4);
-        assertEquals(4, placements.length);
-        double span = fanSpan(placements, x, y, 45, ICON_SIZE);
-        assertTrue("expected a semicircle but span was " + span, span >= 170 && span <= 190);
-        assertEndpointsShareAxis(placements, x, y, 45, ICON_SIZE);
-    }
-
     private void assertQuarterCircle(int width, int height, int x, int y) {
         FloatingQuickMenuLayout.Placement[] placements = place(width, height, x, y, 4);
         assertEquals(4, placements.length);
@@ -215,25 +224,6 @@ public class FloatingQuickMenuLayoutTest {
                     + (iconY - centerY) * (labelY - iconY);
             assertTrue("label should sit radially outward at " + context, dot > 0);
         }
-    }
-
-    private void assertEndpointsShareAxis(FloatingQuickMenuLayout.Placement[] placements,
-                                          int anchorX, int anchorY, int anchorSize, int iconSize) {
-        double centerX = anchorX + anchorSize / 2.0;
-        double centerY = anchorY + anchorSize / 2.0;
-        for (int first = 0; first < placements.length; first++) {
-            for (int second = first + 1; second < placements.length; second++) {
-                double firstAngle = iconAngle(placements[first], centerX, centerY, iconSize);
-                double secondAngle = iconAngle(placements[second], centerX, centerY, iconSize);
-                if (angularDistance(firstAngle, secondAngle) < 175) continue;
-                int[] a = placements[first].icon;
-                int[] b = placements[second].icon;
-                assertTrue("semicircle endpoints should align on one axis",
-                        Math.abs(a[0] - b[0]) <= 1 || Math.abs(a[1] - b[1]) <= 1);
-                return;
-            }
-        }
-        fail("semicircle endpoints were not found");
     }
 
     private double fanSpan(FloatingQuickMenuLayout.Placement[] placements,
