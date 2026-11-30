@@ -1,5 +1,6 @@
 /**
  * @file TodoMonthView.tsx
+ * @updated 2026-11-30: Hides mobile navigation while the display settings popup is open.
  * @updated 2026-11-25: Matches month drop targets to the thin neutral outline used by the desktop calendar.
  * @updated 2026-11-25: Derives each month entry's completion from its own occurrence date and distinguishes recurring completion.
  * @updated 2026-11-20: Uses current task completion for month cells, trace bars, and expanded-day titles.
@@ -1771,7 +1772,7 @@ export const TodoMonthView: React.FC<TodoMonthViewProps> = ({
       )}
       {isDensityMenuOpen && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[160] flex items-center justify-center bg-[rgba(250,249,246,0.14)] px-4 py-[calc(4.5rem+env(safe-area-inset-bottom))] backdrop-blur-[3px]"
+          className="todo-display-settings-overlay fixed inset-0 z-[160] flex items-center justify-center bg-[rgba(250,249,246,0.14)] px-4 py-[calc(4.5rem+env(safe-area-inset-bottom))] backdrop-blur-[3px]"
           onPointerDown={(event) => {
             if (event.target !== event.currentTarget) {
               return;

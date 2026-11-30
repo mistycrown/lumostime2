@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-30: Hides mobile navigation while the display settings popup is open.
  * @updated 2026-11-25: Adds an always-visible icon switch between focus and calendar in the leading cell.
  * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
  * @updated 2026-11-20: Strikes through schedule titles using the task's current completion state.
@@ -1001,7 +1002,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
         )}
         {isDisplaySettingsOpen && typeof document !== 'undefined' && createPortal(
           <div
-            className="fixed inset-0 z-[160] flex items-center justify-center bg-[rgba(250,249,246,0.14)] px-4 py-[calc(4.5rem+env(safe-area-inset-bottom))] backdrop-blur-[3px]"
+            className="todo-display-settings-overlay fixed inset-0 z-[160] flex items-center justify-center bg-[rgba(250,249,246,0.14)] px-4 py-[calc(4.5rem+env(safe-area-inset-bottom))] backdrop-blur-[3px]"
             onPointerDown={(event) => {
               if (event.target !== event.currentTarget) {
                 return;

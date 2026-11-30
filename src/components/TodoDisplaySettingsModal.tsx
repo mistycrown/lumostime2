@@ -1,5 +1,6 @@
 /**
  * @file TodoDisplaySettingsModal.tsx
+ * @updated 2026-11-30: Hides mobile navigation while the display settings sheet is open.
  * @updated 2026-10-18: Clarifies that the closed-task switch includes completion and abandonment.
  * @input Visibility state, compact display settings, and toggle callbacks
  * @output Modal-based todo display setting updates
@@ -146,7 +147,7 @@ export const TodoDisplaySettingsModal: React.FC<TodoDisplaySettingsModalProps> =
 
   return (
     <div
-      className="fixed inset-0 z-[135] flex items-end justify-center bg-[rgba(15,23,42,0.12)] px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-12 backdrop-blur-sm md:items-center md:pb-4"
+      className="todo-display-settings-overlay fixed inset-0 z-[135] flex items-end justify-center bg-[rgba(15,23,42,0.12)] px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-12 backdrop-blur-sm md:items-center md:pb-4"
       onPointerDown={handleBackdropPointerDown}
       onClick={handleBackdropClick}
     >

@@ -7,6 +7,10 @@ body:has(.memoir-view input:focus, .memoir-view textarea:focus) .mobile-navigati
   display: none;
 }
 
+body:has(.todo-display-settings-overlay) .mobile-navigation {
+  display: none;
+}
+
 /* Keep transparent index surfaces above the shared background image. */
 .transparent-title-bar-active .record-page-background-image,
 .transparent-title-bar-active .scene-page-background-image,
