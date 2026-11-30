@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.tsx
+ * @updated 2026-11-30: Prefills the creation scope and keeps all form fields reachable in the scrollable editor.
  * @updated 2026-11-25: Records milestone completion dates on check-off; milestone stages no longer have planned dates.
  * @updated 2026-11-26: Adds explicit labels and a compact, readable layout for individual progress-item editing.
  * @input A v2 goal draft and the available scope, activity, todo, and habit data
@@ -28,9 +29,11 @@ import { filterCountableLogs } from '../utils/statLogUtils';
 import { GOAL_QUOTA_WEIGHT, isGoalCalendarDate, validateGoalV2 } from '../utils/goalValidation';
 import { allocateGoalMetricCheckpoints, splitGoalMetricCheckpoints } from '../utils/goalMetricCheckpoints';
 import { evaluateGoalHabit } from '../utils/goalEvaluation';
+import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
 interface GoalV2EditorProps {
   goal: GoalV2 | null;
+  initialScopeId?: string;
   scopes: Scope[];
   categories: Category[];
   todos: TodoItem[];
@@ -86,11 +89,11 @@ const makeItem = (kind: GoalItem['kind'], order: number): GoalItem => {
 };
 
 const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none focus:border-stone-500';
-export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, categories, todos, todoCategories, checkTemplates, logs, focusItemId, onSave, onCancel }) => {
+export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId, scopes, categories, todos, todoCategories, checkTemplates, logs, focusItemId, onSave, onCancel }) => {
   const today = new Date();
   const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const [title, setTitle] = useState(goal?.title || '');
-  const [scopeId, setScopeId] = useState(goal?.scopeId || scopes.find((scope) => !scope.isArchived)?.id || '');
+  const [scopeId, setScopeId] = useState(goal?.scopeId || initialScopeId || scopes.find((scope) => !scope.isArchived)?.id || '');
   const [startDigits, setStartDigits] = useState(dateDigits(goal?.startDate || todayString));
   const [endDigits, setEndDigits] = useState(dateDigits(goal?.endDate || todayString));
   const [motivation, setMotivation] = useState(goal?.motivation || '');
@@ -103,6 +106,10 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
   const visibleItems = focusItemId ? items.filter((item) => item.id === focusItemId) : items;
   const editingItem = visibleItems[0];
   useEffect(() => {
+    const unregisterBack = registerHardwareBackHandler(() => {
+      onCancel();
+      return true;
+    });
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -110,7 +117,10 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      unregisterBack();
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onCancel]);
   const habits = useMemo(() => checkTemplates.flatMap((template) => template.enabled && template.isDaily
     ? template.items.filter((item) => item.enabled !== false).map((item) => ({ value: item.id, label: `${template.title} · ${item.content}` }))
@@ -171,7 +181,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
           ...phase, quota: phase.scheduled > 0 ? phase.required + ' / ' + phase.scheduled + ' 次' : '暂无计划'
         }))
         : undefined;
-    const quotasById = new Map(allocated?.map((phase) => [phase.id, phase.quota]));
+    const quotasById = new Map(allocated?.map((phase): [string, string] => [phase.id, phase.quota]));
     const updateQuotaWeights = (id?: string, weight?: number) => setItems((previous) => previous.map((entry) => {
       if (entry.id !== item.id) return entry;
       const updateWeight = <Phase extends { id: string; quotaWeight?: number },>(phase: Phase): Phase => (
@@ -230,7 +240,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
 
   const save = () => {
     if (!title.trim()) return setError('请填写目标名称');
-    if (!scopeId) return setError('请选择所属领域');
+    if (!scopeId || (!goal && !scopes.some((scope) => scope.id === scopeId && !scope.isArchived))) return setError('请选择所属领域');
     if (!validDate(startDigits) || !validDate(endDigits)) return setError('日期须为有效的 YYYYMMDD');
     const startDate = asDate(startDigits);
     const endDate = asDate(endDigits);
@@ -290,6 +300,8 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
           <div className="flex min-w-0 flex-col items-center text-center"><h2 className="truncate font-serif text-lg font-semibold text-stone-900">{focusItemId ? '编辑推进项' : goal ? '编辑目标' : '新建目标'}</h2>{focusItemId && <span className="mt-0.5 max-w-48 truncate text-[11px] text-stone-400">{editingItem?.title}</span>}</div>
           <button type="button" onClick={save} className="-mr-2 rounded-full p-2 text-stone-700 transition-colors hover:bg-stone-100" aria-label={focusItemId ? '保存推进项' : '保存目标'}><Check size={21} strokeWidth={2.4} /></button>
         </header>
+        {error && <p role="alert" className="shrink-0 border-b border-stone-200 px-6 py-2 text-sm text-red-700">{error}</p>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 no-scrollbar">
         {!focusItemId && <section className="grid gap-4 border-b border-stone-200 py-5 md:grid-cols-2">
           <label className="text-xs text-stone-500">目标名称<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass} /></label>
           <div><label className="mb-1 block text-xs text-stone-500">所属领域</label><CustomSelect value={scopeId} options={scopes.filter((scope) => !scope.isArchived).map((scope) => ({ value: scope.id, label: scope.name }))} onChange={setScopeId} ariaLabel="所属领域" /></div>
@@ -298,7 +310,6 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
           <div className="flex flex-wrap gap-2 md:col-span-2">{([{ key: 'week', label: '本周' }, { key: 'month', label: '本月' }, { key: 'quarter', label: '本季度' }, { key: 'year', label: '本年' }] as const).map((preset) => <button key={preset.key} type="button" onClick={() => setPreset(preset.key)} className="border-b border-stone-300 px-1 py-1 text-xs text-stone-500 hover:text-stone-900">{preset.label}</button>)}</div>
           <label className="text-xs text-stone-500 md:col-span-2">动机与成功标准<textarea value={motivation} onChange={(event) => setMotivation(event.target.value)} rows={2} className={`${fieldClass} resize-y`} /></label>
         </section>}
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 no-scrollbar">
         <section className="py-2">
           <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold text-stone-800">推进项 <span className="font-normal text-stone-400">{focusItemId ? 1 : items.length}</span></h3>{!focusItemId && <div className="flex flex-wrap gap-2">{(['log_metric', 'todo_project', 'habit_rate', 'manual_milestone'] as const).map((kind) => <button key={kind} type="button" onClick={() => setItems((previous) => [...previous, makeItem(kind, previous.length)])} className="border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-600 hover:text-stone-900">+ {kind === 'log_metric' ? '记录统计' : kind === 'todo_project' ? '任务项目' : kind === 'habit_rate' ? '日课达成' : '里程碑'}</button>)}</div>}</div>
           <div className="mt-4 divide-y divide-stone-200">
@@ -338,7 +349,6 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, scopes, catego
             {!items.length && <p className="py-8 text-center text-sm text-stone-400">选择一种推进项开始配置</p>}
           </div>
         </section>
-        {error && <p role="alert" className="mb-3 mt-4 text-sm text-red-700">{error}</p>}
         </div>
       </div>
     </div>

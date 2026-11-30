@@ -1,5 +1,6 @@
 /**
  * @file ScopeView.test.tsx
+ * @updated 2026-11-30: Checks that domain goal sections keep archived goals and their saved outcomes separate.
  * @updated 2026-11-24: Verifies container-only rendering and locked archive outcomes after migration.
  * @input Scope index goals, series rules, records and filter context
  * @output Regression coverage for matching index/detail progress and inherited goal alerts
@@ -117,5 +118,20 @@ describe('scope migrated goals', () => {
     const html = renderToStaticMarkup(<ScopeGoalList goals={[goal]} scopeId="scope" context={{ logs: [], todos: [] }} includeArchived />);
     expect(html).toContain('已达成');
     expect(html).not.toContain('未完全达成');
+  });
+
+  test('groups existing and archived goals separately in the domain detail', () => {
+    const goals = migrateLegacyGoals({ goals: [
+      makeGoal({ id: 'archived', title: '归档样例', status: 'archived' }),
+      makeGoal({ id: 'current', title: '现存样例' })
+    ], majorGoals: [] });
+    const html = renderToStaticMarkup(<ScopeGoalList goals={goals} scopeId="scope" context={{ logs: [], todos: [] }} includeArchived />);
+    const [current, archived] = html.split('</section>');
+    expect(current).toContain('aria-label="现存目标"');
+    expect(current).toContain('现存样例');
+    expect(current).not.toContain('归档样例');
+    expect(archived).toContain('aria-label="已归档目标"');
+    expect(archived).toContain('归档样例');
+    expect(archived).not.toContain('现存样例');
   });
 });

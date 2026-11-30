@@ -1,6 +1,7 @@
 /**
  * @updated 2026-10-04: Save scope drafts on exit/backgrounding instead of on each keystroke.
  * @file ScopeDetailView.tsx
+ * @updated 2026-11-30: Opens the goal creation editor from the domain's Goals tab.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-19: Identifies the scope for its saved timeline calendar mode.
  * @updated 2026-11-24: Uses v2 goal containers as the only goal source in the scope detail tab.
@@ -40,6 +41,7 @@ import { AssociatedTodoList } from '../components/AssociatedTodoList';
 import { filterCountableLogs } from '../utils/statLogUtils';
 import { RecordStatistics } from '../components/RecordStatistics';
 import { ScopeGoalList } from '../components/ScopeGoalList';
+import { GoalV2Editor } from '../components/GoalV2Editor';
 
 interface ScopeDetailViewProps {
     scope: Scope;
@@ -54,7 +56,7 @@ interface ScopeDetailViewProps {
     onEditLog?: (log: Log) => void;
     onEditTodo?: (todo: TodoItem) => void;
     onToggleTodo?: (id: string) => void;
-    onManageGoals: () => void;
+    onCreateGoal: (goal: GoalV2) => void;
     dailyReviews?: DailyReview[];
     checkTemplates?: CheckTemplate[];
     onOpenGoalV2?: (goal: GoalV2) => void;
@@ -73,13 +75,14 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
     onEditLog,
     onEditTodo,
     onToggleTodo,
-    onManageGoals,
+    onCreateGoal,
     dailyReviews = [],
     checkTemplates = [],
     onOpenGoalV2
 }) => {
     const customColors = useCustomColors();
     const [activeTab, setActiveTab] = useState('时间线');
+    const [isCreatingGoal, setIsCreatingGoal] = useState(false);
     const scopeDraft = useBufferedRecord(initialScope, onUpdate);
     const scope = scopeDraft.value;
     const setScope = (next: Scope | ((current: Scope) => Scope)) => {
@@ -627,11 +630,24 @@ export const ScopeDetailView: React.FC<ScopeDetailViewProps> = ({
             case '目标':
                 return (
                     <section className="max-w-3xl mx-auto">
-                        <div className="mb-5 flex items-center justify-between">
-                            <h3 className="text-xs font-bold tracking-widest text-stone-500">目标</h3>
-                            <button type="button" onClick={onManageGoals} className="text-xs text-stone-600 underline underline-offset-4">添加目标</button>
-                        </div>
+                        {!scope.isArchived && <div className="mb-5 flex justify-end">
+                            <button type="button" onClick={() => setIsCreatingGoal(true)} className="flex min-h-11 items-center gap-1.5 text-sm text-stone-600 hover:text-stone-900">
+                                <Plus aria-hidden="true" size={16} />新建目标
+                            </button>
+                        </div>}
                         <ScopeGoalList goals={goalsV2} scopeId={scope.id} context={{ logs, todos, categories, scopes, todoCategories, dailyReviews, checkTemplates }} onOpenGoal={onOpenGoalV2} includeArchived />
+                        {isCreatingGoal && <GoalV2Editor
+                            goal={null}
+                            initialScopeId={scope.id}
+                            scopes={scopes}
+                            categories={categories}
+                            todos={todos}
+                            todoCategories={todoCategories}
+                            checkTemplates={checkTemplates}
+                            logs={logs}
+                            onSave={(goal) => { onCreateGoal(goal); setIsCreatingGoal(false); }}
+                            onCancel={() => setIsCreatingGoal(false)}
+                        />}
                     </section>
                 );
 

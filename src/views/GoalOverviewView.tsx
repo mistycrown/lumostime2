@@ -6,8 +6,10 @@
  * @updated 2026-11-24: Places the usage hint beside the first goal, removes overview top spacer and add button, and always shows every progress item.
  * @updated 2026-11-26: Renders goals under domain headings using the same evaluations as goal details.
  * @updated 2026-11-30: Excludes archived goals from the overview groups.
+ * @updated 2026-11-30: Creates goals through the validated editor before opening their details.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import type { GoalAlertRecord, GoalItem, GoalV2 } from '../types';
 import { useCategoryScope } from '../contexts/CategoryScopeContext';
 import { useData } from '../contexts/DataContext';
@@ -27,26 +29,14 @@ export const GoalOverviewView: React.FC = () => {
   const { goalsV2, setGoalsV2, scopes, categories } = useCategoryScope();
   const { logs, todos, setTodos, todoCategories } = useData();
   const { dailyReviews, checkTemplates } = useReview();
-  const { goalV2DetailId: selectedGoalId, setGoalV2DetailId: setSelectedGoalId, selectedScopeId } = useNavigation();
-  const [editingGoal, setEditingGoal] = useState<GoalV2 | undefined>(undefined);
-  const [draftGoal, setDraftGoal] = useState<GoalV2 | undefined>(undefined);
-  const [editingItemId, setEditingItemId] = useState<string | undefined>(undefined);
+  const { goalV2DetailId: selectedGoalId, setGoalV2DetailId: setSelectedGoalId } = useNavigation();
+  const [editor, setEditor] = useState<{ goal: GoalV2 | null; focusItemId?: string }>();
   const [pendingDelete, setPendingDelete] = useState<GoalV2 | null>(null);
   const [alerts, setAlerts] = useState(() => readGoalAlerts(window.localStorage));
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60000); return () => window.clearInterval(timer); }, []);
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
-  const rows = useMemo(() => [...goalsV2.filter((goal) => !goal.deletedAt), ...(draftGoal ? [draftGoal] : [])].map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })).sort((a, b) => a.goal.order - b.goal.order), [context, draftGoal, goalsV2, now]);
-  useEffect(() => {
-    if (selectedScopeId && !selectedGoalId && !draftGoal) {
-      const today = new Date();
-      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      const timestamp = today.toISOString();
-      const draft: GoalV2 = { id: crypto.randomUUID(), title: '', scopeId: selectedScopeId, startDate: date, endDate: date, status: 'active', items: [], order: Date.now(), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 2 };
-      setDraftGoal(draft);
-      setSelectedGoalId(draft.id);
-    }
-  }, [draftGoal, selectedGoalId, selectedScopeId, setSelectedGoalId]);
+  const rows = useMemo(() => goalsV2.filter((goal) => !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })).sort((a, b) => a.goal.order - b.goal.order), [context, goalsV2, now]);
   useEffect(() => {
     const transitions = rows.filter(({ goal, evaluation }) => goal.status === 'active' && (evaluation.status === 'completed' || evaluation.status === 'failed'));
     if (!transitions.length) return;
@@ -84,17 +74,13 @@ export const GoalOverviewView: React.FC = () => {
     const scope = scopes.find((entry) => entry.id === id);
     return { id, name: scope?.name || '未关联领域', icon: scope?.icon, uiIcon: scope?.uiIcon, rows: overviewRows.filter(({ goal }) => goal.scopeId === id) };
   }).filter((group) => group.rows.length);
-  const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setDraftGoal(undefined); setEditingGoal(undefined); setEditingItemId(undefined); setSelectedGoalId(next.id); };
+  const saveGoal = (next: GoalV2) => {
+    setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]);
+    setEditor(undefined);
+    setSelectedGoalId(next.id);
+  };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
     const timestamp = new Date().toISOString();
-    if (draftGoal?.id === goal.id) {
-      const updated = { ...draftGoal, ...patch, updatedAt: timestamp };
-      if (updated.title.trim()) {
-        setGoalsV2((previous) => previous.some((entry) => entry.id === updated.id) ? previous.map((entry) => entry.id === updated.id ? updated : entry) : [...previous, updated]);
-        setDraftGoal(undefined);
-      } else setDraftGoal(updated);
-      return;
-    }
     setGoalsV2((previous) => previous.map((entry) => entry.id !== goal.id ? entry : { ...entry, ...patch, updatedAt: timestamp }));
   };
   const updateItem = (goal: GoalV2, itemId: string, transform: (item: GoalItem) => GoalItem) => {
@@ -102,16 +88,21 @@ export const GoalOverviewView: React.FC = () => {
     setGoalsV2((previous) => previous.map((entry) => entry.id !== goal.id ? entry : { ...entry, updatedAt: timestamp, items: entry.items.map((item) => item.id === itemId ? transform(item) : item) }));
   };
   return <>
-    {selected ? <GoalDetailView key={selected.goal.id} goal={selected.goal} evaluation={selected.evaluation} scopeName={scopes.find((scope) => scope.id === selected.goal.scopeId)?.name || '未关联领域'} scopes={scopes} todos={todos} onEditItem={(itemId) => { setEditingItemId(itemId); setEditingGoal(selected.goal); }} onUpdateGoal={(patch) => updateGoal(selected.goal, patch)} onDelete={() => setPendingDelete(selected.goal)} onArchive={() => {
+    {selected ? <GoalDetailView key={selected.goal.id} goal={selected.goal} evaluation={selected.evaluation} scopeName={scopes.find((scope) => scope.id === selected.goal.scopeId)?.name || '未关联领域'} scopes={scopes} todos={todos} onEditItem={(itemId) => setEditor({ goal: selected.goal, focusItemId: itemId })} onUpdateGoal={(patch) => updateGoal(selected.goal, patch)} onDelete={() => setPendingDelete(selected.goal)} onArchive={() => {
       const outcome = selected.evaluation.status === 'completed' || selected.evaluation.status === 'failed' ? selected.evaluation.status : 'abandoned';
       updateGoal(selected.goal, { status: 'archived', archivedAt: new Date().toISOString(), outcomeBeforeArchive: outcome });
     }} onUpdateItem={(id, transform) => updateItem(selected.goal, id, transform)} onToggleTodo={(id, completed) => { const date = new Date(); setTodos((previous) => previous.map((todo) => todo.id === id ? setTodoCompletion(todo, completed, undefined, date) : todo)); }} /> : <div id="goals-content" className="h-full overflow-y-auto px-5 pb-28 pt-2 md:px-10 md:pt-3">
       <div className="w-full max-w-none">
+        {scopes.some((scope) => !scope.isArchived) && <div className="flex justify-end">
+          <button type="button" onClick={() => setEditor({ goal: null })} className="flex min-h-11 items-center gap-1.5 text-sm text-stone-600 hover:text-stone-900">
+            <Plus aria-hidden="true" size={16} />新建目标
+          </button>
+        </div>}
         {visibleAlerts.length > 0 && <section aria-label="目标提醒" className="mb-7 divide-y divide-stone-200 border-b border-stone-200">{visibleAlerts.map((alert) => { const goal = rows.find(({ goal }) => goal.id === alert.goalId)?.goal; if (!goal) return null; return <div key={`${alert.goalId}:${alert.alertType}:${alert.triggerKey}`} className="flex items-start justify-between gap-4 py-3 text-xs leading-6 text-stone-500"><button type="button" onClick={() => setSelectedGoalId(goal.id)} className="text-left">◌ {goal.title} · {alert.alertType === 'expiring_soon' ? `${goal.endDate} 到期` : alert.alertType === 'limit_exceeded' ? '本阶段已超出时长上限，目标进度会相应下调' : statusNames[alert.alertType]}</button><button type="button" onClick={() => dismissAlert(alert)} aria-label={`关闭${goal.title}提醒`} className="shrink-0 text-stone-400">×</button></div>; })}</section>}
         <GoalOverviewGroups groups={groups} onOpenGoal={(goal) => setSelectedGoalId(goal.id)} />
       </div>
     </div>}
-    {editingGoal !== undefined && <GoalV2Editor goal={editingGoal} scopes={scopes} categories={categories} todos={todos} todoCategories={todoCategories} checkTemplates={checkTemplates} logs={logs} focusItemId={editingItemId} onSave={saveGoal} onCancel={() => { setEditingGoal(undefined); setEditingItemId(undefined); }} />}
+    {editor && <GoalV2Editor goal={editor.goal} scopes={scopes} categories={categories} todos={todos} todoCategories={todoCategories} checkTemplates={checkTemplates} logs={logs} focusItemId={editor.focusItemId} onSave={saveGoal} onCancel={() => setEditor(undefined)} />}
     <ConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)} onConfirm={() => { if (pendingDelete) { const timestamp = new Date().toISOString(); setGoalsV2((previous) => previous.map((goal) => goal.id === pendingDelete.id ? { ...goal, deletedAt: timestamp, updatedAt: timestamp } : goal)); if (selectedGoalId === pendingDelete.id) setSelectedGoalId(null); } setPendingDelete(null); }} title="删除目标？" description="删除目标不会删除关联的时间记录、父待办和日课原数据。" confirmText="删除目标" />
   </>;
 };

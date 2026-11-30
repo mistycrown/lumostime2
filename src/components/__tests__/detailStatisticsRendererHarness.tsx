@@ -1,5 +1,6 @@
 /**
  * @file detailStatisticsRendererHarness.tsx
+ * @updated 2026-11-30: Uses the domain detail goal creation callback.
  * @updated 2026-11-19: Exercises calendar mode persistence in all four detail views and across month changes.
  * @updated 2026-11-09: Checks stable month/day widths across both year-calendar display toggles.
  * @updated 2026-10-26: Exercises calendar preferences through real tag/category detail pages and immediate reentry.
@@ -72,7 +73,7 @@ let savedScope: Scope = { id: 'scope', name: '阅读领域', icon: '域', isArch
 const ScopeProbe = () => {
   const [scope, setScope] = useState(savedScope);
   return <ScopeDetailView scope={scope} onUpdate={(next) => { savedScope = next; setScope(next); }}
-    logs={logs} categories={categories} todos={[]} goalsV2={[]} onManageGoals={() => undefined} onBack={() => undefined} />;
+    logs={logs} categories={categories} todos={[]} goalsV2={[]} onCreateGoal={() => undefined} onBack={() => undefined} />;
 };
 let savedCategory = categories[0];
 const CategoryProbe = () => {

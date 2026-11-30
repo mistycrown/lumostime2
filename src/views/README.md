@@ -1,5 +1,7 @@
 # Views Layer
 
+Update 2026-11-30: The goal overview and the domain detail Goals tab open the validated goal editor. Domain details preselect the current domain and show current and archived goals under separate headings.
+
 Update 2026-11-26: Goal detail habit heatmap uses fixed 20px cells rather than stretching across narrow windows; date labels are available to screen readers without hover.
 
 Update 2026-11-25: The wide-screen month planner keeps its right rail on the grouped planning list; date clicks no longer switch it to a single-day schedule view.

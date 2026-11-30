@@ -1,5 +1,6 @@
 /**
  * @file ScopeGoalList.tsx
+ * @updated 2026-11-30: Shows current and archived goals in separate groups on domain details.
  * @input Migrated goal containers, scope ID and the complete evaluation context.
  * @output Responsive goal summaries for the goals overview and scope details.
  * @pos Component (Scope goals)
@@ -220,9 +221,25 @@ export const ScopeGoalList = ({ goals, scopeId, context, onOpenGoal, includeArch
   onOpenGoal?: (goal: GoalV2) => void;
   includeArchived?: boolean;
 }) => {
-  const rows = goals.filter((goal) => (!scopeId || goal.scopeId === scopeId) && !goal.deletedAt && (includeArchived || goal.status !== 'archived')).sort((left, right) => left.order - right.order).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, new Date()) }));
-  if (!rows.length) return includeArchived ? <p className="py-12 text-center text-sm text-stone-400">还没有设置目标</p> : null;
-  return <div className="goal-summary-grid mt-4" aria-label="目标">{rows.map(({ goal, evaluation }) => <GoalSummary key={goal.id} goal={goal} evaluation={evaluation} onOpenGoal={onOpenGoal} />)}</div>;
+  const scopedGoals = goals.filter((goal) => (!scopeId || goal.scopeId === scopeId) && !goal.deletedAt).sort((left, right) => left.order - right.order);
+  const currentGoals = scopedGoals.filter((goal) => goal.status !== 'archived');
+  const now = new Date();
+  const renderGoals = (entries: GoalV2[]) => entries.map((goal) => <GoalSummary key={goal.id} goal={goal} evaluation={evaluateGoal(goal, context, now)} onOpenGoal={onOpenGoal} />);
+
+  if (!includeArchived) return currentGoals.length ? <div className="goal-summary-grid mt-4" aria-label="目标">{renderGoals(currentGoals)}</div> : null;
+  if (!scopedGoals.length) return <p className="py-12 text-center text-sm text-stone-400">还没有设置目标</p>;
+
+  const archivedGoals = scopedGoals.filter((goal) => goal.status === 'archived');
+  return <div className="space-y-7">
+    <section aria-label="现存目标">
+      <h3 className="mb-2 font-serif text-sm font-semibold text-stone-800">现存目标</h3>
+      {currentGoals.length ? <div className="goal-summary-grid">{renderGoals(currentGoals)}</div> : <p className="py-3 text-sm text-stone-500">暂无现存目标</p>}
+    </section>
+    {archivedGoals.length > 0 && <section aria-label="已归档目标">
+      <h3 className="mb-2 font-serif text-sm font-semibold text-stone-800">已归档目标</h3>
+      <div className="goal-summary-grid">{renderGoals(archivedGoals)}</div>
+    </section>}
+  </div>;
 };
 
 export const GoalOverviewGroups = ({ groups, onOpenGoal }: {
