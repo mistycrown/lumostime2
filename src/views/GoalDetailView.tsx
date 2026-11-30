@@ -1,5 +1,6 @@
 /**
  * @file GoalDetailView.tsx
+ * @updated 2026-11-30: Lays out metric stages in two columns on wide screens.
  * @updated 2026-11-30: Keeps the add action available on populated progress-item lists.
  * @updated 2026-11-30: Validates independent item dates against the modified goal period.
  * @input Goal container, unified evaluation and source data
@@ -142,7 +143,7 @@ const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>;
   const matchedCount = result.details.matchedRecordCount || 0;
   return <div className="mt-5 border-y border-stone-100 py-4">
     <p className="text-xs text-stone-400">汇总 {matchedCount} 条记录{result.details.activeDays ? ` · ${result.details.activeDays} 个活跃日` : ''}</p>
-    {item.metric === 'duration_limit' ? <ul className="mt-3" aria-label={item.checkpoints?.length ? '各阶段时长使用量' : '时长使用量'}>
+    {item.metric === 'duration_limit' ? <ul className={'mt-3 grid gap-x-10 ' + ((result.details.stages?.length ?? 0) > 1 ? 'lg:grid-cols-2' : '')} aria-label={item.checkpoints?.length ? '各阶段时长使用量' : '时长使用量'}>
       {(result.details.stages || []).map((stage) => <li key={stage.id} className="space-y-1.5 border-b border-stone-200 py-2 last:border-b-0">
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <span className="min-w-0 break-words font-medium text-stone-800">{item.checkpoints?.length ? stage.title : '时长使用量'}{item.checkpoints?.length && stage.id === result.details.currentStageId ? <span className="ml-2 text-xs font-normal text-stone-600">当前</span> : null}</span>
@@ -154,9 +155,9 @@ const MetricSummary: React.FC<{ item: Extract<GoalItem, { kind: 'log_metric' }>;
         </div>
       </li>)}
     </ul> : <div>
-      {result.details.checkpoints?.length ? <div className="mt-5 space-y-3" role="img" aria-label={`${item.title}分阶段配额完成情况`}>
-        {result.details.checkpoints.map((checkpoint, index) => { const stageTarget = checkpoint.targetValue; return <div key={checkpoint.id} className="space-y-1.5">
-          <div className="flex justify-between gap-3 text-[11px]"><span className="truncate text-stone-500">{checkpoint.title} · {checkpoint.startDate} – {checkpoint.endDate}</span><span className="shrink-0 font-mono text-stone-500">{round(metricCurrent(item, checkpoint.current))} / {round(metricCurrent(item, stageTarget))}{unit}</span></div>
+      {result.details.checkpoints?.length ? <div className={'mt-5 grid gap-x-10 gap-y-3 ' + (result.details.checkpoints.length > 1 ? 'lg:grid-cols-2' : '')} role="img" aria-label={`${item.title}分阶段配额完成情况`}>
+        {result.details.checkpoints.map((checkpoint, index) => { const stageTarget = checkpoint.targetValue; return <div key={checkpoint.id} className="min-w-0 space-y-1.5">
+          <div className="flex justify-between gap-3 text-[11px]"><span className="min-w-0 break-words text-stone-500">{checkpoint.title} · {checkpoint.startDate} – {checkpoint.endDate}</span><span className="shrink-0 font-mono text-stone-500">{round(metricCurrent(item, checkpoint.current))} / {round(metricCurrent(item, stageTarget))}{unit}</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full" style={{ width: `${Math.min(100, stageTarget > 0 ? checkpoint.current / stageTarget * 100 : 0)}%`, backgroundColor: colors[index % colors.length] }} /></div>
         </div>; })}
       </div> : <div>
@@ -365,8 +366,10 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
       {itemResults.map(({ item, result }, index) => {
         const isDurationLimit = item.kind === 'log_metric' && item.metric === 'duration_limit';
         const isSingleMilestone = item.kind === 'manual_milestone' && item.inputType === 'boolean';
+        const stageCount = isDurationLimit ? result.details.stages?.length : result.details.checkpoints?.length;
+        const spansColumns = item.kind === 'habit_rate' || (item.kind === 'log_metric' && (stageCount ?? 0) > 1);
         const color = getItemColor(index);
-        return <article key={item.id} className={'min-w-0 border-b border-stone-200 pb-5 ' + (item.kind === 'habit_rate' ? 'lg:col-span-2' : '')}>
+        return <article key={item.id} className={'min-w-0 border-b border-stone-200 pb-5 ' + (spansColumns ? 'lg:col-span-2' : '')}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-1">
