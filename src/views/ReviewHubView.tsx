@@ -1,5 +1,6 @@
 /**
  * @file ReviewHubView.tsx
+ * @updated 2026-11-30: Paginates each wide-screen review section with an explicit expand button.
  * @updated 2026-11-09: Arranges desktop review shelves in two columns with taller original-fill backgrounds.
  * @updated 2026-11-08: Expands desktop archive headers and review shelves with responsive measures.
  * @input Daily/Weekly/Monthly Review Lists
@@ -22,6 +23,25 @@ import { parseNarrative } from '../utils/narrativeUtils';
 import { useBackgroundDisplay } from '../hooks/useBackgroundDisplay';
 import { navigationBackgroundService, NAVIGATION_TRANSPARENCY_CHANGE_EVENT } from '../services/navigationBackgroundService';
 import { useCardBackground } from '../hooks/useCardBackground';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+
+const REVIEW_PAGE_SIZES = { monthly: 2, weekly: 4, daily: 10 };
+
+const ExpandReviewsButton = ({ remaining, title, onClick }: { remaining: number; title: string; onClick: () => void }) => {
+  if (remaining <= 0) return null;
+
+  return (
+    <button
+      type="button"
+      aria-label={`展开更多${title}（剩余 ${remaining} 条）`}
+      onClick={onClick}
+      className="mx-auto mt-2 flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
+    >
+      <LucideIcons.ChevronDown size={14} aria-hidden="true" />
+      展开更多（剩余 {remaining} 条）
+    </button>
+  );
+};
 
 interface CardBackgroundSurfaceProps {
   index: number;
@@ -59,6 +79,8 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
 }) => {
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [isTransparentNavigation, setIsTransparentNavigation] = React.useState(() => navigationBackgroundService.isTransparentNavigationEnabled());
+  const isWideScreen = useMediaQuery('(min-width: 1200px)');
+  const [wideScreenCounts, setWideScreenCounts] = React.useState(REVIEW_PAGE_SIZES);
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const { backgroundUrl, hasBackground, panelOverlayOpacity, useReducedEffects } = useBackgroundDisplay();
 
@@ -238,33 +260,34 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
     onOpenDailyReview(new Date());
   };
 
-  const [visibleCount, setVisibleCount] = React.useState(10);
+  const [mobileDailyCount, setMobileDailyCount] = React.useState(REVIEW_PAGE_SIZES.daily);
+  const dailyCount = isWideScreen ? wideScreenCounts.daily : mobileDailyCount;
+  const hasMoreDailyReviews = dailyCount < sortedDailyReviews.length;
   const observerTarget = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
+    const target = observerTarget.current;
+    if (isWideScreen || !hasMoreDailyReviews || !target) return;
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          setVisibleCount((prev) => Math.min(prev + 10, sortedDailyReviews.length));
+          setMobileDailyCount((prev) => Math.min(prev + REVIEW_PAGE_SIZES.daily, sortedDailyReviews.length));
         }
       },
       { threshold: 0.1 }
     );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [isWideScreen, hasMoreDailyReviews, sortedDailyReviews.length]);
 
-    if (observerTarget.current) {
-      observer.observe(observerTarget.current);
-    }
+  const expandWideScreenReviews = (section: keyof typeof REVIEW_PAGE_SIZES) => {
+    setWideScreenCounts((counts) => ({ ...counts, [section]: counts[section] + REVIEW_PAGE_SIZES[section] }));
+  };
 
-    return () => {
-      if (observerTarget.current) {
-        observer.unobserve(observerTarget.current);
-      }
-    };
-  }, [sortedDailyReviews.length]);
-
-  const visibleDailyReviews = useMemo(() => {
-    return sortedDailyReviews.slice(0, visibleCount);
-  }, [sortedDailyReviews, visibleCount]);
+  const visibleMonthlyReviews = isWideScreen ? sortedMonthlyReviews.slice(0, wideScreenCounts.monthly) : sortedMonthlyReviews;
+  const visibleWeeklyReviews = isWideScreen ? sortedWeeklyReviews.slice(0, wideScreenCounts.weekly) : sortedWeeklyReviews;
+  const visibleDailyReviews = sortedDailyReviews.slice(0, dailyCount);
 
   const cardSurfaceStyle = getCardSurfaceStyle();
   void logs;
@@ -319,7 +342,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
             </div>
           ) : (
             <div className="desktop-archive-grid flex overflow-x-auto gap-4 pb-5 pt-2 -mr-5 pr-5 snap-x snap-mandatory scrollbar-hide">
-              {sortedMonthlyReviews.map((review, index) => {
+              {visibleMonthlyReviews.map((review, index) => {
                 const reviewDate = new Date(review.monthStartDate);
                 const monthName = reviewDate.toLocaleDateString('en-US', { month: 'long' }).toUpperCase();
                 const isCurrentMonth = new Date().getMonth() === reviewDate.getMonth()
@@ -376,6 +399,13 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
               })}
             </div>
           )}
+          {isWideScreen && (
+            <ExpandReviewsButton
+              title="月度回顾"
+              remaining={sortedMonthlyReviews.length - visibleMonthlyReviews.length}
+              onClick={() => expandWideScreenReviews('monthly')}
+            />
+          )}
 
           <SectionTitle title="每周历史" onAdd={handleAddCurrentWeekly} />
 
@@ -385,7 +415,7 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
             </div>
           ) : (
             <div className="desktop-archive-grid flex overflow-x-auto gap-3 -mr-5 pr-5 pb-5 pt-2 snap-x snap-mandatory scrollbar-hide">
-              {sortedWeeklyReviews.map((review, index) => {
+              {visibleWeeklyReviews.map((review, index) => {
                 const startDate = new Date(review.weekStartDate);
                 const endDate = new Date(review.weekEndDate);
                 const midWeekDate = new Date(startDate.getTime() + 3 * 24 * 60 * 60 * 1000);
@@ -434,6 +464,13 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
                 );
               })}
             </div>
+          )}
+          {isWideScreen && (
+            <ExpandReviewsButton
+              title="每周回顾"
+              remaining={sortedWeeklyReviews.length - visibleWeeklyReviews.length}
+              onClick={() => expandWideScreenReviews('weekly')}
+            />
           )}
 
           <SectionTitle title="最新记录" onAdd={handleAddCurrentDaily} />
@@ -496,15 +533,22 @@ export const ReviewHubView: React.FC<ReviewHubViewProps> = ({
                   </div>
                 );
               })}
-              {visibleCount < sortedDailyReviews.length && (
-                <div ref={observerTarget} data-archive-loader className="h-10 w-full flex items-center justify-center">
+              {!isWideScreen && hasMoreDailyReviews && (
+                <div ref={observerTarget} className="h-10 w-full flex items-center justify-center">
                   <span className="loading loading-spinner text-stone-300">加载中...</span>
                 </div>
               )}
             </div>
           )}
+          {isWideScreen && (
+            <ExpandReviewsButton
+              title="每日回顾"
+              remaining={sortedDailyReviews.length - visibleDailyReviews.length}
+              onClick={() => expandWideScreenReviews('daily')}
+            />
+          )}
 
-          {visibleCount >= sortedDailyReviews.length && sortedDailyReviews.length > 0 && (
+          {!hasMoreDailyReviews && sortedDailyReviews.length > 0 && (
             <div className="text-center mt-10 text-stone-300 text-xs">
               已到档案末尾
             </div>

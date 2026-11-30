@@ -76,6 +76,8 @@ Update 2026-11-10: The sponsorship style editor uses a wider desktop canvas, two
 
 Update 2026-11-10: Achievement Bottle uses a wide-screen two-column workspace with a constrained bottle column, a right-side ledger detail pane and a neutral title bar; narrow screens retain the bottle-first flow.
 
+Update 2026-11-30: Wide-screen Chronicle starts with two monthly, four weekly, and ten daily reviews. Each section expands independently with its own button.
+
 Update 2026-11-09: Wide-screen workspace menus use 时间线/bento and chronicle/memoir. Todo-list selection stays on a floating edge button. Record removes its desktop daily sidebar. Below 1200px, the original headers, floating controls, rolling month calendar and date-picker flow remain in use.
 
 Update 2026-11-09: Desktop scene, loose-todo, archive, index and settings cards use height-aware columns to reduce empty space while keeping each card intact. Todo parent/subtask groups stay together; compact todo mode and phone card layouts retain their existing sizes.
