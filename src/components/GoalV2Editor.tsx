@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.tsx
+ * @updated 2026-11-30: Supports adding progress items without editing the existing goal fields.
  * @updated 2026-11-30: Clears stage schedules and synchronizes generated dates when their statistics range changes.
  * @updated 2026-11-30: Lets each record metric include matching records across domains.
  * @updated 2026-11-30: Prefills the creation scope and keeps all form fields reachable in the scrollable editor.
@@ -41,6 +42,7 @@ interface GoalV2EditorProps {
   checkTemplates: CheckTemplate[];
   logs: Log[];
   focusItemId?: string;
+  addItems?: boolean;
   onSave: (goal: GoalV2) => void;
   onCancel: () => void;
 }
@@ -89,7 +91,7 @@ const makeItem = (kind: GoalItem['kind'], order: number): GoalItem => {
 };
 
 const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none focus:border-stone-500';
-export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId, scopes, categories, todos, todoCategories, checkTemplates, logs, focusItemId, onSave, onCancel }) => {
+export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId, scopes, categories, todos, todoCategories, checkTemplates, logs, focusItemId, addItems = false, onSave, onCancel }) => {
   const today = new Date();
   const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const [title, setTitle] = useState(goal?.title || '');
@@ -97,7 +99,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
   const [startDigits, setStartDigits] = useState(dateDigits(goal?.startDate || todayString));
   const [endDigits, setEndDigits] = useState(dateDigits(goal?.endDate || todayString));
   const [motivation, setMotivation] = useState(goal?.motivation || '');
-  const [items, setItems] = useState<GoalItem[]>(goal?.items || []);
+  const [items, setItems] = useState<GoalItem[]>(addItems ? [] : goal?.items || []);
   const [phaseDateDrafts, setPhaseDateDrafts] = useState<Record<string, Record<string, Partial<Record<'startDate' | 'endDate', string>>>>>({});
   const [itemDateDrafts, setItemDateDrafts] = useState<Record<string, { start?: string; end?: string }>>({});
   const [todoQuery, setTodoQuery] = useState('');
@@ -105,6 +107,8 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
   const [error, setError] = useState('');
   const visibleItems = focusItemId ? items.filter((item) => item.id === focusItemId) : items;
   const editingItem = visibleItems[0];
+  const heading = addItems ? '添加推进项' : focusItemId ? '编辑推进项' : goal ? '编辑目标' : '新建目标';
+  const existingItems = addItems ? goal?.items ?? [] : [];
   useEffect(() => {
     const unregisterBack = registerHardwareBackHandler(() => {
       onCancel();
@@ -261,7 +265,8 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
       ...(goal || { id: newId(), status: 'active' as const, createdAt: now, order: Date.now(), schemaVersion: 2 as const }),
       title: title.trim(), scopeId, startDate, endDate, motivation: motivation.trim() || undefined,
       items: items.map((item, index) => {
-        if (item.kind === 'manual_milestone') return { ...item, order: index };
+        const order = existingItems.length + index;
+        if (item.kind === 'manual_milestone') return { ...item, order };
         const draft = itemDateDrafts[item.id];
         const previousGoalDates = goal ?? { startDate: todayString, endDate: todayString };
         const range = getItemRange(item);
@@ -269,12 +274,13 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         const withAllocatedTargets = adjusted.kind === 'log_metric' && adjusted.checkpoints?.length
           ? { ...adjusted, checkpoints: allocateGoalMetricCheckpoints({ ...adjusted, ...range }) }
           : adjusted;
-        return { ...withAllocatedTargets, order: index,
+        return { ...withAllocatedTargets, order,
           startDate: draft?.start !== undefined ? (draft.start ? asDate(draft.start) : undefined) : item.startDate,
           endDate: draft?.end !== undefined ? (draft.end ? asDate(draft.end) : undefined) : item.endDate };
       }), updatedAt: now, schemaVersion: 2
     };
-    const validationError = validateGoalV2(next);
+    next.items = [...existingItems, ...next.items];
+    const validationError = validateGoalV2(next, addItems);
     if (validationError) return setError(validationError);
     onSave(next);
   };
@@ -301,15 +307,15 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
 
   return (
     <div className="record-detail-modal-backdrop fixed inset-0 z-[220] flex animate-fadeIn items-end justify-center bg-stone-900/40 pb-[env(safe-area-inset-bottom)] md:items-center md:pb-0" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
-      <div className="record-detail-modal relative flex h-[85vh] w-full animate-slideUp flex-col overflow-hidden rounded-t-[2rem] bg-[#faf9f6] shadow-2xl md:h-auto md:max-h-[85vh] md:max-w-2xl md:rounded-3xl" role="dialog" aria-modal="true" aria-label={focusItemId ? `编辑推进项：${editingItem?.title || ''}` : goal ? '编辑目标' : '新建目标'} onMouseDown={(event) => event.stopPropagation()}>
+      <div className="record-detail-modal relative flex h-[85vh] w-full animate-slideUp flex-col overflow-hidden rounded-t-[2rem] bg-[#faf9f6] shadow-2xl md:h-auto md:max-h-[85vh] md:max-w-2xl md:rounded-3xl" role="dialog" aria-modal="true" aria-label={focusItemId ? heading + '：' + (editingItem?.title || '') : heading} onMouseDown={(event) => event.stopPropagation()}>
         <header className="record-detail-modal-header flex shrink-0 items-center justify-between border-b border-stone-100 bg-white/50 p-5 md:p-6">
           <button type="button" onClick={onCancel} className="-ml-2 rounded-full p-2 text-stone-500 transition-colors hover:bg-stone-100" aria-label="关闭"><X size={22} /></button>
-          <div className="flex min-w-0 flex-col items-center text-center"><h2 className="truncate font-serif text-lg font-semibold text-stone-900">{focusItemId ? '编辑推进项' : goal ? '编辑目标' : '新建目标'}</h2>{focusItemId && <span className="mt-0.5 max-w-48 truncate text-[11px] text-stone-400">{editingItem?.title}</span>}</div>
-          <button type="button" onClick={save} className="-mr-2 rounded-full p-2 text-stone-700 transition-colors hover:bg-stone-100" aria-label={focusItemId ? '保存推进项' : '保存目标'}><Check size={21} strokeWidth={2.4} /></button>
+          <div className="flex min-w-0 flex-col items-center text-center"><h2 className="truncate font-serif text-lg font-semibold text-stone-900">{heading}</h2>{focusItemId && <span className="mt-0.5 max-w-48 truncate text-[11px] text-stone-400">{editingItem?.title}</span>}</div>
+          <button type="button" onClick={save} className="-mr-2 rounded-full p-2 text-stone-700 transition-colors hover:bg-stone-100" aria-label={addItems || focusItemId ? '保存推进项' : '保存目标'}><Check size={21} strokeWidth={2.4} /></button>
         </header>
         {error && <p role="alert" className="shrink-0 border-b border-stone-200 px-6 py-2 text-sm text-red-700">{error}</p>}
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 no-scrollbar">
-        {!focusItemId && <section className="grid gap-4 border-b border-stone-200 py-5 md:grid-cols-2">
+        {!addItems && !focusItemId && <section className="grid gap-4 border-b border-stone-200 py-5 md:grid-cols-2">
           <label className="text-xs text-stone-500">目标名称<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className={fieldClass} /></label>
           <div><label className="mb-1 block text-xs text-stone-500">所属领域</label><CustomSelect value={scopeId} options={scopes.filter((scope) => !scope.isArchived).map((scope) => ({ value: scope.id, label: scope.name }))} onChange={setScopeId} ariaLabel="所属领域" /></div>
           <label className="text-xs text-stone-500">开始日期<input inputMode="numeric" maxLength={8} placeholder="YYYYMMDD" value={startDigits} onChange={(event) => setStartDigits(event.target.value.replace(/\D/g, '').slice(0, 8))} className={fieldClass} /></label>

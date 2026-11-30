@@ -1,5 +1,6 @@
 /**
  * @file GoalDetailView.tsx
+ * @updated 2026-11-30: Keeps the add action available on populated progress-item lists.
  * @updated 2026-11-30: Validates independent item dates against the modified goal period.
  * @input Goal container, unified evaluation and source data
  * @output Independent goal detail with always-editable container fields and aggregated item visuals
@@ -18,7 +19,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { resolveGoalItemDates } from '../utils/goalMetricCheckpoints';
-import { ChevronLeft, ChevronRight, Palette, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Palette, Pencil, Plus } from 'lucide-react';
 import type { ActivityStatisticPaletteId, GoalItem, GoalV2, Scope, TodoItem } from '../types';
 import type { GoalEvaluation, GoalItemEvaluation } from '../utils/goalEvaluation';
 import { CustomSelect } from '../components/CustomSelect';
@@ -43,6 +44,7 @@ interface Props {
   scopes: Scope[];
   todos: TodoItem[];
   onEditItem: (itemId: string) => void;
+  onAddItem: () => void;
   onUpdateGoal: (patch: Partial<GoalV2>) => void;
   onDelete: () => void;
   onArchive: () => void;
@@ -193,7 +195,7 @@ const GoalDetailsEditor: React.FC<{
   </div>;
 };
 
-export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, scopes, todos, onEditItem, onUpdateGoal, onDelete, onArchive, onUpdateItem, onToggleTodo }) => {
+export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, scopes, todos, onEditItem, onAddItem, onUpdateGoal, onDelete, onArchive, onUpdateItem, onToggleTodo }) => {
   const [tab, setTab] = useState<Tab>(() => goal.title.trim() ? '推进项' : '细节');
   const [draft, setDraft] = useState<GoalDetailDraft>({ title: goal.title, scopeId: goal.scopeId, startDate: dateDigits(goal.startDate), endDate: dateDigits(goal.endDate), motivation: goal.motivation || '' });
   const [detailsError, setDetailsError] = useState('');
@@ -340,7 +342,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     <section className="min-w-0">
       <div className="mb-4"><p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-stone-400">01 / Identity</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-stone-900">基本信息</h2></div>
       <GoalDetailsEditor draft={draft} scopes={scopes} error={detailsError} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onSelectChange={(patch) => { const next = { ...draft, ...patch }; setDraft(next); saveDetails(next); }} onBlur={() => saveDetails()} />
-      {!goal.items.length && <button type="button" onClick={() => onEditItem('')} className="mt-5 border-b border-stone-300 py-2 text-sm text-stone-700">+ 添加第一条推进项</button>}
+      {!goal.items.length && <button type="button" onClick={onAddItem} className="mt-5 border-b border-stone-300 py-2 text-sm text-stone-700">+ 添加第一条推进项</button>}
     </section>
 
     <section className="min-w-0">
@@ -355,6 +357,11 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     </div>}
 
     {tab === '推进项' && <section className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
+      <div className="flex justify-end lg:col-span-2">
+        <button type="button" onClick={onAddItem} className="flex min-h-11 items-center gap-1.5 text-sm text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500">
+          <Plus aria-hidden="true" size={16} />添加推进项
+        </button>
+      </div>
       {itemResults.map(({ item, result }, index) => {
         const isDurationLimit = item.kind === 'log_metric' && item.metric === 'duration_limit';
         const isSingleMilestone = item.kind === 'manual_milestone' && item.inputType === 'boolean';
@@ -376,7 +383,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
           {renderEvidence(item, result, color)}
         </article>;
       })}
-      {!itemResults.length && <div className="py-12 text-center lg:col-span-2"><p className="text-sm text-stone-600">尚未添加推进项</p><button type="button" onClick={() => onEditItem('')} className="mt-2 min-h-11 text-sm text-stone-800 underline underline-offset-4">添加推进项</button></div>}
+      {!itemResults.length && <p className="py-12 text-center text-sm text-stone-600 lg:col-span-2">尚未添加推进项</p>}
     </section>}
 
     {tab === '进度构成' && <section className="w-full space-y-8">
