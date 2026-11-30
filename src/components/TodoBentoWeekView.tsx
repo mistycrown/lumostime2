@@ -1,5 +1,6 @@
 /**
  * @file TodoBentoWeekView.tsx
+ * @updated 2026-11-30: Lets the all-items grid grow with its rows inside the week scroll area.
  * @updated 2026-11-30: Hides mobile navigation while the display settings popup is open.
  * @updated 2026-11-25: Adds an always-visible icon switch between focus and calendar in the leading cell.
  * @updated 2026-11-25: Resolves completed styling from each entry's own occurrence date.
@@ -698,7 +699,7 @@ export const TodoBentoWeekView: React.FC<TodoBentoWeekViewProps> = ({
               ref={weekSwipeSurfaceRef}
               key={selectedWeekId}
               data-week-id={selectedWeekId}
-              className={`grid min-w-full flex-1 grid-cols-2 ${displayMode === 'all' ? 'min-h-full' : 'min-h-0'} grid-rows-4`}
+              className={`grid min-w-full grid-cols-2 ${displayMode === 'all' ? 'min-h-full flex-none' : 'min-h-0 flex-1 grid-rows-4'}`}
               style={displayMode === 'all' ? { gridTemplateRows: 'repeat(4, minmax(10rem, auto))' } : undefined}
             >
               {focusCellTab === 'focus' ? (

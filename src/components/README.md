@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-30: The two-column Todo week grid grows to fit each row's tasks in all-items mode and scrolls as a whole.
+
 Update 2026-11-30: Full-screen display settings for the Todo list, Bento week, and month views hide the mobile bottom navigation until the settings close.
 
 Update 2026-11-30: The Chronicle todo sidebar hides abandoned tasks and pending children of abandoned parents. The schedule canvas hides their plan blocks and stale blocks from deleted tasks while preserving actual records.
