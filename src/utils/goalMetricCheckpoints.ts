@@ -1,5 +1,6 @@
 /**
  * @file goalMetricCheckpoints.ts
+ * @updated 2026-11-30: Extends generated todo schedules with their configured default quota.
  * @updated 2026-11-30: Aligns calendar-generated stages with the effective statistics range.
  * @input A metric target, inclusive date ranges, and an optional calendar period
  * @output Natural-week or natural-month checkpoint ranges and prorated targets
@@ -104,6 +105,10 @@ export function syncGoalItemSchedule(item: GoalItem, previous: DateRange, next: 
   }
   if (item.kind === 'habit_rate' && item.phasePeriod && item.phases?.length) {
     return { ...item, phases: resizeCalendarStages(item.phases, previous, next, item.phasePeriod, (stage) => stage) };
+  }
+  if (item.kind === 'todo_project' && item.mode === 'filter_count' && item.checkpointPeriod && !item.checkpointDatesFixed && item.checkpoints?.length) {
+    const targetValue = item.checkpointTargetValue ?? 1;
+    return { ...item, checkpoints: resizeCalendarStages(item.checkpoints, previous, next, item.checkpointPeriod, (stage) => ({ ...stage, targetValue })) };
   }
   return item;
 }

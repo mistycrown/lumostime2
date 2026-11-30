@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GoalV2, Log } from '../types';
-import { evaluateGoal } from './goalEvaluation';
+import { evaluateGoal, previewTodoProjectMatches } from './goalEvaluation';
 import { buildGoalLogAssociations } from './goalLogAssociations';
 import { splitGoalMetricCheckpoints } from './goalMetricCheckpoints';
 
@@ -65,6 +65,34 @@ describe('evaluateGoal', () => {
     const todos = [{ id: 'done', title: 'Task', categoryId: 'todo-category', isCompleted: true, completedAt: '2026-01-02T12:00:00.000Z', defaultScopeIds: ['scope'] }];
     const result = evaluateGoal(makeGoal([item]), { logs: [], todos }, new Date('2026-01-02T13:00:00'));
     expect(result.items[0].current).toBe(0);
+  });
+
+  it('distinguishes expression matches from counted completions and groups them by stage', () => {
+    const item = {
+      id: 'tasks', title: 'Tasks', kind: 'todo_project', mode: 'filter_count', targetValue: 6, filterExpression: '@写作', weight: 1, order: 0,
+      checkpoints: [
+        { id: 'first', title: 'First', startDate: '2026-01-01', endDate: '2026-01-07', targetValue: 2 },
+        { id: 'second', title: 'Second', startDate: '2026-01-08', endDate: '2026-01-14', targetValue: 3 }
+      ]
+    } satisfies GoalV2['items'][number];
+    const base = { title: '写作', categoryId: 'todo-category', isCompleted: true, completedAt: '2026-01-02T12:00:00', defaultScopeIds: ['scope'] };
+    const todos = [
+      { ...base, id: 'first' },
+      { ...base, id: 'second', completedAt: '2026-01-08T00:00:00' },
+      { ...base, id: 'outside', completedAt: '2026-02-01T12:00:00' },
+      { ...base, id: 'pending', isCompleted: false, completedAt: undefined },
+      { ...base, id: 'other-scope', defaultScopeIds: ['other'] },
+      { ...base, id: 'wrong-title', title: '阅读' }
+    ];
+    const goal = makeGoal([item]);
+    expect(previewTodoProjectMatches(goal.scopeId, item, { todos }, goal)).toEqual({ matched: 5, completed: 2 });
+    const { items: [result] } = evaluateGoal(goal, { logs: [], todos }, new Date('2026-01-09T12:00:00'));
+    expect(result.current).toBe(2);
+    expect(result.details.leafTodoIds).toEqual(['first', 'second']);
+    expect(result.details.checkpoints).toMatchObject([
+      { current: 1, targetValue: 2, isCurrent: false },
+      { current: 1, targetValue: 3, isCurrent: true }
+    ]);
   });
 
   it('returns bounded period aggregates rather than retaining one detail row per log', () => {

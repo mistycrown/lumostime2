@@ -1,5 +1,6 @@
 /**
  * @file goalValidation.ts
+ * @updated 2026-11-30: Validates calendar schedules and default quotas for filtered todo stages.
  * @updated 2026-11-30: Validates schedule settings for dated progress items.
  * @updated 2026-11-30: Validates the optional goal scope requirement for log metrics.
  * @input Untrusted goal containers from editors, AI proposals or synchronization
@@ -49,6 +50,9 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
     } else if (item.kind === 'todo_project') {
       if (item.filterTodoCategories !== undefined && (!Array.isArray(item.filterTodoCategories) || item.filterTodoCategories.some((id) => !text(id)))) return '待办分类筛选无效';
       if (item.mode === 'bound_parent_todo' ? !text(item.parentTodoId) : item.mode !== 'filter_count' || !positive(item.targetValue)) return '请选择父待办或设置正数统计目标';
+      if (item.checkpointPeriod !== undefined && item.checkpointPeriod !== 'week' && item.checkpointPeriod !== 'month') return '待办分段周期无效';
+      if (item.checkpointDatesFixed !== undefined && typeof item.checkpointDatesFixed !== 'boolean') return '分段日期设置无效';
+      if (item.checkpointTargetValue !== undefined && (!positive(item.checkpointTargetValue) || !Number.isInteger(item.checkpointTargetValue))) return '阶段默认完成数须为正整数';
     } else if (item.kind === 'habit_rate') {
       if (item.phasePeriod !== undefined && item.phasePeriod !== 'week' && item.phasePeriod !== 'month') return '日课分段周期无效';
       if (!text(item.habitId) || !finite(item.targetRate) || item.targetRate < 0.01 || item.targetRate > 1) return '请选择日课，目标达成率须为 1% 至 100%';

@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.tsx
+ * @updated 2026-11-30: Edits staged todo quotas and previews filter matches and counted completions.
  * @updated 2026-11-30: Supports adding progress items without editing the existing goal fields.
  * @updated 2026-11-30: Clears stage schedules and synchronizes generated dates when their statistics range changes.
  * @updated 2026-11-30: Lets each record metric include matching records across domains.
@@ -21,7 +22,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log, HabitRateGoalItem, LogMetricGoalItem } from '../types';
+import { GoalItem, GoalV2, GoalMetric, Scope, Category, TodoItem, TodoCategory, CheckTemplate, Log, HabitRateGoalItem, LogMetricGoalItem, TodoProjectGoalItem, GoalMetricCheckpoint } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { GoalCheckbox } from './GoalCheckbox';
 import { GoalPhaseEditor } from './GoalPhaseEditor';
@@ -29,7 +30,7 @@ import { GoalQuotaCurve } from './GoalQuotaCurve';
 import { formatGoalHours } from './GoalLimitUsage';
 import { GOAL_QUOTA_WEIGHT, isGoalCalendarDate, validateGoalV2 } from '../utils/goalValidation';
 import { allocateGoalMetricCheckpoints, resolveGoalItemDates, splitGoalMetricCheckpoints, syncGoalItemSchedule } from '../utils/goalMetricCheckpoints';
-import { createGoalMetricLogMatcher, evaluateGoalHabit } from '../utils/goalEvaluation';
+import { createGoalMetricLogMatcher, evaluateGoalHabit, previewTodoProjectMatches } from '../utils/goalEvaluation';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
 interface GoalV2EditorProps {
@@ -160,14 +161,14 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
     ? { ...item, stages: item.stages?.map((stage) => stage.id === stageId ? { ...stage, ...patch } : stage) }
     : item));
 
-  const renderPhaseEditor = (item: LogMetricGoalItem | HabitRateGoalItem) => {
+  const renderPhaseEditor = (item: LogMetricGoalItem | HabitRateGoalItem | TodoProjectGoalItem) => {
     const phases = item.kind === 'habit_rate' ? item.phases : item.checkpoints;
     const dateDrafts = phaseDateDrafts[item.id] || {};
     const range = getItemRange(item);
     const validRange = isGoalCalendarDate(range.startDate) && isGoalCalendarDate(range.endDate) && range.startDate <= range.endDate;
     const allocated = item.kind === 'log_metric'
       ? allocateGoalMetricCheckpoints({ ...item, ...range })?.map((phase) => ({ ...phase, quota: formatCheckpointQuota(item, phase.targetValue) }))
-      : validRange && item.habitId && phases?.length
+      : item.kind === 'habit_rate' && validRange && item.habitId && phases?.length
         ? evaluateGoalHabit(range, { ...item, ...range }, { checkTemplates }, today).details.habit?.phases.map((phase) => ({
           ...phase, quota: phase.scheduled > 0 ? phase.required + ' / ' + phase.scheduled + ' 次' : '暂无计划'
         }))
@@ -182,14 +183,21 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
       if (entry.kind === 'log_metric') return { ...entry, checkpoints: entry.checkpoints?.map(updateWeight) };
       return entry;
     }));
-    const updatePhase = (id: string, patch: Partial<Pick<NonNullable<HabitRateGoalItem['phases']>[number], 'title' | 'startDate' | 'endDate'>>) => {
+    const updatePhase = (id: string, patch: Partial<Pick<GoalMetricCheckpoint, 'title' | 'startDate' | 'endDate' | 'targetValue'>>) => {
       if (item.kind === 'habit_rate') updateItem(item.id, { phases: item.phases?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
       else updateItem(item.id, { checkpoints: item.checkpoints?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
     };
 
     return <GoalPhaseEditor heading={item.kind === 'habit_rate' ? '分阶段统计' : '分段配额'}
       description={item.kind === 'log_metric' ? (item.checkpointPeriod ? '默认完整周期等额，首尾不足一个周期时按覆盖天数折算。' : '默认按阶段天数比例分配。') : undefined}
-      allocationControl={allocated && allocated.length > 1
+      allocationControl={item.kind === 'todo_project' ? <label className="block max-w-40 text-xs text-stone-600">
+        每阶段默认完成数
+        <input type="number" min="1" step="1" value={item.checkpointTargetValue ?? 1}
+          onChange={(event) => {
+            const target = Number(event.target.value);
+            updateItem(item.id, { checkpointTargetValue: target });
+          }} className={fieldClass} />
+      </label> : allocated && allocated.length > 1
         ? <GoalQuotaCurve stages={allocated} onChange={updateQuotaWeights} onReset={() => updateQuotaWeights()} />
         : undefined}
       phases={phases} dateDrafts={dateDrafts}
@@ -199,7 +207,11 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         const previousWeights = new Map(phases?.map((phase) => [phase.startDate + '/' + phase.endDate, phase.quotaWeight]));
         const generated = segments.map((phase) => ({ ...phase, id: newId(), quotaWeight: previousWeights.get(phase.startDate + '/' + phase.endDate) }));
         if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: period, phases: generated });
-        else updateItem(item.id, { checkpointPeriod: period, checkpointDatesFixed: undefined, checkpoints: generated.map((phase) => ({ ...phase, targetValue: item.targetValue })) });
+        else {
+          const targetValue = item.kind === 'todo_project' ? item.checkpointTargetValue ?? 1 : item.targetValue;
+          if (!Number.isFinite(targetValue) || targetValue <= 0 || (item.kind === 'todo_project' && !Number.isInteger(targetValue))) return setError('阶段默认完成数须为正整数');
+          updateItem(item.id, { checkpointPeriod: period, checkpointDatesFixed: undefined, checkpoints: generated.map((phase) => ({ ...phase, targetValue })) });
+        }
         setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: {} }));
         setError('');
       }}
@@ -207,7 +219,11 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         if (!validDate(dateDigits(range.startDate)) || !validDate(dateDigits(range.endDate)) || range.startDate > range.endDate) return setError('请先设置有效的统计区间');
         const phase = { ...range, id: newId(), title: '阶段 ' + ((phases?.length || 0) + 1) };
         if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: undefined, phases: [...(item.phases || []), phase] });
-        else updateItem(item.id, { checkpointDatesFixed: true, checkpoints: [...(item.checkpoints || []), { ...phase, targetValue: item.targetValue }] });
+        else {
+          const targetValue = item.kind === 'todo_project' ? item.checkpointTargetValue ?? 1 : item.targetValue;
+          if (!Number.isFinite(targetValue) || targetValue <= 0 || (item.kind === 'todo_project' && !Number.isInteger(targetValue))) return setError('阶段默认完成数须为正整数');
+          updateItem(item.id, { checkpointDatesFixed: true, checkpoints: [...(item.checkpoints || []), { ...phase, targetValue }] });
+        }
         setError('');
       }}
       onRemove={(id) => {
@@ -237,6 +253,14 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         }
       }}
       renderStats={(id) => {
+        if (item.kind === 'todo_project') {
+          const phase = item.checkpoints?.find((entry) => entry.id === id);
+          return phase && <label className="mt-3 block max-w-40 text-xs text-stone-600">
+            阶段目标完成数
+            <input type="number" min="1" step="1" value={phase.targetValue || ''}
+              onChange={(event) => updatePhase(id, { targetValue: Number(event.target.value) })} className={fieldClass} />
+          </label>;
+        }
         const quotaLabel = quotasById.get(id);
         if (!quotaLabel) return null;
         return <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-stone-600" aria-label={'自动计算的本阶段配额：' + quotaLabel}>
@@ -244,6 +268,23 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         </div>;
       }}
     />;
+  };
+
+  const renderTodoFilter = (item: TodoProjectGoalItem) => {
+    const range = getItemRange(item);
+    const validRange = isGoalCalendarDate(range.startDate) && isGoalCalendarDate(range.endDate) && range.startDate <= range.endDate;
+    const { matched, completed } = previewTodoProjectMatches(scopeId, item, { categories, scopes, todos, todoCategories }, validRange ? range : undefined);
+    return <>
+      <label className="mt-3 block text-xs text-stone-600">
+        筛选表达式
+        <input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} placeholder="#标签 %领域 @待办" className={fieldClass} />
+      </label>
+      <div aria-live="polite" className="my-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-stone-600">
+        <p>符合筛选式 <span className="font-medium tabular-nums text-stone-800">{matched}</span> 个待办</p>
+        <p>统计区间内计入 <span className="font-medium tabular-nums text-stone-800">{completed ?? '—'}</span> 个已完成待办</p>
+      </div>
+      {renderPhaseEditor(item)}
+    </>;
   };
 
   const save = () => {
@@ -256,7 +297,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
     if (!items.length) return setError('至少添加一条推进项');
     const invalidItemDate = items.some((item) => Object.values(itemDateDrafts[item.id] || {}).some((digits) => digits !== undefined && digits !== '' && !validDate(digits)));
     const invalidPhaseDate = items.some((item) => {
-      const phases = item.kind === 'habit_rate' ? item.phases : item.kind === 'log_metric' ? item.checkpoints : undefined;
+      const phases = item.kind === 'habit_rate' ? item.phases : item.kind === 'manual_milestone' ? undefined : item.checkpoints;
       return phases?.some((phase) => Object.values(phaseDateDrafts[item.id]?.[phase.id] || {}).some((digits) => !validDate(digits)));
     });
     if (invalidItemDate || invalidPhaseDate) return setError('请填写有效的 8 位日期');
@@ -355,7 +396,7 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
                 {renderPhaseEditor(item)}
               </div>}
               {item.kind === 'todo_project' && <div className="mt-3 space-y-3"><div className="grid gap-3 md:grid-cols-2"><CustomSelect value={item.mode} options={[{ value: 'bound_parent_todo', label: '绑定父待办' }, { value: 'filter_count', label: '筛选已完成待办数' }]} onChange={(mode) => updateItem(item.id, mode === 'bound_parent_todo' ? { mode: 'bound_parent_todo', parentTodoId: undefined } : { mode: 'filter_count', targetValue: item.targetValue || 1 })} ariaLabel="任务项目模式" />{item.mode === 'bound_parent_todo' ? <><input value={todoQuery} onChange={(event) => setTodoQuery(event.target.value)} placeholder="搜索父待办" className={fieldClass} /><CustomSelect value={todoCategoryId} options={[{ value: 'all', label: '全部分类' }, ...todoCategories.map((category) => ({ value: category.id, label: category.name }))]} onChange={setTodoCategoryId} ariaLabel="待办分类" /><CustomSelect value={item.parentTodoId || ''} options={filteredRootTodos.map((todo) => ({ value: todo.id, label: `${todo.title} · ${todoCategories.find((category) => category.id === todo.categoryId)?.name || '未分类'}` }))} onChange={(parentTodoId) => updateItem(item.id, { parentTodoId })} ariaLabel="绑定父待办" placeholder="选择父待办" /></> : <label className="text-[11px] text-stone-400">目标完成数<input type="number" min="1" value={item.targetValue || ''} onChange={(event) => updateItem(item.id, { targetValue: Number(event.target.value) })} className={fieldClass} /></label>}</div>{item.mode === 'bound_parent_todo' && item.parentTodoId && <p className="text-xs text-stone-500">当前叶任务 {(() => { const leaves = todoTree(item.parentTodoId); return `${leaves.filter((todo) => todo.isCompleted).length} / ${leaves.length}`; })()}</p>}</div>}
-              {item.kind === 'todo_project' && item.mode === 'filter_count' && <label className="mt-3 block text-[11px] text-stone-400">筛选表达式<input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} className={fieldClass} /></label>}
+              {item.kind === 'todo_project' && item.mode === 'filter_count' && renderTodoFilter(item)}
               {item.kind === 'habit_rate' && <div className="mt-3 space-y-5">
                 <div className="grid gap-3 md:grid-cols-2"><CustomSelect value={item.habitId} options={habits} onChange={(habitId) => updateItem(item.id, { habitId })} ariaLabel="绑定日课" placeholder="选择日课" /><label className="text-[11px] text-stone-500">目标保持率（%）<input type="number" min="1" max="100" value={Math.round(item.targetRate * 100)} onChange={(event) => updateItem(item.id, { targetRate: Number(event.target.value) / 100 })} className={fieldClass} /></label></div>
                 {renderPhaseEditor(item)}

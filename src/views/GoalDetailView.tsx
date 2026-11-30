@@ -1,5 +1,6 @@
 /**
  * @file GoalDetailView.tsx
+ * @updated 2026-11-30: Shows dates and counted completions for filtered todo stages.
  * @updated 2026-11-30: Lays out metric stages in two columns on wide screens.
  * @updated 2026-11-30: Keeps the add action available on populated progress-item lists.
  * @updated 2026-11-30: Validates independent item dates against the modified goal period.
@@ -249,7 +250,15 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     const details = result.details;
     if (item.mode === 'filter_count') return <>
       <CountedTodoList todoIds={details.leafTodoIds} todos={todos} />
-      {details.checkpoints && details.checkpoints.length > 0 && <div role="img" aria-label={item.title + '阶段完成度'} className="mt-4 flex h-8 items-end gap-1.5">{details.checkpoints.map((checkpoint) => <div key={checkpoint.id} className={`min-w-1 flex-1 rounded-t-sm ${checkpoint.behind ? 'bg-amber-600/70' : 'bg-stone-500/70'}`} style={{ height: `${Math.max(6, Math.min(100, checkpoint.progress))}%` }} />)}</div>}
+      {Boolean(details.checkpoints?.length) && <ul aria-label={item.title + '阶段完成度'} className={'mt-4 grid gap-x-10 gap-y-3 ' + ((details.checkpoints?.length ?? 0) > 1 ? 'lg:grid-cols-2' : '')}>
+        {details.checkpoints?.map((checkpoint) => <li key={checkpoint.id} className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-stone-600">
+            <span>{checkpoint.title} · {checkpoint.startDate} – {checkpoint.endDate}</span>
+            <span className="tabular-nums">{checkpoint.current} / {checkpoint.targetValue} 项</span>
+          </div>
+          <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-stone-100"><div className={'h-full rounded-full ' + (checkpoint.behind ? 'bg-amber-600/70' : '')} style={{ width: checkpoint.progress + '%', backgroundColor: checkpoint.behind ? undefined : color }} /></div>
+        </li>)}
+      </ul>}
     </>;
     const leafIds = details.leafTodoIds || [];
     const abandonedCount = details.abandonedTodoIds?.length || 0;
@@ -367,7 +376,7 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
         const isDurationLimit = item.kind === 'log_metric' && item.metric === 'duration_limit';
         const isSingleMilestone = item.kind === 'manual_milestone' && item.inputType === 'boolean';
         const stageCount = isDurationLimit ? result.details.stages?.length : result.details.checkpoints?.length;
-        const spansColumns = item.kind === 'habit_rate' || (item.kind === 'log_metric' && (stageCount ?? 0) > 1);
+        const spansColumns = item.kind === 'habit_rate' || ((item.kind === 'log_metric' || (item.kind === 'todo_project' && item.mode === 'filter_count')) && (stageCount ?? 0) > 1);
         const color = getItemColor(index);
         return <article key={item.id} className={'min-w-0 border-b border-stone-200 pb-5 ' + (spansColumns ? 'lg:col-span-2' : '')}>
           <div className="flex items-start justify-between gap-3">

@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-30: Stores calendar generation and default quotas for filtered todo stages.
  * @updated 2026-11-30: Distinguishes calendar-generated schedules from manually dated goal stages.
  * @updated 2026-11-30: Lets log metric goal items opt out of the goal's implicit scope filter.
  * @updated 2026-11-27: Adds an optional relative quota weight to metric checkpoints.
@@ -378,6 +379,9 @@ export interface TodoProjectGoalItem extends GoalItemBase {
   endDate?: string;
   filterExpression?: string;
   filterTodoCategories?: string[];
+  checkpointPeriod?: 'week' | 'month';
+  checkpointDatesFixed?: boolean;
+  checkpointTargetValue?: number;
   checkpoints?: GoalMetricCheckpoint[];
 }
 

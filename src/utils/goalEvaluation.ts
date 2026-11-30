@@ -1,5 +1,6 @@
 /**
  * @file goalEvaluation.ts
+ * @updated 2026-11-30: Shares filtered todo matches and in-range completions with the editor.
  * @updated 2026-11-30: Shares log matching across evaluation, editor previews and timeline links.
  * @input GoalV2 plus logs, todos, filters and daily-review context
  * @output One authoritative progress, phase summary and lifecycle result for a v2 goal
@@ -362,6 +363,30 @@ const descendants = (parentId: string, todos: TodoItem[]): TodoItem[] => {
   return result;
 };
 
+const selectTodoProjectMatches = (scopeId: string, item: Extract<GoalItem, { kind: 'todo_project' }>, context: Omit<GoalEvaluationContext, 'logs'>) => {
+  const expression = item.filterExpression?.trim();
+  const condition = expression ? parseFilterExpression(expression) : undefined;
+  const filterContext = { categories: context.categories || [], scopes: context.scopes || [], todoCategories: context.todoCategories || [] };
+  const matched = context.todos.filter((todo) => condition
+    ? matchesTodoFilter(todo, condition, filterContext)
+    : !item.filterTodoCategories?.length || item.filterTodoCategories.includes(todo.categoryId));
+  const completed = matched.flatMap((todo) => {
+    if (!todo.isCompleted || todo.abandonedAt || !todo.completedAt || !todo.defaultScopeIds?.includes(scopeId)) return [];
+    const timestamp = Date.parse(todo.completedAt);
+    return Number.isFinite(timestamp) ? [{ id: todo.id, timestamp }] : [];
+  });
+  return { matched, completed };
+};
+
+const completedTodosInWindow = (completed: ReturnType<typeof selectTodoProjectMatches>['completed'], window: DateWindow) => (
+  completed.filter(({ timestamp }) => timestamp >= window.start && timestamp < window.end)
+);
+
+export function previewTodoProjectMatches(scopeId: string, item: Extract<GoalItem, { kind: 'todo_project' }>, context: Omit<GoalEvaluationContext, 'logs'>, range?: Pick<GoalV2, 'startDate' | 'endDate'>) {
+  const { matched, completed } = selectTodoProjectMatches(scopeId, item, context);
+  return { matched: matched.length, completed: range ? completedTodosInWindow(completed, dateWindow(range.startDate, range.endDate)).length : null };
+}
+
 const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo_project' }>, context: GoalEvaluationContext, now: Date): GoalItemEvaluation => {
   if (item.mode === 'bound_parent_todo' && item.parentTodoId) {
     const parent = context.todos.find((todo) => todo.id === item.parentTodoId);
@@ -383,23 +408,18 @@ const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo
     };
   }
   const window = resolveWindow(goal, item.startDate, item.endDate);
-  const condition = item.filterExpression?.trim() ? parseFilterExpression(item.filterExpression) : null;
-  const matched = context.todos.filter((todo) => {
-    if (!todo.isCompleted || todo.abandonedAt || !todo.completedAt || !todo.defaultScopeIds?.includes(goal.scopeId)) return false;
-    if (!item.filterExpression?.trim() && item.filterTodoCategories?.length && !item.filterTodoCategories.includes(todo.categoryId)) return false;
-    const completedAt = new Date(todo.completedAt).getTime();
-    if (completedAt < window.start || completedAt >= window.end) return false;
-    return condition ? matchesTodoFilter(todo, condition, { categories: context.categories || [], scopes: context.scopes || [], todoCategories: context.todoCategories || [] }) : true;
-  });
+  const { completed: allCompletions } = selectTodoProjectMatches(goal.scopeId, item, context);
+  const matched = completedTodosInWindow(allCompletions, window);
   const completed = matched.length;
   const target = item.targetValue || 0;
   return { itemId: item.id, kind: item.kind, progress: target > 0 ? clamp((completed / target) * 100) : 0, current: completed, target, details: {
     leafTodoIds: matched.map((todo) => todo.id),
     checkpoints: item.checkpoints?.map((checkpoint) => {
-      const result = evaluateTodoProject(goal, { ...item, startDate: checkpoint.startDate, endDate: checkpoint.endDate, targetValue: checkpoint.targetValue, checkpoints: undefined }, context, now);
       const range = dateWindow(checkpoint.startDate, checkpoint.endDate);
+      const current = completedTodosInWindow(allCompletions, range).length;
+      const progress = checkpoint.targetValue > 0 ? clamp(current / checkpoint.targetValue * 100) : 0;
       const elapsed = Math.max(0, Math.min(1, (now.getTime() - range.start) / (range.end - range.start)));
-      return { ...checkpoint, current: result.current, progress: result.progress, isCurrent: now.getTime() >= range.start && now.getTime() < range.end, behind: result.progress < elapsed * 100 };
+      return { ...checkpoint, current, progress, isCurrent: now.getTime() >= range.start && now.getTime() < range.end, behind: progress < elapsed * 100 };
     })
   } };
 };
