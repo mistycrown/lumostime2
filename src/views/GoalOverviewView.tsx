@@ -1,5 +1,6 @@
 /**
  * @file GoalOverviewView.tsx
+ * @updated 2026-11-30: Syncs persisted goal outcomes when progress or deadlines change.
  * @updated 2026-11-30: Appends new progress items to existing goals.
  * @updated 2026-11-30: Updates inherited item schedules with goal date changes.
  * @input Persisted goals, scopes and source data
@@ -41,15 +42,22 @@ export const GoalOverviewView: React.FC = () => {
   const context = useMemo(() => ({ logs, todos, categories, todoCategories, scopes, dailyReviews, checkTemplates }), [categories, checkTemplates, dailyReviews, logs, scopes, todoCategories, todos]);
   const rows = useMemo(() => goalsV2.filter((goal) => !goal.deletedAt).map((goal) => ({ goal, evaluation: evaluateGoal(goal, context, now) })).sort((a, b) => a.goal.order - b.goal.order), [context, goalsV2, now]);
   useEffect(() => {
-    const transitions = rows.filter(({ goal, evaluation }) => goal.status === 'active' && (evaluation.status === 'completed' || evaluation.status === 'failed'));
+    const transitions = rows.filter(({ goal, evaluation }) => goal.status !== evaluation.status);
     if (!transitions.length) return;
-    const timestamp = now.toISOString();
+    const timestamp = new Date().toISOString();
     setGoalsV2((previous) => previous.map((goal) => {
-      const transition = transitions.find((entry) => entry.goal.id === goal.id);
-      if (!transition || goal.status !== 'active') return goal;
-      return transition.evaluation.status === 'completed' ? { ...goal, status: 'completed', completedAt: goal.completedAt || timestamp, updatedAt: timestamp } : { ...goal, status: 'failed', failedAt: goal.failedAt || timestamp, updatedAt: timestamp };
+      const transition = transitions.find((entry) => entry.goal === goal);
+      if (!transition) return goal;
+      const { status } = transition.evaluation;
+      return {
+        ...goal,
+        status,
+        completedAt: status === 'completed' ? timestamp : undefined,
+        failedAt: status === 'failed' ? timestamp : undefined,
+        updatedAt: timestamp
+      };
     }));
-  }, [now, rows, setGoalsV2]);
+  }, [rows, setGoalsV2]);
   const candidates = useMemo(() => {
     const result: GoalAlertRecord[] = [];
     rows.forEach(({ goal, evaluation }) => {

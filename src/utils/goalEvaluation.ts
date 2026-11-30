@@ -1,5 +1,6 @@
 /**
  * @file goalEvaluation.ts
+ * @updated 2026-11-30: Recalculates unpaused, unarchived goal outcomes from current progress and deadlines.
  * @updated 2026-11-30: Shares filtered todo matches and in-range completions with the editor.
  * @updated 2026-11-30: Shares log matching across evaluation, editor previews and timeline links.
  * @input GoalV2 plus logs, todos, filters and daily-review context
@@ -549,7 +550,7 @@ export const evaluateGoal = (goal: GoalV2, context: GoalEvaluationContext, now: 
   });
   const totalWeight = goal.items.reduce((sum, item) => sum + Math.max(0, item.weight), 0);
   const progress = totalWeight > 0 ? items.reduce((sum, item, index) => sum + clamp(item.progress) * Math.max(0, goal.items[index].weight), 0) / totalWeight : 0;
-  const status = goal.status === 'archived' || goal.status === 'paused' || goal.status === 'completed' || goal.status === 'failed'
+  const status = goal.status === 'archived' || goal.status === 'paused'
     ? goal.status
     : progress >= 100
       ? 'completed'

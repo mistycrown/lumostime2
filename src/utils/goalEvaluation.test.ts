@@ -323,4 +323,17 @@ describe('evaluateGoal', () => {
     expect(evaluateGoal(goal, context, new Date('2026-01-01T12:00:00')).status).toBe('completed');
     expect(evaluateGoal(goal, { todos: [], logs: [] }, new Date('2026-01-02T00:00:00')).status).toBe('failed');
   });
+
+  it('reopens a saved completed goal when its target increases before the deadline', () => {
+    const goal: GoalV2 = { ...makeGoal([metric('hours', { targetValue: 7200 })]), status: 'completed', completedAt: '2026-01-02T11:00:00' };
+    const context = { todos: [], logs: [log('done', '2026-01-02T10:00:00', '2026-01-02T11:00:00', 3600)] };
+    expect(evaluateGoal(goal, context, new Date('2026-01-02T12:00:00'))).toMatchObject({ progress: 50, status: 'active' });
+    expect(evaluateGoal(goal, context, new Date('2026-01-29T00:00:00')).status).toBe('failed');
+  });
+
+  it('reopens a saved failed goal when its deadline is extended', () => {
+    const goal: GoalV2 = { ...makeGoal([metric('hours')]), status: 'failed', failedAt: '2026-01-03T00:00:00' };
+    const now = new Date('2026-01-04T12:00:00');
+    expect(evaluateGoal(goal, { logs: [], todos: [] }, now).status).toBe('active');
+  });
 });
