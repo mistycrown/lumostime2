@@ -5,6 +5,7 @@
  * @pos View (Original Scope Entry)
  * @updated 2026-11-24: Places the usage hint beside the first goal, removes overview top spacer and add button, and always shows every progress item.
  * @updated 2026-11-26: Renders goals under domain headings using the same evaluations as goal details.
+ * @updated 2026-11-30: Excludes archived goals from the overview groups.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import type { GoalAlertRecord, GoalItem, GoalV2 } from '../types';
@@ -78,9 +79,10 @@ export const GoalOverviewView: React.FC = () => {
     setAlerts(next); saveGoalAlerts(next, window.localStorage);
   };
   const selected = rows.find(({ goal }) => goal.id === selectedGoalId);
-  const groups = [...new Set([...scopes.map((scope) => scope.id), ...rows.map(({ goal }) => goal.scopeId)])].map((id) => {
+  const overviewRows = rows.filter(({ goal }) => goal.status !== 'archived');
+  const groups = [...new Set([...scopes.map((scope) => scope.id), ...overviewRows.map(({ goal }) => goal.scopeId)])].map((id) => {
     const scope = scopes.find((entry) => entry.id === id);
-    return { id, name: scope?.name || '未关联领域', icon: scope?.icon, uiIcon: scope?.uiIcon, rows: rows.filter(({ goal }) => goal.scopeId === id) };
+    return { id, name: scope?.name || '未关联领域', icon: scope?.icon, uiIcon: scope?.uiIcon, rows: overviewRows.filter(({ goal }) => goal.scopeId === id) };
   }).filter((group) => group.rows.length);
   const saveGoal = (next: GoalV2) => { setGoalsV2((previous) => previous.some((goal) => goal.id === next.id) ? previous.map((goal) => goal.id === next.id ? next : goal) : [...previous, next]); setDraftGoal(undefined); setEditingGoal(undefined); setEditingItemId(undefined); setSelectedGoalId(next.id); };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
