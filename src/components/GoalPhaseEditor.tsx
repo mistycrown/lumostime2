@@ -1,5 +1,6 @@
 /**
  * @file GoalPhaseEditor.tsx
+ * @updated 2026-11-30: Adds an action to clear all dated stages.
  * @input Editable dated stages and optional statistic labels
  * @output Shared phase editor for record metrics and habits
  * @updated 2026-11-27: Aligns the section heading with the phase actions.
@@ -21,6 +22,7 @@ interface Props {
   onGenerate: (period: 'week' | 'month') => void;
   onAdd: () => void;
   onRemove: (id: string) => void;
+  onClear: () => void;
   onRename: (id: string, title: string) => void;
   onDateChange: (id: string, field: 'startDate' | 'endDate', digits: string) => void;
   renderStats?: (id: string) => React.ReactNode;
@@ -29,7 +31,7 @@ interface Props {
 const actionClass = 'min-h-11 px-2 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500';
 const fieldClass = 'w-full border-b border-stone-200 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none focus:border-stone-500';
 
-export function GoalPhaseEditor({ heading, description, allocationControl, phases, dateDrafts, onGenerate, onAdd, onRemove, onRename, onDateChange, renderStats }: Props) {
+export function GoalPhaseEditor({ heading, description, allocationControl, phases, dateDrafts, onGenerate, onAdd, onRemove, onClear, onRename, onDateChange, renderStats }: Props) {
   return <section aria-label={heading} className="border-t border-stone-200 pt-4 md:col-span-2">
     <div className="flex flex-wrap items-center justify-between gap-x-3">
       <h4 className="text-sm font-semibold text-stone-800">{heading}</h4>
@@ -37,6 +39,7 @@ export function GoalPhaseEditor({ heading, description, allocationControl, phase
         <button type="button" onClick={() => onGenerate('week')} className={actionClass}>按周生成</button>
         <button type="button" onClick={() => onGenerate('month')} className={actionClass}>按月生成</button>
         <button type="button" onClick={onAdd} className={actionClass}>添加阶段</button>
+        {Boolean(phases?.length) && <button type="button" onClick={onClear} className={actionClass}>删除全部阶段</button>}
       </div>
     </div>
     {description && <p className="max-w-md text-xs leading-5 text-stone-600">{description}</p>}

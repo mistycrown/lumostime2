@@ -61,8 +61,8 @@ describe('migrateLegacyGoals', () => {
     const [goal] = migrateLegacyGoals({ goals: [invalidDate], majorGoals: [] });
     expect(goal.startDate).toBe('2026-02-01');
     expect(goal.endDate).toBe('2026-02-28');
-    expect(goal.items[0].kind === 'log_metric' && goal.items[0].startDate).toBe('2026-02-01');
-    expect(goal.items[0].kind === 'log_metric' && goal.items[0].endDate).toBe('2026-02-28');
+    expect(goal.items[0]).not.toHaveProperty('startDate');
+    expect(goal.items[0]).not.toHaveProperty('endDate');
   });
 
   it('locks archived outcomes as abandoned when no historical data context is supplied', () => {

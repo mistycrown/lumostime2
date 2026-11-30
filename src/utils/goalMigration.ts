@@ -1,5 +1,6 @@
 /**
  * @file goalMigration.ts
+ * @updated 2026-11-30: Lets migrated items inherit their container dates.
  * @input Legacy Goal and MajorGoal collections plus optional evaluation context
  * @output Deterministic v2 goal containers preserving legacy phases as checkpoints
  * @pos Utility (Data Migration)
@@ -65,14 +66,12 @@ const makeItem = (source: Goal | MajorGoal, checkpoints: GoalMetricCheckpoint[] 
     weight: 1,
     order: 0
   };
-  const range = normalizeLegacyRange(source.startDate, source.endDate);
   if (source.metric === 'task_count') {
     return {
       ...base,
       kind: 'todo_project' as const,
       mode: 'filter_count' as const,
       targetValue: source.targetValue,
-      ...range,
       filterExpression: hasExplicitFilter(source) ? source.filterExpression?.trim() : undefined,
       filterTodoCategories: hasExplicitFilter(source) ? undefined : source.filterTodoCategories,
       checkpoints: checkpoints.length ? checkpoints : undefined
@@ -83,7 +82,6 @@ const makeItem = (source: Goal | MajorGoal, checkpoints: GoalMetricCheckpoint[] 
     kind: 'log_metric' as const,
     metric: source.metric,
     targetValue: source.targetValue,
-    ...range,
     filterExpression: hasExplicitFilter(source) ? source.filterExpression?.trim() : undefined,
     filterActivityIds: hasExplicitFilter(source) ? undefined : source.filterActivityIds,
     checkpoints: checkpoints.length ? checkpoints : undefined

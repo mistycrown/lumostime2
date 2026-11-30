@@ -1,5 +1,6 @@
 /**
  * @file GoalOverviewView.tsx
+ * @updated 2026-11-30: Updates inherited item schedules with goal date changes.
  * @input Persisted goals, scopes and source data
  * @output Scope-grouped goal list and full-page goal detail navigation
  * @pos View (Original Scope Entry)
@@ -16,6 +17,7 @@ import { useData } from '../contexts/DataContext';
 import { useReview } from '../contexts/ReviewContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { evaluateGoal } from '../utils/goalEvaluation';
+import { resolveGoalItemDates, syncGoalItemSchedule } from '../utils/goalMetricCheckpoints';
 import { GoalOverviewGroups } from '../components/ScopeGoalList';
 import { GoalV2Editor } from '../components/GoalV2Editor';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -81,7 +83,16 @@ export const GoalOverviewView: React.FC = () => {
   };
   const updateGoal = (goal: GoalV2, patch: Partial<GoalV2>) => {
     const timestamp = new Date().toISOString();
-    setGoalsV2((previous) => previous.map((entry) => entry.id !== goal.id ? entry : { ...entry, ...patch, updatedAt: timestamp }));
+    setGoalsV2((previous) => previous.map((entry) => {
+      if (entry.id !== goal.id) return entry;
+      const next = { ...entry, ...patch, updatedAt: timestamp };
+      if (next.startDate !== entry.startDate || next.endDate !== entry.endDate) {
+        next.items = next.items.map((item) => item.kind === 'manual_milestone' ? item : syncGoalItemSchedule(
+          item, resolveGoalItemDates(entry, item), resolveGoalItemDates(next, item)
+        ));
+      }
+      return next;
+    }));
   };
   const updateItem = (goal: GoalV2, itemId: string, transform: (item: GoalItem) => GoalItem) => {
     const timestamp = new Date().toISOString();

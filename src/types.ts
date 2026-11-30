@@ -1,5 +1,6 @@
 /**
  * @file types.ts
+ * @updated 2026-11-30: Distinguishes calendar-generated schedules from manually dated goal stages.
  * @updated 2026-11-30: Lets log metric goal items opt out of the goal's implicit scope filter.
  * @updated 2026-11-27: Adds an optional relative quota weight to metric checkpoints.
  * @updated 2026-11-27: Removes milestone stage notes.
@@ -364,6 +365,7 @@ export interface LogMetricGoalItem extends GoalItemBase {
   filterActivityIds?: string[];
   attributeConfig?: { activityId: string; attributeId: string; unit: string };
   checkpointPeriod?: 'week' | 'month';
+  checkpointDatesFixed?: boolean;
   checkpoints?: GoalMetricCheckpoint[];
 }
 
@@ -385,6 +387,7 @@ export interface HabitRateGoalItem extends GoalItemBase {
   targetRate: number;
   startDate?: string;
   endDate?: string;
+  phasePeriod?: 'week' | 'month';
   phases?: Array<Pick<GoalMetricCheckpoint, 'id' | 'title' | 'startDate' | 'endDate' | 'quotaWeight'>>;
 }
 

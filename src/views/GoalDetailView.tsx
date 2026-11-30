@@ -1,5 +1,6 @@
 /**
  * @file GoalDetailView.tsx
+ * @updated 2026-11-30: Validates independent item dates against the modified goal period.
  * @input Goal container, unified evaluation and source data
  * @output Independent goal detail with always-editable container fields and aggregated item visuals
  * @pos View (Goal Detail)
@@ -16,6 +17,7 @@
  * @updated 2026-11-27: Opens bound task lists by default.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { resolveGoalItemDates } from '../utils/goalMetricCheckpoints';
 import { ChevronLeft, ChevronRight, Palette, Pencil } from 'lucide-react';
 import type { ActivityStatisticPaletteId, GoalItem, GoalV2, Scope, TodoItem } from '../types';
 import type { GoalEvaluation, GoalItemEvaluation } from '../utils/goalEvaluation';
@@ -226,6 +228,12 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
     const startDate = calendarDate(startDigits);
     const endDate = calendarDate(endDigits);
     if (endDate < startDate) return setDetailsError('结束日期不能早于开始日期');
+    const conflictingItem = goal.items.find((item) => {
+      if (item.kind === 'manual_milestone') return false;
+      const range = resolveGoalItemDates({ startDate, endDate }, item);
+      return range.startDate > range.endDate;
+    });
+    if (conflictingItem) return setDetailsError('「' + conflictingItem.title + '」的独立统计日期与新目标区间冲突');
     const normalizedDraft = { title: candidate.title.trim(), scopeId: candidate.scopeId, startDate, endDate, motivation: candidate.motivation.trim() || '' };
     onUpdateGoal({ ...normalizedDraft, motivation: normalizedDraft.motivation || undefined });
     setDraft(normalizedDraft);

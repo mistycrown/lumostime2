@@ -1,11 +1,13 @@
 /**
  * @file goalMetricCheckpoints.test.ts
+ * @updated 2026-11-30: Covers goal-date changes with generated and explicit item schedules.
  * @input Inclusive date ranges spanning partial weeks and calendar months
  * @output Regression coverage for calendar boundaries and quota allocation
  * @updated 2026-11-27: Covers weighted allocations for complete and partially staged ranges.
  */
 import { expect, it } from 'vitest';
-import { allocateGoalMetricCheckpoints, splitGoalMetricCheckpoints } from './goalMetricCheckpoints';
+import type { LogMetricGoalItem } from '../types';
+import { allocateGoalMetricCheckpoints, resolveGoalItemDates, splitGoalMetricCheckpoints, syncGoalItemSchedule } from './goalMetricCheckpoints';
 
 it('uses Monday through Sunday for weekly stages, including the weekend when clocks change', () => {
   const range = { startDate: '2026-10-22', endDate: '2026-11-04' };
@@ -55,4 +57,30 @@ it('keeps the share of the goal outside the saved stages unallocated', () => {
   }));
   expect(allocateGoalMetricCheckpoints({ ...range, checkpoints, targetValue: 21, checkpointPeriod: 'week' })?.map(({ targetValue }) => targetValue))
     .toEqual([10.5, 3.5]);
+});
+
+it('expands generated weekly phases, keeps retained phase settings and reallocates the quota', () => {
+  const before = { startDate: '2026-11-04', endDate: '2026-11-15' };
+  const after = { startDate: '2026-11-02', endDate: '2026-11-22' };
+  const item: LogMetricGoalItem = {
+    id: 'item', title: 'Weekly quota', kind: 'log_metric', metric: 'duration_raw', order: 0, weight: 1,
+    targetValue: 21, checkpointPeriod: 'week',
+    checkpoints: splitGoalMetricCheckpoints(before, 'week').map((stage, index) => ({
+      ...stage, id: stage.startDate, title: index === 0 ? 'First phase' : stage.title, targetValue: 1, quotaWeight: index === 0 ? 150 : undefined
+    }))
+  };
+  const resized = syncGoalItemSchedule(item, resolveGoalItemDates(before, item), resolveGoalItemDates(after, item));
+  expect(resized.kind === 'log_metric' && resized.checkpoints).toMatchObject([
+    { id: '2026-11-04', title: 'First phase', startDate: '2026-11-02', endDate: '2026-11-08', quotaWeight: 150, targetValue: 9 },
+    { id: '2026-11-09', startDate: '2026-11-09', endDate: '2026-11-15', targetValue: 6 },
+    { startDate: '2026-11-16', endDate: '2026-11-22', targetValue: 6 }
+  ]);
+  const fixedItem = { ...item, ...before };
+  expect(syncGoalItemSchedule(fixedItem, resolveGoalItemDates(before, fixedItem), resolveGoalItemDates(after, fixedItem))).toBe(fixedItem);
+  const fixedStages = syncGoalItemSchedule({ ...item, checkpointDatesFixed: true }, before, after);
+  expect(fixedStages.kind === 'log_metric' && fixedStages.checkpoints?.map(({ startDate, endDate }) => [startDate, endDate])).toEqual([
+    ['2026-11-04', '2026-11-08'], ['2026-11-09', '2026-11-15']
+  ]);
+  const empty = { ...item, checkpoints: undefined, checkpointPeriod: undefined };
+  expect(syncGoalItemSchedule(empty, before, after)).toBe(empty);
 });

@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.tsx
+ * @updated 2026-11-30: Clears stage schedules and synchronizes generated dates when their statistics range changes.
  * @updated 2026-11-30: Lets each record metric include matching records across domains.
  * @updated 2026-11-30: Prefills the creation scope and keeps all form fields reachable in the scrollable editor.
  * @updated 2026-11-25: Records milestone completion dates on check-off; milestone stages no longer have planned dates.
@@ -26,7 +27,7 @@ import { GoalPhaseEditor } from './GoalPhaseEditor';
 import { GoalQuotaCurve } from './GoalQuotaCurve';
 import { formatGoalHours } from './GoalLimitUsage';
 import { GOAL_QUOTA_WEIGHT, isGoalCalendarDate, validateGoalV2 } from '../utils/goalValidation';
-import { allocateGoalMetricCheckpoints, splitGoalMetricCheckpoints } from '../utils/goalMetricCheckpoints';
+import { allocateGoalMetricCheckpoints, resolveGoalItemDates, splitGoalMetricCheckpoints, syncGoalItemSchedule } from '../utils/goalMetricCheckpoints';
 import { createGoalMetricLogMatcher, evaluateGoalHabit } from '../utils/goalEvaluation';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
@@ -193,26 +194,43 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         if (!segments.length) return setError('请先设置有效的统计区间');
         const previousWeights = new Map(phases?.map((phase) => [phase.startDate + '/' + phase.endDate, phase.quotaWeight]));
         const generated = segments.map((phase) => ({ ...phase, id: newId(), quotaWeight: previousWeights.get(phase.startDate + '/' + phase.endDate) }));
-        if (item.kind === 'habit_rate') updateItem(item.id, { phases: generated });
-        else updateItem(item.id, { checkpointPeriod: period, checkpoints: generated.map((phase) => ({ ...phase, targetValue: item.targetValue })) });
+        if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: period, phases: generated });
+        else updateItem(item.id, { checkpointPeriod: period, checkpointDatesFixed: undefined, checkpoints: generated.map((phase) => ({ ...phase, targetValue: item.targetValue })) });
         setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: {} }));
         setError('');
       }}
       onAdd={() => {
         if (!validDate(dateDigits(range.startDate)) || !validDate(dateDigits(range.endDate)) || range.startDate > range.endDate) return setError('请先设置有效的统计区间');
         const phase = { ...range, id: newId(), title: '阶段 ' + ((phases?.length || 0) + 1) };
-        if (item.kind === 'habit_rate') updateItem(item.id, { phases: [...(item.phases || []), phase] });
-        else updateItem(item.id, { checkpoints: [...(item.checkpoints || []), { ...phase, targetValue: item.targetValue }] });
+        if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: undefined, phases: [...(item.phases || []), phase] });
+        else updateItem(item.id, { checkpointDatesFixed: true, checkpoints: [...(item.checkpoints || []), { ...phase, targetValue: item.targetValue }] });
         setError('');
       }}
       onRemove={(id) => {
-        if (item.kind === 'habit_rate') updateItem(item.id, { phases: item.phases?.filter((phase) => phase.id !== id) });
-        else updateItem(item.id, { checkpoints: item.checkpoints?.filter((phase) => phase.id !== id) });
+        if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: undefined, phases: item.phases?.filter((phase) => phase.id !== id) });
+        else {
+          const checkpoints = item.checkpoints?.filter((phase) => phase.id !== id);
+          updateItem(item.id, checkpoints?.length
+            ? { checkpointDatesFixed: true, checkpoints }
+            : { checkpointPeriod: undefined, checkpointDatesFixed: undefined, checkpoints: undefined });
+        }
+        setError('');
+      }}
+      onClear={() => {
+        if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: undefined, phases: undefined });
+        else updateItem(item.id, { checkpointPeriod: undefined, checkpointDatesFixed: undefined, checkpoints: undefined });
+        setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: {} }));
+        setError('');
       }}
       onRename={(id, title) => updatePhase(id, { title })}
       onDateChange={(id, field, digits) => {
         setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: { ...previous[item.id], [id]: { ...previous[item.id]?.[id], [field]: digits } } }));
-        if (validDate(digits)) updatePhase(id, { [field]: asDate(digits) });
+        if (!validDate(digits)) return;
+        updatePhase(id, { [field]: asDate(digits) });
+        if (phases?.some((phase) => phase.id === id && phase[field] !== asDate(digits))) {
+          if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: undefined });
+          else updateItem(item.id, { checkpointDatesFixed: true });
+        }
       }}
       renderStats={(id) => {
         const quotaLabel = quotasById.get(id);
@@ -245,10 +263,13 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
       items: items.map((item, index) => {
         if (item.kind === 'manual_milestone') return { ...item, order: index };
         const draft = itemDateDrafts[item.id];
-        const withAutomaticCheckpointTargets = item.kind === 'log_metric' && item.checkpoints?.length
-          ? { ...item, checkpoints: allocateGoalMetricCheckpoints({ ...item, ...getItemRange(item) }) }
-          : item;
-        return { ...withAutomaticCheckpointTargets, order: index,
+        const previousGoalDates = goal ?? { startDate: todayString, endDate: todayString };
+        const range = getItemRange(item);
+        const adjusted = syncGoalItemSchedule(item, resolveGoalItemDates(previousGoalDates, item), range);
+        const withAllocatedTargets = adjusted.kind === 'log_metric' && adjusted.checkpoints?.length
+          ? { ...adjusted, checkpoints: allocateGoalMetricCheckpoints({ ...adjusted, ...range }) }
+          : adjusted;
+        return { ...withAllocatedTargets, order: index,
           startDate: draft?.start !== undefined ? (draft.start ? asDate(draft.start) : undefined) : item.startDate,
           endDate: draft?.end !== undefined ? (draft.end ? asDate(draft.end) : undefined) : item.endDate };
       }), updatedAt: now, schemaVersion: 2

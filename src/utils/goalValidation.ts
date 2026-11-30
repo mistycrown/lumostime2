@@ -1,5 +1,6 @@
 /**
  * @file goalValidation.ts
+ * @updated 2026-11-30: Validates schedule settings for dated progress items.
  * @updated 2026-11-30: Validates the optional goal scope requirement for log metrics.
  * @input Untrusted goal containers from editors, AI proposals or synchronization
  * @output Shared calendar and goal validation at data boundaries
@@ -43,11 +44,13 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
       if (item.filterActivityIds !== undefined && (!Array.isArray(item.filterActivityIds) || item.filterActivityIds.some((id) => !text(id)))) return '活动筛选无效';
       if (!['duration_raw', 'duration_weighted', 'frequency_days', 'record_count', 'attribute_sum', 'duration_limit'].includes(String(item.metric)) || !positive(item.targetValue)) return '记录指标无效或目标值不是有限正数';
       if (item.checkpointPeriod !== undefined && item.checkpointPeriod !== 'week' && item.checkpointPeriod !== 'month') return '记录统计分段周期无效';
+      if (item.checkpointDatesFixed !== undefined && typeof item.checkpointDatesFixed !== 'boolean') return '分段日期设置无效';
       if (item.metric === 'attribute_sum' && (!object(item.attributeConfig) || !text(item.attributeConfig.activityId) || !text(item.attributeConfig.attributeId) || typeof item.attributeConfig.unit !== 'string')) return '请选择活动和数值属性';
     } else if (item.kind === 'todo_project') {
       if (item.filterTodoCategories !== undefined && (!Array.isArray(item.filterTodoCategories) || item.filterTodoCategories.some((id) => !text(id)))) return '待办分类筛选无效';
       if (item.mode === 'bound_parent_todo' ? !text(item.parentTodoId) : item.mode !== 'filter_count' || !positive(item.targetValue)) return '请选择父待办或设置正数统计目标';
     } else if (item.kind === 'habit_rate') {
+      if (item.phasePeriod !== undefined && item.phasePeriod !== 'week' && item.phasePeriod !== 'month') return '日课分段周期无效';
       if (!text(item.habitId) || !finite(item.targetRate) || item.targetRate < 0.01 || item.targetRate > 1) return '请选择日课，目标达成率须为 1% 至 100%';
       if (item.phases !== undefined) {
         if (!Array.isArray(item.phases) || item.phases.some((phase) => !object(phase) || !text(phase.id) || !text(phase.title) || !range(phase.startDate, phase.endDate))) return '请填写有效的日课阶段名称、开始日期和结束日期';
