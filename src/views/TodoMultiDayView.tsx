@@ -1,5 +1,6 @@
 /**
  * @file TodoMultiDayView.tsx
+ * @updated 2026-11-30: Applies the selected schedule style to each day column.
  * @updated 2026-11-12: Fixes phones at three days and restricts desktop day selection to 5–10 days.
  * @updated 2026-11-12: Adds a persisted view-only lock while retaining date navigation, scrolling and display controls.
  * @updated 2026-11-12: Shares the original Todo date selector and compact toolbar geometry with the other planners.
@@ -17,7 +18,7 @@ import { getTimelineOverviewDates, normalizeTimelineDesktopDayCount } from '../u
 import { useSettings } from '../contexts/SettingsContext';
 import { usePrivacy } from '../contexts/PrivacyContext';
 
-export interface TodoMultiDayViewProps extends Omit<TimelineMultiDayViewProps, 'dates' | 'selectedDate' | 'isMobile' | 'allowBackfill' | 'isDarkMode' | 'isPrivacyMode' | 'readOnly'> {
+export interface TodoMultiDayViewProps extends Omit<TimelineMultiDayViewProps, 'dates' | 'selectedDate' | 'isMobile' | 'allowBackfill' | 'isDarkMode' | 'isPrivacyMode' | 'readOnly' | 'scheduleStyle'> {
   currentDate: Date;
   viewMenuNode?: React.ReactNode;
 }
@@ -27,7 +28,7 @@ export type TodoMultiDayActions = Omit<TodoMultiDayViewProps,
 
 export const TodoMultiDayView: React.FC<TodoMultiDayViewProps> = ({ currentDate, viewMenuNode, logs, onAddLog, ...props }) => {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const { themeMode } = useSettings();
+  const { themeMode, scheduleStyle } = useSettings();
   const { isPrivacyMode } = usePrivacy();
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
   const [desktopDayCount, setDesktopDayCount] = useState(() => normalizeTimelineDesktopDayCount(localStorage.getItem('lumostime_timeline_desktop_days')));
@@ -57,7 +58,7 @@ export const TodoMultiDayView: React.FC<TodoMultiDayViewProps> = ({ currentDate,
             onClick={() => { setMode(value); localStorage.setItem('lumostime_todo_multi_day_content', value); }}
             className="flex h-7 w-7 items-center justify-center whitespace-nowrap rounded text-[11px] text-stone-400 outline-none hover:bg-stone-100 aria-pressed:bg-stone-200/50 aria-pressed:text-stone-800 focus-visible:ring-1 focus-visible:ring-stone-400 dark:hover:bg-stone-800 dark:aria-pressed:bg-stone-700 dark:aria-pressed:text-stone-100 md:w-auto md:px-1.5"><Icon size={15} className="md:hidden" /><span className="sr-only md:not-sr-only">{label}</span></button>)}
         </div></>} />
-    <TimelineMultiDayView {...props} dates={dates} selectedDate={currentDate} isMobile={!isDesktop} logs={visibleLogs} readOnly={locked} allowBackfill={mode === 'all' && !locked} isDarkMode={themeMode === 'dark' || (themeMode === 'system' && systemDark)} isPrivacyMode={isPrivacyMode}
+    <TimelineMultiDayView {...props} dates={dates} selectedDate={currentDate} isMobile={!isDesktop} logs={visibleLogs} readOnly={locked} allowBackfill={mode === 'all' && !locked} scheduleStyle={scheduleStyle} isDarkMode={themeMode === 'dark' || (themeMode === 'system' && systemDark)} isPrivacyMode={isPrivacyMode}
       onAddLog={(start, end) => { if (mode === 'all') onAddLog(start, end); }} />
   </section>;
 };

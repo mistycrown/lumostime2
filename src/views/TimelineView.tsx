@@ -1,5 +1,6 @@
 /**
  * @file TimelineView.tsx
+ * @updated 2026-11-30: Applies the selected schedule style to the Bento timeline.
  * @updated 2026-11-24: Uses migrated goal containers as the only displayed goal source.
  * @updated 2026-11-22: Excludes the Bento split workspace from system long screenshots.
  * @updated 2026-11-20: Masks private display text without changing stored task or check data.
@@ -319,6 +320,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
     const {
         timelineStyleTheme,
         timelineStyleConfigs,
+        scheduleStyle,
         timelineSortOrder,
         timelineQuickActions,
         timelineTodoSidebarCollapsed,
@@ -2437,6 +2439,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({ timelineLayoutMode, 
                         todos={todos}
                         goalsV2={goalsV2}
                         todoCategories={todoCategories}
+                        scheduleStyle={scheduleStyle}
                         isDarkMode={isDarkMode}
                         isPrivacyMode={isPrivacyMode}
                         minIdleTimeThreshold={minIdleTimeThreshold}

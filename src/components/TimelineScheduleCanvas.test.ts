@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.test.ts
+ * @updated 2026-11-30: Checks that plans and records have distinct treatments in each schedule theme.
  * @updated 2026-11-12: Covers whole-block cross-day movement with preserved clock time/duration and daily bounds.
  * @input Sample time intervals including overlap boundaries
  * @output Regression coverage for parallel schedule block columns, actionable idle-time gaps, planning time ranges, and quick-color ranges
@@ -22,7 +23,6 @@ import {
   getScheduleBlockHeight,
  getTimelineTimestamp,
   getTimelineIdleGaps,
-  getTimelineBlockBackground,
   isPlanActionInteractionGuardActive,
   isTimelinePlanTimeEditingLocked,
   isTimelineLogNoteExpanded,
@@ -34,6 +34,7 @@ import {
   moveTimelineRangeToDay,
   TIMELINE_TOP_PADDING
 } from './TimelineScheduleCanvas';
+import { getTimelineSchedulePresentation, type ScheduleThemeVariant } from '../utils/colorAdapterUtils';
 
 describe('layoutParallelScheduleBlocks', () => {
   test('moves a range across year boundaries without changing clock time or duration', () => {
@@ -242,12 +243,18 @@ describe('layoutParallelScheduleBlocks', () => {
     expect(getScheduleBlockHeight(1, 88)).toBe(MIN_SCHEDULE_BLOCK_HEIGHT);
   });
 
-  test('applies requested alpha to Tailwind activity colors instead of returning an opaque light color', () => {
-    expect(getTimelineBlockBackground('bg-lime-500 text-lime-600', 0.06)).toBe('rgba(132, 204, 22, 0.06)');
-  });
-
-  test('keeps hexadecimal activity colors on the same alpha conversion path', () => {
-    expect(getTimelineBlockBackground('#84cc16', 0.14)).toBe('rgba(132, 204, 22, 0.14)');
+  test.each<ScheduleThemeVariant>(['default', 'classic', 'minimal', 'solid'])('distinguishes %s plans from records in light and dark themes', (theme) => {
+    for (const dark of [false, true]) {
+      const plan = getTimelineSchedulePresentation({ colorValue: 'bg-lime-500 text-lime-600', theme, kind: 'plan', dark });
+      const record = getTimelineSchedulePresentation({ colorValue: '#84cc16', theme, kind: 'record', dark });
+      expect(plan.accent).toBe(record.accent);
+      expect(plan.style?.borderStyle).toBe('dashed');
+      expect(record.style?.borderStyle).toBeUndefined();
+      if (theme === 'solid') expect(plan.style?.backgroundImage).toContain('repeating-linear-gradient');
+      if (theme === 'minimal') expect(plan.style).toMatchObject({ backgroundColor: 'transparent', borderLeftWidth: 2 });
+      if (theme === 'classic') expect(plan.style?.borderLeftWidth).toBe(3);
+      if (theme === 'default') expect(plan.style?.backgroundColor).toBe('rgba(132, 204, 22, 0.06)');
+    }
   });
 
   test('opens a record detail after the initiating pointer sequence has finished', () => {

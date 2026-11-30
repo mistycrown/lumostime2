@@ -4,11 +4,12 @@
  * @output Unified render adapters for charts, cards, schedules, heatmaps and tag selectors
  * @pos Utility (Color Rendering)
  * @description 统一颜色消费端适配逻辑，避免不同页面对 Tailwind class / HEX 的渲染规则分叉。
+ * @updated 2026-11-30: Derives timeline record and plan styles from the shared schedule theme.
  */
 
 import type { CSSProperties } from 'react';
 import { COLOR_OPTIONS } from '../constants';
-import { hexToRgba, normalizeHexColor, toCssColor } from './colorUtils';
+import { getContrastTextColor, hexToRgba, normalizeHexColor, toCssColor } from './colorUtils';
 
 export interface ColorRenderPresentation {
   className: string;
@@ -218,6 +219,62 @@ export const getSchedulePresentation = (
   return {
     className: SCHEDULE_CLASS_MAP[colorId] || SCHEDULE_CLASS_MAP.stone,
   };
+};
+
+const SCHEDULE_RECORD_FRAMES: Record<ScheduleThemeVariant, string> = {
+  default: 'rounded border shadow-sm',
+  classic: '',
+  minimal: '',
+  solid: 'border',
+};
+
+export const getTimelineSchedulePresentation = ({
+  colorValue, theme, kind, dark,
+}: {
+  colorValue: string;
+  theme: ScheduleThemeVariant;
+  kind: 'record' | 'plan';
+  dark: boolean;
+}): ColorRenderPresentation & { accent: string } => {
+  const accent = toCssColor(colorValue, 'fill').slice(0, 7);
+  const ink = dark ? '#f5f5f4' : '#292524';
+  const rule = dark ? `color-mix(in srgb, ${accent} 72%, #e7e5e4)` : `color-mix(in srgb, ${accent} 68%, #57534e)`;
+
+  if (kind === 'record') {
+    const presentation = getSchedulePresentation(theme === 'default' ? colorValue : accent, theme);
+    const style: CSSProperties = { ...presentation.style, color: ink };
+    if (theme === 'solid') {
+      style.backgroundColor = dark ? `color-mix(in srgb, ${accent} 36%, #171412)` : accent;
+      style.color = dark ? ink : getContrastTextColor(accent);
+    } else if (dark && theme === 'default') {
+      style.backgroundColor = `color-mix(in srgb, ${accent} 14%, #292524)`;
+      style.borderColor = rule;
+      style.borderLeftWidth = 3;
+    } else if (dark) {
+      style.borderLeftColor = rule;
+    }
+    return { accent, className: [SCHEDULE_RECORD_FRAMES[theme], presentation.className].filter(Boolean).join(' '), style };
+  }
+
+  const style: CSSProperties = { color: ink, borderColor: rule, borderStyle: 'dashed' };
+  switch (theme) {
+    case 'default':
+      return { accent, className: 'rounded border', style: { ...style, backgroundColor: hexToRgba(accent, 0.06) } };
+    case 'classic':
+      return { accent, className: 'rounded-[4px]', style: { ...style, borderLeftWidth: 3, backgroundColor: hexToRgba(accent, 0.08) } };
+    case 'minimal':
+      return { accent, className: '', style: { ...style, borderLeftWidth: 2, backgroundColor: 'transparent' } };
+    case 'solid':
+      return {
+        accent,
+        className: 'rounded-md border',
+        style: {
+          ...style,
+          backgroundColor: `color-mix(in srgb, ${accent} 18%, ${dark ? '#292524' : '#faf9f6'})`,
+          backgroundImage: `repeating-linear-gradient(135deg, ${hexToRgba(accent, 0.17)} 0 1px, transparent 1px 6px)`,
+        },
+      };
+  }
 };
 
 export const getSceneCardColorPresentation = (

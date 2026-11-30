@@ -1,6 +1,7 @@
 /**
  * @file ScheduleStyleSelector.tsx
  * @description Pill-style selector for switching the schedule chart rendering style in the sponsorship style tab.
+ * @updated 2026-11-30: Exposes the selected state of the shared schedule style options.
  *
  * @updated 2026-03-28: Switched from preview cards to flat Chinese pill options for a cleaner, lighter selector.
  */
@@ -12,29 +13,24 @@ import { Check } from 'lucide-react';
 interface ScheduleStyleOption {
   value: ScheduleStyle;
   label: string;
-  description: string;
 }
 
 const SCHEDULE_STYLE_OPTIONS: ScheduleStyleOption[] = [
   {
     value: 'default',
-    label: '默认',
-    description: '柔和描边与浅底色'
+    label: '默认'
   },
   {
     value: 'classic',
-    label: '经典',
-    description: '边框更明确'
+    label: '经典'
   },
   {
     value: 'minimal',
-    label: '极简',
-    description: '只保留轻结构线'
+    label: '极简'
   },
   {
     value: 'solid',
-    label: '实色',
-    description: '色块更饱满'
+    label: '实色'
   }
 ];
 
@@ -46,7 +42,6 @@ export const ScheduleStyleSelector: React.FC = () => {
       <div className="p-4">
         <div>
           <h4 className="font-bold text-stone-700">日程图样式</h4>
-          <p className="mt-1 text-xs leading-5 text-stone-400">用于统计页日图、周日程图的显示风格。</p>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -57,6 +52,7 @@ export const ScheduleStyleSelector: React.FC = () => {
               <button
                 key={option.value}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setScheduleStyle(option.value)}
                 className={`schedule-style-option ${isSelected ? 'schedule-style-option-selected' : ''} inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
                   isSelected

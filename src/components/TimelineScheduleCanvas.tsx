@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-30: Shares the selected schedule theme across records, plans, and drag previews.
  * @updated 2026-11-30: Hides planned blocks for abandoned and deleted task families.
  * @updated 2026-11-20: Strikes through linked task names using current completion.
  * @updated 2026-11-20: Masks private display text without changing stored task or check data.
@@ -45,7 +46,7 @@ import { createPortal } from 'react-dom';
 import { TimelineBlockDragPreview, TimelineBlockDragGeometry, TimelineBlockDragPreviewHandle } from './TimelineBlockDragPreview';
 import { ArrowLeftRight, Clock3, Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
 import { Category, GoalV2, Log, Scope, TodoCategory, TodoItem } from '../types';
-import { toCssColor } from '../utils/colorUtils';
+import { getTimelineSchedulePresentation, type ScheduleThemeVariant } from '../utils/colorAdapterUtils';
 import { filterTimelineScheduleLogs, isAutoRecurringPlanDeleteLocked } from '../utils/todoRecurringPlanUtils';
 import { clampEndTimeToStartDay } from '../utils/logUtils';
 import { ActivityAttributeSummary } from './ActivityAttributeSummary';
@@ -68,6 +69,7 @@ const SCHEDULE_ADJACENCY_TOLERANCE_MINUTES = 1;
 export const TIMELINE_TOP_PADDING = 12;
 export const MIN_SCHEDULE_BLOCK_HEIGHT = 12;
 const MIN_EXPANDED_TIMELINE_NOTE_HEIGHT = 88;
+const UNLINKED_PLAN_COLOR = '#a8a29e';
 const BLOCK_GESTURE_THRESHOLD = 6;
 const LONG_PRESS_EDIT_DELAY = 500;
 const PINCH_BLOCK_TAP_SUPPRESSION_MS = 300;
@@ -89,6 +91,7 @@ export interface TimelineScheduleCanvasProps {
   todoCategories?: TodoCategory[];
   isDarkMode: boolean;
   isPrivacyMode: boolean;
+  scheduleStyle?: ScheduleThemeVariant;
   minIdleTimeThreshold: number;
   onAddLog: (startTime: number, endTime: number) => void;
   onEditLog: (log: Log) => void;
@@ -286,11 +289,6 @@ export const getScheduleBlockHeight = (durationMinutes: number, hourHeight: numb
   (durationMinutes / 60) * hourHeight
 );
 
-export const getTimelineBlockBackground = (colorSource: string, alpha: number): string => {
-  const fillColor = toCssColor(colorSource, 'fill');
-  return toCssColor(fillColor, 'background', alpha);
-};
-
 export const scheduleTimelineRecordDetailOpen = (callback: () => void): ReturnType<typeof setTimeout> => (
   setTimeout(callback, 0)
 );
@@ -354,6 +352,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   onDeletePlannedLog,
   isDarkMode,
   isPrivacyMode,
+  scheduleStyle = 'default',
   embedded = false,
   sharedHourHeight,
   onHourHeightChange,
@@ -461,7 +460,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         .map((scopeId) => scopes.find((scope) => scope.id === scopeId)?.name)
         .filter((name): name is string => Boolean(name));
       const colorSource = log.isPlanned
-        ? (plannedActivity?.color || '#a8a29e')
+        ? (plannedActivity?.color || UNLINKED_PLAN_COLOR)
         : (plannedActivity?.color || plannedCategory?.themeColor || '');
 
       return {
@@ -470,8 +469,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         endMinutes: topMinutes + durationMinutes,
         top: TIMELINE_TOP_PADDING + (topMinutes / 60) * hourHeight,
         height: getScheduleBlockHeight(durationMinutes, hourHeight),
-        color: toCssColor(colorSource, 'fill'),
-        background: getTimelineBlockBackground(colorSource, log.isPlanned ? 0.06 : 0.14),
+        presentation: getTimelineSchedulePresentation({ colorValue: colorSource, theme: scheduleStyle, kind: log.isPlanned ? 'plan' : 'record', dark: isDarkMode }),
         startLabel: formatTime(new Date(startTime)),
         endLabel: formatTime(new Date(endTime)),
         activityLabel: plannedActivity?.name,
@@ -482,7 +480,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         goalAssociations: goalAssociationsByLogId.get(log.id) || [],
         isPlanned: Boolean(log.isPlanned)
       };
-    })), [visibleLogs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText, todayDateKey, goalAssociationsByLogId]);
+    })), [visibleLogs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText, todayDateKey, goalAssociationsByLogId, scheduleStyle, isDarkMode]);
+  const floatingBlock = floatingMove && scheduledLogs.find(({ log }) => log.id === floatingMove.log.id);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setCurrentTime(new Date()), 30000);
@@ -553,18 +552,16 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
 
     action();
   };
-  const todoDropPreviewColor = useMemo(() => {
-    if (!todoDropPreview) return '#a8a29e';
+  const todoDropPresentation = useMemo(() => {
+    if (!todoDropPreview) return null;
     const category = categories.find((item) => item.id === todoDropPreview.todo.linkedCategoryId);
     const activity = category?.activities.find((item) => item.id === todoDropPreview.todo.linkedActivityId);
-    return toCssColor(activity?.color || '#a8a29e', 'fill');
-  }, [categories, todoDropPreview]);
+    return getTimelineSchedulePresentation({ colorValue: activity?.color || UNLINKED_PLAN_COLOR, theme: scheduleStyle, kind: 'plan', dark: isDarkMode });
+  }, [categories, todoDropPreview, scheduleStyle, isDarkMode]);
   const activeQuickColorPreview = quickColorRangePreview || quickColorDropPreview;
-  const activeQuickColorPreviewColor = useMemo(() => (
-    activeQuickColorPreview
-      ? toCssColor(activeQuickColorPreview.target.color || '#a8a29e', 'fill')
-      : '#a8a29e'
-  ), [activeQuickColorPreview]);
+  const quickColorPresentation = activeQuickColorPreview && getTimelineSchedulePresentation({
+    colorValue: activeQuickColorPreview.target.color, theme: scheduleStyle, kind: 'record', dark: isDarkMode
+  });
 
   useEffect(() => {
     if (planActionLogId && !activePlanLog) setPlanActionLogId(null);
@@ -1294,44 +1291,42 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                 </button>
               );
             })}
-            {todoDropPreview && (
+            {todoDropPreview && todoDropPresentation && (
               <div
-                className="pointer-events-none absolute z-10 rounded-[4px] border border-dashed px-3 py-2 opacity-90"
+                className={`pointer-events-none absolute z-10 overflow-hidden px-3 py-2 opacity-90 ${todoDropPresentation.className}`}
                 style={{
+                  ...todoDropPresentation.style,
                   top: `${TIMELINE_TOP_PADDING + (todoDropPreview.startMinutes / 60) * hourHeight}px`,
                   height: `${getScheduleBlockHeight(todoDropPreview.endMinutes - todoDropPreview.startMinutes, hourHeight)}px`,
                   left: '0',
                   width: '100%',
-                  borderColor: todoDropPreviewColor,
-                  backgroundColor: toCssColor(todoDropPreviewColor, 'background', 0.08)
                 }}
               >
-                <span className="block truncate text-[10px] font-bold tabular-nums text-stone-500 dark:text-stone-400">
+                <span className="block truncate text-[10px] font-bold tabular-nums">
                   {String(Math.floor(todoDropPreview.startMinutes / 60)).padStart(2, '0')}:{String(todoDropPreview.startMinutes % 60).padStart(2, '0')} - {String(Math.floor(todoDropPreview.endMinutes / 60)).padStart(2, '0')}:{String(todoDropPreview.endMinutes % 60).padStart(2, '0')}
                 </span>
               </div>
             )}
-            {activeQuickColorPreview && (
+            {activeQuickColorPreview && quickColorPresentation && (
               <div
-                className="pointer-events-none absolute z-10 rounded-[4px] border-l-[3px] px-3 py-2 opacity-90 shadow-[0_1px_8px_rgba(28,25,23,0.08)]"
+                className={`pointer-events-none absolute z-10 overflow-hidden px-3 py-2 opacity-90 ${quickColorPresentation.className}`}
                 style={{
+                  ...quickColorPresentation.style,
                   top: `${TIMELINE_TOP_PADDING + (activeQuickColorPreview.startMinutes / 60) * hourHeight}px`,
                   height: `${getScheduleBlockHeight(activeQuickColorPreview.endMinutes - activeQuickColorPreview.startMinutes, hourHeight)}px`,
                   left: '0',
                   width: '100%',
-                  borderColor: activeQuickColorPreviewColor,
-                  backgroundColor: toCssColor(activeQuickColorPreviewColor, 'background', 0.12)
                 }}
               >
-                <span className="block truncate text-[10px] font-bold tabular-nums text-stone-500 dark:text-stone-400">
+                <span className="block truncate text-[10px] font-bold tabular-nums">
                   {String(Math.floor(activeQuickColorPreview.startMinutes / 60)).padStart(2, '0')}:{String(activeQuickColorPreview.startMinutes % 60).padStart(2, '0')} - {String(Math.floor(activeQuickColorPreview.endMinutes / 60)).padStart(2, '0')}:{String(activeQuickColorPreview.endMinutes % 60).padStart(2, '0')}
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] font-medium text-stone-700 dark:text-stone-200">
+                <span className="mt-0.5 block truncate text-[11px] font-medium">
                   #{activeQuickColorPreview.target.activityName}
                 </span>
               </div>
             )}
-            {scheduledLogs.map(({ log, top, height, color, background, startLabel, endLabel, activityLabel, activity, linkedTodoLabel, isLinkedTodoCompleted, linkedScopeNames, goalAssociations, isPlanned, column, columnCount }) => {
+            {scheduledLogs.map(({ log, top, height, presentation, startLabel, endLabel, activityLabel, activity, linkedTodoLabel, isLinkedTodoCompleted, linkedScopeNames, goalAssociations, isPlanned, column, columnCount }) => {
               const isTimeEditingLocked = isLogTimeEditingLocked(log);
               const isEditing = editingLogId === log.id && !isTimeEditingLocked;
               const isNewlyCreated = createdPlanLogId === log.id;
@@ -1363,16 +1358,15 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                       }
                     }
                   }}
-                  className={`absolute rounded-[4px] text-left shadow-[0_1px_2px_rgba(28,25,23,0.06)] transition-shadow hover:shadow-[0_5px_16px_rgba(28,25,23,0.14)] ${isEditing ? 'overflow-visible ring-1 ring-stone-300/80 dark:ring-stone-600 cursor-grab select-none touch-none active:cursor-grabbing' : 'overflow-hidden'} ${isCompact ? 'px-1.5 py-0.5' : embedded ? 'px-1.5 py-2' : 'px-3 py-2'} ${isPlanned ? 'border border-dashed bg-stone-50/70 dark:bg-stone-900/50' : 'border-l-[3px]'}`}
+                  className={`absolute text-left focus-visible:outline-stone-400 ${presentation.className} ${isEditing ? 'overflow-visible ring-1 ring-stone-300/80 dark:ring-stone-600 cursor-grab select-none touch-none active:cursor-grabbing' : 'overflow-hidden'} ${isCompact ? 'px-1.5 py-0.5' : embedded ? 'px-1.5 py-2' : 'px-3 py-2'}`}
                   style={{
+                    ...presentation.style,
                     top: `${top}px`,
                     height: `${height}px`,
                     left: `calc(${(column / columnCount) * 100}% + ${(column * (columnCount - 1) * 4) / columnCount}px)`,
                     width: `calc(${100 / columnCount}% - ${((columnCount - 1) * 4) / columnCount}px)`,
-                    borderColor: color,
-                    backgroundColor: background,
                     opacity: floatingMove?.log.id === log.id ? 0 : undefined,
-                    outline: isNewlyCreated ? `2px solid ${color}` : undefined,
+                    outline: isNewlyCreated ? `2px solid ${presentation.accent}` : undefined,
                     outlineOffset: isNewlyCreated ? '1px' : undefined
                   }}
                 >
@@ -1388,24 +1382,24 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                       </button>
                     </>
                   )}
-                  <span className={`block truncate font-bold tabular-nums text-stone-600 dark:text-stone-300 ${isCompact ? 'text-[9px] leading-3' : 'text-[11px]'}`}>{startLabel} - {endLabel}</span>
+                  <span className={`block truncate font-bold tabular-nums ${isCompact ? 'text-[9px] leading-3' : 'text-[11px]'}`}>{startLabel} - {endLabel}</span>
                   {showMetadata && (activityLabel || linkedTodoLabel || linkedScopeNames.length > 0 || goalAssociations.length > 0) && (
-                    <span className="mt-0.5 block truncate text-[11px] font-medium text-stone-700 dark:text-stone-200">
+                    <span className="mt-0.5 block truncate text-[11px] font-medium">
                       {activityLabel && `#${activityLabel}`}
                       {linkedTodoLabel && <span className={isLinkedTodoCompleted ? 'line-through' : undefined}>{`${activityLabel ? ' ' : ''}@${linkedTodoLabel}`}</span>}
                       {linkedScopeNames.map((scopeName) => ` %${scopeName}`).join('')}
-                      {goalAssociations.map((association) => <span key={association.goalId + association.itemId} className="ml-1" style={{ color: association.color || undefined }}>◌ {association.goalTitle} / {association.itemTitle}</span>)}
+                      {goalAssociations.map((association) => <span key={association.goalId + association.itemId} className="ml-1" style={{ color: scheduleStyle === 'solid' && !isPlanned ? undefined : association.color || undefined }}>◌ {association.goalTitle} / {association.itemTitle}</span>)}
                     </span>
                   )}
                   {!isEditing && showNote && noteText && (hasChecklist ? (
                     <RoutineChecklistPreview
                       markdown={noteText}
                       compact
-                      className={`mt-0.5 text-stone-500 ${isPrivacyMode ? 'blur-sm select-none transition-all duration-500' : 'transition-all duration-500'} ${isExpandedNote ? '' : 'max-h-3 overflow-hidden'}`}
+                      className={`mt-0.5 opacity-[0.85] transition-all duration-500 ${isPrivacyMode ? 'blur-sm select-none' : ''} ${isExpandedNote ? '' : 'max-h-3 overflow-hidden'}`}
                     />
                   ) : (
                     <span
-                      className={`mt-0.5 block text-[11px] leading-4 text-stone-500 ${isPrivacyMode ? 'blur-sm select-none transition-all duration-500' : 'transition-all duration-500'} ${
+                      className={`mt-0.5 block text-[11px] leading-4 opacity-[0.85] transition-all duration-500 ${isPrivacyMode ? 'blur-sm select-none' : ''} ${
                         isExpandedNote ? 'whitespace-pre-wrap break-words' : 'truncate'
                       }`}
                     >
@@ -1416,7 +1410,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
                     <ActivityAttributeSummary
                       activity={activity}
                       values={log.attributeValues}
-                      className="!mt-0.5 !mb-0 !flex-nowrap !overflow-hidden !whitespace-nowrap !text-[10px] !leading-3"
+                      className="!mt-0.5 !mb-0 !flex-nowrap !overflow-hidden !whitespace-nowrap !text-[10px] !leading-3 !text-inherit opacity-[0.85]"
                     />
                   )}
                 </div>
@@ -1441,7 +1435,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
           </div>
         </div>}
       </div>
-      {floatingMove && !readOnly && <TimelineBlockDragPreview ref={floatingPreviewRef} log={floatingMove.log} geometry={floatingMove.geometry} categories={categories} todos={todos} dark={isDarkMode} privacy={isPrivacyMode} />}
+      {floatingMove && floatingBlock && !readOnly && <TimelineBlockDragPreview ref={floatingPreviewRef} log={floatingMove.log} geometry={floatingMove.geometry} presentation={floatingBlock.presentation} activityLabel={floatingBlock.activityLabel} linkedTodoLabel={floatingBlock.linkedTodoLabel} privacy={isPrivacyMode} />}
       {activePlanLog && !readOnly && typeof document !== 'undefined' && createPortal(
         isPlanTodoEditing && !isActivePlanDeleteLocked ? (
           <React.Suspense fallback={null}><TimelinePlanTodoEditor key={activePlanLog.id} todos={todos} todoCategories={todoCategories}
