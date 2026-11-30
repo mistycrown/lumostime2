@@ -3,6 +3,7 @@
  * @input Primary navigation, review subpages and appearance preferences
  * @output Render regressions for shared header backgrounds and visibility
  * @pos Test (Navigation)
+ * @updated 2026-11-30: Covers goal detail headers and returning to the transparent goal overview.
  * @updated 2026-11-12: Covers review overlays across primary entry points and Todo schedule mode.
  */
 import React from 'react';
@@ -98,6 +99,25 @@ describe('MainLayout shared title bar', () => {
     expect(renderLayout()).not.toContain('transparent-title-bar-active');
     state.navigation.isDailyReviewOpen = false;
     expect(renderLayout()).toContain('transparent-title-bar-active');
+  });
+
+  it('uses the standard goal detail header and restores transparency on return', () => {
+    state.navigation = { currentView: AppView.SCOPE, goalV2DetailId: 'goal' };
+    for (const scrolled of [false, true]) {
+      const html = renderLayout(scrolled);
+      expect(html).toContain('>目标详情</h1>');
+      expect(html).toContain(scrolled ? 'bg-[#faf9f6]/90' : 'bg-[#faf9f6]/80');
+      expect(html).not.toContain('transparent-title-bar-active');
+      expect(html).not.toContain('transparent-index-surface');
+      expect(html).not.toContain('test-background.png');
+    }
+
+    state.navigation.goalV2DetailId = null;
+    const overview = renderLayout();
+    expect(overview).toContain('>目标</h1>');
+    expect(overview).toContain('transparent-title-bar-active');
+    expect(overview).toContain('transparent-index-surface');
+    expect(overview).toContain('test-background.png');
   });
 
   it.each(['customAppearance', 'transparentNavigation'] as const)('respects disabled %s', (setting) => {

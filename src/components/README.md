@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-30: The shared header uses the standard background on goal details and respects the transparent title bar setting on the goal overview.
+
 Update 2026-11-27: The legacy goal editor rejects invalid or reversed calendar ranges. The timeline routes retained legacy goal links into their migrated v2 containers.
 
 Update 2026-11-27: Goal detail uses a selectable phase chart for habit adherence, displays explicit time-limit balances, and lets the whole milestone row toggle completion.

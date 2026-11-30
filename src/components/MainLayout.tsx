@@ -1,5 +1,6 @@
 /**
  * @file MainLayout.tsx
+ * @updated 2026-11-30: Uses the standard title bar background on goal details.
  * @updated 2026-11-24: Keeps goals in the original scope slot and management inside each tag-index group.
  * @updated 2026-11-12: Isolates review subpage headers from primary-page transparency and planner header visibility.
  * @updated 2026-11-12: Hides the shared quick-sync button while the achievement bottle is open.
@@ -198,7 +199,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         || (currentView === AppView.TODO && !isTodoScheduleMode)
         || currentView === AppView.REVIEW
         || (currentView === AppView.TAGS && !selectedTagId && !selectedCategoryId && !selectedScopeId)
-        || (currentView === AppView.SCOPE && !selectedScopeId));
+        || (currentView === AppView.SCOPE && !selectedScopeId && !goalV2DetailId));
     const shouldUseTransparentTitleBar = customAppearanceEnabled && isTransparentNavigation && supportsTransparentTitleBar;
     const shouldUseTransparentIndexSurface = shouldUseTransparentTitleBar
         && hasBackground
