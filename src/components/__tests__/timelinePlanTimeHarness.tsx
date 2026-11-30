@@ -1,5 +1,6 @@
 /**
  * @file timelinePlanTimeHarness.tsx
+ * @updated 2026-11-30: Verifies plan visibility on abandonment, restoration and deletion.
  * @input Actual timeline canvas/editor, isolated logs/todos and DOM interactions
  * @output Plan rescheduling integration checks and desktop/mobile screenshot fixtures
  * @pos Test Harness
@@ -10,6 +11,7 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TimelineScheduleCanvas } from '../TimelineScheduleCanvas';
 import { runRegisteredHardwareBackHandler } from '../../utils/hardwareBackHandlerStack';
+import { TIMELINE_PLAN_CATEGORY_ID, TIMELINE_PLAN_ACTIVITY_ID } from '../../utils/todoRecurringPlanUtils';
 import type { Category, Log, Scope, TodoItem } from '../../types';
 
 const day = new Date(2026, 10, 2);
@@ -152,10 +154,26 @@ const run = async () => {
   await reset(); await click('调整时间'); updateLogs([]); await wait();
   check(!dialog() && saveCount === 0, 'Deleted plan left editor open');
   await reset(); await click('开始计时'); check(starts === 1 && !dialog(), 'Existing start action changed');
+  await reset();
+  const childPlan = { ...plan, id: 'child-plan', linkedTodoId: 'child' };
+  const legacyPlan = { ...plan, id: 'legacy-plan', linkedTodoId: undefined,
+    categoryId: TIMELINE_PLAN_CATEGORY_ID, activityId: TIMELINE_PLAN_ACTIVITY_ID };
+  const actual = { ...plan, id: 'actual', isPlanned: false };
+  const hasBlock = (id: string) => Boolean(document.querySelector('[data-log-id="' + id + '"]'));
+  updateLogs([plan, childPlan, legacyPlan, actual]); await wait();
+  check(hasBlock('plan') && hasBlock('child-plan') && !hasBlock('legacy-plan') && hasBlock('actual'), 'Legacy orphan plan remained visible');
+  updateTodos((previous) => previous.map((item) => item.id === todo.id || item.id === replacement.id
+    ? { ...item, abandonedAt: '2026-11-02T12:00:00' } : item)); await wait();
+  check(!hasBlock('plan') && !hasBlock('child-plan') && hasBlock('actual') && !dialog(), 'Abandoned plans remained visible');
+  updateTodos((previous) => previous.map((item) => ({ ...item, abandonedAt: undefined }))); await wait();
+  check(hasBlock('plan') && hasBlock('child-plan'), 'Restoring tasks did not restore their plans');
+  updateTodos((previous) => previous.filter((item) => item.id !== todo.id)); await wait();
+  check(!hasBlock('plan') && hasBlock('actual'), 'Missing task hid its actual record or left a plan visible');
   return ['Guarded entry placement and original time summary', 'Preview-only non-cumulative delays, confirmation and cancellation',
     'Linked duration, numeric validation and cross-date saves', 'Latest log metadata, todo schedule and timeline block updates',
     'Focus restoration, Escape and Android back', 'Dynamic recurring locks, deleted plans and existing start action',
-    'Todo replacement confirmation/cancellation, current metadata and updated associations', 'Todo picker eligibility, guards, focus/back and recurring locks'];
+    'Todo replacement confirmation/cancellation, current metadata and updated associations', 'Todo picker eligibility, guards, focus/back and recurring locks',
+    'Abandoned, restored and deleted task plans with actual records preserved'];
 };
 const prepare = async (mode = 'editor', dark = false) => {
   await reset(dark);

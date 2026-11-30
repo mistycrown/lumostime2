@@ -1,5 +1,7 @@
 # Utils Architecture
 
+Update 2026-11-30: Timeline plan visibility follows task abandonment and parent state, and ignores stale links to deleted tasks. Unlinking deleted tasks drops their plan blocks and preserves actual records.
+
 Update 2026-11-27: Legacy goal migration clamps impossible eight-digit calendar days, orders reversed ranges, and preserves ID-based activity/todo filters so missing catalog entries cannot broaden progress.
 
 Update 2026-11-25: `todoScheduleUtils.isTodoScheduleEntryCompleted` resolves completion against each schedule entry's own occurrence date, so completing one recurring occurrence no longer marks other days complete in week, bento, month and desktop calendar views.

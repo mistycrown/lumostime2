@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-11-30: Hides planned blocks for abandoned and deleted task families.
  * @updated 2026-11-20: Strikes through linked task names using current completion.
  * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @updated 2026-11-12: Supports view-only content, cancelling active edits and rejecting pointer, keyboard and imperative drop mutations.
@@ -45,7 +46,7 @@ import { TimelineBlockDragPreview, TimelineBlockDragGeometry, TimelineBlockDragP
 import { ArrowLeftRight, Clock3, Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
 import { Category, GoalV2, Log, Scope, TodoCategory, TodoItem } from '../types';
 import { toCssColor } from '../utils/colorUtils';
-import { isAutoRecurringPlanDeleteLocked } from '../utils/todoRecurringPlanUtils';
+import { filterTimelineScheduleLogs, isAutoRecurringPlanDeleteLocked } from '../utils/todoRecurringPlanUtils';
 import { clampEndTimeToStartDay } from '../utils/logUtils';
 import { ActivityAttributeSummary } from './ActivityAttributeSummary';
 import { RoutineChecklistPreview } from './RoutineChecklistPreview';
@@ -437,7 +438,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
     minIdleTimeThreshold
   ), [logs, dayStart, dayEnd, isToday, currentTime, minIdleTimeThreshold]);
 
-  const scheduledLogs = useMemo(() => layoutParallelScheduleBlocks(logs
+  const visibleLogs = useMemo(() => filterTimelineScheduleLogs(logs, todos), [logs, todos]);
+  const scheduledLogs = useMemo(() => layoutParallelScheduleBlocks(visibleLogs
     .map((log) => ({ log, ...timeOverrides[log.id] }))
     .filter(({ log, startTime = log.startTime, endTime = log.endTime }) => startTime < dayEnd && endTime > dayStart.getTime())
     .map(({ log, startTime = log.startTime, endTime = log.endTime }) => {
@@ -480,7 +482,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
         goalAssociations: goalAssociationsByLogId.get(log.id) || [],
         isPlanned: Boolean(log.isPlanned)
       };
-    })), [logs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText, todayDateKey, goalAssociationsByLogId]);
+    })), [visibleLogs, categories, scopes, todos, dayStart, dayEnd, hourHeight, timeOverrides, protectText, todayDateKey, goalAssociationsByLogId]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setCurrentTime(new Date()), 30000);
@@ -488,8 +490,8 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   }, []);
 
   const activePlanLog = useMemo(() => (
-    planActionLogId ? logs.find((log) => log.id === planActionLogId && log.isPlanned) || null : null
-  ), [logs, planActionLogId]);
+    planActionLogId ? visibleLogs.find((log) => log.id === planActionLogId && log.isPlanned) || null : null
+  ), [visibleLogs, planActionLogId]);
   const activePlanTodo = useMemo(() => (
     activePlanLog?.linkedTodoId ? todos.find((todo) => todo.id === activePlanLog.linkedTodoId) || null : null
   ), [activePlanLog, todos]);
@@ -856,13 +858,13 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
 
   useEffect(() => {
     if (!editingLogId) return;
-    const editingLog = logs.find((log) => log.id === editingLogId);
-    if (!editingLog || !isTimelinePlanTimeEditingLocked(editingLog, todos)) return;
+    const editingLog = visibleLogs.find((log) => log.id === editingLogId);
+    if (editingLog && !isTimelinePlanTimeEditingLocked(editingLog, todos)) return;
 
     clearLongPress();
     cancelMove();
     setEditingMode(null);
-  }, [editingLogId, logs, todos]);
+  }, [editingLogId, visibleLogs, todos]);
 
   const handleBlockPointerDown = (log: Log, event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'touch' && (pinchRef.current !== null || Date.now() < pinchBlockTapSuppressionUntilRef.current)) {

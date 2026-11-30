@@ -1,5 +1,6 @@
 /**
  * @file TimelineTodoSidebar.test.ts
+ * @updated 2026-11-30: Covers abandoned task families and their dated history.
  * @updated 2026-10-16: Supports dated recurring completion without ending the task series.
  * @input Todo drag movement vectors, scheduled entries, and one-level task hierarchy fixtures
  * @output Regression coverage for sidebar drag intent, marker visibility, and schedule-aware parent-child grouping
@@ -8,7 +9,7 @@
  * @updated 2026-07-30: Covers category completion filtering and shared hierarchy rendering.
  */
 import { describe, expect, test } from 'vitest';
-import { TodoItem } from '../types';
+import { Log, TodoItem } from '../types';
 import { buildTimelineSidebarCategoryTodoEntries, buildTimelineSidebarTodoEntries, buildTimelineSidebarTodoTreeGroups, isTimelineSidebarTodoCompletionLocked, resolveTodoDragIntent, shouldHideCheckMarkerContent, TODO_DRAG_DISTANCE } from './TimelineTodoSidebar';
 
 describe('resolveTodoDragIntent', () => {
@@ -133,5 +134,28 @@ describe('timeline sidebar list and hierarchy', () => {
 
     expect(groups.map((group) => group.parentEntry.todo.id)).toEqual(['child']);
     expect(groups[0].childEntries).toEqual([]);
+  });
+
+  test('hides an abandoned parent and its pending children even when they have plans or pins', () => {
+    const abandonedAt = '2026-07-30T12:00:00';
+    const pending = { ...child, scheduledDate: '2026-07-30', pin: true };
+    const done = { ...child, id: 'done-child', isCompleted: true, completedAt: '2026-07-30T08:00:00' };
+    const todos = [{ ...parent, abandonedAt }, pending, done];
+    const startTime = new Date('2026-07-30T09:00:00').getTime();
+    const logs: Log[] = [{ id: 'plan', categoryId: 'plan', activityId: 'plan', startTime,
+      endTime: startTime + 3600000, duration: 3600, isPlanned: true, linkedTodoId: parent.id }];
+
+    expect(buildTimelineSidebarTodoEntries(todos, logs, '2026-07-30').map((entry) => entry.todo.id)).toEqual([done.id]);
+    expect(buildTimelineSidebarCategoryTodoEntries(todos, 'cat-a')).toEqual([]);
+    expect(buildTimelineSidebarCategoryTodoEntries([parent, pending, done], 'cat-a').map((entry) => entry.todo.id))
+      .toEqual([child.id, parent.id]);
+  });
+
+  test('expanding a scheduled parent only adds children that have not been abandoned', () => {
+    const abandoned = { ...child, id: 'abandoned-child', abandonedAt: '2026-07-30T12:00:00' };
+    const todos = [parent, child, abandoned];
+    const entries = buildTimelineSidebarTodoEntries(todos, [], '2026-07-30');
+    const groups = buildTimelineSidebarTodoTreeGroups(entries, todos, true);
+    expect(groups[0].childEntries.map((entry) => entry.todo.id)).toEqual([child.id]);
   });
 });

@@ -1,5 +1,7 @@
 # Components Directory
 
+Update 2026-11-30: The Chronicle todo sidebar hides abandoned tasks and pending children of abandoned parents. The schedule canvas hides their plan blocks and stale blocks from deleted tasks while preserving actual records.
+
 Update 2026-11-30: The shared header uses the standard background on goal details and respects the transparent title bar setting on the goal overview.
 
 Update 2026-11-27: The legacy goal editor rejects invalid or reversed calendar ranges. The timeline routes retained legacy goal links into their migrated v2 containers.

@@ -1,5 +1,6 @@
 /**
  * @file referenceDeletion.test.ts
+ * @updated 2026-11-30: Covers deleting or reassigning virtual plan blocks alongside historical references.
  * @input Reference deletion helpers with representative logs and active sessions
  * @output Regression coverage for migration and unlink decisions
  * @description Ensures deleting scopes or todos preserves history while changing only the intended associations.
@@ -58,5 +59,18 @@ describe('referenceDeletion', () => {
     const next = [{ id: 'keep' }] as TodoItem[];
 
     expect(getDeletedTodoIds(initial, next)).toEqual(['parent', 'child']);
+  });
+
+  it('drops plans on unlink, preserves recorded time and honors plan reassignment', () => {
+    const record = log({ id: 'record', linkedTodoId: 'child' });
+    const plan = log({ id: 'plan', isPlanned: true, linkedTodoId: 'child' });
+    const unrelated = log({ id: 'other-plan', isPlanned: true, linkedTodoId: 'other' });
+    const logs = [record, plan, unrelated];
+    const deleted = ['parent', 'child'];
+
+    expect(applyTodoReferenceDecision(logs, [], deleted, { action: 'unlink' }).logs)
+      .toEqual([{ ...record, linkedTodoId: undefined }, unrelated]);
+    expect(applyTodoReferenceDecision(logs, [], deleted, { action: 'migrate', targetId: 'keep' }).logs)
+      .toEqual([{ ...record, linkedTodoId: 'keep' }, { ...plan, linkedTodoId: 'keep' }, unrelated]);
   });
 });

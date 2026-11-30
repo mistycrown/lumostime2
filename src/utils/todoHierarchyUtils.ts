@@ -1,5 +1,6 @@
 /**
  * @file todoHierarchyUtils.ts
+ * @updated 2026-11-30: Identifies abandoned task families for timeline visibility.
  * @updated 2026-10-18: Uses shared end-date ordering for completed and abandoned children.
  * @updated 2026-10-18: Hides active children of abandoned parents without counting abandonment as completion.
  * @input Flat todo arrays and optional parent/child todo records
@@ -93,6 +94,13 @@ export const getNextChildOrder = (todos: TodoItem[], parentTodoId: string): numb
 export const getTodoCascadeDeleteIds = (todos: TodoItem[], todoId: string): string[] => {
   const directChildIds = getDirectChildTodos(todos, todoId).map((todo) => todo.id);
   return [todoId, ...directChildIds];
+};
+
+export const getAbandonedTodoFamilyIds = (todos: TodoItem[]): Set<string> => {
+  const abandonedParents = new Set(todos.filter((todo) => todo.abandonedAt && !todo.parentTodoId).map((todo) => todo.id));
+  return new Set(todos
+    .filter((todo) => todo.abandonedAt || (todo.parentTodoId && abandonedParents.has(todo.parentTodoId)))
+    .map((todo) => todo.id));
 };
 
 export const getParentTodo = (todos: TodoItem[], todo: Pick<TodoItem, 'id' | 'parentTodoId'>): TodoItem | null => {

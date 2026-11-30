@@ -1,5 +1,6 @@
 /**
  * @file todoRecurringPlanUtils.ts
+ * @updated 2026-11-30: Filters inactive and orphaned task plans from timeline displays.
  * @updated 2026-11-15: Reconciles automatic plans by original occurrence identity, including skips and single-date moves.
  * @updated 2026-10-18: Stops recurring auto plans when tasks are abandoned.
  * @updated 2026-10-16: Excludes completed occurrences from automatic Plan replenishment.
@@ -13,6 +14,7 @@
  */
 import { Log, TodoItem, TodoRecurringPlanConfig } from '../types';
 import { formatDateKey, getTodoOccurrenceScheduledDate, matchesRecurrenceRule, parseDateKey } from './todoScheduleUtils';
+import { getAbandonedTodoFamilyIds } from './todoHierarchyUtils';
 
 export const TIMELINE_PLAN_CATEGORY_ID = '__timeline_plan__';
 export const TIMELINE_PLAN_ACTIVITY_ID = '__timeline_plan__';
@@ -155,6 +157,16 @@ const getRecurringPlanLogDateKey = (log: Log): string => (
 export const isRecurringAutoPlanLog = (log: Log): boolean => (
   log.isPlanned === true && log.planSource === RECURRING_PLAN_SOURCE
 );
+
+export const filterTimelineScheduleLogs = (logs: Log[], todos: TodoItem[]): Log[] => {
+  const todoIds = new Set(todos.map((todo) => todo.id));
+  const abandonedIds = getAbandonedTodoFamilyIds(todos);
+  return logs.filter((log) => {
+    if (!log.isPlanned) return true;
+    if (log.linkedTodoId) return todoIds.has(log.linkedTodoId) && !abandonedIds.has(log.linkedTodoId);
+    return log.categoryId !== TIMELINE_PLAN_CATEGORY_ID;
+  });
+};
 
 export const getLocalStartOfDayTimestamp = (referenceDate: Date = new Date()): number => {
   const startOfDay = new Date(referenceDate);

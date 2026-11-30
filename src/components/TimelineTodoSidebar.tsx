@@ -1,5 +1,6 @@
 /**
  * @file TimelineTodoSidebar.tsx
+ * @updated 2026-11-30: Excludes abandoned tasks and pending children of abandoned parents from the sidebar.
  * @updated 2026-11-20: Replaces private todo and daily-check display text with equal-length examples.
  * @updated 2026-11-15: Preserves independent recurring occurrence identities across schedule actions.
  * @updated 2026-10-18: Excludes abandoned tasks from active pinned and category shortcuts.
@@ -24,7 +25,7 @@ import { usePointerDrag } from '../hooks';
 import { CheckItem, Log, TodoItem } from '../types';
 import { getCheckItemCountState } from '../utils/dailyCheckUtils';
 import { TIMELINE_SIDEBAR_MAX_RATIO, TIMELINE_SIDEBAR_MIN_RATIO } from '../utils/timelineSidebarRatioUtils';
-import { buildTodoTreeItems } from '../utils/todoHierarchyUtils';
+import { buildTodoTreeItems, getAbandonedTodoFamilyIds } from '../utils/todoHierarchyUtils';
 import { buildTodoDateEntries, formatDateKey, formatTodoOccurrenceTitle, getDefaultTodoOccurrenceDateKey, TodoDateEntry } from '../utils/todoScheduleUtils';
 import { canCompleteTodoOccurrence } from '../utils/todoOccurrenceUtils';
 
@@ -109,11 +110,13 @@ const createCategoryTodoEntry = (todo: TodoItem, dateKey?: string): SidebarTodoE
 };
 
 export const buildTimelineSidebarTodoEntries = (todos: TodoItem[], logs: Log[], dateKey: string): SidebarTodoEntry[] => {
+  const abandonedIds = getAbandonedTodoFamilyIds(todos);
   const dateEntries = buildTodoDateEntries(todos, logs, dateKey)
-    .filter((entry) => entry.primaryKind !== 'inProgress');
+    .filter((entry) => entry.primaryKind !== 'inProgress' && !entry.todo.abandonedAt
+      && (!abandonedIds.has(entry.todo.id) || entry.primaryKind === 'completed'));
   const existingIds = new Set(dateEntries.map((entry) => entry.todo.id));
   const pinnedEntries = todos
-    .filter((todo) => Boolean(todo.pin) && !todo.isCompleted && !todo.abandonedAt && !existingIds.has(todo.id))
+    .filter((todo) => Boolean(todo.pin) && !todo.isCompleted && !abandonedIds.has(todo.id) && !existingIds.has(todo.id))
     .map((todo): SidebarTodoEntry => ({
       todo,
       dateKey,
@@ -126,12 +129,13 @@ export const buildTimelineSidebarTodoEntries = (todos: TodoItem[], logs: Log[], 
     .sort((left, right) => Number(Boolean(right.todo.pin)) - Number(Boolean(left.todo.pin)) || left.todo.title.localeCompare(right.todo.title, 'zh-CN'));
 };
 
-export const buildTimelineSidebarCategoryTodoEntries = (todos: TodoItem[], categoryId: string, dateKey?: string): SidebarTodoEntry[] => (
-  todos
-    .filter((todo) => todo.categoryId === categoryId && !todo.isCompleted && !todo.abandonedAt)
+export const buildTimelineSidebarCategoryTodoEntries = (todos: TodoItem[], categoryId: string, dateKey?: string): SidebarTodoEntry[] => {
+  const abandonedIds = getAbandonedTodoFamilyIds(todos);
+  return todos
+    .filter((todo) => todo.categoryId === categoryId && !todo.isCompleted && !abandonedIds.has(todo.id))
     .map((todo) => createCategoryTodoEntry(todo, dateKey))
-    .sort((left, right) => left.todo.title.localeCompare(right.todo.title, 'zh-CN'))
-);
+    .sort((left, right) => left.todo.title.localeCompare(right.todo.title, 'zh-CN'));
+};
 
 export const buildTimelineSidebarTodoTreeGroups = (
   entries: SidebarTodoEntry[],
@@ -147,7 +151,7 @@ export const buildTimelineSidebarTodoTreeGroups = (
 
     if (parentEntries.length) {
       const childEntries = children
-        .filter((childTodo) => includeUnscheduledChildren || entryById.has(childTodo.id))
+        .filter((childTodo) => entryById.has(childTodo.id) || (includeUnscheduledChildren && !childTodo.abandonedAt))
         .map((childTodo) => entryById.get(childTodo.id) || createCategoryTodoEntry(childTodo));
       parentEntries.forEach((parentEntry) => groups.push({ parentEntry, childEntries }));
       groupedEntryIds.add(parentTodo.id);

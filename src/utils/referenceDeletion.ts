@@ -1,5 +1,6 @@
 /**
  * @file referenceDeletion.ts
+ * @updated 2026-11-30: Drops virtual todo plans when unlinking deleted task references.
  * @input Logs, active sessions, and deletion decisions for scopes or todos
  * @output Reference impact summaries and immutable cleanup helpers
  * @description Shared reference handling for deleting scopes and todos without deleting historical logs.
@@ -58,10 +59,13 @@ export const applyTodoReferenceDecision = (
   decision: ReferenceDeleteDecision
 ): { logs: Log[]; activeSessions: ActiveSession[] } => {
   const replacement = decision.action === 'migrate' ? decision.targetId : undefined;
+  const deletedIds = new Set(todoIds);
   return {
-    logs: logs.map((log) => log.linkedTodoId && todoIds.includes(log.linkedTodoId)
-      ? { ...log, linkedTodoId: replacement }
-      : log),
+    logs: logs.flatMap((log) => {
+      if (!log.linkedTodoId || !deletedIds.has(log.linkedTodoId)) return [log];
+      if (log.isPlanned && !replacement) return [];
+      return [{ ...log, linkedTodoId: replacement }];
+    }),
     activeSessions: activeSessions.map((session) => session.linkedTodoId && todoIds.includes(session.linkedTodoId)
       ? { ...session, linkedTodoId: replacement }
       : session)
