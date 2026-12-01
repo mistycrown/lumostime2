@@ -1,5 +1,6 @@
 /**
  * @file TimelineScheduleCanvas.tsx
+ * @updated 2026-12-01: Completes quick todos directly from their planned blocks.
  * @updated 2026-11-30: Shares the selected schedule theme across records, plans, and drag previews.
  * @updated 2026-11-30: Hides planned blocks for abandoned and deleted task families.
  * @updated 2026-11-20: Strikes through linked task names using current completion.
@@ -44,7 +45,7 @@ import { usePrivacyText } from '../contexts/PrivacyTextContext';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TimelineBlockDragPreview, TimelineBlockDragGeometry, TimelineBlockDragPreviewHandle } from './TimelineBlockDragPreview';
-import { ArrowLeftRight, Clock3, Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Clock3, Lock, Minus, Play, Plus, Trash2, X } from 'lucide-react';
 import { Category, GoalV2, Log, Scope, TodoCategory, TodoItem } from '../types';
 import { getTimelineSchedulePresentation, type ScheduleThemeVariant } from '../utils/colorAdapterUtils';
 import { filterTimelineScheduleLogs, isAutoRecurringPlanDeleteLocked } from '../utils/todoRecurringPlanUtils';
@@ -55,7 +56,9 @@ import { isRoutineChecklistMarkdown } from '../utils/routineChecklist';
 import { TimelinePlanTimeEditor } from './TimelinePlanTimeEditor';
 import { NodeText } from './NodeText';
 import { buildRescheduledTimelinePlan, formatTimelinePlanTime } from '../utils/timelinePlanTimeUtils';
-import { formatDateKey, isTodoCompletedOnDate } from '../utils/todoScheduleUtils';
+import { formatDateKey, getDefaultTodoOccurrenceDateKey, isTodoCompletedOnDate } from '../utils/todoScheduleUtils';
+import { isQuickTodo } from '../utils/todoKindUtils';
+import { canCompleteTodoOccurrence } from '../utils/todoOccurrenceUtils';
 import { buildGoalLogAssociations } from '../utils/goalLogAssociations';
 
 const TimelinePlanTodoEditor = React.lazy(() => import('./TimelinePlanTodoEditor').then((module) => ({ default: module.TimelinePlanTodoEditor })));
@@ -100,6 +103,7 @@ export interface TimelineScheduleCanvasProps {
   quickColorSelection?: TimelineQuickColorActivity | null;
   onCreateQuickColorLog: (target: TimelineQuickColorActivity, startTime: number, endTime: number) => Log;
   onStartPlannedTodo: (todo: TodoItem) => void;
+  onCompletePlannedTodo: (todo: TodoItem, occurrenceDateKey?: string) => void;
   onDeletePlannedLog: (log: Log) => void;
   embedded?: boolean;
   sharedHourHeight?: number;
@@ -349,6 +353,7 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   quickColorSelection,
   onCreateQuickColorLog,
   onStartPlannedTodo,
+  onCompletePlannedTodo,
   onDeletePlannedLog,
   isDarkMode,
   isPrivacyMode,
@@ -494,6 +499,14 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
   const activePlanTodo = useMemo(() => (
     activePlanLog?.linkedTodoId ? todos.find((todo) => todo.id === activePlanLog.linkedTodoId) || null : null
   ), [activePlanLog, todos]);
+  const isActivePlanQuickTodo = isQuickTodo(activePlanTodo);
+  const activePlanOccurrenceDate = activePlanLog && activePlanTodo?.recurrenceRule
+    ? activePlanLog.plannedOccurrenceDate || getDefaultTodoOccurrenceDateKey(activePlanTodo, formatDateKey(new Date(activePlanLog.startTime)))
+    : undefined;
+  const canCompleteActivePlanTodo = activePlanTodo && !activePlanTodo.isCompleted && !activePlanTodo.abandonedAt
+    && (!activePlanTodo.recurrenceRule || Boolean(activePlanOccurrenceDate
+      && !activePlanTodo.occurrenceCompletions?.[activePlanOccurrenceDate]
+      && canCompleteTodoOccurrence(activePlanTodo, activePlanOccurrenceDate)));
   const isActivePlanDeleteLocked = useMemo(() => (
     activePlanLog ? isTimelinePlanTimeEditingLocked(activePlanLog, todos) : false
   ), [activePlanLog, todos]);
@@ -1493,16 +1506,21 @@ export const TimelineScheduleCanvas = React.forwardRef<TimelineScheduleCanvasHan
             <div className="space-y-2 px-4 py-4">
               <button
                 type="button"
-                disabled={!activePlanTodo}
+                disabled={!activePlanTodo || (isActivePlanQuickTodo && !canCompleteActivePlanTodo)}
                 onClick={withPlanActionInteractionGuard(() => {
                   if (!activePlanTodo) return;
-                  onStartPlannedTodo(activePlanTodo);
+                  if (isActivePlanQuickTodo) {
+                    if (!canCompleteActivePlanTodo) return;
+                    onCompletePlannedTodo(activePlanTodo, activePlanOccurrenceDate);
+                  } else {
+                    onStartPlannedTodo(activePlanTodo);
+                  }
                   closePlanActions();
                 })}
                 className="flex w-full items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-left text-sm text-stone-700 transition-colors hover:border-stone-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-200 dark:hover:bg-stone-800"
               >
-                <Play size={16} className="text-stone-400" />
-                开始计时
+                {isActivePlanQuickTodo ? <Check size={16} className="text-stone-400" /> : <Play size={16} className="text-stone-400" />}
+                {isActivePlanQuickTodo ? '完成此小事' : '开始计时'}
               </button>
               <button ref={planTodoTriggerRef} type="button" disabled={isActivePlanDeleteLocked} aria-haspopup="dialog"
                 onClick={withPlanActionInteractionGuard(() => { setIsPlanDeleteConfirming(false); setIsPlanTodoEditing(true); })}

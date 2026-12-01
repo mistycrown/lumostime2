@@ -1,5 +1,6 @@
 /**
  * @file nodeSurfaceChecks.tsx
+ * @updated 2026-12-01: Supplies the planned-todo completion callback to the canvas fixture.
  * @input Real node providers, review/gallery/schedule surfaces and native pointer input
  * @output Regression checks for node aliases, navigation and parent gesture isolation
  * @pos Test (Nodes Renderer)
@@ -63,7 +64,7 @@ export const runNodeSurfaceChecks = async (
   await mount(<div className="flex h-screen flex-col"><TimelineScheduleCanvas currentDate={date} logs={[log, plan]}
     categories={[]} scopes={[]} todos={[]} isDarkMode={false} isPrivacyMode={false} minIdleTimeThreshold={1}
     onAddLog={() => {}} onEditLog={() => { parentOpens++; }} onUpdateLog={() => {}}
-    onCreatePlannedLog={() => plan} onCreateQuickColorLog={() => log} onStartPlannedTodo={() => {}} onDeletePlannedLog={() => {}} /></div>);
+    onCreatePlannedLog={() => plan} onCreateQuickColorLog={() => log} onStartPlannedTodo={() => {}} onCompletePlannedTodo={() => {}} onDeletePlannedLog={() => {}} /></div>);
   for (const [index, pointerType] of ['mouse', 'touch'].entries()) {
     const link = nodeButtons()[index]; verifyLink(link);
     link.scrollIntoView({ block: 'center' }); await wait();

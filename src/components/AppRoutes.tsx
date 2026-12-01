@@ -1,4 +1,5 @@
 /**
+ * @updated 2026-12-01: Saves quick-todo completion from timeline and multi-day plans.
  * @updated 2026-11-30: Persists new goals created from the domain details.
  * @updated 2026-11-25: Opens the selected week's focus tab from the bento planner.
  * @updated 2026-11-25: Starts floating timers from timeline-launched todo quick actions.
@@ -40,7 +41,7 @@
  * @updated 2026-08-26: Applies scope and todo deletion reference decisions together with batch changes.
  * @updated 2026-09-08: Preserves the daily-check overview scroll position across detail navigation.
  */
-import { toggleTodoCompletion } from '../utils/todoOccurrenceUtils';
+import { setTodoCompletion, toggleTodoCompletion } from '../utils/todoOccurrenceUtils';
 import { getDefaultTodoOccurrenceDateKey } from '../utils/todoScheduleUtils';
 import { getTimelineReviewPeriod } from '../utils/timelineMultiDayLayout';
 import React from 'react';
@@ -513,6 +514,14 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
             ? dateKey || getDefaultTodoOccurrenceDateKey(liveTodo, getLocalDateStr(currentDate)) || getLocalDateStr(currentDate) : undefined));
     };
 
+    const handleCompletePlannedTodo = (todo: TodoItem, occurrenceDateKey?: string) => {
+        const liveTodo = todos.find((item) => item.id === todo.id);
+        if (!liveTodo || !isQuickTodo(liveTodo) || liveTodo.abandonedAt || (liveTodo.recurrenceRule && !occurrenceDateKey)) return;
+
+        const completedTodo = setTodoCompletion(liveTodo, true, occurrenceDateKey);
+        if (completedTodo !== liveTodo) handleSaveTodo(completedTodo);
+    };
+
     const handleDeleteTimelinePlannedLog = (log: Log) => {
         if (!log.isPlanned) return;
         const linkedTodo = log.linkedTodoId
@@ -919,6 +928,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                     onCreatePlannedLog={handleCreatePlannedLog}
                     onCreateQuickColorLog={handleCreateQuickColorLog}
                     onStartTodoFocus={handleStartTodoFocus}
+                    onCompletePlannedTodo={handleCompletePlannedTodo}
                     onDeletePlannedLog={handleDeleteTimelinePlannedLog}
                     currentDate={currentDate}
                     onDateChange={setCurrentDate}
@@ -1239,7 +1249,8 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
                         currentDate, onDateChange: setCurrentDate, minIdleTimeThreshold,
                         onAddLog: openAddModal, onEditLog: openEditModal, onUpdateLog: handleUpdateLog,
                         onCreatePlannedLog: handleCreatePlannedLog, onCreateQuickColorLog: handleCreateQuickColorLog,
-                        onStartPlannedTodo: handleStartTodoFocus, onDeletePlannedLog: handleDeleteTimelinePlannedLog,
+                        onStartPlannedTodo: handleStartTodoFocus, onCompletePlannedTodo: handleCompletePlannedTodo,
+                        onDeletePlannedLog: handleDeleteTimelinePlannedLog,
                         dailyReviews, weeklyReviews, monthlyReviews,
                         onOpenReview: (kind, date) => {
                             if (kind === 'daily') { handleOpenDailyReview(date); return; }

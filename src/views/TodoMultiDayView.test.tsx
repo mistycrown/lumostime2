@@ -1,5 +1,6 @@
 /**
  * @file TodoMultiDayView.test.tsx
+ * @updated 2026-12-01: Supplies the planned-todo completion callback to the multi-day fixture.
  * @updated 2026-11-12: Covers fixed three-day phones and bounded desktop preferences.
  * @updated 2026-11-12: Requires physically separate hour gutters and date scrollers without counter-translation.
  * @updated 2026-11-12: Covers persisted view-only locks, disabled content and retained navigation.
@@ -25,7 +26,7 @@ const props: TodoMultiDayViewProps = {
   logs: [{ id: 'actual', categoryId: 'work', activityId: 'work', startTime: at(9), endTime: at(10), duration: 3600 },
     { id: 'planned', categoryId: 'work', activityId: 'work', startTime: at(11), endTime: at(12), duration: 3600, isPlanned: true }],
   minIdleTimeThreshold: 1, onAddLog: vi.fn(), onEditLog: vi.fn(), onUpdateLog: vi.fn(),
-  onCreatePlannedLog: vi.fn(), onCreateQuickColorLog: vi.fn(), onStartPlannedTodo: vi.fn(), onDeletePlannedLog: vi.fn(), onOpenReview: vi.fn()
+  onCreatePlannedLog: vi.fn(), onCreateQuickColorLog: vi.fn(), onStartPlannedTodo: vi.fn(), onCompletePlannedTodo: vi.fn(), onDeletePlannedLog: vi.fn(), onOpenReview: vi.fn()
 };
 
 describe('Todo multi-day content modes', () => {

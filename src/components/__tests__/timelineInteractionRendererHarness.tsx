@@ -1,5 +1,6 @@
 /**
  * @file timelineInteractionRendererHarness.tsx
+ * @updated 2026-12-01: Supplies the planned-todo completion callback to the canvas fixture.
  * @input Actual schedule canvas and native Chromium mouse/touch sequences
  * @output Regression results for first-tap record opening, delayed clicks and timeline gestures
  * @pos Test Harness
@@ -34,7 +35,7 @@ const Fixture = () => {
     <TimelineScheduleCanvas currentDate={day} logs={[log, plan]} categories={categories} scopes={[]} todos={[]}
       isDarkMode={false} isPrivacyMode={false} minIdleTimeThreshold={1} onAddLog={() => {}}
       onEditLog={() => { opens++; setEditing(true); }} onUpdateLog={() => {}}
-      onCreatePlannedLog={() => log} onCreateQuickColorLog={() => log} onStartPlannedTodo={() => {}} onDeletePlannedLog={() => {}} />
+      onCreatePlannedLog={() => log} onCreateQuickColorLog={() => log} onStartPlannedTodo={() => {}} onCompletePlannedTodo={() => {}} onDeletePlannedLog={() => {}} />
     {editing && <div data-record-dialog className="fixed inset-0 z-[220] bg-stone-900/40 flex items-end" onClick={() => setEditing(false)}>
       <div className="w-full bg-white p-6" onClick={event => event.stopPropagation()}>
         <p>编辑记录</p><button data-dialog-action onClick={() => { actions++; }}>保存</button>

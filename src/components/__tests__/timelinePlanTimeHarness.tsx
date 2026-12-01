@@ -1,5 +1,6 @@
 /**
  * @file timelinePlanTimeHarness.tsx
+ * @updated 2026-12-01: Checks quick-todo completion and recurring occurrence identity.
  * @updated 2026-11-30: Verifies plan visibility on abandonment, restoration and deletion.
  * @input Actual timeline canvas/editor, isolated logs/todos and DOM interactions
  * @output Plan rescheduling integration checks and desktop/mobile screenshot fixtures
@@ -12,6 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { TimelineScheduleCanvas } from '../TimelineScheduleCanvas';
 import { runRegisteredHardwareBackHandler } from '../../utils/hardwareBackHandlerStack';
 import { TIMELINE_PLAN_CATEGORY_ID, TIMELINE_PLAN_ACTIVITY_ID } from '../../utils/todoRecurringPlanUtils';
+import { setTodoCompletion } from '../../utils/todoOccurrenceUtils';
 import type { Category, Log, Scope, TodoItem } from '../../types';
 
 const day = new Date(2026, 10, 2);
@@ -47,7 +49,10 @@ const Fixture = ({ dark = false }: { dark?: boolean }) => {
     minIdleTimeThreshold={1} isDarkMode={dark} isPrivacyMode={false} onAddLog={() => {}} onEditLog={() => {}}
     onUpdateLog={(log) => { saveCount++; setLogs((previous) => previous.map((item) => item.id === log.id ? log : item)); }}
     onCreatePlannedLog={() => plan} onCreateQuickColorLog={() => plan} onDeletePlannedLog={() => {}}
-    onStartPlannedTodo={(item) => { starts++; startedTodoId = item.id; }} /></div>;
+    onStartPlannedTodo={(item) => { starts++; startedTodoId = item.id; }}
+    onCompletePlannedTodo={(item, dateKey) => setTodos((previous) => previous.map((entry) => (
+      entry.id === item.id ? setTodoCompletion(entry, true, dateKey) : entry
+    )))} /></div>;
 };
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const button = (label: string) => Array.from(dialog()?.querySelectorAll<HTMLButtonElement>('button') || [])
@@ -155,6 +160,21 @@ const run = async () => {
   check(!dialog() && saveCount === 0, 'Deleted plan left editor open');
   await reset(); await click('开始计时'); check(starts === 1 && !dialog(), 'Existing start action changed');
   await reset();
+  updateTodos((previous) => previous.map((item) => item.id === todo.id ? { ...item, kind: 'quick' } : item)); await wait();
+  check(!button('开始计时') && button('完成此小事')?.disabled === false, 'Quick todo did not replace start with completion');
+  await click('完成此小事');
+  check(currentTodos[0].isCompleted && starts === 0 && !dialog(), 'Quick todo did not complete without a timer');
+  await openActions();
+  check(button('完成此小事')?.disabled === true, 'Completed quick todo can be completed again');
+  await reset();
+  updateLogs([{ ...plan, plannedOccurrenceDate: '2026-11-01' }]);
+  updateTodos((previous) => previous.map((item) => item.id === todo.id ? { ...item, kind: 'quick',
+    recurrenceRule: { frequency: 'daily', startDate: '2026-11-01' }, occurrenceReschedules: { '2026-11-01': '2026-11-02' }
+  } : item)); await wait();
+  await click('完成此小事');
+  check(currentTodos[0].occurrenceCompletions?.['2026-11-01'] && !currentTodos[0].occurrenceCompletions?.['2026-11-02']
+    && !currentTodos[0].isCompleted && starts === 0, 'Recurring plan completed the wrong occurrence');
+  await reset();
   const childPlan = { ...plan, id: 'child-plan', linkedTodoId: 'child' };
   const legacyPlan = { ...plan, id: 'legacy-plan', linkedTodoId: undefined,
     categoryId: TIMELINE_PLAN_CATEGORY_ID, activityId: TIMELINE_PLAN_ACTIVITY_ID };
@@ -173,7 +193,7 @@ const run = async () => {
     'Linked duration, numeric validation and cross-date saves', 'Latest log metadata, todo schedule and timeline block updates',
     'Focus restoration, Escape and Android back', 'Dynamic recurring locks, deleted plans and existing start action',
     'Todo replacement confirmation/cancellation, current metadata and updated associations', 'Todo picker eligibility, guards, focus/back and recurring locks',
-    'Abandoned, restored and deleted task plans with actual records preserved'];
+    'Quick-todo completion for one-off and recurring plans', 'Abandoned, restored and deleted task plans with actual records preserved'];
 };
 const prepare = async (mode = 'editor', dark = false) => {
   await reset(dark);
