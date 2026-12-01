@@ -1,5 +1,6 @@
 /**
  * @file floatingMenuHarness.tsx
+ * @updated 2026-12-01: Checks the switch and activation dialog without development labels.
  * @input Real preference components, theme assets, local storage and composer-focus utility
  * @output Disposable renderer interaction checks for menu customization and AI input focus
  * @pos Test (Floating menu renderer)
@@ -51,18 +52,19 @@ const run = async () => {
   localStorage.clear();
   uiIconService.setTheme('default');
   mount();
-  assert(control('新版悬浮球（开发中）').getAttribute('aria-checked') === 'false', '新版未默认关闭');
-  control('新版悬浮球（开发中）').click();
-  await waitFor(() => document.body.textContent!.includes('仍要体验'));
+  assert(control('新版悬浮球').getAttribute('aria-checked') === 'false', '新版未默认关闭');
+  control('新版悬浮球').click();
+  await waitFor(() => document.body.textContent!.includes('开启新版'));
+  assert(!document.body.textContent!.includes('开发中'), '仍显示开发标记');
   button('保留旧版').click();
-  await waitFor(() => !document.body.textContent!.includes('仍要体验'));
+  await waitFor(() => !document.body.textContent!.includes('开启新版'));
   assert(localStorage.getItem('floating_window_quick_menu_enabled') !== 'true', '取消后仍启用了新版');
   passed.push('默认旧版，取消确认不会开启');
 
-  control('新版悬浮球（开发中）').click();
-  await waitFor(() => document.body.textContent!.includes('仍要体验'));
-  button('仍要体验').click();
-  await waitFor(() => control('新版悬浮球（开发中）').getAttribute('aria-checked') === 'true');
+  control('新版悬浮球').click();
+  await waitFor(() => document.body.textContent!.includes('开启新版'));
+  button('开启新版').click();
+  await waitFor(() => control('新版悬浮球').getAttribute('aria-checked') === 'true');
   assert(document.body.textContent!.includes('快捷按钮'), '未显示自定义设置');
   passed.push('明确开启后显示按钮编辑器');
 

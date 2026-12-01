@@ -1,8 +1,9 @@
 /**
  * @file FloatingWindowPreferences.test.tsx
+ * @updated 2026-12-01: Checks the new floating menu has no development label.
  * @updated 2026-11-04: Checks custom button controls are available only after opting in.
  * @input Persisted opt-in mode and real preference markup
- * @output Checks the visible development marker and accessible switch state
+ * @output Checks the menu label and accessible switch state
  * @updated 2026-11-03: Covers safe default-off rendering and saved opt-in rendering.
  */
 import React from 'react';
@@ -13,11 +14,11 @@ import { FLOATING_QUICK_MENU_STORAGE_KEY } from '../services/floatingWindowPrefe
 
 beforeEach(() => localStorage.clear());
 
-test('shows the development warning and classic mode by default', () => {
+test('shows the new mode switch without a development label and defaults to classic mode', () => {
   const html = renderToStaticMarkup(<FloatingWindowPreferences onToast={() => {}} />);
-  expect(html).toContain('aria-label="新版悬浮球（开发中）" aria-checked="false"');
-  expect(html).toContain('默认使用旧版，新版开发中');
-  expect(html).not.toContain('仍要体验');
+  expect(html).toContain('aria-label="新版悬浮球" aria-checked="false"');
+  expect(html).not.toContain('开发中');
+  expect(html).not.toContain('开启新版');
   expect(html).not.toContain('快捷按钮');
 });
 

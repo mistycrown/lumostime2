@@ -1,5 +1,6 @@
 /**
  * @file PreferencesSettingsView.test.tsx
+ * @updated 2026-12-01: Verifies the new floating menu's updated switch label.
  * @updated 2026-11-09: Covers separate desktop navigation settings alongside the retained mobile controls.
  * @updated 2026-11-05: Covers the default-enabled text autocomplete switch.
  * @updated 2026-11-03: Verifies that the floating menu development opt-in is Android-only and off by default.
@@ -61,7 +62,7 @@ test.each(['android', 'web', 'electron'])('shows the experimental floating switc
   try {
     const html = renderToStaticMarkup(<PreferencesSettingsView onBack={() => {}} onToast={() => {}} />);
     if (platform === 'android') {
-      expect(html).toContain('aria-label="新版悬浮球（开发中）" aria-checked="false"');
+      expect(html).toContain('aria-label="新版悬浮球" aria-checked="false"');
     } else {
       expect(html).not.toContain('新版悬浮球');
     }

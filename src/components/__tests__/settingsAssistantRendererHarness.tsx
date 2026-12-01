@@ -1,5 +1,6 @@
 /**
  * @file settingsAssistantRendererHarness.tsx
+ * @updated 2026-12-01: Opens the settings-assistant entry with its development label.
  * @updated 2026-11-18: Verifies a one-field goal edit and rule deletion through the confirmation UI.
  * @updated 2026-11-18: Confirms a random principle from the reported request and verifies native selection.
  * @updated 2026-11-18: Verifies default scene boundary edits through preview, save and undo.
@@ -234,9 +235,9 @@ const clickText = (text: string) => {
 
 createRoot(document.getElementById('root')!).render(<Probe />);
 void (async () => {
-  await until(() => document.body.textContent?.includes('模板对话：设置助手'), 'Template menu not rendered');
+  await until(() => document.body.textContent?.includes('模板对话：设置助手（开发中）'), 'Settings assistant development label not rendered');
   await capture('settings-assistant-template-desktop');
-  clickText('模板对话：设置助手');
+  clickText('模板对话：设置助手（开发中）');
   await until(() => state.templateMeta?.templateType === 'settings_assistant', 'Template creation failed');
   check(state.messages[0]?.content.includes('明确说明对象和具体内容'), 'Instruction-driven greeting missing');
   await capture('settings-assistant-instructions-desktop');
