@@ -1,5 +1,6 @@
 /**
  * @file TodoView.tsx
+ * @updated 2026-12-02: Keeps the weekly Focus row visible and opens focus creation when the selected week is empty.
  * @updated 2026-11-25: Restores the wide-screen batch-management entry in the todo view menu.
  * @updated 2026-11-23: Marks todos bound to active v2 goals and links their title badges to goal details.
  * @updated 2026-11-22: Creates schedule quick-add items as unlinked 小事 todos and reports the schedule modal state to app navigation.
@@ -2573,8 +2574,7 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                 onTouchCancel={resetWeekSwipeGesture}
               >
                 <div className="border-t border-stone-300/70 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-                  {weeklyFocusItems.length > 0 && (
-                    <section className="grid min-h-[5.5rem] grid-cols-[4.25rem_minmax(0,1fr)] border-b border-stone-300/70 md:grid-cols-[4.75rem_minmax(0,1fr)]">
+                  <section className="grid min-h-[5.5rem] grid-cols-[4.25rem_minmax(0,1fr)] border-b border-stone-300/70 md:grid-cols-[4.75rem_minmax(0,1fr)]">
                       <button
                         type="button"
                         onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)}
@@ -2584,19 +2584,25 @@ export const TodoView: React.FC<TodoViewProps> = ({ todos, logs, categories, act
                         <span className="text-[12px] font-semibold italic tracking-[0.08em] text-stone-700">FOCUS</span>
                       </button>
                       <div className="flex min-w-0 items-center px-4 py-3 md:px-5">
-                        <ul className="w-full space-y-1">
-                          {weeklyFocusItems.map((item, index) => (
-                            <li key={'week-focus-row-' + index}>
-                              <button type="button" onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)} data-week-swipe-ignore="true" className="flex w-full items-center gap-2 py-1 text-left">
-                                <span className="shrink-0 self-center flex h-4 w-4 items-center justify-center"><ChevronRight size={12} className="text-stone-400" /></span>
-                                <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-5 text-stone-700"><PrivacyText>{item}</PrivacyText></span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
+                        {weeklyFocusItems.length > 0 ? (
+                          <ul className="w-full space-y-1">
+                            {weeklyFocusItems.map((item, index) => (
+                              <li key={'week-focus-row-' + index}>
+                                <button type="button" onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)} data-week-swipe-ignore="true" className="flex w-full items-center gap-2 py-1 text-left">
+                                  <span className="shrink-0 self-center flex h-4 w-4 items-center justify-center"><ChevronRight size={12} className="text-stone-400" /></span>
+                                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-5 text-stone-700"><PrivacyText>{item}</PrivacyText></span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <button type="button" onClick={() => onOpenWeeklyFocus?.(scheduleWeekStart)} data-week-swipe-ignore="true" className="flex min-h-[3rem] w-full items-center gap-2 text-left text-sm font-medium text-stone-400 transition-colors hover:text-stone-700">
+                            <span className="shrink-0 self-center flex h-4 w-4 items-center justify-center"><ChevronRight size={12} /></span>
+                            <span>新建聚焦</span>
+                          </button>
+                        )}
                       </div>
                     </section>
-                  )}
                   {weekBuckets.map((bucket, index) => {
                     const bucketDate = parseDateKey(bucket.date);
                     const isToday = bucket.date === getTodayDateKey();
