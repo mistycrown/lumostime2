@@ -1,5 +1,6 @@
 /**
  * @file GoalDetailView.tsx
+ * @updated 2026-12-01: Shows completed tasks for stages with no allocated quota.
  * @updated 2026-11-30: Uses matching stage rows for cumulative and limit metrics with opposite fill directions.
  * @updated 2026-11-30: Shows dates and counted completions for filtered todo stages.
  * @updated 2026-11-30: Lays out metric stages in two columns on wide screens.
@@ -258,9 +259,9 @@ export const GoalDetailView: React.FC<Props> = ({ goal, evaluation, scopeName, s
         {details.checkpoints?.map((checkpoint) => <li key={checkpoint.id} className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-stone-600">
             <span>{checkpoint.title} · {checkpoint.startDate} – {checkpoint.endDate}</span>
-            <span className="tabular-nums">{checkpoint.current} / {checkpoint.targetValue} 项</span>
+            <span className="tabular-nums">{checkpoint.targetValue === 0 ? '已完成 ' + checkpoint.current + ' 项 · 无配额' : checkpoint.current + ' / ' + checkpoint.targetValue + ' 项'}</span>
           </div>
-          <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-stone-100"><div className={'h-full rounded-full ' + (checkpoint.behind ? 'bg-amber-600/70' : '')} style={{ width: checkpoint.progress + '%', backgroundColor: checkpoint.behind ? undefined : color }} /></div>
+          {checkpoint.targetValue > 0 && <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-stone-100"><div className={'h-full rounded-full ' + (checkpoint.behind ? 'bg-amber-600/70' : '')} style={{ width: checkpoint.progress + '%', backgroundColor: checkpoint.behind ? undefined : color }} /></div>}
         </li>)}
       </ul>}
     </>;

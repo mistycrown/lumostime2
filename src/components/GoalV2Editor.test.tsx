@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.test.tsx
+ * @updated 2026-12-02: Verifies the whole-task quota labels in the todo curve and phase rows.
  * @input The four-week goal examples
  * @output Rendering regressions for automatic stage quota units
  * @updated 2026-11-27: Verifies that the quota curve and stage rows show the same allocations.
@@ -90,4 +91,24 @@ it('shows the same weighted check-in quotas in the habit curve, date rows and de
   const { items: [result] } = evaluateGoal(goal, { logs: [], todos: [], checkTemplates }, new Date(2026, 0, 20));
   const chart = renderToStaticMarkup(<GoalHabitPhaseChart item={item} result={result} color="#507360" />);
   expect(chart).toContain('达标需 2 次（目标 40%）');
+});
+
+it('previews integer todo quotas on the curve and stage rows', () => {
+  const [example] = createGoalExamples(new Date(2026, 10, 25));
+  const item = {
+    id: 'todo', title: '待办', kind: 'todo_project', mode: 'filter_count', targetValue: 2, weight: 1, order: 0,
+    checkpointAllocation: 'weighted', checkpointPeriod: 'month',
+    checkpoints: [
+      { id: 'jan', title: '1 月', startDate: '2026-01-01', endDate: '2026-01-31', targetValue: 1, quotaWeight: 180 },
+      { id: 'feb', title: '2 月', startDate: '2026-02-01', endDate: '2026-02-28', targetValue: 1, quotaWeight: 20 }
+    ]
+  } satisfies GoalV2['items'][number];
+  const goal: GoalV2 = { ...example, startDate: '2026-01-01', endDate: '2026-02-28', items: [item] };
+  const markup = renderToStaticMarkup(
+    <GoalV2Editor goal={goal} focusItemId={item.id} scopes={[]} categories={[]} todos={[]}
+      todoCategories={[]} checkTemplates={[]} logs={[]} onSave={() => {}} onCancel={() => {}} />
+  );
+  expect(markup).toContain('aria-valuetext="180%，配额 2 项"');
+  expect(markup).toContain('aria-valuetext="20%，配额 0 项"');
+  expect(markup).toContain('aria-label="自动计算的本阶段配额：0 项"');
 });

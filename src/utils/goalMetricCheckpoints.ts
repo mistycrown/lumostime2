@@ -1,5 +1,6 @@
 /**
  * @file goalMetricCheckpoints.ts
+ * @updated 2026-12-01: Allocates weighted todo quotas in whole tasks.
  * @updated 2026-11-30: Extends generated todo schedules with their configured default quota.
  * @updated 2026-11-30: Aligns calendar-generated stages with the effective statistics range.
  * @input A metric target, inclusive date ranges, and an optional calendar period
@@ -7,7 +8,7 @@
  * @updated 2026-11-27: Redistributes the covered allocation using optional stage weights.
  */
 import { addDays, differenceInCalendarDays, endOfMonth, endOfWeek, format, getDaysInMonth, parseISO, startOfDay, startOfWeek } from 'date-fns';
-import type { GoalItem, GoalMetricCheckpoint, LogMetricGoalItem } from '../types';
+import type { GoalItem, GoalMetricCheckpoint, LogMetricGoalItem, TodoProjectGoalItem } from '../types';
 import { GOAL_QUOTA_WEIGHT, isGoalCalendarDate } from './goalValidation';
 
 type DateRange = Pick<GoalMetricCheckpoint, 'startDate' | 'endDate'>;
@@ -73,6 +74,30 @@ export function allocateGoalMetricCheckpoints({ checkpoints, targetValue, checkp
     : checkpoint);
 }
 
+export function allocateTodoProjectCheckpoints(item: DateRange & Pick<TodoProjectGoalItem, 'checkpoints' | 'targetValue' | 'checkpointPeriod'>) {
+  const { checkpoints, targetValue } = item;
+  if (!checkpoints?.length || targetValue === undefined || !Number.isSafeInteger(targetValue) || targetValue <= 0 || !isValidRange(item)) return checkpoints;
+
+  const covered = checkpoints.map((stage) => ({
+    ...stage,
+    startDate: stage.startDate < item.startDate ? item.startDate : stage.startDate,
+    endDate: stage.endDate > item.endDate ? item.endDate : stage.endDate,
+    targetValue: 0
+  }));
+  const shares = allocateGoalMetricCheckpoints({ ...item, targetValue, checkpoints: covered }) ?? [];
+  const total = shares.reduce((sum, stage) => sum + stage.targetValue, 0);
+  const scale = total > targetValue ? targetValue / total : 1;
+  const quotas = new Map<string, number>();
+  let cumulative = 0;
+  // Round cumulative quotas so enough small shares still add up to a whole task.
+  for (const stage of [...shares].sort((left, right) => left.startDate.localeCompare(right.startDate))) {
+    const previous = Math.round(cumulative);
+    cumulative += stage.targetValue * scale;
+    quotas.set(stage.id, Math.round(cumulative) - previous);
+  }
+  return checkpoints.map((stage) => ({ ...stage, targetValue: quotas.get(stage.id) ?? 0 }));
+}
+
 const sameRange = (left: DateRange, right: DateRange) => left.startDate === right.startDate && left.endDate === right.endDate;
 
 const resizeCalendarStages = <Stage extends DateRange & { id: string; title: string }>(
@@ -106,9 +131,13 @@ export function syncGoalItemSchedule(item: GoalItem, previous: DateRange, next: 
   if (item.kind === 'habit_rate' && item.phasePeriod && item.phases?.length) {
     return { ...item, phases: resizeCalendarStages(item.phases, previous, next, item.phasePeriod, (stage) => stage) };
   }
-  if (item.kind === 'todo_project' && item.mode === 'filter_count' && item.checkpointPeriod && !item.checkpointDatesFixed && item.checkpoints?.length) {
-    const targetValue = item.checkpointTargetValue ?? 1;
-    return { ...item, checkpoints: resizeCalendarStages(item.checkpoints, previous, next, item.checkpointPeriod, (stage) => ({ ...stage, targetValue })) };
+  if (item.kind === 'todo_project' && item.mode === 'filter_count' && item.checkpoints?.length) {
+    const checkpoints = item.checkpointPeriod && !item.checkpointDatesFixed
+      ? resizeCalendarStages(item.checkpoints, previous, next, item.checkpointPeriod, (stage) => ({ ...stage, targetValue: item.checkpointTargetValue ?? 1 }))
+      : item.checkpoints;
+    return { ...item, checkpoints: item.checkpointAllocation === 'weighted'
+      ? allocateTodoProjectCheckpoints({ ...item, ...next, checkpoints })
+      : checkpoints };
   }
   return item;
 }

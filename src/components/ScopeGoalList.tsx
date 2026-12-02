@@ -1,5 +1,6 @@
 /**
  * @file ScopeGoalList.tsx
+ * @updated 2026-12-01: Labels current todo stages with no allocated quota.
  * @updated 2026-11-30: Shows current and archived goals in separate groups on domain details.
  * @input Migrated goal containers, scope ID and the complete evaluation context.
  * @output Responsive goal summaries for the goals overview and scope details.
@@ -155,12 +156,12 @@ const MiniItemVisual: React.FC<{ item: GoalItem; result: GoalItemEvaluation; col
     if (hasCheckpoints) {
       const stage = result.details.checkpoints?.find((entry) => entry.isCurrent);
       const summary = stage && (item.kind === 'todo_project'
-        ? stage.current + ' / ' + stage.targetValue + ' 项'
+        ? stage.targetValue === 0 ? '已完成 ' + stage.current + ' 项 · 无配额' : stage.current + ' / ' + stage.targetValue + ' 项'
         : valueLabel(item, stage.current) + ' / ' + valueLabel(item, stage.targetValue));
       return <>
         {item.kind === 'log_metric' && <MetricTrend item={item} result={result} color={color} />}
         <StageProgress title={stage?.title} summary={summary}>
-          {stage && <StageBar progress={stage.progress} color={color} />}
+          {stage && stage.targetValue !== 0 && <StageBar progress={stage.progress} color={color} />}
         </StageProgress>
       </>;
     }

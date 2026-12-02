@@ -1,5 +1,6 @@
 /**
  * @file goalEvaluation.ts
+ * @updated 2026-12-01: Keeps zero-quota todo stages neutral and counts only in-range completions for allocated stages.
  * @updated 2026-11-30: Recalculates unpaused, unarchived goal outcomes from current progress and deadlines.
  * @updated 2026-11-30: Shares filtered todo matches and in-range completions with the editor.
  * @updated 2026-11-30: Shares log matching across evaluation, editor previews and timeline links.
@@ -417,10 +418,10 @@ const evaluateTodoProject = (goal: GoalV2, item: Extract<GoalItem, { kind: 'todo
     leafTodoIds: matched.map((todo) => todo.id),
     checkpoints: item.checkpoints?.map((checkpoint) => {
       const range = dateWindow(checkpoint.startDate, checkpoint.endDate);
-      const current = completedTodosInWindow(allCompletions, range).length;
+      const current = completedTodosInWindow(item.checkpointAllocation === 'weighted' ? matched : allCompletions, range).length;
       const progress = checkpoint.targetValue > 0 ? clamp(current / checkpoint.targetValue * 100) : 0;
       const elapsed = Math.max(0, Math.min(1, (now.getTime() - range.start) / (range.end - range.start)));
-      return { ...checkpoint, current, progress, isCurrent: now.getTime() >= range.start && now.getTime() < range.end, behind: progress < elapsed * 100 };
+      return { ...checkpoint, current, progress, isCurrent: now.getTime() >= range.start && now.getTime() < range.end, behind: checkpoint.targetValue > 0 && progress < elapsed * 100 };
     })
   } };
 };

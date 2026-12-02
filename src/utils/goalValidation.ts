@@ -1,5 +1,6 @@
 /**
  * @file goalValidation.ts
+ * @updated 2026-12-01: Validates weighted todo quotas, including zero-task stages.
  * @updated 2026-11-30: Validates calendar schedules and default quotas for filtered todo stages.
  * @updated 2026-11-30: Validates schedule settings for dated progress items.
  * @updated 2026-11-30: Validates the optional goal scope requirement for log metrics.
@@ -36,6 +37,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
   for (const item of value.items) {
     if (!object(item) || !text(item.id) || ids.has(item.id) || !text(item.title) || !positive(item.weight) || !finite(item.order)) return '推进项名称和唯一 ID 必填，权重必须为有限正数';
     ids.add(item.id);
+    const weightedTodo = item.kind === 'todo_project' && item.checkpointAllocation === 'weighted';
     if (item.startDate !== undefined || item.endDate !== undefined) {
       if (!range(item.startDate ?? value.startDate, item.endDate ?? value.endDate)) return '推进项独立统计区间无效';
     }
@@ -52,6 +54,8 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
       if (item.mode === 'bound_parent_todo' ? !text(item.parentTodoId) : item.mode !== 'filter_count' || !positive(item.targetValue)) return '请选择父待办或设置正数统计目标';
       if (item.checkpointPeriod !== undefined && item.checkpointPeriod !== 'week' && item.checkpointPeriod !== 'month') return '待办分段周期无效';
       if (item.checkpointDatesFixed !== undefined && typeof item.checkpointDatesFixed !== 'boolean') return '分段日期设置无效';
+      if (item.checkpointAllocation !== undefined && item.checkpointAllocation !== 'weighted') return '待办配额分配方式无效';
+      if (weightedTodo && item.mode === 'filter_count' && !Number.isSafeInteger(item.targetValue)) return '目标完成数须为正整数';
       if (item.checkpointTargetValue !== undefined && (!positive(item.checkpointTargetValue) || !Number.isInteger(item.checkpointTargetValue))) return '阶段默认完成数须为正整数';
     } else if (item.kind === 'habit_rate') {
       if (item.phasePeriod !== undefined && item.phasePeriod !== 'week' && item.phasePeriod !== 'month') return '日课分段周期无效';
@@ -75,8 +79,8 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
     } else return '推进项类型无效';
     if (item.checkpoints !== undefined) {
       const checkpoints = item.checkpoints;
-      if (!Array.isArray(checkpoints) || checkpoints.some((point) => !object(point) || !text(point.id) || !text(point.title) || !range(point.startDate, point.endDate) || !positive(point.targetValue) || point.weight !== undefined && !positive(point.weight))) return '检查点日期、配额或权重无效';
-      if (item.kind === 'log_metric' && checkpoints.some((point) => point.quotaWeight !== undefined && !isGoalQuotaWeight(point.quotaWeight))) return '阶段配额比例无效';
+      if (!Array.isArray(checkpoints) || checkpoints.some((point) => !object(point) || !text(point.id) || !text(point.title) || !range(point.startDate, point.endDate) || (weightedTodo ? !finite(point.targetValue) || !Number.isSafeInteger(point.targetValue) || point.targetValue < 0 : !positive(point.targetValue)) || point.weight !== undefined && !positive(point.weight))) return '检查点日期、配额或权重无效';
+      if ((item.kind === 'log_metric' || weightedTodo) && checkpoints.some((point) => point.quotaWeight !== undefined && !isGoalQuotaWeight(point.quotaWeight))) return '阶段配额比例无效';
       if (new Set(checkpoints.map((point) => point.id)).size !== checkpoints.length) return '检查点 ID 不能重复';
       if (!allowLegacyOverlap && item.metric === 'duration_limit' && checkpoints.some((left, index) => checkpoints.slice(index + 1).some((right) => left.startDate <= right.endDate && right.startDate <= left.endDate))) return '时长上限项的分段日期不能重叠';
     }

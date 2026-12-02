@@ -1,3 +1,9 @@
+/**
+ * @file goalValidation.test.ts
+ * @input Goal drafts and legacy data
+ * @output Validation coverage for persisted goal items and quota schedules
+ * @updated 2026-12-02: Covers zero-task stages and invalid todo allocation weights.
+ */
 import { describe, expect, it } from 'vitest';
 import type { GoalV2 } from '../types';
 import { validateGoalV2 } from './goalValidation';
@@ -8,6 +14,18 @@ const goal = (items: GoalV2['items']): GoalV2 => ({
 });
 
 describe('validateGoalV2', () => {
+  it('accepts zero whole-task quotas and preserves them when switching to a bound todo', () => {
+    const item = {
+      id: 'todo', title: 'Todo', kind: 'todo_project', mode: 'filter_count', targetValue: 1, weight: 1, order: 0,
+      checkpointAllocation: 'weighted',
+      checkpoints: [{ id: 'first', title: 'First', startDate: '2026-01-01', endDate: '2026-01-07', targetValue: 0, quotaWeight: 60 }]
+    } satisfies GoalV2['items'][number];
+    expect(validateGoalV2(goal([item]))).toBeNull();
+    expect(validateGoalV2(goal([{ ...item, mode: 'bound_parent_todo', parentTodoId: 'parent' }]))).toBeNull();
+    expect(validateGoalV2(goal([{ ...item, targetValue: 1.5 }]))).toContain('正整数');
+    expect(validateGoalV2(goal([{ ...item, checkpoints: [{ ...item.checkpoints[0], quotaWeight: 200 }] }]))).toContain('比例无效');
+  });
+
   it('rejects removed numeric milestones at the data boundary', () => {
     const candidate = { ...goal([]), items: [{ id: 'removed', title: 'Removed', kind: 'manual_milestone', inputType: 'numeric', startValue: 0, currentValue: 4, targetValue: 10, weight: 1, order: 0 }] };
     expect(validateGoalV2(candidate)).toBe('里程碑形态无效');

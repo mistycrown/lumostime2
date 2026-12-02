@@ -1,13 +1,14 @@
 /**
  * @file goalMetricCheckpoints.test.ts
+ * @updated 2026-12-02: Covers whole-task distribution and resizing weighted todo stages.
  * @updated 2026-11-30: Covers goal-date changes with generated and explicit item schedules.
  * @input Inclusive date ranges spanning partial weeks and calendar months
  * @output Regression coverage for calendar boundaries and quota allocation
  * @updated 2026-11-27: Covers weighted allocations for complete and partially staged ranges.
  */
 import { expect, it } from 'vitest';
-import type { LogMetricGoalItem } from '../types';
-import { allocateGoalMetricCheckpoints, resolveGoalItemDates, splitGoalMetricCheckpoints, syncGoalItemSchedule } from './goalMetricCheckpoints';
+import type { LogMetricGoalItem, TodoProjectGoalItem } from '../types';
+import { allocateGoalMetricCheckpoints, allocateTodoProjectCheckpoints, resolveGoalItemDates, splitGoalMetricCheckpoints, syncGoalItemSchedule } from './goalMetricCheckpoints';
 
 it('uses Monday through Sunday for weekly stages, including the weekend when clocks change', () => {
   const range = { startDate: '2026-10-22', endDate: '2026-11-04' };
@@ -83,4 +84,27 @@ it('expands generated weekly phases, keeps retained phase settings and reallocat
   ]);
   const empty = { ...item, checkpoints: undefined, checkpointPeriod: undefined };
   expect(syncGoalItemSchedule(empty, before, after)).toBe(empty);
+});
+
+it('splits a 12-task year into equal calendar months and redistributes the same total when weighted', () => {
+  const range = { startDate: '2026-01-01', endDate: '2026-12-31' };
+  const checkpoints = splitGoalMetricCheckpoints(range, 'month').map((stage) => ({ ...stage, id: stage.startDate, targetValue: 4 }));
+  const item = { ...range, targetValue: 12, checkpoints, checkpointPeriod: 'month' } satisfies Parameters<typeof allocateTodoProjectCheckpoints>[0];
+  expect(allocateTodoProjectCheckpoints(item)?.map((stage) => stage.targetValue)).toEqual(Array(12).fill(1));
+  const weighted = checkpoints.map((stage, index) => ({ ...stage, quotaWeight: [180, 20][index] }));
+  expect(allocateTodoProjectCheckpoints({ ...item, checkpoints: weighted })?.map((stage) => stage.targetValue))
+    .toEqual([2, 0, ...Array(10).fill(1)]);
+});
+
+it('prorates partial todo months and redistributes the total when the schedule grows', () => {
+  const before = { startDate: '2026-01-25', endDate: '2026-02-28' };
+  const after = { ...before, endDate: '2026-03-31' };
+  const item: TodoProjectGoalItem = {
+    kind: 'todo_project', mode: 'filter_count', id: 'todo', title: 'Todo', order: 0, weight: 1,
+    targetValue: 4, checkpointAllocation: 'weighted', checkpointPeriod: 'month',
+    checkpoints: splitGoalMetricCheckpoints(before, 'month').map((stage) => ({ ...stage, id: stage.startDate, targetValue: 4 }))
+  };
+  expect(allocateTodoProjectCheckpoints({ ...item, ...before })?.map((stage) => stage.targetValue)).toEqual([1, 3]);
+  const resized = syncGoalItemSchedule(item, before, after);
+  expect(resized.kind === 'todo_project' && resized.checkpoints?.map((stage) => stage.targetValue)).toEqual([0, 2, 2]);
 });

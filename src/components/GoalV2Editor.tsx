@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.tsx
+ * @updated 2026-12-01: Allocates filtered todo stages from the total target with the shared quota curve.
  * @updated 2026-11-30: Edits staged todo quotas and previews filter matches and counted completions.
  * @updated 2026-11-30: Supports adding progress items without editing the existing goal fields.
  * @updated 2026-11-30: Clears stage schedules and synchronizes generated dates when their statistics range changes.
@@ -29,7 +30,7 @@ import { GoalPhaseEditor } from './GoalPhaseEditor';
 import { GoalQuotaCurve } from './GoalQuotaCurve';
 import { formatGoalHours } from './GoalLimitUsage';
 import { GOAL_QUOTA_WEIGHT, isGoalCalendarDate, validateGoalV2 } from '../utils/goalValidation';
-import { allocateGoalMetricCheckpoints, resolveGoalItemDates, splitGoalMetricCheckpoints, syncGoalItemSchedule } from '../utils/goalMetricCheckpoints';
+import { allocateGoalMetricCheckpoints, allocateTodoProjectCheckpoints, resolveGoalItemDates, splitGoalMetricCheckpoints, syncGoalItemSchedule } from '../utils/goalMetricCheckpoints';
 import { createGoalMetricLogMatcher, evaluateGoalHabit, previewTodoProjectMatches } from '../utils/goalEvaluation';
 import { registerHardwareBackHandler } from '../utils/hardwareBackHandlerStack';
 
@@ -162,13 +163,31 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
     : item));
 
   const renderPhaseEditor = (item: LogMetricGoalItem | HabitRateGoalItem | TodoProjectGoalItem) => {
-    const phases = item.kind === 'habit_rate' ? item.phases : item.checkpoints;
     const dateDrafts = phaseDateDrafts[item.id] || {};
     const range = getItemRange(item);
+    const previousGoalDates = goal ?? { startDate: todayString, endDate: todayString };
+    const syncTodoSchedule = (entry: TodoProjectGoalItem) => entry.checkpointAllocation === 'weighted'
+      ? syncGoalItemSchedule(entry, resolveGoalItemDates(previousGoalDates, entry), range)
+      : entry;
+    const scheduledItem = item.kind === 'todo_project' ? syncTodoSchedule(item) : item;
+    const checkpoints = scheduledItem.kind === 'log_metric' || scheduledItem.kind === 'todo_project' ? scheduledItem.checkpoints : undefined;
+    const phases = item.kind === 'habit_rate' ? item.phases : checkpoints;
     const validRange = isGoalCalendarDate(range.startDate) && isGoalCalendarDate(range.endDate) && range.startDate <= range.endDate;
+    const hasFixedTodoQuotas = item.kind === 'todo_project' && item.checkpointAllocation !== 'weighted' && Boolean(phases?.length);
+    const todoAllocation = { checkpointAllocation: 'weighted', checkpointTargetValue: undefined };
+    const validTodoTarget = (target: number) => {
+      if (!Number.isSafeInteger(target) || target <= 0) {
+        setError('目标完成数须为正整数');
+        return false;
+      }
+      return true;
+    };
     const allocated = item.kind === 'log_metric'
       ? allocateGoalMetricCheckpoints({ ...item, ...range })?.map((phase) => ({ ...phase, quota: formatCheckpointQuota(item, phase.targetValue) }))
-      : item.kind === 'habit_rate' && validRange && item.habitId && phases?.length
+      : item.kind === 'todo_project'
+        ? (hasFixedTodoQuotas ? undefined : allocateTodoProjectCheckpoints({ ...item, ...range, checkpoints }))
+          ?.map((phase) => ({ ...phase, quota: phase.targetValue + ' 项' }))
+        : validRange && item.habitId && phases?.length
         ? evaluateGoalHabit(range, { ...item, ...range }, { checkTemplates }, today).details.habit?.phases.map((phase) => ({
           ...phase, quota: phase.scheduled > 0 ? phase.required + ' / ' + phase.scheduled + ' 次' : '暂无计划'
         }))
@@ -180,24 +199,30 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         id === undefined || id === phase.id ? { ...phase, quotaWeight: weight === GOAL_QUOTA_WEIGHT.baseline ? undefined : weight } : phase
       );
       if (entry.kind === 'habit_rate') return { ...entry, phases: entry.phases?.map(updateWeight) };
-      if (entry.kind === 'log_metric') return { ...entry, checkpoints: entry.checkpoints?.map(updateWeight) };
+      const scheduled = entry.kind === 'todo_project' ? syncTodoSchedule(entry) : entry;
+      if (scheduled.kind === 'log_metric' || scheduled.kind === 'todo_project') return { ...scheduled, checkpoints: scheduled.checkpoints?.map(updateWeight) };
       return entry;
     }));
     const updatePhase = (id: string, patch: Partial<Pick<GoalMetricCheckpoint, 'title' | 'startDate' | 'endDate' | 'targetValue'>>) => {
       if (item.kind === 'habit_rate') updateItem(item.id, { phases: item.phases?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
-      else updateItem(item.id, { checkpoints: item.checkpoints?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
+      else updateItem(item.id, { checkpoints: checkpoints?.map((phase) => phase.id === id ? { ...phase, ...patch } : phase) });
     };
 
     return <GoalPhaseEditor heading={item.kind === 'habit_rate' ? '分阶段统计' : '分段配额'}
       description={item.kind === 'log_metric' ? (item.checkpointPeriod ? '默认完整周期等额，首尾不足一个周期时按覆盖天数折算。' : '默认按阶段天数比例分配。') : undefined}
-      allocationControl={item.kind === 'todo_project' ? <label className="block max-w-40 text-xs text-stone-600">
-        每阶段默认完成数
-        <input type="number" min="1" step="1" value={item.checkpointTargetValue ?? 1}
-          onChange={(event) => {
-            const target = Number(event.target.value);
-            updateItem(item.id, { checkpointTargetValue: target });
-          }} className={fieldClass} />
-      </label> : allocated && allocated.length > 1
+      allocationControl={hasFixedTodoQuotas && item.kind === 'todo_project'
+        ? <div className="flex flex-wrap items-end gap-x-4">
+          <label className="block max-w-40 text-xs text-stone-600">每阶段默认完成数
+            <input type="number" min="1" step="1" value={item.checkpointTargetValue ?? 1}
+              onChange={(event) => updateItem(item.id, { checkpointTargetValue: Number(event.target.value) })} className={fieldClass} />
+          </label>
+          <button type="button" className="min-h-11 text-xs text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500" onClick={() => {
+            if (!validTodoTarget(item.targetValue ?? 0)) return;
+            updateItem(item.id, todoAllocation);
+            setError('');
+          }}>按总量重新分配</button>
+        </div>
+        : allocated && allocated.length > 1
         ? <GoalQuotaCurve stages={allocated} onChange={updateQuotaWeights} onReset={() => updateQuotaWeights()} />
         : undefined}
       phases={phases} dateDrafts={dateDrafts}
@@ -208,9 +233,10 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         const generated = segments.map((phase) => ({ ...phase, id: newId(), quotaWeight: previousWeights.get(phase.startDate + '/' + phase.endDate) }));
         if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: period, phases: generated });
         else {
-          const targetValue = item.kind === 'todo_project' ? item.checkpointTargetValue ?? 1 : item.targetValue;
-          if (!Number.isFinite(targetValue) || targetValue <= 0 || (item.kind === 'todo_project' && !Number.isInteger(targetValue))) return setError('阶段默认完成数须为正整数');
-          updateItem(item.id, { checkpointPeriod: period, checkpointDatesFixed: undefined, checkpoints: generated.map((phase) => ({ ...phase, targetValue })) });
+          const targetValue = item.targetValue ?? 0;
+          if (item.kind === 'todo_project' && !validTodoTarget(targetValue)) return;
+          if (!Number.isFinite(targetValue) || targetValue <= 0) return setError('统计目标须为正数');
+          updateItem(item.id, { ...(item.kind === 'todo_project' ? todoAllocation : {}), checkpointPeriod: period, checkpointDatesFixed: undefined, checkpoints: generated.map((phase) => ({ ...phase, targetValue })) });
         }
         setPhaseDateDrafts((previous) => ({ ...previous, [item.id]: {} }));
         setError('');
@@ -220,18 +246,19 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         const phase = { ...range, id: newId(), title: '阶段 ' + ((phases?.length || 0) + 1) };
         if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: undefined, phases: [...(item.phases || []), phase] });
         else {
-          const targetValue = item.kind === 'todo_project' ? item.checkpointTargetValue ?? 1 : item.targetValue;
-          if (!Number.isFinite(targetValue) || targetValue <= 0 || (item.kind === 'todo_project' && !Number.isInteger(targetValue))) return setError('阶段默认完成数须为正整数');
-          updateItem(item.id, { checkpointDatesFixed: true, checkpoints: [...(item.checkpoints || []), { ...phase, targetValue }] });
+          const targetValue = hasFixedTodoQuotas && item.kind === 'todo_project' ? item.checkpointTargetValue ?? 1 : item.targetValue ?? 0;
+          if (item.kind === 'todo_project' && !validTodoTarget(targetValue)) return;
+          if (!Number.isFinite(targetValue) || targetValue <= 0) return setError('统计目标须为正数');
+          updateItem(item.id, { ...(item.kind === 'todo_project' && !hasFixedTodoQuotas ? todoAllocation : {}), checkpointDatesFixed: true, checkpoints: [...(checkpoints || []), { ...phase, targetValue }] });
         }
         setError('');
       }}
       onRemove={(id) => {
         if (item.kind === 'habit_rate') updateItem(item.id, { phasePeriod: undefined, phases: item.phases?.filter((phase) => phase.id !== id) });
         else {
-          const checkpoints = item.checkpoints?.filter((phase) => phase.id !== id);
-          updateItem(item.id, checkpoints?.length
-            ? { checkpointDatesFixed: true, checkpoints }
+          const remaining = checkpoints?.filter((phase) => phase.id !== id);
+          updateItem(item.id, remaining?.length
+            ? { checkpointDatesFixed: true, checkpoints: remaining }
             : { checkpointPeriod: undefined, checkpointDatesFixed: undefined, checkpoints: undefined });
         }
         setError('');
@@ -253,10 +280,9 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         }
       }}
       renderStats={(id) => {
-        if (item.kind === 'todo_project') {
+        if (hasFixedTodoQuotas && item.kind === 'todo_project') {
           const phase = item.checkpoints?.find((entry) => entry.id === id);
-          return phase && <label className="mt-3 block max-w-40 text-xs text-stone-600">
-            阶段目标完成数
+          return phase && <label className="mt-3 block max-w-40 text-xs text-stone-600">阶段目标完成数
             <input type="number" min="1" step="1" value={phase.targetValue || ''}
               onChange={(event) => updatePhase(id, { targetValue: Number(event.target.value) })} className={fieldClass} />
           </label>;
@@ -314,7 +340,9 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         const adjusted = syncGoalItemSchedule(item, resolveGoalItemDates(previousGoalDates, item), range);
         const withAllocatedTargets = adjusted.kind === 'log_metric' && adjusted.checkpoints?.length
           ? { ...adjusted, checkpoints: allocateGoalMetricCheckpoints({ ...adjusted, ...range }) }
-          : adjusted;
+          : adjusted.kind === 'todo_project' && adjusted.mode === 'filter_count' && adjusted.checkpointAllocation === 'weighted'
+            ? { ...adjusted, checkpoints: allocateTodoProjectCheckpoints({ ...adjusted, ...range }) }
+            : adjusted;
         return { ...withAllocatedTargets, order,
           startDate: draft?.start !== undefined ? (draft.start ? asDate(draft.start) : undefined) : item.startDate,
           endDate: draft?.end !== undefined ? (draft.end ? asDate(draft.end) : undefined) : item.endDate };

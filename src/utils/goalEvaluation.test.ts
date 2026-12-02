@@ -1,3 +1,9 @@
+/**
+ * @file goalEvaluation.test.ts
+ * @input Goals and their time records, todos and habits
+ * @output Goal and stage progress regression coverage
+ * @updated 2026-12-02: Checks zero-quota stages and the effective statistics range.
+ */
 import { describe, expect, it } from 'vitest';
 import { GoalV2, Log } from '../types';
 import { evaluateGoal, previewTodoProjectMatches } from './goalEvaluation';
@@ -93,6 +99,22 @@ describe('evaluateGoal', () => {
       { current: 1, targetValue: 2, isCurrent: false },
       { current: 1, targetValue: 3, isCurrent: true }
     ]);
+  });
+
+  it('keeps zero-quota stages neutral and limits their completions to the statistics range', () => {
+    const item = {
+      id: 'todo', title: 'Todo', kind: 'todo_project', mode: 'filter_count', targetValue: 1, weight: 1, order: 0,
+      checkpointAllocation: 'weighted',
+      checkpoints: [{ id: 'first', title: 'First', startDate: '2025-12-29', endDate: '2026-01-04', targetValue: 0 }]
+    } satisfies GoalV2['items'][number];
+    const base = { title: 'Task', categoryId: 'todos', isCompleted: true, defaultScopeIds: ['scope'] };
+    const todos = [
+      { ...base, id: 'outside', completedAt: '2025-12-31T12:00:00' },
+      { ...base, id: 'inside', completedAt: '2026-01-03T12:00:00' }
+    ];
+    const { items: [result] } = evaluateGoal(makeGoal([item]), { logs: [], todos }, new Date('2026-01-04T12:00:00'));
+    expect(result.current).toBe(1);
+    expect(result.details.checkpoints).toMatchObject([{ current: 1, targetValue: 0, behind: false }]);
   });
 
   it('returns bounded period aggregates rather than retaining one detail row per log', () => {
