@@ -4,6 +4,7 @@
  * @updated 2026-11-30: Stores calendar generation and default quotas for filtered todo stages.
  * @updated 2026-11-30: Distinguishes calendar-generated schedules from manually dated goal stages.
  * @updated 2026-11-30: Lets log metric goal items opt out of the goal's implicit scope filter.
+ * @updated 2026-12-02: Lets filtered todo goal items opt out of the goal's implicit scope filter.
  * @updated 2026-11-27: Adds an optional relative quota weight to metric checkpoints.
  * @updated 2026-11-27: Removes milestone stage notes.
  * @updated 2026-11-27: Retains legacy ID-based filters on migrated v2 metric items.
@@ -374,6 +375,7 @@ export interface LogMetricGoalItem extends GoalItemBase {
 export interface TodoProjectGoalItem extends GoalItemBase {
   kind: 'todo_project';
   mode: 'bound_parent_todo' | 'filter_count';
+  requireGoalScope?: boolean; // Defaults to true in filter_count mode.
   parentTodoId?: string;
   targetValue?: number;
   startDate?: string;

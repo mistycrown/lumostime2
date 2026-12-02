@@ -1,5 +1,6 @@
 /**
  * @file goalValidation.ts
+ * @updated 2026-12-02: Validates the optional goal scope requirement for todo projects.
  * @updated 2026-12-01: Validates weighted todo quotas, including zero-task stages.
  * @updated 2026-11-30: Validates calendar schedules and default quotas for filtered todo stages.
  * @updated 2026-11-30: Validates schedule settings for dated progress items.
@@ -50,6 +51,7 @@ export function validateGoalV2(value: unknown, allowLegacyOverlap = false): stri
       if (item.checkpointDatesFixed !== undefined && typeof item.checkpointDatesFixed !== 'boolean') return '分段日期设置无效';
       if (item.metric === 'attribute_sum' && (!object(item.attributeConfig) || !text(item.attributeConfig.activityId) || !text(item.attributeConfig.attributeId) || typeof item.attributeConfig.unit !== 'string')) return '请选择活动和数值属性';
     } else if (item.kind === 'todo_project') {
+      if (item.requireGoalScope !== undefined && typeof item.requireGoalScope !== 'boolean') return '待办所属领域设置无效';
       if (item.filterTodoCategories !== undefined && (!Array.isArray(item.filterTodoCategories) || item.filterTodoCategories.some((id) => !text(id)))) return '待办分类筛选无效';
       if (item.mode === 'bound_parent_todo' ? !text(item.parentTodoId) : item.mode !== 'filter_count' || !positive(item.targetValue)) return '请选择父待办或设置正数统计目标';
       if (item.checkpointPeriod !== undefined && item.checkpointPeriod !== 'week' && item.checkpointPeriod !== 'month') return '待办分段周期无效';

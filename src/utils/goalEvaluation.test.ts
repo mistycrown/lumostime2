@@ -2,6 +2,7 @@
  * @file goalEvaluation.test.ts
  * @input Goals and their time records, todos and habits
  * @output Goal and stage progress regression coverage
+ * @updated 2026-12-02: Covers optional goal scope matching for filtered todos.
  * @updated 2026-12-02: Checks zero-quota stages and the effective statistics range.
  */
 import { describe, expect, it } from 'vitest';
@@ -115,6 +116,40 @@ describe('evaluateGoal', () => {
     const { items: [result] } = evaluateGoal(makeGoal([item]), { logs: [], todos }, new Date('2026-01-04T12:00:00'));
     expect(result.current).toBe(1);
     expect(result.details.checkpoints).toMatchObject([{ current: 1, targetValue: 0, behind: false }]);
+  });
+
+  it('counts completed todos across scopes only when the goal scope requirement is disabled', () => {
+    const item = {
+      id: 'todo', title: 'Todo', kind: 'todo_project', mode: 'filter_count', targetValue: 5, weight: 1, order: 0,
+      filterExpression: '@写作', startDate: '2026-01-03', endDate: '2026-01-04',
+      checkpoints: [{ id: 'stage', title: 'Stage', startDate: '2026-01-03', endDate: '2026-01-04', targetValue: 5 }]
+    } satisfies GoalV2['items'][number];
+    const base = { title: '写作', categoryId: 'todos', isCompleted: true, completedAt: '2026-01-04T23:59:59' };
+    const todos = [
+      { ...base, id: 'same-scope', defaultScopeIds: ['scope'] },
+      { ...base, id: 'unlinked' },
+      { ...base, id: 'other-scope', defaultScopeIds: ['other'] },
+      { ...base, id: 'wrong-title', title: '阅读' },
+      { ...base, id: 'outside', completedAt: '2026-01-05T00:00:00' },
+      { ...base, id: 'pending', isCompleted: false },
+      { ...base, id: 'abandoned', abandonedAt: base.completedAt }
+    ];
+    const goal = makeGoal([item]);
+    const crossScope = { ...item, requireGoalScope: false };
+    const context = {
+      logs: [], todos,
+      scopes: [{ id: 'other', name: 'Other', icon: '', themeColor: '', isArchived: false, order: 0 }]
+    };
+    expect(previewTodoProjectMatches(goal.scopeId, item, context, item)).toEqual({ matched: 6, completed: 1 });
+    expect(evaluateGoal(goal, context).items[0].details.leafTodoIds).toEqual(['same-scope']);
+    expect(previewTodoProjectMatches(goal.scopeId, crossScope, context, item)).toEqual({ matched: 6, completed: 3 });
+    const { items: [result, explicitScopeResult] } = evaluateGoal({ ...goal, items: [crossScope,
+      { ...crossScope, id: 'explicit-scope', filterExpression: '@写作 %Other' }
+    ] }, context);
+    expect(result.current).toBe(3);
+    expect(result.details.leafTodoIds).toEqual(['same-scope', 'unlinked', 'other-scope']);
+    expect(result.details.checkpoints).toMatchObject([{ current: 3 }]);
+    expect(explicitScopeResult.details.leafTodoIds).toEqual(['other-scope']);
   });
 
   it('returns bounded period aggregates rather than retaining one detail row per log', () => {

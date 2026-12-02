@@ -1,5 +1,6 @@
 /**
  * @file goalEvaluation.ts
+ * @updated 2026-12-02: Makes goal scope matching optional for filtered todos.
  * @updated 2026-12-01: Keeps zero-quota todo stages neutral and counts only in-range completions for allocated stages.
  * @updated 2026-11-30: Recalculates unpaused, unarchived goal outcomes from current progress and deadlines.
  * @updated 2026-11-30: Shares filtered todo matches and in-range completions with the editor.
@@ -373,7 +374,8 @@ const selectTodoProjectMatches = (scopeId: string, item: Extract<GoalItem, { kin
     ? matchesTodoFilter(todo, condition, filterContext)
     : !item.filterTodoCategories?.length || item.filterTodoCategories.includes(todo.categoryId));
   const completed = matched.flatMap((todo) => {
-    if (!todo.isCompleted || todo.abandonedAt || !todo.completedAt || !todo.defaultScopeIds?.includes(scopeId)) return [];
+    if (!todo.isCompleted || todo.abandonedAt || !todo.completedAt) return [];
+    if (item.requireGoalScope !== false && !todo.defaultScopeIds?.includes(scopeId)) return [];
     const timestamp = Date.parse(todo.completedAt);
     return Number.isFinite(timestamp) ? [{ id: todo.id, timestamp }] : [];
   });

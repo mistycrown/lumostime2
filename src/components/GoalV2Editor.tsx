@@ -1,5 +1,6 @@
 /**
  * @file GoalV2Editor.tsx
+ * @updated 2026-12-02: Lets filtered todo items count completions across scopes.
  * @updated 2026-12-01: Allocates filtered todo stages from the total target with the shared quota curve.
  * @updated 2026-11-30: Edits staged todo quotas and previews filter matches and counted completions.
  * @updated 2026-11-30: Supports adding progress items without editing the existing goal fields.
@@ -305,6 +306,9 @@ export const GoalV2Editor: React.FC<GoalV2EditorProps> = ({ goal, initialScopeId
         筛选表达式
         <input value={item.filterExpression || ''} onChange={(event) => updateItem(item.id, { filterExpression: event.target.value })} placeholder="#标签 %领域 @待办" className={fieldClass} />
       </label>
+      <GoalCheckbox checked={item.requireGoalScope !== false} onChange={(requireGoalScope) => updateItem(item.id, { requireGoalScope })} className="min-h-11 gap-2 text-left text-sm text-stone-700">
+        仅统计关联目标所属领域的待办
+      </GoalCheckbox>
       <div aria-live="polite" className="my-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-stone-600">
         <p>符合筛选式 <span className="font-medium tabular-nums text-stone-800">{matched}</span> 个待办</p>
         <p>统计区间内计入 <span className="font-medium tabular-nums text-stone-800">{completed ?? '—'}</span> 个已完成待办</p>
