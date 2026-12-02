@@ -1,5 +1,6 @@
 /**
  * @file TodoDuplicateModal.tsx
+ * @updated 2026-12-02: Marks the overlay so the mobile navigation hides while the copy dialog is open.
  * @updated 2026-11-20: Masks private display text without changing stored task or check data.
  * @input open state, source todo, duplicate cleanup options, confirm/close callbacks
  * @output Lightweight quick-edit modal for creating a copied todo
@@ -69,7 +70,7 @@ export const TodoDuplicateModal: React.FC<TodoDuplicateModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[150] flex items-center justify-center bg-[rgba(15,23,42,0.18)] px-4 py-6 backdrop-blur-sm"
+      className="todo-duplicate-overlay fixed inset-0 z-[150] flex items-center justify-center bg-[rgba(15,23,42,0.18)] px-4 py-6 backdrop-blur-sm"
       onClick={onClose}
     >
       <div

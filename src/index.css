@@ -7,7 +7,7 @@ body:has(.memoir-view input:focus, .memoir-view textarea:focus) .mobile-navigati
   display: none;
 }
 
-body:has(.todo-display-settings-overlay) .mobile-navigation {
+body:has(.todo-display-settings-overlay, .todo-duplicate-overlay) .mobile-navigation {
   display: none;
 }
 

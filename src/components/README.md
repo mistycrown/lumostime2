@@ -11,6 +11,7 @@ Update 2026-11-30: The shared header uses the standard background on goal detail
 Update 2026-11-27: The legacy goal editor rejects invalid or reversed calendar ranges. The timeline routes retained legacy goal links into their migrated v2 containers.
 
 Update 2026-12-02: TodoView keeps the weekly FOCUS row visible when the selected week has no focus items and offers a direct create entry.
+
 Update 2026-11-27: Goal detail uses a selectable phase chart for habit adherence, displays explicit time-limit balances, and lets the whole milestone row toggle completion.
 
 Update 2026-11-26: GoalV2Editor labels each progress-item field and separates checkpoint names, date ranges, and automatically allocated quotas into a compact responsive layout.
@@ -529,7 +530,7 @@ Overlay components for complex interactions.
 - `TodoDateQuickActionsModal.tsx`: Offers plan-block and reminder follow-up actions for a selected todo arrange/deadline date.
 - `TodoPlanBlockQuickAddModal.tsx`: Creates a same-day plan block with validated four-digit start/end times.
 - `TodoDetailModal.tsx`: Detailed view and editing for Todos, including planning fields for assigned date, deadline date, lightweight recurrence rules, and date-scoped plan/reminder quick actions.
-- `TodoDuplicateModal.tsx`: Lightweight pre-copy modal for renaming duplicated todos and clearing dates, tags, or scopes before creation.
+- `TodoDuplicateModal.tsx`: Lightweight pre-copy modal for renaming duplicated todos and clearing dates, tags, or scopes before creation. Hides mobile navigation while open.
 - `TodoQuickActionsModal.tsx`: Shared quick-actions bottom sheet for lightweight todo scheduling, completion, and detail-entry flows reused by list-row taps and week-plan badges.
 - `GoalEditor.tsx`: Goal creation and editing.
 - `GoalFilterEditor.tsx`: Editable goal filter expressions with tag, scope, todo, and saved-filter shortcuts. Multiple selected tags form an OR group; deselection and clearing update the expression while preserving other conditions.
